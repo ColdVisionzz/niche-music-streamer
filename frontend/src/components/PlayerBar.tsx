@@ -1,5 +1,5 @@
 import { usePlaybackTime, usePlayer } from '../player/PlayerContext'
-import { href, navigate, useRoute } from '../lib/router'
+import { href, toggleNowPlaying, useRoute } from '../lib/router'
 import { cx, formatTime } from '../lib/format'
 import { Cover } from './Cover'
 import * as I from './Icons'
@@ -14,7 +14,16 @@ export function PlayerBar() {
 
   return (
     <div className={s.bar}>
-      <a className={s.nowInfo} href={href('now')} aria-label="Open now playing">
+      <a
+        className={s.nowInfo}
+        href={href('now')}
+        aria-label={onNow ? 'Close now playing' : 'Open now playing'}
+        aria-current={onNow ? 'page' : undefined}
+        onClick={(e) => {
+          e.preventDefault()
+          toggleNowPlaying(onNow)
+        }}
+      >
         <Cover id={song.coverArt} size={48} className={s.barArt} />
         <span className={s.barText}>
           <span className={s.barTitle}>{song.title}</span>
@@ -33,7 +42,7 @@ export function PlayerBar() {
           className={cx('icon-button', onNow && 'is-on')}
           aria-label={onNow ? 'Close queue' : 'Show queue'}
           aria-pressed={onNow}
-          onClick={() => (onNow ? history.back() : navigate('/now'))}
+          onClick={() => toggleNowPlaying(onNow)}
         >
           <I.Queue />
         </button>

@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
-import { href, useRoute } from '../lib/router'
+import { href, savedScroll, useRoute } from '../lib/router'
 import { cx } from '../lib/format'
 import { PlayerBar } from './PlayerBar'
 import { SearchOverlay } from './SearchOverlay'
@@ -44,13 +44,13 @@ export function Shell() {
   // #/search still works as a link: it opens the overlay over the albums.
   useEffect(() => {
     if (section !== 'search') return
-    history.replaceState(null, '', '#/albums')
+    history.replaceState(history.state, '', '#/albums')
     dispatchEvent(new HashChangeEvent('hashchange'))
     setSearch('')
   }, [section])
 
   useEffect(() => {
-    window.scrollTo(0, 0)
+    window.scrollTo(0, savedScroll())
   }, [route.join('/')])
 
   return (
