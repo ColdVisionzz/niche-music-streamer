@@ -26,7 +26,7 @@ export function PlaylistsView() {
   return (
     <section>
       <header className={s.pageHead}>
-        <h1 className={s.pageTitle}>Playlists</h1>
+        <h1 className={s.pageTitle}>playlists</h1>
         <form className={s.inlineForm} onSubmit={create}>
           <input placeholder="New playlist" value={name} onChange={(e) => setName(e.target.value)} aria-label="New playlist name" />
           <button className="btn" disabled={!name.trim()}>

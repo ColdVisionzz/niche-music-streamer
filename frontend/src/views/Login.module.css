@@ -11,24 +11,22 @@
   padding-top: 24px;
 }
 .wordmark {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: clamp(88px, 16vw, 220px);
-  line-height: 0.82;
-  letter-spacing: -0.03em;
+  font-weight: 700;
+  font-size: clamp(40px, 7.5vw, 112px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  max-width: 8ch;
   margin: 0;
-}
-.wordmark::after {
-  content: '.';
-  color: var(--accent);
 }
 .tagline {
   margin: 24px 0 0;
   color: var(--muted);
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: 22px;
-  max-width: 22ch;
+  font-size: 14px;
+  max-width: 44ch;
+}
+.tagline::before {
+  content: '// ';
+  color: var(--faint);
 }
 .form {
   display: grid;
@@ -61,7 +59,8 @@
   gap: 10px;
   align-items: center;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
+  text-transform: lowercase;
 }
 .check input {
   accent-color: var(--accent);

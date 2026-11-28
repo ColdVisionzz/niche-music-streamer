@@ -8,7 +8,7 @@
   align-items: center;
   gap: 24px;
   padding: 0 24px;
-  background: rgb(14 13 12 / 0.94);
+  background: color-mix(in oklab, var(--bg) 94%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--line);
@@ -36,8 +36,8 @@
   text-overflow: ellipsis;
 }
 .barTitle {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 700;
 }
 .barArtist {
   font-size: 13px;
@@ -62,16 +62,16 @@
 .play {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border: 0;
-  border-radius: 50%;
   background: var(--text);
   color: var(--bg);
-  transition: transform var(--t), background-color var(--t);
+  transition: background-color var(--t);
 }
 .play:hover {
-  transform: scale(1.05);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .buffering {
   animation: breathe 1.2s ease-in-out infinite;
@@ -137,7 +137,6 @@
 /* Art is sized to the viewport height so title and controls stay above the fold. */
 .npArt {
   width: min(calc(100dvh - var(--bar) - 96px), 46vw, 680px);
-  border-radius: 4px;
 }
 .npSide {
   display: grid;
@@ -146,10 +145,9 @@
   min-width: 0;
 }
 .npTitle {
-  font-family: var(--font-display);
-  font-size: clamp(40px, 5vw, 76px);
-  line-height: 0.95;
-  letter-spacing: -0.015em;
+  font-size: clamp(28px, 3.6vw, 52px);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
   margin: 12px 0 14px;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -163,8 +161,8 @@
   color: var(--text);
 }
 .npBy em {
-  font-family: var(--font-display);
-  font-size: 19px;
+  font-style: normal;
+  color: var(--text);
 }
 .npProgress {
   margin: 32px 0 18px;
@@ -183,8 +181,7 @@
   justify-items: start;
   gap: 16px;
   padding: 80px 0;
-  font-family: var(--font-display);
-  font-size: 32px;
+  font-size: 18px;
 }
 .npEmpty p {
   margin: 0;
@@ -196,8 +193,10 @@
 }
 .queueHead {
   display: flex;
-  justify-content: space-between;
   margin-bottom: 8px;
+}
+.queueHead > span {
+  margin-left: auto;
 }
 .queueList {
   list-style: none;

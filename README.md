@@ -330,29 +330,28 @@ ML_USER=yourname ML_PASS='your password' ./scripts/smoke-test.sh http://localhos
 
 ## Design notes
 
-The brief was "editorial and calm, album-art-forward, not a Spotify clone". These are the decisions behind it:
+The brief is a monospace, terminal-like interface that stays album-art-forward. These are the decisions behind it:
 
-- **Type pairing.**
-  - **Instrument Serif** is the display face. It is a condensed, high-contrast serif, used large: page titles, album titles, the artist index and the search field.
-  - **IBM Plex Sans** is the text face. It has a slightly archival, technical voice, and its tabular figures keep durations aligned.
-  - The contrast between the two does the work that colour and chrome usually do. Titles read like a magazine headline over quiet body copy.
-  - Both fonts are bundled at build time (via Fontsource), so the app makes no third-party font requests.
-- **One accent, taken from the record.**
-  - The accent colour is extracted on the client from the current cover. The cover is downsampled to 24×24 and its pixels are grouped by hue, weighted by chroma. The strongest group wins.
-  - Its lightness is fixed so it stays legible on the dark background.
-  - It is a registered CSS custom property (`@property --accent`), so it crossfades when the track changes.
-  - It is used sparingly: the progress fill, the current track, the active-nav rule, focus rings and the primary button.
+- **One typeface.**
+  - **JetBrains Mono** (weights 400 and 700) is used for everything. It is bundled at build time through Fontsource, so the app makes no third-party font requests (`font-src 'self'`).
+  - Hierarchy comes from size and weight only. Titles are large and bold, and body text is 14px.
+  - Durations, track numbers and tracklists line up for free, because every character is the same width. Ligatures are off, so `--` and `->` in titles stay as typed.
+- **Terminal language.**
+  - `>` prompts mark page titles, the wordmark and the current nav item. A blinking block cursor `▌` follows the wordmark, and text fields use a block caret where the browser supports `caret-shape`.
+  - UI labels are lowercase and read like comments (`# now playing`). Album, artist and track names keep their own case.
+  - Buttons are bracketed (`[ play ]`). In sort controls, the chosen option shows its brackets (`[by artist]`).
+  - Covers, buttons and sheets have square corners. The slider thumb is a block, like a cursor on a line.
+- **Every colour is a token.**
+  - Colours are CSS custom properties in `styles/global.css`. The module CSS files contain no colour literals, so a theme can replace the values live.
+  - The default theme is a near-black background, off-white text and one phosphor-green accent. Every text tier (`--text`, `--muted`, `--faint`) has at least 4.5:1 contrast against the background and both surfaces.
+  - While a track plays, the accent is taken from its cover. It is a registered custom property (`@property --accent`), so it crossfades when the track changes.
 - **Rules instead of boxes.**
   - Hairline 1px rules separate content. There are no cards, shadows or gradients (apart from the slider's hard-edged fill).
-  - The active nav item is marked by a short accent line, not a filled pill.
   - Track lists read like a printed tracklist.
-- **Small-caps labels.**
-  - Small tracked uppercase labels ("ALBUM · 2024 · AMBIENT") sit above big serif titles. This creates hierarchy without bold weights or extra colour.
 - **Art first.**
   - Album grids are mostly cover art with two quiet lines of text.
   - Now Playing sizes the cover to the viewport height, so the art, title and controls all fit above the fold. A faint flat wash of the accent tints the page.
-  - The artist list is set like a book index, with large serif names under faint letters.
-- **Motion** is 150–250 ms. It covers colour and opacity changes, a 4px rise when content appears, and the play button on album covers. It is disabled under `prefers-reduced-motion`.
+- **Motion** is 150–250 ms. It covers colour and opacity changes, a 4px rise when content appears, and the play button on album covers. It is disabled under `prefers-reduced-motion`, and the cursor stops blinking.
 - **Phones.**
   - The sidebar becomes a bottom tab bar.
   - The player shrinks to a mini bar with a 2px progress line. Tap it for the full Now Playing view.
@@ -361,7 +360,7 @@ The brief was "editorial and calm, album-art-forward, not a Spotify clone". Thes
 ## Known limitations / next steps
 
 - The queue is not saved across page reloads.
-- No gapless playback. Each track is a new `<audio>` load.
+- Playback is not truly gapless. The next track is preloaded, so the network gap is gone, but MP3 encoder padding remains.
 - No playlist reordering or removal yet. Use Navidrome's UI through `compose.admin.yml`, or extend `api/subsonic.ts` with `updatePlaylist`'s `songIndexToRemove`.
 - The Songs view pages through `search3` with an empty query, which is Navidrome-specific behaviour.
 - On Windows, Docker Desktop reaches `./data` and your music folder through file sharing. This is slower than native Linux, and Navidrome cannot get change notifications, so new music appears at the hourly scan or after a restart. The Windows setup has been checked under Wine with a stand-in for Docker, but not on a real Windows machine.

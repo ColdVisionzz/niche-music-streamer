@@ -12,7 +12,7 @@ export function SongsView() {
   return (
     <section>
       <header className={s.pageHead}>
-        <h1 className={s.pageTitle}>Songs</h1>
+        <h1 className={s.pageTitle}>songs</h1>
       </header>
       <TrackList songs={items} />
       <Status error={error} onRetry={retry} loading={!done && !error} empty={done && !items.length ? 'No songs yet.' : undefined} />

@@ -12,7 +12,7 @@ export function ArtistsView() {
   return (
     <section>
       <header className={s.pageHead}>
-        <h1 className={s.pageTitle}>Artists</h1>
+        <h1 className={s.pageTitle}>artists</h1>
         {data && (
           <nav className={s.letters} aria-label="Jump to letter">
             {data.map((ix) => (

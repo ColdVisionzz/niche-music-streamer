@@ -24,7 +24,7 @@ export function AlbumsView() {
   return (
     <section>
       <header className={s.pageHead}>
-        <h1 className={s.pageTitle}>Albums</h1>
+        <h1 className={s.pageTitle}>albums</h1>
         <div className={s.segmented} role="group" aria-label="Sort albums">
           {SORTS.map(([key, label]) => (
             <button
