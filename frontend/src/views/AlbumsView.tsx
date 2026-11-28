@@ -15,7 +15,7 @@ const SORTS: Array<[AlbumListType, string]> = [
 ]
 
 export function AlbumsView() {
-  const [sort, setSort] = useState<AlbumListType>(() => (localStorage.getItem('liner.albumSort') as AlbumListType) || 'newest')
+  const [sort, setSort] = useState<AlbumListType>(() => (localStorage.getItem('niche.albumSort') as AlbumListType) || 'newest')
   return (
     <section>
       <header className={s.pageHead}>
@@ -26,7 +26,7 @@ export function AlbumsView() {
               key={key}
               aria-pressed={sort === key}
               onClick={() => {
-                localStorage.setItem('liner.albumSort', key)
+                localStorage.setItem('niche.albumSort', key)
                 setSort(key)
               }}
             >

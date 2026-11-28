@@ -6,6 +6,15 @@ import '@fontsource/ibm-plex-sans/400.css'
 import '@fontsource/ibm-plex-sans/500.css'
 import './styles/global.css'
 import { App } from './App'
+import { migrateLegacyKeys } from './session'
+
+for (const store of [localStorage, sessionStorage]) {
+  try {
+    migrateLegacyKeys(store)
+  } catch {
+    /* storage unavailable */
+  }
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

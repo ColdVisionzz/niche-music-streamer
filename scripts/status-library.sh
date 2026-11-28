@@ -16,7 +16,7 @@ size=$(du -sh /music 2>/dev/null | cut -f1)
 users=$(/app/navidrome user list -n 2>/dev/null | tail -n +2 | grep -c .)
 
 echo
-echo "  Liner is running"
+echo "  niche music streamer is running"
 echo "  ------------------------------------------------------------"
 echo "  Music folder   ${MUSIC_DIR:-?}  (read-only)"
 echo "                 $files audio files in $albums album folders, ${size:-?} total"
@@ -26,13 +26,13 @@ else
   echo "                 Navidrome indexes in the background; albums appear as it goes."
 fi
 echo
-case "${LINER_SITE_ADDRESS:-:80}" in
+case "${NICHE_SITE_ADDRESS:-:80}" in
   :*)
-    echo "  This computer  http://localhost:${LINER_HTTP_PORT:-8080}"
-    [ -n "${LAN_IP:-}" ] && echo "  Your network   http://$LAN_IP:${LINER_HTTP_PORT:-8080}"
+    echo "  This computer  http://localhost:${NICHE_HTTP_PORT:-8080}"
+    [ -n "${LAN_IP:-}" ] && echo "  Your network   http://$LAN_IP:${NICHE_HTTP_PORT:-8080}"
     ;;
   *)
-    echo "  Your domain    https://$LINER_SITE_ADDRESS"
+    echo "  Your domain    https://$NICHE_SITE_ADDRESS"
     ;;
 esac
 

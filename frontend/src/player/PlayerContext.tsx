@@ -73,8 +73,8 @@ function shuffled<T>(items: T[]): T[] {
 }
 
 function storedVolume() {
-  const v = Number(localStorage.getItem('liner.volume'))
-  return Number.isFinite(v) && localStorage.getItem('liner.volume') !== null ? Math.min(1, Math.max(0, v)) : 0.8
+  const v = Number(localStorage.getItem('niche.volume'))
+  return Number.isFinite(v) && localStorage.getItem('niche.volume') !== null ? Math.min(1, Math.max(0, v)) : 0.8
 }
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
@@ -118,7 +118,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (audio) audio.volume = volume
-    localStorage.setItem('liner.volume', String(volume))
+    localStorage.setItem('niche.volume', String(volume))
   }, [audio, volume])
 
   const load = useCallback((queue: Song[], index: number, original: Song[] | null) => {

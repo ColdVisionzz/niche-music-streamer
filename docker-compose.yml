@@ -19,8 +19,8 @@ services:
       ND_LASTFM_APIKEY: ${LASTFM_APIKEY:-}
       ND_LASTFM_SECRET: ${LASTFM_SECRET:-}
       # Read only by scripts/status-library.sh to print the right URLs at startup.
-      LINER_HTTP_PORT: ${HTTP_PORT:-8080}
-      LINER_SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      NICHE_HTTP_PORT: ${HTTP_PORT:-8080}
+      NICHE_SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     volumes:
       - ./data/navidrome:/data
       # The music path is given at boot by up.sh / up.cmd (they set MUSIC_DIR).

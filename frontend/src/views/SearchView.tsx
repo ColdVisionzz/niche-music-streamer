@@ -9,12 +9,12 @@ import s from '../components/Library.module.css'
 
 export function SearchView() {
   const { client } = useApp()
-  const [query, setQuery] = useState(() => sessionStorage.getItem('liner.q') ?? '')
+  const [query, setQuery] = useState(() => sessionStorage.getItem('niche.q') ?? '')
   const [result, setResult] = useState<SearchResult | null>(null)
   const [error, setError] = useState<Error>()
 
   useEffect(() => {
-    sessionStorage.setItem('liner.q', query)
+    sessionStorage.setItem('niche.q', query)
     const q = query.trim()
     if (!q) return setResult(null)
     let live = true

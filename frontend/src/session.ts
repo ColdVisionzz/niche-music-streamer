@@ -2,7 +2,7 @@
 // a password: sessionStorage (cleared with the tab) unless the user asked to stay signed in.
 import type { Credentials } from './api/subsonic'
 
-const KEY = 'liner.session'
+const KEY = 'niche.session'
 
 export function loadSession(): Credentials | null {
   for (const store of [sessionStorage, localStorage]) {
@@ -24,4 +24,20 @@ export function saveSession(creds: Credentials, staySignedIn: boolean) {
 export function clearSession() {
   sessionStorage.removeItem(KEY)
   localStorage.removeItem(KEY)
+}
+
+// The app used to be called "Liner" and stored everything under `liner.*`. Move those keys
+// to `niche.*` once, so an update doesn't sign anyone out or forget their settings.
+export function migrateLegacyKeys(store: Storage) {
+  const old: string[] = []
+  for (let i = 0; i < store.length; i++) {
+    const k = store.key(i)
+    if (k?.startsWith('liner.')) old.push(k)
+  }
+  for (const k of old) {
+    const next = 'niche.' + k.slice('liner.'.length)
+    const v = store.getItem(k)
+    if (store.getItem(next) === null && v !== null) store.setItem(next, v)
+    store.removeItem(k)
+  }
 }

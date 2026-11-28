@@ -47,7 +47,7 @@ export function Shell() {
     <div className={s.shell}>
       <aside className={s.sidebar}>
         <a className={s.wordmark} href={href('albums')}>
-          Liner
+          niche music streamer
         </a>
         <nav className={s.nav} aria-label="Library">
           {NAV.map((n) => (

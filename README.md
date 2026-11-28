@@ -1,9 +1,9 @@
-# Liner
+# niche music streamer
 
 A self-hosted music streaming web app for a personal mp3 collection. It runs as one Docker Compose stack:
 
 - **Navidrome** indexes the library and serves the Subsonic/OpenSubsonic API.
-- **Liner** is a custom single-page app (React + TypeScript + Vite) that talks only to that API.
+- **niche music streamer** (the app) is a custom single-page app (React + TypeScript + Vite) that talks only to that API.
 - **Caddy** serves the app, proxies `/rest/*` to Navidrome on the same origin, and rate-limits sign-in attempts.
 
 Every image is multi-arch, so the same files run on x86_64 and arm64 (for example a Raspberry Pi 4/5 or an Apple Silicon Mac) with no changes.
@@ -42,7 +42,7 @@ Both scripts run `docker compose up -d --build` with your music folder. Docker C
 When the stack is up, the script prints a summary like this:
 
 ```
-  Liner is running
+  niche music streamer is running
   ------------------------------------------------------------
   Music folder   /home/you/Music  (read-only)
                  1000 audio files in 80 album folders, 8.0G total
@@ -129,7 +129,7 @@ On a headless server, use an SSH tunnel: `ssh -L 4533:localhost:4533 server`.
 2. Bring the stack up with the admin override.
 3. In Navidrome, open the user menu, then **Personal**, then turn on **Scrobble to Last.fm**.
 
-From then on, Liner's scrobbles reach Last.fm through Navidrome. The browser never talks to Last.fm.
+From then on, the app's scrobbles reach Last.fm through Navidrome. The browser never talks to Last.fm.
 
 ## Access from other networks (work, phone data)
 
@@ -330,7 +330,7 @@ The brief was "editorial and calm, album-art-forward, not a Spotify clone". Thes
 - **Type pairing.**
   - **Instrument Serif** is the display face. It is a condensed, high-contrast serif, used large: page titles, album titles, the artist index and the search field.
   - **IBM Plex Sans** is the text face. It has a slightly archival, technical voice, and its tabular figures keep durations aligned.
-  - The contrast between the two does the work that colour and chrome usually do. Titles read like a magazine headline over liner-note body copy, which is where the name comes from.
+  - The contrast between the two does the work that colour and chrome usually do. Titles read like a magazine headline over quiet body copy.
   - Both fonts are bundled at build time (via Fontsource), so the app makes no third-party font requests.
 - **One accent, taken from the record.**
   - The accent colour is extracted on the client from the current cover. The cover is downsampled to 24×24 and its pixels are grouped by hue, weighted by chroma. The strongest group wins.

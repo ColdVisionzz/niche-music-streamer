@@ -3,7 +3,7 @@
 import SparkMD5 from 'spark-md5'
 
 const API_VERSION = '1.16.1'
-const CLIENT_NAME = 'liner'
+const CLIENT_NAME = 'niche'
 
 export interface Credentials {
   username: string

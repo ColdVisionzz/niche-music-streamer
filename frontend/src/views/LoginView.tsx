@@ -36,7 +36,7 @@ export function LoginView({ notice, onSignedIn }: { notice?: string; onSignedIn:
   return (
     <div className={s.page}>
       <div className={s.masthead}>
-        <h1 className={s.wordmark}>Liner</h1>
+        <h1 className={s.wordmark}>niche music streamer</h1>
         <p className={s.tagline}>A private listening room for your own records.</p>
       </div>
       <form className={s.form} onSubmit={submit}>
