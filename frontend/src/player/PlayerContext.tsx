@@ -132,7 +132,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (spare.currentTime) spare.currentTime = 0
       slot.current = 1 - slot.current
       setActiveSlot(slot.current)
-      void play(spare)
+      spare.play().catch((err: unknown) => {
+        // Some browsers (iOS Safari) only let an element play that a gesture started once.
+        // Fall back to the element that is allowed: a gap, never silence.
+        if (!(err instanceof DOMException && err.name === 'NotAllowedError') || latest.current.current?.id !== song.id) return
+        slot.current = 1 - slot.current
+        setActiveSlot(slot.current)
+        active.dataset.songId = song.id
+        active.src = client.streamUrl(song.id)
+        void play(active)
+      })
     } else if (!resuming && active.dataset.songId === song.id && !active.error) {
       // The same track again (repeat-one, or picked again): rewind, no new request.
       active.currentTime = 0

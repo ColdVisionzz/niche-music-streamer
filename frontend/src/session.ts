@@ -25,10 +25,13 @@ export function saveSession(creds: Credentials, staySignedIn: boolean) {
 export function clearSession() {
   sessionStorage.removeItem(KEY)
   localStorage.removeItem(KEY)
-  // Covers cached by sw.js are served without auth, so drop them on sign-out, along with
-  // the cached library index.
+}
+
+/** On sign-out only (not on sign-in): covers cached by sw.js are served without auth. */
+export function clearCaches() {
   void globalThis.caches?.delete(COVER_CACHE).catch(() => {})
   void idbClear()
+  localStorage.removeItem('niche.warmedCovers')
 }
 
 /** Must match the cache name in public/sw.js. */

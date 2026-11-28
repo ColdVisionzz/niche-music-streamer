@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { createClient, type Credentials, type Song } from './api/subsonic'
 import { AppContext, type AppContextValue } from './AppContext'
-import { clearSession, loadSession, saveSession } from './session'
+import { clearCaches, clearSession, loadSession, saveSession } from './session'
 import { resetLibrary } from './lib/library'
 import { PlayerProvider } from './player/PlayerContext'
 import { LoginView } from './views/LoginView'
@@ -15,6 +15,7 @@ export function App() {
 
   const signOut = useCallback((why?: string) => {
     clearSession()
+    clearCaches()
     resetLibrary()
     setCreds(null)
     setReason(why)
