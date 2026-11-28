@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fetchTopAlbums, fetchTopTracks } from './lastfm.ts'
+import { fetchRecentTracks, fetchTopAlbums, fetchTopTracks } from './lastfm.ts'
 
 const page = (n: number, total: number, albums: unknown[]) => ({ topalbums: { album: albums, '@attr': { page: String(n), totalPages: String(total) } } })
 const fake = (responses: unknown[]) => {
@@ -50,4 +50,24 @@ test('top tracks use the same paging and row shape', async () => {
     { name: 'FEVER', artist: 'BUCKSHOT & FAKEMINK', playcount: 3 },
   ])
   assert.match(f.urls[0]!, /method=user\.gettoptracks&/)
+})
+
+test('recent tracks: now playing first, then dated rows; rows without a name are dropped', async () => {
+  const f = fake([
+    {
+      recenttracks: {
+        track: [
+          { name: 'Takyon (Death Yon)', mbid: 'd1', artist: { '#text': 'Death Grips' }, album: { '#text': 'Exmilitary' }, '@attr': { nowplaying: 'true' } },
+          { name: 'FEVER', mbid: '', artist: { '#text': 'BUCKSHOT & FAKEMINK' }, album: { '#text': 'FEVER' }, date: { uts: '1795906536' } },
+          { artist: { '#text': 'x' } },
+        ],
+      },
+    },
+  ])
+  const rows = await fetchRecentTracks('KEY', 'u', 50, f.fetchFn)
+  assert.deepEqual(rows, [
+    { name: 'Takyon (Death Yon)', artist: 'Death Grips', album: 'Exmilitary', mbid: 'd1', nowPlaying: true },
+    { name: 'FEVER', artist: 'BUCKSHOT & FAKEMINK', album: 'FEVER', date: 1795906536 },
+  ])
+  assert.match(f.urls[0]!, /method=user\.getrecenttracks&user=u&limit=50&/)
 })

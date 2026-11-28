@@ -53,3 +53,42 @@ export const fetchTopAlbums = (apiKey: string, user: string, fetchFn: typeof fet
 /** Every track in the user's all-time top list (about 6 pages for the owner). */
 export const fetchTopTracks = (apiKey: string, user: string, fetchFn: typeof fetch = fetch, wait = sleep): Promise<LastfmTrack[]> =>
   fetchTop('user.gettoptracks', 'toptracks', 'track', apiKey, user, fetchFn, wait)
+
+export interface LastfmRecent {
+  name: string
+  artist: string
+  album: string
+  mbid?: string
+  /** Unix seconds; missing while the track is still playing. */
+  date?: number
+  nowPlaying?: true
+}
+
+interface RecentPage {
+  error?: number
+  message?: string
+  recenttracks?: {
+    track?: Array<{
+      name?: string
+      mbid?: string
+      artist?: { '#text'?: string }
+      album?: { '#text'?: string }
+      date?: { uts?: string }
+      '@attr'?: { nowplaying?: string }
+    }>
+  }
+}
+
+/** The user's latest scrobbles, newest first; a track playing now comes first with `nowPlaying`. */
+export async function fetchRecentTracks(apiKey: string, user: string, limit: number, fetchFn: typeof fetch = fetch): Promise<LastfmRecent[]> {
+  const q = new URLSearchParams({ method: 'user.getrecenttracks', user, limit: String(limit), api_key: apiKey, format: 'json' })
+  const body = (await (await fetchFn(`${API}?${q}`)).json()) as RecentPage
+  if (body.error || !body.recenttracks) throw new Error(`Last.fm error ${body.error ?? '?'}: ${body.message ?? 'unexpected response'}`)
+  return (body.recenttracks.track ?? []).flatMap((t): LastfmRecent[] => {
+    const artist = t.artist?.['#text']
+    if (!t.name || !artist) return []
+    const nowPlaying = t['@attr']?.nowplaying === 'true'
+    const date = Number(t.date?.uts)
+    return [{ name: t.name, artist, album: t.album?.['#text'] ?? '', ...(t.mbid && { mbid: t.mbid }), ...(nowPlaying ? { nowPlaying: true as const } : date ? { date } : {}) }]
+  })
+}

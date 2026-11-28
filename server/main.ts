@@ -5,7 +5,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { join } from 'node:path'
 import { albumId, applyRating, emptyAlbumFile, HttpError, rating, ratingBatch, rekey, snapshot, type AlbumFile, type Snapshot } from './albums.ts'
 import { makeAuth } from './auth.ts'
-import { fetchTopAlbums, fetchTopTracks, type LastfmAlbum, type LastfmTrack } from './lastfm.ts'
+import { fetchRecentTracks, fetchTopAlbums, fetchTopTracks, type LastfmAlbum, type LastfmRecent, type LastfmTrack } from './lastfm.ts'
 import { JsonFile } from './store.ts'
 
 const NAVIDROME = process.env.NAVIDROME_URL ?? 'http://navidrome:4533'
@@ -57,6 +57,17 @@ function refreshLastfm(): Promise<void> {
 }
 void refreshLastfm()
 setInterval(() => void refreshLastfm(), 6 * 60 * 60_000).unref()
+
+// Recent scrobbles change all the time: kept in memory for a minute per limit, never on disk.
+const recentCache = new Map<number, { at: number; tracks: Promise<LastfmRecent[]> }>()
+async function recentTracks(limit: number): Promise<{ fetchedAt: string; tracks: LastfmRecent[] }> {
+  const hit = recentCache.get(limit)
+  if (hit && Date.now() - hit.at < 60_000) return { fetchedAt: new Date(hit.at).toISOString(), tracks: await hit.tracks }
+  const entry = { at: Date.now(), tracks: fetchRecentTracks(LASTFM_KEY, LASTFM_USER, limit) }
+  recentCache.set(limit, entry)
+  entry.tracks.catch(() => recentCache.get(limit) === entry && recentCache.delete(limit)) // never cache a failure
+  return { fetchedAt: new Date(entry.at).toISOString(), tracks: await entry.tracks }
+}
 
 const MAX_BODY = 1 << 20
 
@@ -150,6 +161,21 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
       if (!LASTFM_KEY || !LASTFM_USER) return [200, { configured: false, fetchedAt: null, tracks: [] }]
       const file = await lastfmTracks.read()
       return [200, { configured: true, ...file, ...(lastfmError && { error: lastfmError }) }]
+    },
+  ],
+  // The latest scrobbles, ?limit=1..200 (default 50). Errors come back as `error`, not a status,
+  // so the app can say why the section is empty.
+  [
+    'GET',
+    /^\/niche\/lastfm\/recent$/,
+    async (req) => {
+      if (!LASTFM_KEY || !LASTFM_USER) return [200, { configured: false, fetchedAt: null, tracks: [] }]
+      const limit = Math.min(200, Math.max(1, Math.trunc(Number(new URL(req.url ?? '/', 'http://niche').searchParams.get('limit') ?? 50)) || 50))
+      try {
+        return [200, { configured: true, user: LASTFM_USER, ...(await recentTracks(limit)) }]
+      } catch (err) {
+        return [200, { configured: true, fetchedAt: null, tracks: [], error: (err as Error).message }]
+      }
     },
   ],
   [
