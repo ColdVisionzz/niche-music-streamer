@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { AlbumListType } from '../api/subsonic'
-import { useApp } from '../AppContext'
-import { usePagedList } from '../lib/useAsync'
+import { useEffect, useMemo, useState } from 'react'
+import { useLibrary } from '../lib/library'
+import { sortAlbums, type AlbumSort } from '../lib/sort'
 import { mark, measure } from '../lib/perf'
 import { AlbumGrid } from '../components/AlbumGrid'
 import { Status } from '../components/Status'
 import s from '../components/Library.module.css'
 
-const SORTS: Array<[AlbumListType, string]> = [
+const SORTS: Array<[AlbumSort, string]> = [
   ['newest', 'Recently added'],
   ['alphabeticalByName', 'A–Z'],
   ['alphabeticalByArtist', 'By artist'],
@@ -15,8 +14,13 @@ const SORTS: Array<[AlbumListType, string]> = [
   ['random', 'Random'],
 ]
 
+function storedSort(): AlbumSort {
+  const v = localStorage.getItem('niche.albumSort')
+  return SORTS.find(([key]) => key === v)?.[0] ?? 'newest'
+}
+
 export function AlbumsView() {
-  const [sort, setSort] = useState<AlbumListType>(() => (localStorage.getItem('niche.albumSort') as AlbumListType) || 'newest')
+  const [sort, setSort] = useState(storedSort)
   return (
     <section>
       <header className={s.pageHead}>
@@ -36,28 +40,20 @@ export function AlbumsView() {
           ))}
         </div>
       </header>
-      <AlbumPages key={sort} sort={sort} />
+      <SortedAlbums key={sort} sort={sort} />
     </section>
   )
 }
 
-function AlbumPages({ sort }: { sort: AlbumListType }) {
-  const { client } = useApp()
+function SortedAlbums({ sort }: { sort: AlbumSort }) {
   useState(() => mark('grid:enter')) // once, on mount, before the first render
-  const fetchPage = useCallback(
-    (offset: number) =>
-      client.getAlbumList(sort, 60, offset).then((page) => {
-        if (offset === 0) measure('grid: enter → album JSON', 'grid:enter')
-        return page
-      }),
-    [client, sort],
-  )
-  const { items, done, error, sentinel, retry } = usePagedList(fetchPage, 60)
-  const shown = items.length > 0
+  const { albums, error, retry } = useLibrary()
+  const sorted = useMemo(() => albums && sortAlbums(albums, sort), [albums, sort])
+  const shown = !!sorted?.length
   useEffect(() => {
     if (!shown) return
     measure('grid: enter → grid rendered', 'grid:enter')
-    // Time the covers that are on screen once the first page has rendered.
+    // Time the covers that are on screen once the grid has rendered.
     const onScreen = [...document.querySelectorAll<HTMLImageElement>('main img.cover')].filter((img) => {
       const r = img.getBoundingClientRect()
       return r.bottom > 0 && r.top < innerHeight
@@ -69,9 +65,13 @@ function AlbumPages({ sort }: { sort: AlbumListType }) {
   }, [shown])
   return (
     <>
-      <AlbumGrid albums={items} />
-      <Status error={error} onRetry={retry} loading={!done && !error} empty={done && !items.length ? 'No albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.' : undefined} />
-      <div ref={sentinel} />
+      {sorted && <AlbumGrid albums={sorted} />}
+      <Status
+        error={sorted ? undefined : error}
+        onRetry={retry}
+        loading={!sorted && !error}
+        empty={sorted && !sorted.length ? 'No albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.' : undefined}
+      />
     </>
   )
 }

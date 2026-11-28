@@ -36,6 +36,9 @@ export interface Album {
   duration: number
   year?: number
   genre?: string
+  /** ISO date the album was added to the library. */
+  created?: string
+  playCount?: number
 }
 
 export interface AlbumWithSongs extends Album {

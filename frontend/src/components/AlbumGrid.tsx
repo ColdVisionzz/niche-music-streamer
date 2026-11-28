@@ -2,9 +2,13 @@ import type { Album } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
-import { Cover } from './Cover'
+import { Cover, GRID_COVER } from './Cover'
 import * as I from './Icons'
 import s from './Library.module.css'
+
+// Covers that are on screen right away load eagerly: lazy loading waits for layout of the
+// whole grid, which costs a few hundred ms with 500 cards. 24 covers a wide desktop window.
+const EAGER = 24
 
 export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; showArtist?: boolean }) {
   const { client, notify } = useApp()
@@ -20,11 +24,11 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
 
   return (
     <ul className={s.grid}>
-      {albums.map((a) => (
+      {albums.map((a, i) => (
         <li key={a.id} className={s.card}>
           <div className={s.cardArt}>
             <a href={href('album', a.id)} tabIndex={-1} aria-hidden="true">
-              <Cover id={a.coverArt} size={220} />
+              <Cover id={a.coverArt} size={GRID_COVER} eager={i < EAGER} />
             </a>
             <button className={s.cardPlay} aria-label={`Play ${a.name}`} onClick={() => play(a)}>
               <I.Play />

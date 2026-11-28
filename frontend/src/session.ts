@@ -1,6 +1,7 @@
 // Where the token + salt live between page loads. They are replayable, so treat them like
 // a password: sessionStorage (cleared with the tab) unless the user asked to stay signed in.
 import type { Credentials } from './api/subsonic'
+import { idbClear } from './lib/idb'
 
 const KEY = 'niche.session'
 
@@ -24,8 +25,10 @@ export function saveSession(creds: Credentials, staySignedIn: boolean) {
 export function clearSession() {
   sessionStorage.removeItem(KEY)
   localStorage.removeItem(KEY)
-  // Covers cached by sw.js are served without auth, so drop them on sign-out.
+  // Covers cached by sw.js are served without auth, so drop them on sign-out, along with
+  // the cached library index.
   void globalThis.caches?.delete(COVER_CACHE).catch(() => {})
+  void idbClear()
 }
 
 /** Must match the cache name in public/sw.js. */

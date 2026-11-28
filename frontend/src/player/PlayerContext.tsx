@@ -3,6 +3,7 @@ import { SubsonicError, type Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { extractAccent } from '../lib/color'
 import { lastMark, mark, measure } from '../lib/perf'
+import { shuffled } from '../lib/sort'
 import { ScrobbleTracker } from './scrobble'
 
 export type Repeat = 'off' | 'all' | 'one'
@@ -62,15 +63,6 @@ export function usePlaybackTime(): { position: number; duration: number } {
     () => audio?.currentTime ?? 0,
   )
   return { position, duration: current?.duration || audio?.duration || 0 }
-}
-
-function shuffled<T>(items: T[]): T[] {
-  const a = [...items]
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[a[i], a[j]] = [a[j]!, a[i]!]
-  }
-  return a
 }
 
 function storedVolume() {
