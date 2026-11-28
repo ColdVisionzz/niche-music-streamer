@@ -7,16 +7,19 @@ import { Status } from '../components/Status'
 import s from '../components/Library.module.css'
 
 const SORTS: Array<[AlbumSort, string]> = [
-  ['newest', 'Recently added'],
-  ['alphabeticalByName', 'A–Z'],
-  ['alphabeticalByArtist', 'By artist'],
-  ['frequent', 'Most played'],
+  ['artist', 'Album artist'],
+  ['played', 'Most played'],
   ['random', 'Random'],
+  ['newest', 'Recently added'],
+  ['title', 'A–Z'],
 ]
 
+// Values saved by earlier versions, which used the Subsonic list types as keys.
+const OLD_SORTS: Record<string, AlbumSort> = { alphabeticalByArtist: 'artist', frequent: 'played', alphabeticalByName: 'title' }
+
 function storedSort(): AlbumSort {
-  const v = localStorage.getItem('niche.albumSort')
-  return SORTS.find(([key]) => key === v)?.[0] ?? 'newest'
+  const v = localStorage.getItem('niche.albumSort') ?? ''
+  return SORTS.find(([key]) => key === v)?.[0] ?? OLD_SORTS[v] ?? 'artist'
 }
 
 export function AlbumsView() {

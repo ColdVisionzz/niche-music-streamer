@@ -38,7 +38,16 @@ export interface Album {
   genre?: string
   /** ISO date the album was added to the library. */
   created?: string
+  /** OpenSubsonic. Any part can be missing, or the whole object empty. */
+  originalReleaseDate?: ReleaseDate
+  releaseDate?: ReleaseDate
   playCount?: number
+}
+
+export interface ReleaseDate {
+  year?: number
+  month?: number
+  day?: number
 }
 
 export interface AlbumWithSongs extends Album {
