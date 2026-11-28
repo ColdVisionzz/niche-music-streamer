@@ -127,11 +127,19 @@ On a headless server, use an SSH tunnel: `ssh -L 4533:localhost:4533 server`.
 
 **Last.fm scrobbling:**
 
-1. Set `LASTFM_ENABLED=true`, `LASTFM_APIKEY` and `LASTFM_SECRET` in `.env`.
-2. Bring the stack up with the admin override.
-3. In Navidrome, open the user menu, then **Personal**, then turn on **Scrobble to Last.fm**.
+1. Create an API account at <https://www.last.fm/api/account/create> (any name; the callback URL can stay empty).
+2. In `.env` (in the project folder; the name starts with a dot, so it is hidden), set:
+   ```
+   LASTFM_ENABLED=true
+   LASTFM_APIKEY=<API key>
+   LASTFM_SECRET=<shared secret>
+   LASTFM_USER=<your Last.fm user name>
+   ```
+3. Start the stack with the admin override (above). The status summary should say `Last.fm  forwarding enabled`.
+4. Open <http://localhost:4533>, sign in, open the user menu (top right), then **Personal**, and turn on **Scrobble to Last.fm**. Approve the access on the Last.fm page that opens. This is needed once.
+5. Start the stack again without the override (`./up.sh /path/to/your/music`) to close port 4533.
 
-From then on, the app's scrobbles reach Last.fm through Navidrome. The browser never talks to Last.fm.
+From then on, every play reaches Last.fm through Navidrome: "now playing" when a track starts, and a scrobble with the track's start time once you have heard half of it or 4 minutes (tracks under 30 s never count, and a skip ahead is not counted as listening). The browser never talks to Last.fm. `LASTFM_USER` also lets the sidecar read your album play counts for the "Most played" sort.
 
 ## Access from other networks (work, phone data)
 
