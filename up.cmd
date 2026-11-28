@@ -19,8 +19,14 @@ goto collect
 
 :run
 cd /d "%~dp0"
+findstr /r /c:"^ND_PASSWORDENCRYPTIONKEY=.." .env >nul 2>&1 || goto nokey
 docker compose up -d --build%EXTRA%
 exit /b %ERRORLEVEL%
+
+:nokey
+echo Missing .env or ND_PASSWORDENCRYPTIONKEY. Copy .env.example to .env and set the key 1>&2
+echo to a long random string. Keep it: changing it later breaks logins. 1>&2
+exit /b 1
 
 :usage
 echo usage: %~nx0 C:\path\to\music  (the folder must exist) 1>&2

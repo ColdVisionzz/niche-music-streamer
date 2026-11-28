@@ -15,4 +15,9 @@ export MUSIC_DIR
 shift
 
 cd "$(dirname "$0")"
+if ! grep -q '^ND_PASSWORDENCRYPTIONKEY=..*' .env 2>/dev/null; then
+  echo "Missing .env or ND_PASSWORDENCRYPTIONKEY. Copy .env.example to .env and set the key" >&2
+  echo "(generate one with: openssl rand -hex 32). Keep it: changing it later breaks logins." >&2
+  exit 1
+fi
 exec docker compose up -d --build "$@"
