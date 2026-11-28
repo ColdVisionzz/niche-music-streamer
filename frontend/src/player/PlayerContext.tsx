@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type SyntheticEvent } from 'react'
 import { SubsonicError, type Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { extractAccent } from '../lib/color'
 import { lastMark, mark, measure } from '../lib/perf'
 import { shuffled } from '../lib/sort'
+import { nextIndex } from './schedule'
 import { ScrobbleTracker } from './scrobble'
 
 export type Repeat = 'off' | 'all' | 'one'
@@ -18,6 +19,7 @@ interface QueueState {
 }
 
 export interface Player {
+  /** The element that is playing now. It changes when the preloaded next track takes over. */
   audio: HTMLAudioElement | null
   current: Song | undefined
   queue: Song[]
@@ -72,7 +74,17 @@ function storedVolume() {
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const { client, notify } = useApp()
-  const [audio, setAudio] = useState<HTMLAudioElement | null>(null)
+  // Two elements: the active one plays, the standby one buffers the next track, and they
+  // swap roles when it starts. `slot` is read by event handlers, which can
+  // fire between a swap and the re-render that follows it.
+  const [el0, setEl0] = useState<HTMLAudioElement | null>(null)
+  const [el1, setEl1] = useState<HTMLAudioElement | null>(null)
+  const [activeSlot, setActiveSlot] = useState(0)
+  const slot = useRef(0)
+  const audio = activeSlot === 0 ? el0 : el1
+  const standby = activeSlot === 0 ? el1 : el0
+  /** Song id of the active track once it has started playing; gates the preload. */
+  const [startedId, setStartedId] = useState<string>()
   const [q, setQ] = useState<QueueState>({ queue: [], index: -1, original: null, loadId: 0 })
   const [playing, setPlaying] = useState(false)
   const [buffering, setBuffering] = useState(false)
@@ -99,24 +111,60 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [client],
   )
 
-  // Load the current track whenever a (re)load is requested.
+  // Start the current track whenever a (re)load is requested.
   useEffect(() => {
     const song = latest.current.current
-    if (!audio || !song) return
+    const active = slot.current === 0 ? el0 : el1
+    const spare = slot.current === 0 ? el1 : el0
+    if (!active || !spare || !song) return
     // A resume after a dropped stream is the same play, not a new one.
-    if (resumeAt.current === null) started.current = false
+    const resuming = resumeAt.current !== null
+    if (!resuming) started.current = false
     timing.current = true
     mark('play:src')
-    audio.src = client.streamUrl(song.id)
-    audio.play().catch(() => {
-      /* autoplay refused or load error; the error handler reports real failures */
-    })
-  }, [audio, client, q.loadId])
+    const play = (el: HTMLAudioElement) =>
+      el.play().catch(() => {
+        /* autoplay refused or load error; the error handler reports real failures */
+      })
+    if (!resuming && spare.dataset.songId === song.id && !spare.error) {
+      // Already buffered in the standby element: swap roles instead of a new request.
+      active.pause()
+      if (spare.currentTime) spare.currentTime = 0
+      slot.current = 1 - slot.current
+      setActiveSlot(slot.current)
+      void play(spare)
+    } else if (!resuming && active.dataset.songId === song.id && !active.error) {
+      // The same track again (repeat-one, or picked again): rewind, no new request.
+      active.currentTime = 0
+      void play(active)
+    } else {
+      // Stop a preload that no longer helps, so it doesn't compete with this start for bandwidth.
+      delete spare.dataset.songId
+      spare.removeAttribute('src')
+      spare.load()
+      active.dataset.songId = song.id
+      active.src = client.streamUrl(song.id)
+      void play(active)
+    }
+  }, [el0, el1, client, q.loadId])
+
+  // Once the current track is playing, buffer the one that follows it in the standby element.
+  // Waiting for `playing` keeps the preload from competing with the start of the current track.
+  const upcoming = nextIndex(q.queue.length, q.index, repeat, true)
+  const upcomingId = upcoming === null ? undefined : q.queue[upcoming]?.id
+  useEffect(() => {
+    if (!standby || !current || startedId !== current.id) return
+    // Nothing next, or repeat-one, which rewinds the active element instead.
+    if (!upcomingId || upcomingId === current.id) return
+    if (standby.dataset.songId === upcomingId && !standby.error) return
+    standby.dataset.songId = upcomingId
+    standby.src = client.streamUrl(upcomingId)
+  }, [client, standby, current, startedId, upcomingId])
 
   useEffect(() => {
-    if (audio) audio.volume = volume
+    for (const el of [el0, el1]) if (el) el.volume = volume
     localStorage.setItem('niche.volume', String(volume))
-  }, [audio, volume])
+  }, [el0, el1, volume])
 
   const load = useCallback((queue: Song[], index: number, original: Song[] | null) => {
     setQ((s) => ({ queue, index, original, loadId: s.loadId + 1 }))
@@ -141,8 +189,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     (auto = false) => {
       const { q, repeat } = latest.current
       if (!auto) mark('play:request')
-      if (q.index < q.queue.length - 1) playAt(q.index + 1)
-      else if (repeat === 'all' && q.queue.length) playAt(0)
+      const i = nextIndex(q.queue.length, q.index, repeat, auto)
+      if (i !== null) playAt(i)
       else if (auto) audio?.pause()
     },
     [audio, playAt],
@@ -226,9 +274,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const setVolume = useCallback((v: number) => setVolumeState(Math.min(1, Math.max(0, Math.round(v * 100) / 100))), [])
   const seekBy = useCallback((d: number) => audio && seek(audio.currentTime + d), [audio, seek])
 
-  async function handleError() {
+  async function handleError(el: HTMLAudioElement) {
     const song = latest.current.current
-    if (!song || !audio?.error) return
+    if (!song || !el.error) return
     errorStreak.current++
     try {
       // Find out why: if the server is fine, the file itself is the problem.
@@ -286,13 +334,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [audio, toggle, previous, next, seek, seekBy])
 
-  function updatePositionState() {
-    if (!audio || !('mediaSession' in navigator) || !Number.isFinite(audio.duration)) return
+  function updatePositionState(el: HTMLAudioElement) {
+    if (!('mediaSession' in navigator) || !Number.isFinite(el.duration)) return
     try {
       navigator.mediaSession.setPositionState({
-        duration: audio.duration,
-        position: Math.min(audio.currentTime, audio.duration),
-        playbackRate: audio.playbackRate,
+        duration: el.duration,
+        position: Math.min(el.currentTime, el.duration),
+        playbackRate: el.playbackRate,
       })
     } catch {
       /* ignore transient invalid states */
@@ -340,71 +388,80 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     removeAt,
   }
 
+  // The standby element's events (its preload) are ignored; only the active one drives state.
+  const active =
+    (fn: (el: HTMLAudioElement) => void) =>
+    (e: SyntheticEvent<HTMLAudioElement>) => {
+      if (Number(e.currentTarget.dataset.slot) === slot.current) fn(e.currentTarget)
+    }
+  const events = {
+    onPlay: active(() => {
+      setPlaying(true)
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing'
+    }),
+    onPause: active(() => {
+      setPlaying(false)
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'
+    }),
+    onWaiting: active(() => setBuffering(true)),
+    onLoadStart: active(() => {
+      if (!timing.current) return
+      mark('play:loadstart')
+      measure('play: src → loadstart', 'play:src')
+    }),
+    onCanPlay: active(() => {
+      if (!timing.current) return
+      mark('play:canplay')
+      measure('play: loadedmetadata → canplay', 'play:loadedmetadata')
+    }),
+    onPlaying: active(() => {
+      setBuffering(false)
+      if (timing.current) {
+        timing.current = false
+        // A preloaded track fires no load events of its own, so only measure a fresh load here.
+        if (lastMark('play:canplay') > lastMark('play:src')) measure('play: canplay → playing', 'play:canplay')
+        // Auto-advance after `ended` is the track-to-track gap; anything else is a user request.
+        if (lastMark('play:ended') > lastMark('play:request')) measure('play: ended → next playing (gap)', 'play:ended')
+        else measure('play: request → playing', 'play:request')
+      }
+      errorStreak.current = 0
+      const song = latest.current.current
+      if (!started.current && song) {
+        started.current = true
+        tracker.start(song.id, song.duration)
+        setStartedId(song.id)
+      }
+    }),
+    onLoadedMetadata: active((el) => {
+      if (timing.current) {
+        mark('play:loadedmetadata')
+        measure('play: src → loadedmetadata', 'play:src')
+      }
+      if (resumeAt.current !== null) el.currentTime = resumeAt.current
+      resumeAt.current = null
+      updatePositionState(el)
+    }),
+    onTimeUpdate: active((el) => {
+      tracker.progress(el.currentTime)
+      updatePositionState(el)
+    }),
+    onSeeking: active(() => tracker.seeked()),
+    onEnded: active(() => {
+      mark('play:ended')
+      next(true)
+    }),
+    onError: active((el) => {
+      setBuffering(false)
+      void handleError(el)
+    }),
+  }
+
   return (
     <PlayerContext.Provider value={value}>
       {children}
-      <audio
-        ref={setAudio}
-        preload="auto"
-        onPlay={() => {
-          setPlaying(true)
-          if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing'
-        }}
-        onPause={() => {
-          setPlaying(false)
-          if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'
-        }}
-        onWaiting={() => setBuffering(true)}
-        onLoadStart={() => {
-          if (!timing.current) return
-          mark('play:loadstart')
-          measure('play: src → loadstart', 'play:src')
-        }}
-        onCanPlay={() => {
-          if (!timing.current) return
-          mark('play:canplay')
-          measure('play: loadedmetadata → canplay', 'play:loadedmetadata')
-        }}
-        onPlaying={() => {
-          setBuffering(false)
-          if (timing.current) {
-            timing.current = false
-            measure('play: canplay → playing', 'play:canplay')
-            // Auto-advance after `ended` is the track-to-track gap; anything else is a user request.
-            if (lastMark('play:ended') > lastMark('play:request')) measure('play: ended → next playing (gap)', 'play:ended')
-            else measure('play: request → playing', 'play:request')
-          }
-          errorStreak.current = 0
-          const song = latest.current.current
-          if (!started.current && song) {
-            started.current = true
-            tracker.start(song.id, song.duration)
-          }
-        }}
-        onLoadedMetadata={() => {
-          if (timing.current) {
-            mark('play:loadedmetadata')
-            measure('play: src → loadedmetadata', 'play:src')
-          }
-          if (resumeAt.current !== null && audio) audio.currentTime = resumeAt.current
-          resumeAt.current = null
-          updatePositionState()
-        }}
-        onTimeUpdate={() => {
-          if (audio) tracker.progress(audio.currentTime)
-          updatePositionState()
-        }}
-        onSeeking={() => tracker.seeked()}
-        onEnded={() => {
-          mark('play:ended')
-          if (latest.current.repeat === 'one') playAt(latest.current.q.index)
-          else next(true)
-        }}
-        onError={() => {
-          setBuffering(false)
-          void handleError()
-        }}
-      />
+      {[setEl0, setEl1].map((ref, i) => (
+        <audio key={i} data-slot={i} ref={ref} preload="auto" {...events} />
+      ))}
     </PlayerContext.Provider>
   )
 }

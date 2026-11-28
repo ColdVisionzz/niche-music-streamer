@@ -259,7 +259,8 @@ Shortcuts are ignored while you type in a field. A button or slider focused by k
 |---|---|
 | `api/subsonic.ts` | **The only module that knows about the server.** It holds the typed models, token auth, URL building, error mapping and every endpoint the UI uses. To use a different backend, replace this file. |
 | `session.ts` | Saves the token and salt to sessionStorage, or to localStorage when "stay signed in" is checked. Signing out also deletes the cached library index and covers. |
-| `player/PlayerContext.tsx` | The single `<audio>` element and the queue, shuffle and repeat logic. Also Media Session, scrobble wiring, accent colour and playback error recovery. |
+| `player/PlayerContext.tsx` | Two `<audio>` elements: the active one plays, and the standby one buffers the next track once the current one is playing. They swap roles when the track changes, so the next track starts with no new request. Also the queue, shuffle and repeat logic, Media Session, scrobble wiring, accent colour and playback error recovery. |
+| `player/schedule.ts` | The pure "what plays next" rule, shared by auto-advance, the next button and the preload. Unit-tested. |
 | `player/scrobble.ts` | The pure scrobble timing logic. Unit-tested. |
 | `lib/library.ts` | The library index: every album, loaded once (`getAlbumList2` in pages of 500), cached in IndexedDB (`lib/idb.ts`) and refreshed in the background. Album views sort it in memory (`lib/sort.ts`, unit-tested), so switching sort modes makes no request. After a load it warms each album's grid-size cover in idle time, once per device. |
 | `lib/perf.ts` | Always-on User Timing marks for playback and the album grid. Run `nichePerf()` in the browser console for a table with medians. |
