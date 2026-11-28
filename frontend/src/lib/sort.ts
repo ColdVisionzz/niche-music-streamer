@@ -1,6 +1,16 @@
 import type { Album } from '../api/subsonic'
 
-export type AlbumSort = 'artist' | 'played' | 'random' | 'unlistened' | 'newest' | 'title'
+/** The album sort modes, in the order the sort control shows them. */
+export const ALBUM_SORTS = ['artist', 'played', 'rating', 'unlistened', 'random', 'newest', 'title'] as const
+export type AlbumSort = (typeof ALBUM_SORTS)[number]
+
+// Values saved by earlier versions, which used the Subsonic list types as keys.
+const OLD_SORTS: Record<string, AlbumSort> = { alphabeticalByArtist: 'artist', frequent: 'played', alphabeticalByName: 'title' }
+
+/** The sort mode for a saved value; anything unknown is album artist. */
+export function parseSort(saved: string | null): AlbumSort {
+  return ALBUM_SORTS.find((key) => key === saved) ?? OLD_SORTS[saved ?? ''] ?? 'artist'
+}
 
 const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
 
@@ -32,14 +42,20 @@ const byTitle = (a: Album, b: Album) => collator.compare(a.name, b.name)
 const artistName = (a: Album) => a.artist.replace(/^the\s+/i, '')
 const byArtist = (a: Album, b: Album) => collator.compare(artistName(a), artistName(b)) || byDate(a, b) || byTitle(a, b)
 
-/** A sorted copy of `albums`. `random` reshuffles on every call. `played` uses `plays` (album id -> count) when given, else Navidrome's playCount. */
-export function sortAlbums(albums: Album[], sort: AlbumSort, plays?: Map<string, number>): Album[] {
+/**
+ * A sorted copy of `albums`. `random` reshuffles on every call. `played` uses `plays` (album id -> count)
+ * when given, else Navidrome's playCount. `rating` and `unlistened` use `ratings` (album id -> stars);
+ * a missing or 0 rating is unrated. `unlistened` keeps only the unrated albums, in album-artist order.
+ */
+export function sortAlbums(albums: Album[], sort: AlbumSort, plays?: Map<string, number>, ratings?: Map<string, number>): Album[] {
   const count = (a: Album) => (plays ? (plays.get(a.id) ?? 0) : (a.playCount ?? 0))
+  const stars = (a: Album) => ratings?.get(a.id) ?? 0
   if (sort === 'random') return shuffled(albums)
-  if (sort === 'unlistened') throw new Error('filter by the listened map, then sort by artist')
+  if (sort === 'unlistened') return albums.filter((a) => !stars(a)).sort(byArtist)
   const compare = {
     artist: byArtist,
     played: (a: Album, b: Album) => count(b) - count(a) || byArtist(a, b),
+    rating: (a: Album, b: Album) => stars(b) - stars(a) || byArtist(a, b),
     newest: (a: Album, b: Album) => (b.created ?? '').localeCompare(a.created ?? ''),
     title: (a: Album, b: Album) => byTitle(a, b) || byArtist(a, b),
   }[sort]

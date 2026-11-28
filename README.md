@@ -207,7 +207,7 @@ Port forwarding does not work behind CGNAT. One sign is that the WAN IP shown in
 
 All state is in this folder:
 
-- `./data/niche`: the sidecar's JSON files, pretty-printed so you can edit them by hand. `listened.json` lists the albums marked as listened, and `ratings.json` holds album ratings from 0.5 to 5 stars. A hand edit shows up after a page reload. To undo a batch import, copy a `ratings.backup-*.json` back over `ratings.json`.
+- `./data/niche`: the sidecar's JSON files, pretty-printed so you can edit them by hand. `listened.json` lists the albums marked as listened (no longer shown in the app; the Unlistened sort now means unrated albums), and `ratings.json` holds album ratings from 0.5 to 5 stars. A hand edit shows up after a page reload. To undo a batch import, copy a `ratings.backup-*.json` back over `ratings.json`.
 - `./data/navidrome`: the database (users, play counts, playlists, scrobble history) and the image cache (resized covers, capped at 1 GB by `ND_IMAGECACHESIZE`).
 - `./data/caddy`: TLS certificates, if you use a domain.
 - `./data/tailscale`: the Tailscale login for this server. The new machine keeps the same `….ts.net` address. Don't run two copies at once.
@@ -274,7 +274,7 @@ Shortcuts are ignored while you type in a field. On a phone, the `search` button
 |---|---|
 | `api/subsonic.ts` | **The only module that knows about the server.** It holds the typed models, token auth, URL building, error mapping and every endpoint the UI uses. To use a different backend, replace this file. |
 | `lib/albumState.ts` | The shared store for per-album sidecar state, loaded once per sign-in. After the library loads, entries whose album id no longer exists (after a retag) are matched again by their `{ artist, name, year }` snapshot and moved with one `POST /niche/rekey`. |
-| `lib/listened.ts`, `lib/ratings.ts` | Listened state and half-star ratings on that store, with optimistic updates that roll back on error. The rating logic (glyphs, pointer halves, touch toggling, keys) is unit-tested; `components/Stars.tsx` is the ARIA-slider control. |
+| `lib/listened.ts`, `lib/ratings.ts` | Listened state (kept for re-keying only) and half-star ratings on that store, with optimistic updates that roll back on error. The rating logic (glyphs, pointer halves, touch toggling, keys) is unit-tested; `components/Stars.tsx` is the ARIA-slider control. |
 | `lib/normalise.ts` | The album-name normaliser and matcher shared by Last.fm and RYM matching. Unit-tested. |
 | `api/niche.ts` | Client for the sidecar. It sends the same auth parameters as `subsonic.ts` and maps errors to the same `SubsonicError` kinds. |
 | `session.ts` | Saves the token and salt to sessionStorage, or to localStorage when "stay signed in" is checked. Signing out also deletes the cached library index and covers. |

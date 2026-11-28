@@ -100,31 +100,8 @@
   opacity: 1;
   transform: none;
 }
-/* Listened toggle: always shown once marked, otherwise on hover or focus. */
-.cardListened {
-  position: absolute;
-  left: 0;
-  top: 0;
-  padding: 2px 6px;
-  background: var(--bg);
-  color: var(--text);
-  opacity: 0;
-  transition: opacity var(--t);
-}
-.cardListened.isListened {
-  color: var(--accent);
-}
-.card:hover .cardListened,
-.cardListened:focus-visible,
-.cardListened.isListened {
-  opacity: 1;
-}
 @media (hover: none) {
   .cardPlay {
-    display: none;
-  }
-  /* Invisible but tappable would mark albums by accident; phones use the album page. */
-  .cardListened:not(.isListened) {
     display: none;
   }
 }

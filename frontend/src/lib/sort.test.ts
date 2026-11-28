@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Album } from '../api/subsonic'
-import { releaseKey, sortAlbums } from './sort'
+import { parseSort, releaseKey, sortAlbums } from './sort'
 
 const al = (name: string, artist: string, extra: Partial<Album> = {}): Album => ({ id: `${artist}/${name}`, name, artist, artistId: artist, songCount: 1, duration: 1, ...extra })
 const names = (xs: Album[]) => xs.map((a) => a.name)
@@ -76,5 +76,53 @@ describe('sortAlbums', () => {
     const copy = [...lib]
     expect(sortAlbums(lib, 'random').map((a) => a.id).sort()).toEqual(copy.map((a) => a.id).sort())
     expect(lib).toEqual(copy)
+  })
+
+  const ratings = new Map([
+    ['Björk/Debut', 4.5],
+    ['Machine Girl/WLFGRL', 5],
+    ['Machine Girl/gemini', 4.5],
+    ['The Beach Boys/Pet Sounds', 0.5],
+    ['Hi-C/High the Lonestarr Mixtape', 0],
+  ])
+
+  it('rating: 5 down to 0.5, then unrated; ties and the unrated in album-artist order', () => {
+    expect(names(sortAlbums(lib, 'rating', undefined, ratings))).toEqual([
+      'WLFGRL', // 5
+      'Debut', // 4.5, Björk before Machine Girl
+      'gemini',
+      'Pet Sounds', // 0.5
+      'Homogenic', // unrated, album-artist order from here
+      'High the Lonestarr Mixtape', // 0 counts as unrated
+      'The Ugly Art',
+      'MRK90 MIX VOL 1',
+      'MG Ultra',
+      'Undated',
+    ])
+  })
+
+  it('unlistened: exactly the unrated albums (missing or 0), in album-artist order', () => {
+    expect(names(sortAlbums(lib, 'unlistened', undefined, ratings))).toEqual([
+      'Homogenic',
+      'High the Lonestarr Mixtape',
+      'The Ugly Art',
+      'MRK90 MIX VOL 1',
+      'MG Ultra',
+      'Undated',
+    ])
+    expect(sortAlbums(lib, 'unlistened')).toHaveLength(lib.length)
+  })
+})
+
+describe('parseSort', () => {
+  it('keeps current modes, maps old Subsonic keys, and falls back to album artist', () => {
+    expect(parseSort('random')).toBe('random')
+    expect(parseSort('rating')).toBe('rating')
+    expect(parseSort('unlistened')).toBe('unlistened')
+    expect(parseSort('frequent')).toBe('played')
+    expect(parseSort('alphabeticalByName')).toBe('title')
+    expect(parseSort('newest')).toBe('newest')
+    expect(parseSort('nonsense')).toBe('artist')
+    expect(parseSort(null)).toBe('artist')
   })
 })

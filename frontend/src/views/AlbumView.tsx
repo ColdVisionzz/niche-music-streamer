@@ -5,8 +5,6 @@ import { href } from '../lib/router'
 import { formatDuration, plural } from '../lib/format'
 import { Cover } from '../components/Cover'
 import { TrackList } from '../components/TrackList'
-import { ListenedToggle } from '../components/AlbumGrid'
-import { useListened } from '../lib/listened'
 import { useRatings } from '../lib/ratings'
 import { Stars } from '../components/Stars'
 import { Status } from '../components/Status'
@@ -16,7 +14,6 @@ import s from '../components/Library.module.css'
 export function AlbumView({ id }: { id: string }) {
   const { client, openActions } = useApp()
   const { playList } = usePlayer()
-  const listened = useListened()
   const ratings = useRatings()
   const { data: album, error, loading, reload } = useAsync(() => client.getAlbum(id), [client, id])
   if (!album) return <Status error={error} loading={loading} onRetry={reload} />
@@ -45,7 +42,6 @@ export function AlbumView({ id }: { id: string }) {
             <button className="icon-button" aria-label="More actions for this album" onClick={() => openActions(album.song, album.name)}>
               <I.More />
             </button>
-            {listened.albums && <ListenedToggle pressed={listened.isListened(album.id)} label={album.name} onToggle={() => listened.toggle(album)} short={false} />}
           </div>
         </div>
       </header>

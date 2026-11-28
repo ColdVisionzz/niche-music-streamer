@@ -1,41 +1,34 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLibrary } from '../lib/library'
-import { listenedStore, useListened } from '../lib/listened'
+import { listenedStore } from '../lib/listened'
 import { ratingsStore } from '../lib/ratings'
 import { usePlayCounts, type PlayCounts } from '../lib/playcounts'
 import { rekeyAll } from '../lib/albumState'
 import { useApp } from '../AppContext'
-import { sortAlbums, type AlbumSort } from '../lib/sort'
+import { ALBUM_SORTS, parseSort, sortAlbums, type AlbumSort } from '../lib/sort'
 import { mark, measure } from '../lib/perf'
 import { AlbumGrid } from '../components/AlbumGrid'
 import { Status } from '../components/Status'
 import s from '../components/Library.module.css'
 
-const SORTS: Array<[AlbumSort, string]> = [
-  ['artist', 'Album artist'],
-  ['played', 'Most played'],
-  ['random', 'Random'],
-  ['unlistened', 'Unlistened'],
-  ['newest', 'Recently added'],
-  ['title', 'A–Z'],
-]
-
-// Values saved by earlier versions, which used the Subsonic list types as keys.
-const OLD_SORTS: Record<string, AlbumSort> = { alphabeticalByArtist: 'artist', frequent: 'played', alphabeticalByName: 'title' }
-
-function storedSort(): AlbumSort {
-  const v = localStorage.getItem('niche.albumSort') ?? ''
-  return SORTS.find(([key]) => key === v)?.[0] ?? OLD_SORTS[v] ?? 'artist'
+const LABELS: Record<AlbumSort, string> = {
+  artist: 'album artist',
+  played: 'most played',
+  rating: 'rating',
+  unlistened: 'unlistened',
+  random: 'random',
+  newest: 'recently added',
+  title: 'a–z',
 }
 
 export function AlbumsView() {
-  const [sort, setSort] = useState(storedSort)
+  const [sort, setSort] = useState(() => parseSort(localStorage.getItem('niche.albumSort')))
   return (
     <section>
       <header className={s.pageHead}>
         <h1 className={s.pageTitle}>albums</h1>
         <div className={s.segmented} role="group" aria-label="Sort albums">
-          {SORTS.map(([key, label]) => (
+          {ALBUM_SORTS.map((key) => (
             <button
               key={key}
               aria-pressed={sort === key}
@@ -44,7 +37,7 @@ export function AlbumsView() {
                 setSort(key)
               }}
             >
-              {label}
+              {LABELS[key]}
             </button>
           ))}
         </div>
@@ -58,25 +51,27 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
   useState(() => mark('grid:enter')) // once, on mount, before the first render
   const { niche } = useApp()
   const library = useLibrary()
-  const listened = useListened()
+  // Loaded so stored listened entries still follow a retag, though nothing shows them now.
+  const listened = listenedStore.use()
   const ratings = ratingsStore.use()
-  const unlistened = sort === 'unlistened'
+  const byRating = sort === 'rating' || sort === 'unlistened'
   const plays = usePlayCounts(library.albums, sort === 'played')
   useEffect(() => {
     if (library.albums && listened.albums && ratings.albums) void rekeyAll(niche, library.albums, [listenedStore, ratingsStore])
   }, [niche, library.albums, listened.albums, ratings.albums])
-  // The listened map is a dependency only for "unlistened", so marking an album elsewhere
-  // doesn't reshuffle Random.
-  const listenedDep = unlistened ? listened.albums : undefined
+  // Ratings are a dependency only for the modes that use them, so rating an album elsewhere
+  // doesn't reshuffle Random. Rating an album drops it from Unlistened at once.
+  const ratingsDep = byRating ? ratings.albums : undefined
   const sorted = useMemo(() => {
     if (!library.albums) return undefined
     if (sort === 'played') return plays && sortAlbums(library.albums, sort, plays.counts)
-    if (!unlistened) return sortAlbums(library.albums, sort)
-    if (!listenedDep) return undefined
-    return sortAlbums(library.albums, 'artist').filter((a) => !Object.hasOwn(listenedDep, a.id))
-  }, [library.albums, sort, unlistened, listenedDep, plays])
-  const error = library.error ?? (unlistened ? listened.error : undefined)
-  const retry = () => (library.error ? library.retry() : listened.retry())
+    if (!byRating) return sortAlbums(library.albums, sort)
+    if (!ratingsDep) return undefined
+    const stars = new Map(Object.entries(ratingsDep).map(([id, e]) => [id, e.rating]))
+    return sortAlbums(library.albums, sort, undefined, stars)
+  }, [library.albums, sort, byRating, ratingsDep, plays])
+  const error = library.error ?? (byRating ? ratings.error : undefined)
+  const retry = () => (library.error ? library.retry() : ratings.retry())
   const shown = !!sorted?.length
   useEffect(() => {
     if (!shown) return
@@ -99,7 +94,7 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
         error={sorted ? undefined : error}
         onRetry={retry}
         loading={!sorted && !error}
-        empty={sorted && !sorted.length ? (unlistened ? 'Nothing left: every album is marked as listened.' : 'No albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.') : undefined}
+        empty={sorted && !sorted.length ? (sort === 'unlistened' ? 'Nothing left: every album has a rating.' : 'No albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.') : undefined}
       />
     </>
   )
