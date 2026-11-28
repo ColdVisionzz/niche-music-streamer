@@ -3,6 +3,23 @@
 // the UI handles both alike.
 import { authParams, SubsonicError, type Credentials } from './subsonic'
 
+/** What the sidecar stores with every per-album entry, so a changed album id can be matched again. */
+export interface AlbumSnapshot {
+  artist: string
+  name: string
+  year?: number
+}
+
+export interface ListenedEntry extends AlbumSnapshot {
+  /** ISO time the album was marked. */
+  at: string
+}
+
+export interface AlbumFile<E> {
+  version: 1
+  albums: Record<string, E>
+}
+
 export function createNicheClient(creds: Credentials, onAuthFailure?: (err: SubsonicError) => void) {
   async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
     let res: Response
@@ -27,6 +44,11 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
 
   return {
     health: () => call<{ status: string }>('GET', 'health'),
+    listened: () => call<AlbumFile<ListenedEntry>>('GET', 'listened'),
+    markListened: (albumId: string, snap: AlbumSnapshot) => call<ListenedEntry>('PUT', `listened/${encodeURIComponent(albumId)}`, snap),
+    unmarkListened: (albumId: string) => call<object>('DELETE', `listened/${encodeURIComponent(albumId)}`),
+    /** Move stored entries from album ids that no longer exist to their new ids. */
+    rekey: (moves: Array<{ from: string; to: string }>) => call<{ moved: number }>('POST', 'rekey', moves),
   }
 }
 

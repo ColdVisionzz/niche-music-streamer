@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { createClient, type Credentials, type Song } from './api/subsonic'
+import { createNicheClient } from './api/niche'
 import { AppContext, type AppContextValue } from './AppContext'
 import { clearCaches, clearSession, loadSession, saveSession } from './session'
 import { resetLibrary } from './lib/library'
+import { resetListened } from './lib/listened'
 import { PlayerProvider } from './player/PlayerContext'
 import { LoginView } from './views/LoginView'
 import { Shell } from './components/Shell'
@@ -17,6 +19,7 @@ export function App() {
     clearSession()
     clearCaches()
     resetLibrary()
+    resetListened()
     setCreds(null)
     setReason(why)
   }, [])
@@ -49,6 +52,7 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
   const value = useMemo<AppContextValue>(
     () => ({
       client: createClient(creds, (err) => signOut(err.message)),
+      niche: createNicheClient(creds, (err) => signOut(err.message)),
       signOut,
       notify,
       openActions: (songs, title) => setActions({ songs, title }),

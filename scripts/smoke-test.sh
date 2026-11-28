@@ -60,6 +60,16 @@ check "/niche/health without auth is 401" '[[ $(code "$BASE/niche/health") == 40
 check "/niche/health with a wrong password is 401" '[[ $(code "$BASE/niche/health?u=$USER_NAME&t=00000000000000000000000000000000&s=abc&v=1.16.1&c=smoke") == 401 ]]'
 check "/niche/health with auth is ok" '[[ $(curl -s "$BASE/niche/health?$AUTH") == *"\"status\":\"ok\""* ]]'
 check "unknown /niche path is 404" '[[ $(code "$BASE/niche/nope?$AUTH") == 404 ]]'
+# A made-up album id, so a real listened entry is never touched.
+fake=smoketest000000
+put=$(curl -s -X PUT -H 'Content-Type: application/json' -d '{"artist":"smoke","name":"test","year":2000}' "$BASE/niche/listened/$fake?$AUTH")
+check "marking an album as listened returns the entry" '[[ $put == *"\"name\":\"test\""* && $put == *"\"at\":"* ]]'
+check "the listened list contains it" '[[ $(curl -s "$BASE/niche/listened?$AUTH") == *"\"$fake\""* ]]'
+curl -s -o /dev/null -X DELETE "$BASE/niche/listened/$fake?$AUTH"
+check "unmarking removes it" '[[ $(curl -s "$BASE/niche/listened?$AUTH") != *"\"$fake\""* ]]'
+check "a bad album id is 400" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X PUT -d "{}" "$BASE/niche/listened/__proto__?$AUTH") == 400 ]]'
+check "a body without artist/name is 400" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X PUT -d "{}" "$BASE/niche/listened/$fake?$AUTH") == 400 ]]'
+check "listening state needs auth (401)" '[[ $(code "$BASE/niche/listened") == 401 ]]'
 
 if [[ " $* " == *" --rate-limit "* ]]; then
   echo "Rate limiting"

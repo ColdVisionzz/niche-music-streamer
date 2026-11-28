@@ -1,6 +1,8 @@
 import type { Album } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
+import { useListened } from '../lib/listened'
+import { cx } from '../lib/format'
 import { href } from '../lib/router'
 import { Cover, GRID_COVER } from './Cover'
 import * as I from './Icons'
@@ -13,6 +15,7 @@ const EAGER = 24
 export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; showArtist?: boolean }) {
   const { client, notify } = useApp()
   const { playList } = usePlayer()
+  const listened = useListened()
 
   async function play(album: Album) {
     try {
@@ -33,6 +36,14 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
             <button className={s.cardPlay} aria-label={`Play ${a.name}`} onClick={() => play(a)}>
               <I.Play />
             </button>
+            {listened.albums && (
+              <ListenedToggle
+                className={cx(s.cardListened, listened.isListened(a.id) && s.isListened)}
+                pressed={listened.isListened(a.id)}
+                label={a.name}
+                onToggle={() => listened.toggle(a)}
+              />
+            )}
           </div>
           <a className={s.cardTitle} href={href('album', a.id)}>
             {a.name}
@@ -44,5 +55,15 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
         </li>
       ))}
     </ul>
+  )
+}
+
+/** "[x] listened" / "[ ] listened": a toggle button, so its label stays the same in both states. */
+export function ListenedToggle({ pressed, label, onToggle, className, short = true }: { pressed: boolean; label: string; onToggle: () => void; className?: string; short?: boolean }) {
+  return (
+    <button className={cx('link-button', className)} aria-pressed={pressed} aria-label={`Listened: ${label}`} title={pressed ? 'Listened. Click to unmark.' : 'Mark as listened'} onClick={onToggle}>
+      {pressed ? '[x]' : '[ ]'}
+      {short ? null : pressed ? ' listened' : ' mark as listened'}
+    </button>
   )
 }

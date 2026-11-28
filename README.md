@@ -199,6 +199,7 @@ Port forwarding does not work behind CGNAT. One sign is that the WAN IP shown in
 
 All state is in this folder:
 
+- `./data/niche`: the sidecar's JSON files, pretty-printed so you can edit them by hand. `listened.json` lists the albums marked as listened. A hand edit shows up after a page reload.
 - `./data/navidrome`: the database (users, play counts, playlists, scrobble history) and the image cache (resized covers, capped at 1 GB by `ND_IMAGECACHESIZE`).
 - `./data/caddy`: TLS certificates, if you use a domain.
 - `./data/tailscale`: the Tailscale login for this server. The new machine keeps the same `….ts.net` address. Don't run two copies at once.
@@ -252,7 +253,7 @@ Shortcuts are ignored while you type in a field. A button or slider focused by k
 
 - `navidrome`: has no published ports. Only Caddy can reach it.
 - `frontend`: runs the unit tests, builds the app, copies `dist/` into a shared volume, then exits. Caddy waits for it to exit successfully. A failing test therefore stops the deploy.
-- `niche`: the sidecar (`server/`). It has no published ports and no Navidrome credentials of its own. Every request must carry the same `u`, `t`, `s` parameters as `/rest`. The sidecar checks them with a `ping` to Navidrome and caches a success for 5 minutes. Its JSON files live in `./data/niche`, and every write goes to a temp file that is renamed over the target. Its Dockerfile runs `node --test` before the final stage, so a failing test stops the deploy. It never logs query strings.
+- `niche`: the sidecar (`server/`). It has no published ports and no Navidrome credentials of its own. Every request must carry the same `u`, `t`, `s` parameters as `/rest`. The sidecar checks them with a `ping` to Navidrome and caches a success for 5 minutes. Its JSON files live in `./data/niche`, and every write goes to a temp file that is renamed over the target. Its Dockerfile runs `node --test` before the final stage, so a failing test stops the deploy. It never logs query strings. Endpoints: `GET /niche/health`; `GET /niche/listened`, `PUT` and `DELETE /niche/listened/<albumId>` (the `PUT` body is `{ artist, name, year }`); `POST /niche/rekey` with `[{ from, to }]`.
 - `caddy`: a custom build (`caddy/Dockerfile`) that adds `mholt/caddy-ratelimit`. All proxy settings are in `Caddyfile`.
 - `tailscale` (optional, profile `tailscale`): runs in userspace mode, with no extra privileges. Its Funnel config (`tailscale/serve.json`) proxies `https://<name>.ts.net` to `http://caddy:80`.
 - `up.sh` / `up.cmd`: start the stack. They then run `scripts/status-library.sh` inside the navidrome container and `scripts/status-remote.sh` inside the tailscale container. The status logic is POSIX `sh` running in Linux containers, so it is the same on Linux and Windows.
@@ -262,6 +263,8 @@ Shortcuts are ignored while you type in a field. A button or slider focused by k
 | Path | What it does |
 |---|---|
 | `api/subsonic.ts` | **The only module that knows about the server.** It holds the typed models, token auth, URL building, error mapping and every endpoint the UI uses. To use a different backend, replace this file. |
+| `lib/listened.ts` | Which albums are marked as listened (the sidecar's `listened.json`), with optimistic toggles that roll back on error. After the library loads, entries whose album id no longer exists (after a retag) are matched again by their `{ artist, name, year }` snapshot and moved with one `POST /niche/rekey`. |
+| `lib/normalise.ts` | The album-name normaliser and matcher shared by Last.fm and RYM matching. Unit-tested. |
 | `api/niche.ts` | Client for the sidecar. It sends the same auth parameters as `subsonic.ts` and maps errors to the same `SubsonicError` kinds. |
 | `session.ts` | Saves the token and salt to sessionStorage, or to localStorage when "stay signed in" is checked. Signing out also deletes the cached library index and covers. |
 | `player/PlayerContext.tsx` | Two `<audio>` elements: the active one plays, and the standby one buffers the next track once the current one is playing. They swap roles when the track changes, so the next track starts with no new request. Also the queue, shuffle and repeat logic, Media Session, scrobble wiring, accent colour and playback error recovery. |
@@ -344,7 +347,7 @@ The brief is a monospace, terminal-like interface that stays album-art-forward. 
 - **Terminal language.**
   - `>` prompts mark page titles, the wordmark and the current nav item. A blinking block cursor `▌` follows the wordmark, and text fields use a block caret where the browser supports `caret-shape`.
   - UI labels are lowercase and read like comments (`# now playing`). Album, artist and track names keep their own case.
-  - Buttons are bracketed (`[ play ]`). In sort controls, the chosen option shows its brackets (`[by artist]`).
+  - Buttons are bracketed (`[ play ]`). In sort controls, the chosen option shows its brackets (`[album artist]`). Toggles read `[ ]` and `[x]`.
   - Covers, buttons and sheets have square corners. The slider thumb is a block, like a cursor on a line.
 - **Every colour is a token.**
   - Colours are CSS custom properties in `styles/global.css`. The module CSS files contain no colour literals, so a theme can replace the values live.

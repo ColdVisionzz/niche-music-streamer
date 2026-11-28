@@ -3,6 +3,8 @@ import type { Playlist, Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { plural } from '../lib/format'
+import { useLibrary } from '../lib/library'
+import { useListened } from '../lib/listened'
 import s from './Library.module.css'
 
 // Native <dialog> as an action sheet: focus trapping, Escape and backdrop come for free.
@@ -14,6 +16,12 @@ export function TrackActions({ songs, title, onClose }: { songs: Song[]; title: 
   const [name, setName] = useState('')
   const ids = songs.map((x) => x.id)
   const what = songs.length === 1 ? `“${title}”` : plural(songs.length, 'track')
+  // A whole album's songs: offer the album's listened toggle too. The library index has the
+  // album artist; a song only has its own artist.
+  const listened = useListened()
+  const { albums } = useLibrary()
+  const albumId = songs.length > 1 && songs.every((x) => x.albumId === songs[0]!.albumId) ? songs[0]!.albumId : undefined
+  const album = albumId && (albums?.find((a) => a.id === albumId) ?? { id: albumId, artist: songs[0]!.artist, name: songs[0]!.album, year: songs[0]!.year })
 
   useEffect(() => {
     ref.current?.showModal()
@@ -57,6 +65,11 @@ export function TrackActions({ songs, title, onClose }: { songs: Song[]; title: 
           <button className="btn" onClick={() => (enqueue(songs), done(`Added ${what} to the queue`))}>
             Add to queue
           </button>
+          {album && listened.albums && (
+            <button className="btn" aria-pressed={listened.isListened(album.id)} onClick={() => (void listened.toggle(album), onClose())}>
+              {listened.isListened(album.id) ? 'Unmark listened' : 'Mark listened'}
+            </button>
+          )}
         </div>
         <p className="label">Add to playlist</p>
         <ul className={s.sheetList}>

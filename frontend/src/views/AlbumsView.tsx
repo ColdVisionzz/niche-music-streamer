@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLibrary } from '../lib/library'
+import { rekeyListened, useListened } from '../lib/listened'
+import { useApp } from '../AppContext'
 import { sortAlbums, type AlbumSort } from '../lib/sort'
 import { mark, measure } from '../lib/perf'
 import { AlbumGrid } from '../components/AlbumGrid'
@@ -10,6 +12,7 @@ const SORTS: Array<[AlbumSort, string]> = [
   ['artist', 'Album artist'],
   ['played', 'Most played'],
   ['random', 'Random'],
+  ['unlistened', 'Unlistened'],
   ['newest', 'Recently added'],
   ['title', 'A–Z'],
 ]
@@ -50,8 +53,24 @@ export function AlbumsView() {
 
 function SortedAlbums({ sort }: { sort: AlbumSort }) {
   useState(() => mark('grid:enter')) // once, on mount, before the first render
-  const { albums, error, retry } = useLibrary()
-  const sorted = useMemo(() => albums && sortAlbums(albums, sort), [albums, sort])
+  const { niche } = useApp()
+  const library = useLibrary()
+  const listened = useListened()
+  const unlistened = sort === 'unlistened'
+  useEffect(() => {
+    if (library.albums && listened.albums) void rekeyListened(niche, library.albums)
+  }, [niche, library.albums, listened.albums])
+  // The listened map is a dependency only for "unlistened", so marking an album elsewhere
+  // doesn't reshuffle Random.
+  const listenedDep = unlistened ? listened.albums : undefined
+  const sorted = useMemo(() => {
+    if (!library.albums) return undefined
+    if (!unlistened) return sortAlbums(library.albums, sort)
+    if (!listenedDep) return undefined
+    return sortAlbums(library.albums, 'artist').filter((a) => !Object.hasOwn(listenedDep, a.id))
+  }, [library.albums, sort, unlistened, listenedDep])
+  const error = library.error ?? (unlistened ? listened.error : undefined)
+  const retry = () => (library.error ? library.retry() : listened.retry())
   const shown = !!sorted?.length
   useEffect(() => {
     if (!shown) return
@@ -73,7 +92,7 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
         error={sorted ? undefined : error}
         onRetry={retry}
         loading={!sorted && !error}
-        empty={sorted && !sorted.length ? 'No albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.' : undefined}
+        empty={sorted && !sorted.length ? (unlistened ? 'Nothing left: every album is marked as listened.' : 'No albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.') : undefined}
       />
     </>
   )

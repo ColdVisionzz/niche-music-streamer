@@ -1,6 +1,6 @@
 import type { Album } from '../api/subsonic'
 
-export type AlbumSort = 'artist' | 'played' | 'random' | 'newest' | 'title'
+export type AlbumSort = 'artist' | 'played' | 'random' | 'unlistened' | 'newest' | 'title'
 
 const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
 
@@ -44,6 +44,7 @@ function artistOrder(albums: Album[]) {
 /** A sorted copy of `albums`, which must be in the library index's (server) order. `random` reshuffles on every call. */
 export function sortAlbums(albums: Album[], sort: AlbumSort): Album[] {
   if (sort === 'random') return shuffled(albums)
+  if (sort === 'unlistened') throw new Error('filter by the listened map, then sort by artist')
   const byArtist = artistOrder(albums)
   const compare = {
     artist: byArtist,
