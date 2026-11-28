@@ -228,10 +228,12 @@ Navidrome identifies tracks by their path relative to the music folder, so play 
 | ← / → | Seek back / forward 10 s |
 | Shift + ← / → | Previous / next track |
 | ↑ / ↓ | Volume up / down |
-| / | Search |
-| Esc | Leave a text field |
+| / | Open search |
+| A letter or digit | Open search, starting with that character |
+| ↑ / ↓, Enter, Shift + Enter (in search) | Move through results, open an album or artist or play a song, queue a song |
+| Esc | Close search, or leave a text field |
 
-Shortcuts are ignored while you type in a field. A button or slider focused by keyboard keeps its native Space and arrow behaviour.
+Shortcuts are ignored while you type in a field. On a phone, the `search` button in the tab bar opens search. A button or slider focused by keyboard keeps its native Space and arrow behaviour.
 
 ---
 
@@ -272,6 +274,7 @@ Shortcuts are ignored while you type in a field. A button or slider focused by k
 | `player/schedule.ts` | The pure "what plays next" rule, shared by auto-advance, the next button and the preload. Unit-tested. |
 | `player/scrobble.ts` | The pure scrobble timing logic. Unit-tested. |
 | `lib/library.ts` | The library index: every album, loaded once (`getAlbumList2` in pages of 500), cached in IndexedDB (`lib/idb.ts`) and refreshed in the background. Album views sort it in memory (`lib/sort.ts`, unit-tested), so switching sort modes makes no request. After a load it warms each album's grid-size cover in idle time, once per device. |
+| `components/SearchOverlay.tsx`, `lib/fuzzy.ts` | Type-to-search over any view. A unit-tested fuzzy scorer over the library index shows albums and artists at once. The server's `search3` results then take the lead, and local matches it missed are added after them. |
 | `lib/perf.ts` | Always-on User Timing marks for playback and the album grid. Run `nichePerf()` in the browser console for a table with medians. |
 | `lib/` (rest) | Hash router, data-loading hooks, colour extraction and formatting. |
 | `public/sw.js` | Service worker that keeps cover art across sign-ins (secure contexts only). |

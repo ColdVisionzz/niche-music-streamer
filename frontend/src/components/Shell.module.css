@@ -18,10 +18,16 @@
   color: var(--accent);
 }
 
+.searchButton {
+  align-self: flex-start;
+  margin: 28px 0 0 -1ch;
+  color: var(--muted);
+}
+
 .nav {
   display: grid;
   gap: 2px;
-  margin-top: 56px;
+  margin-top: 28px;
 }
 
 .navLink {
@@ -70,6 +76,12 @@
 
 .tabs {
   display: none;
+}
+button.tab {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
 }
 
 .toasts {

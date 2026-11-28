@@ -1,15 +1,15 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
-import { href, navigate, useRoute } from '../lib/router'
+import { href, useRoute } from '../lib/router'
 import { cx } from '../lib/format'
 import { PlayerBar } from './PlayerBar'
+import { SearchOverlay } from './SearchOverlay'
 import { AlbumsView } from '../views/AlbumsView'
 import { AlbumView } from '../views/AlbumView'
 import { ArtistsView } from '../views/ArtistsView'
 import { ArtistView } from '../views/ArtistView'
 import { SongsView } from '../views/SongsView'
-import { SearchView } from '../views/SearchView'
 import { PlaylistsView } from '../views/PlaylistsView'
 import { PlaylistView } from '../views/PlaylistView'
 import { NowPlayingView } from '../views/NowPlayingView'
@@ -20,7 +20,6 @@ const NAV = [
   { key: 'artists', label: 'Artists' },
   { key: 'songs', label: 'Songs' },
   { key: 'playlists', label: 'Playlists' },
-  { key: 'search', label: 'Search' },
 ]
 
 const subscribeOnline = (cb: () => void) => {
@@ -37,7 +36,17 @@ export function Shell() {
   const section = route[0] ?? 'albums'
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine)
   const { client, signOut } = useApp()
-  useKeyboardShortcuts()
+  // The search overlay's starting text, or null when it is closed.
+  const [search, setSearch] = useState<string | null>(null)
+  useKeyboardShortcuts(search === null ? setSearch : undefined)
+
+  // #/search still works as a link: it opens the overlay over the albums.
+  useEffect(() => {
+    if (section !== 'search') return
+    history.replaceState(null, '', '#/albums')
+    dispatchEvent(new HashChangeEvent('hashchange'))
+    setSearch('')
+  }, [section])
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -49,6 +58,9 @@ export function Shell() {
         <a className={cx(s.wordmark, 'cursor')} href={href('albums')}>
           niche music streamer
         </a>
+        <button className={cx('btn', s.searchButton)} onClick={() => setSearch('')} aria-keyshortcuts="/">
+          / search
+        </button>
         <nav className={s.nav} aria-label="Library">
           {NAV.map((n) => (
             <a key={n.key} href={href(n.key)} className={cx(s.navLink, section === n.key && s.active)} aria-current={section === n.key ? 'page' : undefined}>
@@ -77,7 +89,11 @@ export function Shell() {
             {n.label}
           </a>
         ))}
+        <button className={s.tab} onClick={() => setSearch('')}>
+          search
+        </button>
       </nav>
+      {search !== null && <SearchOverlay initial={search} onClose={() => setSearch(null)} />}
     </div>
   )
 }
@@ -93,8 +109,6 @@ function RouteView({ route }: { route: string[] }) {
       return <ArtistView key={id} id={id!} />
     case 'songs':
       return <SongsView />
-    case 'search':
-      return <SearchView />
     case 'playlists':
       return <PlaylistsView />
     case 'playlist':
@@ -120,11 +134,12 @@ function ownsKey(el: EventTarget | null, key: string) {
   return key === ' ' && (el.tagName === 'BUTTON' || el.tagName === 'A' || el instanceof HTMLInputElement)
 }
 
-function useKeyboardShortcuts() {
+/** Shortcuts outside text fields. `openSearch` is undefined while the search overlay is open. */
+function useKeyboardShortcuts(openSearch?: (initial: string) => void) {
   const p = usePlayer()
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.metaKey || e.ctrlKey || e.altKey || !openSearch) return
       if (isTextInput(e.target)) {
         if (e.key === 'Escape') (e.target as HTMLElement).blur()
         return
@@ -147,11 +162,12 @@ function useKeyboardShortcuts() {
           p.setVolume(p.volume - 0.05)
           break
         case '/':
-          navigate('/search')
-          requestAnimationFrame(() => document.getElementById('search-input')?.focus())
+          openSearch('')
           break
         default:
-          return
+          // A letter or digit starts a search with that character.
+          if (e.key.length > 2 || !/^[\p{L}\p{N}]$/u.test(e.key)) return
+          openSearch(e.key)
       }
       e.preventDefault()
     }
@@ -165,5 +181,5 @@ function useKeyboardShortcuts() {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [p])
+  }, [p, openSearch])
 }

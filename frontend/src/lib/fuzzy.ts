@@ -1,0 +1,121 @@
+// Instant, typo-tolerant search over the cached library index, shown before the server's
+// search3 answers. search3 stays the main source and ranking.
+import type { Album, SearchResult, Song } from '../api/subsonic'
+
+export interface Match {
+  score: number
+  /** Indices into the original text, for highlighting. */
+  indices: number[]
+}
+
+const MIN_PER_CHAR = 3.5
+
+const isWordChar = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c)
+
+/** Fold each character on its own (lowercase, no accents), keeping a map back to the original index. */
+function fold(text: string) {
+  let s = ''
+  const at: number[] = []
+  ;[...text].reduce((i, ch) => {
+    const f = ch.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+    for (const c of f) {
+      s += c
+      at.push(i)
+    }
+    return i + ch.length
+  }, 0)
+  return { s, at }
+}
+
+function score(text: string, folded: string, positions: number[]): number {
+  let sc = 0
+  positions.forEach((p, k) => {
+    sc += 1
+    if (!isWordChar(folded[p - 1])) sc += 8 // start of a word
+    if (k > 0 && positions[k - 1] === p - 1) sc += 5 // consecutive
+    else if (k > 0) sc -= Math.min(3, (p - positions[k - 1]! - 1) * 0.2) // gap
+  })
+  if (positions[0] === 0) sc += 4
+  return sc - text.length * 0.01 // shorter texts win ties
+}
+
+/**
+ * Subsequence match of `query` in `text`, ignoring case and accents. Bonuses for word starts
+ * and consecutive characters; a contiguous hit at a word start is tried first.
+ * no edit-distance typos (swapped letters), only skipped ones.
+ */
+export function fuzzy(query: string, text: string): Match | null {
+  const q = fold(query.trim()).s.replace(/\s+/g, ' ')
+  if (!q) return null
+  const t = fold(text)
+  const candidates: number[][] = []
+
+  // Contiguous occurrences, preferring one at a word start.
+  for (let i = t.s.indexOf(q); i !== -1; i = t.s.indexOf(q, i + 1)) {
+    candidates.push(Array.from(q, (_, k) => i + k))
+    if (!isWordChar(t.s[i - 1])) break
+  }
+  // Greedy subsequence (spaces in the query are free).
+  const greedy: number[] = []
+  let from = 0
+  for (const c of q) {
+    if (c === ' ') continue
+    const p = t.s.indexOf(c, from)
+    if (p === -1) {
+      greedy.length = 0
+      break
+    }
+    greedy.push(p)
+    from = p + 1
+  }
+  if (greedy.length) candidates.push(greedy)
+  if (!candidates.length) return null
+
+  const best = candidates.map((pos) => ({ pos: pos.filter((p) => t.s[p] !== ' '), sc: score(text, t.s, pos) })).sort((a, b) => b.sc - a.sc)[0]!
+  // Letters scattered across unrelated words are noise: each query character must earn some
+  // word-start or run bonus on average.
+  if (best.sc < MIN_PER_CHAR * q.replace(/ /g, '').length) return null
+  return { score: best.sc, indices: [...new Set(best.pos.map((p) => t.at[p]!))] }
+}
+
+export type Hit =
+  | { kind: 'artist'; id: string; title: string; sub?: string }
+  | { kind: 'album'; id: string; title: string; sub: string; album: Album }
+  | { kind: 'song'; id: string; title: string; sub: string; song: Song }
+
+/** Albums and artists from the library index that match, best first. */
+export function searchLocal(albums: Album[], query: string, counts = { artist: 5, album: 8 }): Hit[] {
+  const artists = new Map<string, string>()
+  for (const a of albums) if (a.artistId && !artists.has(a.artistId)) artists.set(a.artistId, a.artist)
+  const rank = <T>(items: T[], text: (t: T) => string, n: number) =>
+    items
+      .map((item) => ({ item, m: fuzzy(query, text(item)) }))
+      .filter((x) => x.m)
+      .sort((a, b) => b.m!.score - a.m!.score)
+      .slice(0, n)
+      .map((x) => x.item)
+  return [
+    ...rank([...artists], ([, name]) => name, counts.artist).map(([id, name]): Hit => ({ kind: 'artist', id, title: name })),
+    ...rank(albums, (a) => `${a.name} ${a.artist}`, counts.album).map((a): Hit => ({ kind: 'album', id: a.id, title: a.name, sub: a.artist, album: a })),
+  ]
+}
+
+/** The server's results in its order, then local matches it didn't return; grouped by kind, no duplicates. */
+export function mergeHits(local: Hit[], server: SearchResult | null): Hit[] {
+  if (!server) return local
+  const fromServer: Hit[] = [
+    ...server.artist.map((a): Hit => ({ kind: 'artist', id: a.id, title: a.name })),
+    ...server.album.map((a): Hit => ({ kind: 'album', id: a.id, title: a.name, sub: a.artist, album: a })),
+    ...server.song.map((s): Hit => ({ kind: 'song', id: s.id, title: s.title, sub: `${s.artist} · ${s.album}`, song: s })),
+  ]
+  const seen = new Set<string>()
+  const order = { artist: 0, album: 1, song: 2 }
+  return [...fromServer, ...local]
+    .filter((h) => {
+      const k = `${h.kind}:${h.id}`
+      return !seen.has(k) && !!seen.add(k)
+    })
+    .map((h, i) => ({ h, i }))
+    .sort((a, b) => order[a.h.kind] - order[b.h.kind] || a.i - b.i)
+    .map(({ h }) => h)
+}
