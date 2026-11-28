@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchAlbums, normalise, trackKeys } from './normalise'
+import { albumFinder, matchAlbums, normalise, trackKeys } from './normalise'
 
 describe('normalise', () => {
   it.each([
@@ -107,5 +107,21 @@ describe('trackKeys', () => {
     [['Daft Punk', 'Aerodynamic'], ['Da', 'Aerodynamic']],
   ])('%j does not match %j', (a, b) => {
     expect(k(a[0]!, a[1]!).base).not.toBe(k(b[0]!, b[1]!).base)
+  })
+})
+
+describe('albumFinder', () => {
+  const find = albumFinder([
+    { id: 'crest', artist: 'Bladee & Ecco2k', name: 'Crest' },
+    { id: 'fever', artist: 'BUCKSHOT', name: 'FEVER', artists: [{ name: 'BUCKSHOT' }, { name: 'FAKEMINK' }] },
+    { id: 'crash', artist: 'Charli XCX', name: 'CRASH' },
+  ])
+  it('finds an album by normalised names and credited artists', () => {
+    expect(find('Bladee & Ecco2k', 'Crest')?.id).toBe('crest')
+    expect(find('Bladee', 'Crest')?.id).toBe('crest')
+    expect(find('BUCKSHOT & FAKEMINK', 'FEVER')?.id).toBe('fever')
+    expect(find('Charli XCX', 'CRASH (Deluxe)')?.id).toBe('crash')
+    expect(find('Charli XCX', 'BRAT')).toBeUndefined()
+    expect(find('Charli XCX', '')).toBeUndefined()
   })
 })

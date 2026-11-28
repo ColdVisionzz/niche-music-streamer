@@ -471,6 +471,63 @@
   color: var(--accent);
 }
 
+/* Recently scrobbled (Playlists) */
+.recent {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.recentRow {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.recentRow:hover {
+  background: var(--hover);
+}
+.recentText {
+  display: grid;
+  min-width: 0;
+  font-size: 14px;
+}
+.recentTitle,
+.recentSub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recentSub,
+.recentWhen {
+  font-size: 13px;
+  color: var(--muted);
+}
+.recentWhen {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.recentNow {
+  color: var(--accent);
+}
+/* Not in the library: faint text (not opacity, which would break the contrast rule). */
+.recentMissing .recentTitle,
+.recentMissing .recentSub,
+.recentMissing .recentWhen {
+  color: var(--faint);
+}
+.recentMore {
+  margin-top: 12px;
+}
+
 .inlineForm {
   display: flex;
   align-items: center;

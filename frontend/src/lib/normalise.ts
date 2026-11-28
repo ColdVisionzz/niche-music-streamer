@@ -134,3 +134,24 @@ export function trackKeys(artist: string, title: string): { exact: string; base:
 export function creditedArtists(artist: string): string[] {
   return [...new Set([artist, ...artist.split(/\s*(?:\/|,|&| x |•)\s*/i).filter(Boolean)])]
 }
+
+/**
+ * Finds a library album by an outside artist and album name (a Last.fm scrobble): the normalised
+ * key, tried with every credited artist on both sides. The first album with a key wins.
+ */
+export function albumFinder<T extends Matchable & { artists?: Array<{ name: string }> }>(albums: T[]): (artist: string, name: string) => T | undefined {
+  const byKey = new Map<string, T>()
+  for (const a of albums)
+    for (const artist of new Set([a.artist, ...(a.artists ?? []).map((x) => x.name), ...creditedArtists(a.artist)])) {
+      const k = normalise(artist, a.name)
+      if (!byKey.has(k)) byKey.set(k, a)
+    }
+  return (artist, name) => {
+    if (!name) return undefined
+    for (const part of creditedArtists(artist)) {
+      const hit = byKey.get(normalise(part, name))
+      if (hit) return hit
+    }
+    return undefined
+  }
+}

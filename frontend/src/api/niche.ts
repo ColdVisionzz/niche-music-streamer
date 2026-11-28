@@ -49,6 +49,23 @@ export interface LastfmTracks {
   error?: string
 }
 
+export interface LastfmRecent {
+  name: string
+  artist: string
+  album: string
+  mbid?: string
+  /** Unix seconds; missing while the track is still playing. */
+  date?: number
+  nowPlaying?: true
+}
+
+export interface LastfmRecentTracks {
+  configured: boolean
+  fetchedAt: string | null
+  tracks: LastfmRecent[]
+  error?: string
+}
+
 export interface AlbumFile<E> {
   version: 1
   albums: Record<string, E>
@@ -58,7 +75,7 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
   async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
     let res: Response
     try {
-      res = await fetch(`/niche/${path}?${authParams(creds)}`, {
+      res = await fetch(`/niche/${path}${path.includes('?') ? '&' : '?'}${authParams(creds)}`, {
         method,
         headers: body === undefined ? undefined : { 'content-type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -83,6 +100,7 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     unmarkListened: (albumId: string) => call<object>('DELETE', `listened/${encodeURIComponent(albumId)}`),
     lastfmAlbums: () => call<LastfmAlbums>('GET', 'lastfm/albums'),
     lastfmTracks: () => call<LastfmTracks>('GET', 'lastfm/tracks'),
+    lastfmRecent: (limit = 50) => call<LastfmRecentTracks>('GET', `lastfm/recent?limit=${limit}`),
     ratings: () => call<AlbumFile<RatingEntry>>('GET', 'ratings'),
     /** A rating of 0 clears it. */
     setRating: (albumId: string, rating: number, snap: AlbumSnapshot) =>
