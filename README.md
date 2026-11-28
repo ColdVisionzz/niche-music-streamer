@@ -145,10 +145,20 @@ Tailscale runs as its own container (`tailscale` in `docker-compose.yml`), so yo
 
 1. If you don't have one, create a free Tailscale account at <https://login.tailscale.com>.
 2. Run the start script. On the first start, it prints a login link and waits up to 3 minutes. Open the link and approve the new machine (`music`).
-3. In the Tailscale admin console, check that both of these are on. New accounts usually have both already.
-   - **HTTPS certificates:** DNS page, <https://login.tailscale.com/admin/dns>.
-   - **Funnel:** in the access-control policy, the `funnel` node attribute, <https://login.tailscale.com/admin/acls>.
-4. Run the start script again. The summary now shows `Any network  https://music.<tailnet>.ts.net`.
+3. Allow Funnel in your tailnet. Many accounts don't allow it by default. The start script tells you if it's missing.
+   - **HTTPS certificates:** on the DNS page, <https://login.tailscale.com/admin/dns>, enable HTTPS Certificates.
+   - **Funnel permission:** open <https://login.tailscale.com/admin/acls>.
+     - Visual editor: go to **Node attributes**, then **Add node attribute**. Set target `autogroup:member` and attribute `funnel`.
+     - JSON editor: add this block next to `"grants"` (or `"acls"`), not inside a rule:
+       ```jsonc
+       "nodeAttrs": [
+         { "target": ["autogroup:member"], "attr": ["funnel"] },
+       ],
+       ```
+   - Then run `docker compose restart tailscale`.
+4. Run the start script again. The summary now shows `Any network  https://music.<tailnet>.ts.net`. Right after you allow Funnel, the address can take up to 10 minutes to appear in public DNS.
+
+`tailscale funnel status` can say "Funnel on" even when the tailnet doesn't allow it. The start script checks the actual permission instead.
 
 The very first visit can take about 30 seconds while Tailscale issues the HTTPS certificate.
 
