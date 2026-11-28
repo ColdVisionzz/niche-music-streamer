@@ -271,6 +271,7 @@ Shortcuts are ignored while you type in a field. On a phone, the `search` button
 | `api/niche.ts` | Client for the sidecar. It sends the same auth parameters as `subsonic.ts` and maps errors to the same `SubsonicError` kinds. |
 | `session.ts` | Saves the token and salt to sessionStorage, or to localStorage when "stay signed in" is checked. Signing out also deletes the cached library index and covers. |
 | `player/PlayerContext.tsx` | Two `<audio>` elements: the active one plays, and the standby one buffers the next track once the current one is playing. They swap roles when the track changes, so the next track starts with no new request. Also the queue, shuffle and repeat logic, Media Session, scrobble wiring, the cover theme and playback error recovery. |
+| `player/analyser.ts`, `components/Visualizer.tsx`, `lib/spectrum.ts` | The Now Playing spectrum. On desktop browsers, both `<audio>` elements are routed through a Web Audio `AnalyserNode` inside the first play click, and a canvas draws block-character columns in the accent colour at 30 fps. The loop stops while paused, hidden or off screen; under reduced motion it is one level meter. **Phones get no visualizer:** routing audio through Web Audio can stop lock-screen and background playback (iOS Safari), so phone playback keeps the plain path. |
 | `player/schedule.ts` | The pure "what plays next" rule, shared by auto-advance, the next button and the preload. Unit-tested. |
 | `player/scrobble.ts` | The pure scrobble timing logic. Unit-tested. |
 | `lib/library.ts` | The library index: every album, loaded once (`getAlbumList2` in pages of 500), cached in IndexedDB (`lib/idb.ts`) and refreshed in the background. Album views sort it in memory (`lib/sort.ts`, unit-tested), so switching sort modes makes no request. After a load it warms each album's grid-size cover in idle time, once per device. |
@@ -371,7 +372,7 @@ The brief is a monospace, terminal-like interface that stays album-art-forward. 
   - Track lists read like a printed tracklist.
 - **Art first.**
   - Album grids are mostly cover art with two quiet lines of text.
-  - Now Playing sizes the cover to the viewport height, so the art, title and controls all fit above the fold. A faint flat wash of the accent tints the page.
+  - Now Playing sizes the cover to the viewport height, so the art, title and controls all fit above the fold. A faint flat wash of the accent tints the page. On desktop, a block-character spectrum of the real audio sits under the controls.
 - **Motion** is 150–250 ms. It covers colour and opacity changes, a 4px rise when content appears, and the play button on album covers. It is disabled under `prefers-reduced-motion`, and the cursor stops blinking.
 - **Phones.**
   - The sidebar becomes a bottom tab bar.

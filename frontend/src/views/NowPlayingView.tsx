@@ -4,6 +4,7 @@ import { cx, formatTime } from '../lib/format'
 import { Cover } from '../components/Cover'
 import { Progress, Transport } from '../components/PlayerBar'
 import { Bars } from '../components/TrackList'
+import { Visualizer } from '../components/Visualizer'
 import * as I from '../components/Icons'
 import s from '../components/Player.module.css'
 
@@ -38,6 +39,7 @@ export function NowPlayingView() {
           <Progress className={s.npProgress} />
           <Transport />
         </div>
+        <Visualizer />
 
         <section className={s.queue} aria-label="Queue">
           <h2 className={cx('label', s.queueHead)}>

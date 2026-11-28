@@ -4,6 +4,7 @@ import { useApp } from '../AppContext'
 import { applyTheme, themeFromCover } from '../lib/theme'
 import { lastMark, mark, measure } from '../lib/perf'
 import { shuffled } from '../lib/sort'
+import { connectAudio } from './analyser'
 import { nextIndex } from './schedule'
 import { ScrobbleTracker } from './scrobble'
 
@@ -184,6 +185,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const playList = useCallback(
     (songs: Song[], start = 0) => {
       if (!songs.length) return
+      connectAudio([el0, el1]) // inside the user's gesture (see analyser.ts)
       mark('play:request')
       errorStreak.current = 0
       if (latest.current.shuffle) {
@@ -191,7 +193,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         load([first, ...shuffled(songs.filter((_, i) => i !== start))], 0, songs)
       } else load(songs, start, null)
     },
-    [load],
+    [load, el0, el1],
   )
 
   const next = useCallback(
@@ -221,13 +223,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const toggle = useCallback(() => {
     if (!audio || !latest.current.current) return
+    connectAudio([el0, el1])
     if (audio.error) {
       // The stream died (e.g. network drop). Reload it and continue where it stopped.
       resumeAt.current = audio.currentTime
       playAt(latest.current.q.index)
     } else if (audio.paused) audio.play().catch(() => {})
     else audio.pause()
-  }, [audio, playAt])
+  }, [audio, playAt, el0, el1])
 
   const enqueue = useCallback(
     (songs: Song[]) => {
@@ -381,6 +384,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     volume,
     playList,
     playAt: (i) => {
+      connectAudio([el0, el1])
       mark('play:request')
       playAt(i)
     },

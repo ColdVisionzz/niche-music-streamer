@@ -187,6 +187,13 @@
   margin: 0;
 }
 
+.viz {
+  display: block;
+  width: 100%;
+  height: clamp(160px, 32dvh, 360px);
+  color: var(--accent);
+}
+
 .queue {
   border-top: 1px solid var(--line);
   padding-top: 18px;
