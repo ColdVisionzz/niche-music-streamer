@@ -42,8 +42,30 @@ addEventListener('hashchange', () => {
   current = stamp(true)
 })
 
-/** Where this history entry was scrolled to when we left it, or 0 for a new one. */
-export const savedScroll = () => scrollByKey.get(current) ?? 0
+/**
+ * Scroll to where this history entry was left (the top for a new one). A page whose data is
+ * still loading is too short at first, so keep trying as it grows, until it gets there, the
+ * user scrolls, or 2 s pass. Returns a function that stops trying.
+ */
+export function restoreScroll(): () => void {
+  const y = scrollByKey.get(current) ?? 0
+  scrollTo(0, y)
+  if (scrollY >= y) return () => {}
+  const user = ['wheel', 'touchstart', 'keydown']
+  const grow = new ResizeObserver(() => {
+    scrollTo(0, y)
+    if (scrollY >= y - 1) stop()
+  })
+  const timer = setTimeout(() => stop(), 2000)
+  function stop() {
+    grow.disconnect()
+    clearTimeout(timer)
+    for (const e of user) removeEventListener(e, stop)
+  }
+  grow.observe(document.body)
+  for (const e of user) addEventListener(e, stop, { passive: true })
+  return stop
+}
 
 /** Open Now Playing, or close it back to the page it was opened from. */
 export function toggleNowPlaying(onNow: boolean) {

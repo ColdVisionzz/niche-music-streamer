@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
-import { href, savedScroll, useRoute } from '../lib/router'
+import { href, restoreScroll, useRoute } from '../lib/router'
 import { cx } from '../lib/format'
 import { PlayerBar } from './PlayerBar'
 import { SearchOverlay } from './SearchOverlay'
@@ -50,9 +50,7 @@ export function Shell() {
     setSearch('')
   }, [section])
 
-  useEffect(() => {
-    window.scrollTo(0, savedScroll())
-  }, [route.join('/')])
+  useEffect(() => restoreScroll(), [route.join('/')])
 
   return (
     <div className={s.shell}>
