@@ -13,8 +13,6 @@ services:
       ND_SCANNER_SCHEDULE: "@every 1h"
       # The 100 MB default holds about half the library's resized covers, so it kept evicting.
       ND_IMAGECACHESIZE: "1GB"
-      # Order artists by their sort tags ("yung hi c" for Hi-C), which the album-artist sort uses.
-      ND_PREFERSORTTAGS: "true"
       ND_PASSWORDENCRYPTIONKEY: ${ND_PASSWORDENCRYPTIONKEY:?set ND_PASSWORDENCRYPTIONKEY in .env}
       # Public shares serve media without auth; keep them off.
       ND_ENABLESHARING: "false"

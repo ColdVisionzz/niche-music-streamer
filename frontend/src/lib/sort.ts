@@ -24,28 +24,18 @@ const byDate = (a: Album, b: Album) => {
 const byTitle = (a: Album, b: Album) => collator.compare(a.name, b.name)
 
 /**
- * The artist key is Navidrome's own artist order: the library index is loaded as
- * alphabeticalByArtist, which follows album-artist sort tags (ND_PREFERSORTTAGS), so
- * "Hi-C" files under "yung hi c" as Navidrome shows it. getAlbumList2 does not expose the
- * sort name itself. An artist ranks where its first album appears; compilations sit under
- * "Various Artists" like any other album artist.
+ * Artists sort by their displayed name, ignoring case, accents and a leading "The", so
+ * "kuru" and "Kuru" (two artists in Navidrome) and "Björk"/"Bjork" share one place. The
+ * owner chose this over sort tags, which are on few albums and disagree within
+ * artists. Compilations sort under "Various Artists", their album artist.
  */
-function artistOrder(albums: Album[]) {
-  // Keyed by the displayed name, ignoring case: Navidrome keeps "kuru" and "Kuru" as two artists.
-  const key = (a: Album) => a.artist.toLowerCase()
-  const rank = new Map<string, number>()
-  albums.forEach((a, i) => {
-    if (!rank.has(key(a))) rank.set(key(a), i)
-  })
-  const of = (a: Album) => rank.get(key(a))!
-  return (a: Album, b: Album) => of(a) - of(b) || byDate(a, b) || byTitle(a, b)
-}
+const artistName = (a: Album) => a.artist.replace(/^the\s+/i, '')
+const byArtist = (a: Album, b: Album) => collator.compare(artistName(a), artistName(b)) || byDate(a, b) || byTitle(a, b)
 
-/** A sorted copy of `albums`, which must be in the library index's (server) order. `random` reshuffles on every call. */
+/** A sorted copy of `albums`. `random` reshuffles on every call. */
 export function sortAlbums(albums: Album[], sort: AlbumSort): Album[] {
   if (sort === 'random') return shuffled(albums)
   if (sort === 'unlistened') throw new Error('filter by the listened map, then sort by artist')
-  const byArtist = artistOrder(albums)
   const compare = {
     artist: byArtist,
     played: (a: Album, b: Album) => (b.playCount ?? 0) - (a.playCount ?? 0) || byArtist(a, b),

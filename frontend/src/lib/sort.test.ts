@@ -5,7 +5,7 @@ import { releaseKey, sortAlbums } from './sort'
 const al = (name: string, artist: string, extra: Partial<Album> = {}): Album => ({ id: `${artist}/${name}`, name, artist, artistId: artist, songCount: 1, duration: 1, ...extra })
 const names = (xs: Album[]) => xs.map((a) => a.name)
 
-// Library index order = Navidrome's alphabeticalByArtist order (artist runs, any order within).
+// Deliberately not in artist order: sorting must not depend on the server's order.
 const lib = [
   al('Debut', 'Björk', { year: 1993, created: '2026-01-05' }),
   al('Homogenic', 'Björk', { year: 1997, created: '2026-01-01', playCount: 2 }),
@@ -15,7 +15,8 @@ const lib = [
   al('The Ugly Art', 'Machine Girl', { year: 2018 }),
   al('MRK90 MIX VOL 1', 'Machine Girl', { releaseDate: { year: 2018, month: 3, day: 27 } }),
   al('gemini', 'Machine Girl', { year: 2015 }),
-  al('High the Lonestarr Mixtape', 'Hi-C', { year: 2020, playCount: 9 }), // under "yung hi c" in server order
+  al('High the Lonestarr Mixtape', 'Hi-C', { year: 2020, playCount: 9 }),
+  al('Pet Sounds', 'The Beach Boys', { year: 1966 }),
 ]
 
 describe('releaseKey', () => {
@@ -28,17 +29,18 @@ describe('releaseKey', () => {
 })
 
 describe('sortAlbums', () => {
-  it('album artist: server artist order, then release date (undated last), then title', () => {
+  it('album artist: display name ("The" ignored), then release date (undated last), then title', () => {
     expect(names(sortAlbums(lib, 'artist'))).toEqual([
+      'Pet Sounds', // Beach Boys
       'Debut',
       'Homogenic',
+      'High the Lonestarr Mixtape', // Hi-C, between Björk and Machine Girl
       'WLFGRL', // 2014
       'gemini', // 2015
       'The Ugly Art', // 2018-01-01 (year only)
       'MRK90 MIX VOL 1', // 2018-03-27
       'MG Ultra', // 2024
       'Undated',
-      'High the Lonestarr Mixtape',
     ])
   })
 
@@ -47,13 +49,13 @@ describe('sortAlbums', () => {
     expect(names(sortAlbums(xs, 'artist'))).toEqual(['apple', 'élan', 'Zed'])
   })
 
-  it('keeps an artist together even when the server split its run, ignoring case', () => {
+  it('keeps an artist together whatever the input order, ignoring case', () => {
     const xs = [al('b', 'Osno1', { year: 2021 }), al('x', 'Other'), al('a', 'osno1', { year: 2020 })]
     expect(names(sortAlbums(xs, 'artist'))).toEqual(['a', 'b', 'x'])
   })
 
   it('most played first, ties in album-artist order', () => {
-    expect(names(sortAlbums(lib, 'played')).slice(0, 4)).toEqual(['High the Lonestarr Mixtape', 'MG Ultra', 'Homogenic', 'Debut'])
+    expect(names(sortAlbums(lib, 'played')).slice(0, 4)).toEqual(['High the Lonestarr Mixtape', 'MG Ultra', 'Homogenic', 'Pet Sounds'])
   })
 
   it('recently added first', () => {

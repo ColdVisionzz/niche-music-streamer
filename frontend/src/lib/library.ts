@@ -26,7 +26,7 @@ const PAGE = 500 // the most getAlbumList2 returns per call
 async function fetchAll(client: Client) {
   const all: Album[] = []
   for (;;) {
-    const page = await client.getAlbumList('alphabeticalByArtist', PAGE, all.length) // this order is the artist sort key (lib/sort.ts)
+    const page = await client.getAlbumList('alphabeticalByName', PAGE, all.length)
     all.push(...page)
     if (page.length < PAGE) return all
   }
