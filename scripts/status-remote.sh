@@ -38,19 +38,27 @@ if [ "$state" != Running ]; then
   exit 0
 fi
 
-dns=$(ts status --json --peers=false 2>/dev/null | field DNSName)
+json=$(ts status --json --peers=false 2>/dev/null)
+dns=$(printf '%s' "$json" | field DNSName)
 dns=${dns%.}
-if ts funnel status 2>/dev/null | grep -q 'Funnel on'; then
+# "Funnel on" in `funnel status` only reflects local config. Whether the tailnet
+# actually allows it shows up as the "funnel" (and "https") node capabilities.
+has_cap() { printf '%s' "$json" | grep -q "\"$1\":"; }
+if has_cap funnel && has_cap https; then
   echo "  Any network    https://$dns"
-  echo "                 (Tailscale Funnel. The very first visit can take ~30 s while"
-  echo "                 the HTTPS certificate is issued.)"
+  echo "                 (Tailscale Funnel. The very first visit can take ~30 s while the"
+  echo "                 HTTPS certificate is issued; right after enabling Funnel, DNS can"
+  echo "                 take up to 10 minutes to appear.)"
 else
-  echo "  Remote access  Tailscale is connected as $dns, but Funnel is not active."
-  echo "                 In the Tailscale admin console, enable once:"
-  echo "                   - HTTPS certificates: https://login.tailscale.com/admin/dns"
-  echo "                   - Funnel (the \"funnel\" node attribute): https://login.tailscale.com/admin/acls"
-  echo "                 Then run: docker compose restart tailscale"
+  echo "  Remote access  Tailscale is connected as $dns, but your tailnet does not allow"
+  echo "                 Funnel for it yet. In the Tailscale admin console, once:"
+  has_cap https || echo "                   - DNS page: enable HTTPS Certificates  https://login.tailscale.com/admin/dns"
+  has_cap funnel || {
+    echo "                   - Access controls: add this to the policy file  https://login.tailscale.com/admin/acls"
+    echo '                       "nodeAttrs": [{"target": ["autogroup:member"], "attr": ["funnel"]}]'
+  }
+  echo "                 Then run: docker compose restart tailscale   (and the start command again)"
 fi
 
-# Surface Tailscale's own warnings (for example "Funnel not available").
-ts status 2>/dev/null | grep '^#' | grep -v '^# *$' | sed 's/^#/                /'
+# Surface Tailscale's own health warnings, if any.
+ts status 2>/dev/null | sed -n '/^# Health check:/,$p' | sed 's/^#/                /'
