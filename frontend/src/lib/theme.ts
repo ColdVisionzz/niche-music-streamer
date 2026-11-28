@@ -289,6 +289,15 @@ export function checkTheme(t: Theme): string[] {
   return broken
 }
 
+/**
+ * How closely a theme's background follows the cover's largest colour: the OKLab distance, and
+ * the background's share of the cluster's chroma (null for a neutral cluster). For the debug view.
+ */
+export function backgroundFit(main: LCH, theme: Theme): { dE: number; chroma: number | null } {
+  const bg = toLCH(rgbToLab(parseHex(theme.bg)))
+  return { dE: dist(toLab(bg), toLab(main)), chroma: main.C >= NEUTRAL ? bg.C / Math.min(main.C, MAX_BG_CHROMA) : null }
+}
+
 /** OKLCH of a hex colour, for tests and checks. */
 export const lchOf = (h: string) => toLCH(rgbToLab(parseHex(h)))
 

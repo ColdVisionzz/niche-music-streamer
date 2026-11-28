@@ -370,13 +370,14 @@ The brief is a monospace, terminal-like interface that stays album-art-forward. 
   - Colours are CSS custom properties in `styles/global.css`. The module CSS files contain no colour literals, so a theme can replace the values live.
   - The default theme is a near-black background, off-white text and one phosphor-green accent. Every text tier (`--text`, `--muted`, `--faint`) has at least 4.5:1 contrast against the background and both surfaces.
   - **While a track plays, the whole theme comes from its cover** (`lib/theme.ts`).
-    - The cover is downsampled to 32×32 and clustered in OKLab. The colour covering the most area becomes the background, so a mostly blue cover gives a blue page.
-    - The most saturated other colour that covers at least 3 % of the area becomes the accent.
+    - The grid-size cover (already cached) is sampled at 64×64 without smoothing and clustered in OKLab. Each cluster keeps its real chroma (median lightness, 80th-percentile chroma), not a greyed mean. The colour covering the most area becomes the background at its own lightness and chroma, so a mostly blue cover gives the same blue page.
+    - The accent is the most vivid other colour (chroma × √area, from 1 % of the area). With none, it takes the background's own hue; a black-and-white cover gets a neutral accent. It never invents a hue. The accent colours titles, the active sort and nav item, the play button, counts, stars, fills and section rules (`--accent-line`); selected and hovered rows use `--accent-surface`.
     - Hard rules keep it readable:
-      - Every text tier, and the accent, has at least 4.5:1 contrast on the background and both surfaces. Line-strong has 3:1, and text on an accent fill 4.5:1.
-      - The background's lightness is moved out of the middle band where muted text can't work, and its chroma is limited.
+      - Every text tier, and the accent, has at least 4.5:1 contrast on the background, both surfaces and `--accent-surface`. Line-strong and accent-line have 3:1, and text on an accent fill 4.5:1.
+      - When the background leaves no room for three text tiers, muted and faint become the text colour and the hierarchy is carried by weight and size.
       - Text is light or dark, whichever contrasts more.
-    - Every rule is checked once more on the final colours. Any failure falls back to the default theme. The rules have unit tests, including 500 random palettes.
+    - Every rule is checked once more on the final colours. Secondary tokens fall back to the text colour rather than rejecting the theme. The rules have unit tests, including 500 random palettes.
+    - In a dev build, `#/debug/theme` shows every library cover with its theme and the tuning stats.
     - All colour tokens are registered custom properties (`@property`), so the page crossfades when the track changes.
 - **Rules instead of boxes.**
   - Hairline 1px rules separate content. There are no cards, shadows or gradients (apart from the slider's hard-edged fill).

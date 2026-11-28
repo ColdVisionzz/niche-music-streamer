@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkTheme, contrast, lchOf, themeFromPixels, type Theme } from './theme'
+import { backgroundFit, checkTheme, contrast, lchOf, palette, themeFromPixels, type Theme } from './theme'
 
 type RGB = [number, number, number]
 const SIZE = 32 * 32
@@ -72,6 +72,9 @@ describe('themeFromPixels: synthetic covers', () => {
     const cover = lchOf('#1450e6')
     expect(Math.abs(lchOf(t.bg).L - cover.L)).toBeLessThan(0.02)
     expect(lchOf(t.bg).C).toBeGreaterThan(0.9 * cover.C)
+    const fit = backgroundFit(palette(image([[[20, 80, 230], 0.8], [[240, 240, 240], 0.2]]))[0]!.lch, t)
+    expect(fit.dE).toBeLessThan(0.05)
+    expect(fit.chroma).toBeGreaterThan(0.85)
   })
 
   it('a black-and-white cover gives a neutral theme with no invented colour', () => {

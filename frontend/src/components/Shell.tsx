@@ -14,6 +14,7 @@ import { PlaylistsView } from '../views/PlaylistsView'
 import { PlaylistView } from '../views/PlaylistView'
 import { NowPlayingView } from '../views/NowPlayingView'
 import { ImportView } from '../views/ImportView'
+import { ThemeDebugView } from '../views/ThemeDebugView'
 import s from './Shell.module.css'
 
 const NAV = [
@@ -121,6 +122,10 @@ function RouteView({ route }: { route: string[] }) {
       return <NowPlayingView />
     case 'import':
       return <ImportView />
+    case 'debug':
+      // Dev builds only; production drops the branch and the view with it.
+      if (import.meta.env.DEV && id === 'theme') return <ThemeDebugView />
+      return <AlbumsView />
     default:
       return <AlbumsView />
   }
