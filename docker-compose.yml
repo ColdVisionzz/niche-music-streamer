@@ -41,6 +41,19 @@ services:
     volumes:
       - frontend_dist:/out
 
+  # Storage and Last.fm reads for the app (server/). No published port:
+  # Caddy proxies /niche/* to it. It checks every request's Subsonic credentials
+  # against Navidrome and has none of its own.
+  niche:
+    build: ./server
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      LASTFM_APIKEY: ${LASTFM_APIKEY:-}
+      LASTFM_USER: ${LASTFM_USER:-}
+    volumes:
+      - ./data/niche:/data
+
   caddy:
     build: ./caddy
     restart: unless-stopped
@@ -49,6 +62,8 @@ services:
     user: "${PUID:-1000}:${PGID:-1000}"
     depends_on:
       navidrome:
+        condition: service_started
+      niche:
         condition: service_started
       frontend:
         condition: service_completed_successfully

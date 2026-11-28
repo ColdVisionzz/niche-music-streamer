@@ -54,6 +54,13 @@ api scrobble "id=$song&submission=true" >/dev/null
 after=$(api getSong "id=$song" | grep -o '"playCount":[0-9]*' | cut -d: -f2)
 check "submission scrobble increments playCount (${before:-0} -> ${after:-?})" '[[ ${after:-0} -gt ${before:-0} ]]'
 
+echo "Sidecar (/niche)"
+code() { curl -s -o /dev/null -w '%{http_code}' "$1"; }
+check "/niche/health without auth is 401" '[[ $(code "$BASE/niche/health") == 401 ]]'
+check "/niche/health with a wrong password is 401" '[[ $(code "$BASE/niche/health?u=$USER_NAME&t=00000000000000000000000000000000&s=abc&v=1.16.1&c=smoke") == 401 ]]'
+check "/niche/health with auth is ok" '[[ $(curl -s "$BASE/niche/health?$AUTH") == *"\"status\":\"ok\""* ]]'
+check "unknown /niche path is 404" '[[ $(code "$BASE/niche/nope?$AUTH") == 404 ]]'
+
 if [[ " $* " == *" --rate-limit "* ]]; then
   echo "Rate limiting"
   codes=$(for _ in $(seq 1 15); do curl -s -o /dev/null -w '%{http_code} ' "$BASE/rest/ping?u=$USER_NAME&t=bad&s=x&v=1.16.1&c=smoke"; done)

@@ -16,9 +16,10 @@
 
 {$SITE_ADDRESS::80} {
 	# Subsonic sends credentials with every request, so a brute-force attempt
-	# can target any /rest endpoint. "login" is tight and covers /rest/ping,
-	# which the sign-in screen uses. "covers" is generous because a grid or a
-	# long song list loads one image per row; "api" caps everything else.
+	# can target any /rest endpoint, and /niche checks them too. "login" is tight
+	# and covers /rest/ping, which the sign-in screen uses. "covers" is generous
+	# because a grid or a long song list loads one image per row; "api" caps
+	# everything else.
 	rate_limit {
 		zone login {
 			match {
@@ -38,7 +39,7 @@
 		}
 		zone api {
 			match {
-				path /rest/*
+				path /rest/* /niche/*
 				not path /rest/getCoverArt /rest/getCoverArt.view
 			}
 			key {remote_host}
@@ -67,6 +68,11 @@
 			# Pass audio bytes through as they arrive.
 			flush_interval -1
 		}
+	}
+
+	# The sidecar (server/): storage and Last.fm reads.
+	handle /niche/* {
+		reverse_proxy niche:3000
 	}
 
 	handle {

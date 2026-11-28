@@ -3,8 +3,9 @@
 A self-hosted music streaming web app for a personal mp3 collection. It runs as one Docker Compose stack:
 
 - **Navidrome** indexes the library and serves the Subsonic/OpenSubsonic API.
-- **niche music streamer** (the app) is a custom single-page app (React + TypeScript + Vite) that talks only to that API.
-- **Caddy** serves the app, proxies `/rest/*` to Navidrome on the same origin, and rate-limits sign-in attempts.
+- **niche music streamer** (the app) is a custom single-page app (React + TypeScript + Vite) that talks only to that API and to the sidecar.
+- **niche** (the sidecar, `server/`) is a tiny Node service with no dependencies. It stores what Navidrome can't (listened state, half-star ratings) as JSON files in `./data/niche`, and reads Last.fm on the app's behalf.
+- **Caddy** serves the app, proxies `/rest/*` to Navidrome and `/niche/*` to the sidecar on the same origin, and rate-limits sign-in attempts.
 
 Every image is multi-arch, so the same files run on x86_64 and arm64 (for example a Raspberry Pi 4/5 or an Apple Silicon Mac) with no changes.
 
@@ -76,7 +77,8 @@ The first build takes a few minutes because it compiles Caddy with the rate-limi
 | `TS_HOSTNAME` | no | `music` | This server's name in your tailnet. The public address becomes `https://<name>.<tailnet>.ts.net`. |
 | `TS_AUTHKEY` | no | | Optional Tailscale auth key (<https://login.tailscale.com/admin/settings/keys>). Leave it empty to log in once through the link the start script prints. |
 | `LASTFM_ENABLED` | no | `false` | Set to `true` to let Navidrome forward scrobbles to Last.fm. |
-| `LASTFM_APIKEY` / `LASTFM_SECRET` | no | | Your Last.fm API account credentials (<https://www.last.fm/api/account/create>). |
+| `LASTFM_APIKEY` / `LASTFM_SECRET` | no | | Your Last.fm API account credentials (<https://www.last.fm/api/account/create>). The sidecar also uses the key, to read album play counts. |
+| `LASTFM_USER` | no | | The Last.fm user whose album play counts drive the "Most played" sort. The sidecar only reads them, and Navidrome remains the only scrobbler. |
 
 ## Creating the first user
 
@@ -237,6 +239,7 @@ Shortcuts are ignored while you type in a field. A button or slider focused by k
 ```
  browser ──HTTP(S)──▶ Caddy :80/:443
                        ├─ /rest/*  ──▶ navidrome:4533  (rate-limited, Subsonic API only)
+                       ├─ /niche/* ──▶ niche:3000      (rate-limited; checks credentials with a ping to Navidrome)
                        └─ /*       ──▶ /srv (built SPA, index.html fallback)
 
  frontend (build-only service): npm test && vite build ──▶ named volume "frontend_dist" ──▶ mounted by Caddy at /srv
@@ -249,6 +252,7 @@ Shortcuts are ignored while you type in a field. A button or slider focused by k
 
 - `navidrome`: has no published ports. Only Caddy can reach it.
 - `frontend`: runs the unit tests, builds the app, copies `dist/` into a shared volume, then exits. Caddy waits for it to exit successfully. A failing test therefore stops the deploy.
+- `niche`: the sidecar (`server/`). It has no published ports and no Navidrome credentials of its own. Every request must carry the same `u`, `t`, `s` parameters as `/rest`. The sidecar checks them with a `ping` to Navidrome and caches a success for 5 minutes. Its JSON files live in `./data/niche`, and every write goes to a temp file that is renamed over the target. Its Dockerfile runs `node --test` before the final stage, so a failing test stops the deploy. It never logs query strings.
 - `caddy`: a custom build (`caddy/Dockerfile`) that adds `mholt/caddy-ratelimit`. All proxy settings are in `Caddyfile`.
 - `tailscale` (optional, profile `tailscale`): runs in userspace mode, with no extra privileges. Its Funnel config (`tailscale/serve.json`) proxies `https://<name>.ts.net` to `http://caddy:80`.
 - `up.sh` / `up.cmd`: start the stack. They then run `scripts/status-library.sh` inside the navidrome container and `scripts/status-remote.sh` inside the tailscale container. The status logic is POSIX `sh` running in Linux containers, so it is the same on Linux and Windows.
@@ -258,6 +262,7 @@ Shortcuts are ignored while you type in a field. A button or slider focused by k
 | Path | What it does |
 |---|---|
 | `api/subsonic.ts` | **The only module that knows about the server.** It holds the typed models, token auth, URL building, error mapping and every endpoint the UI uses. To use a different backend, replace this file. |
+| `api/niche.ts` | Client for the sidecar. It sends the same auth parameters as `subsonic.ts` and maps errors to the same `SubsonicError` kinds. |
 | `session.ts` | Saves the token and salt to sessionStorage, or to localStorage when "stay signed in" is checked. Signing out also deletes the cached library index and covers. |
 | `player/PlayerContext.tsx` | Two `<audio>` elements: the active one plays, and the standby one buffers the next track once the current one is playing. They swap roles when the track changes, so the next track starts with no new request. Also the queue, shuffle and repeat logic, Media Session, scrobble wiring, accent colour and playback error recovery. |
 | `player/schedule.ts` | The pure "what plays next" rule, shared by auto-advance, the next button and the preload. Unit-tested. |
@@ -294,9 +299,9 @@ Shortcuts are ignored while you type in a field. A button or slider focused by k
   - Requests carry only `u`, `t` and `s`.
   - The token and salt work together like a password for this server. They live in sessionStorage, which is cleared when the tab closes, or in localStorage if you choose "stay signed in". Sign out clears both.
 - **Nothing is public.**
-  - Caddy proxies only `/rest/*`. Navidrome's own UI and its `/auth`, `/api`, `/share` and `/public` routes are not reachable through the proxy.
+  - Caddy proxies only `/rest/*` and `/niche/*`. Navidrome's own UI and its `/auth`, `/api`, `/share` and `/public` routes are not reachable through the proxy.
   - Sharing is disabled (`ND_ENABLESHARING=false`).
-  - Navidrome rejects every `/rest` call without valid credentials, including `stream`, `download` and `getCoverArt`.
+  - Navidrome rejects every `/rest` call without valid credentials, including `stream`, `download` and `getCoverArt`. The sidecar answers `401` to any `/niche` call whose credentials Navidrome does not accept.
   - `scripts/smoke-test.sh` checks all of this. See below.
 - **Rate limiting.**
   - Sign-in (`/rest/ping`) is limited to 10 requests per minute per IP.

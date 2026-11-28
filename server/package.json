@@ -1,0 +1,10 @@
+{
+  "name": "niche-server",
+  "private": true,
+  "type": "module",
+  "description": "Storage and Last.fm reads for niche music streamer. Zero dependencies; Node 24 runs the .ts files directly.",
+  "scripts": {
+    "start": "node main.ts",
+    "test": "node --test"
+  }
+}
