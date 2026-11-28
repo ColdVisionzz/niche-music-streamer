@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLibrary } from '../lib/library'
-import { rekeyListened, useListened } from '../lib/listened'
+import { listenedStore, useListened } from '../lib/listened'
+import { ratingsStore } from '../lib/ratings'
+import { rekeyAll } from '../lib/albumState'
 import { useApp } from '../AppContext'
 import { sortAlbums, type AlbumSort } from '../lib/sort'
 import { mark, measure } from '../lib/perf'
@@ -56,10 +58,11 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
   const { niche } = useApp()
   const library = useLibrary()
   const listened = useListened()
+  const ratings = ratingsStore.use()
   const unlistened = sort === 'unlistened'
   useEffect(() => {
-    if (library.albums && listened.albums) void rekeyListened(niche, library.albums)
-  }, [niche, library.albums, listened.albums])
+    if (library.albums && listened.albums && ratings.albums) void rekeyAll(niche, library.albums, [listenedStore, ratingsStore])
+  }, [niche, library.albums, listened.albums, ratings.albums])
   // The listened map is a dependency only for "unlistened", so marking an album elsewhere
   // doesn't reshuffle Random.
   const listenedDep = unlistened ? listened.albums : undefined

@@ -4,7 +4,9 @@ import { createNicheClient } from './api/niche'
 import { AppContext, type AppContextValue } from './AppContext'
 import { clearCaches, clearSession, loadSession, saveSession } from './session'
 import { resetLibrary } from './lib/library'
-import { resetListened } from './lib/listened'
+import { listenedStore } from './lib/listened'
+import { ratingsStore } from './lib/ratings'
+import { resetRekey } from './lib/albumState'
 import { PlayerProvider } from './player/PlayerContext'
 import { LoginView } from './views/LoginView'
 import { Shell } from './components/Shell'
@@ -19,7 +21,9 @@ export function App() {
     clearSession()
     clearCaches()
     resetLibrary()
-    resetListened()
+    listenedStore.reset()
+    ratingsStore.reset()
+    resetRekey()
     setCreds(null)
     setReason(why)
   }, [])

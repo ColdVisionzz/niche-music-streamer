@@ -54,3 +54,27 @@ export function rekey<E extends Snapshot>(file: AlbumFile<E>, moves: unknown): n
   }
   return moved
 }
+
+/** A rating from 0.5 to 5 in half steps, or 0 (or missing) to clear it. */
+export function rating(v: unknown): number {
+  const r = v ?? 0
+  if (typeof r !== 'number' || r < 0 || r > 5 || !Number.isInteger(r * 2)) throw new HttpError(400, 'rating must be 0 to 5 in steps of 0.5')
+  return r
+}
+
+export interface RatingChange {
+  id: string
+  rating: number
+  snap: Snapshot
+}
+
+/** Validates a batch [{ albumId, rating, artist, name, year }] before anything is written. */
+export function ratingBatch(body: unknown): RatingChange[] {
+  if (!Array.isArray(body)) throw new HttpError(400, 'expected [{ albumId, rating, artist, name, year? }]')
+  return body.map((b: { albumId?: unknown; rating?: unknown }) => ({ id: albumId(String(b?.albumId ?? '')), rating: rating(b?.rating), snap: snapshot(b) }))
+}
+
+export function applyRating<E extends Snapshot & { rating: number; at: string }>(file: AlbumFile<E>, { id, rating, snap }: RatingChange, at: string) {
+  if (rating === 0) delete file.albums[id]
+  else file.albums[id] = { ...snap, rating, at } as E
+}

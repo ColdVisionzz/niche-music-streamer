@@ -7,6 +7,8 @@ import { Cover } from '../components/Cover'
 import { TrackList } from '../components/TrackList'
 import { ListenedToggle } from '../components/AlbumGrid'
 import { useListened } from '../lib/listened'
+import { useRatings } from '../lib/ratings'
+import { Stars } from '../components/Stars'
 import { Status } from '../components/Status'
 import * as I from '../components/Icons'
 import s from '../components/Library.module.css'
@@ -15,6 +17,7 @@ export function AlbumView({ id }: { id: string }) {
   const { client, openActions } = useApp()
   const { playList } = usePlayer()
   const listened = useListened()
+  const ratings = useRatings()
   const { data: album, error, loading, reload } = useAsync(() => client.getAlbum(id), [client, id])
   if (!album) return <Status error={error} loading={loading} onRetry={reload} />
 
@@ -34,6 +37,7 @@ export function AlbumView({ id }: { id: string }) {
           <p className={s.heroMeta}>
             {plural(album.songCount, 'track')} · {formatDuration(album.duration)}
           </p>
+          {ratings.albums && <Stars value={ratings.ratingOf(album.id)} onChange={(v) => ratings.rate(album, v)} label={`Rating for ${album.name}`} />}
           <div className={s.heroActions}>
             <button className="btn btn-primary" onClick={() => playList(album.song)}>
               <I.Play /> Play

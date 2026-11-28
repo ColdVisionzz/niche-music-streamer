@@ -70,6 +70,11 @@ check "unmarking removes it" '[[ $(curl -s "$BASE/niche/listened?$AUTH") != *"\"
 check "a bad album id is 400" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X PUT -d "{}" "$BASE/niche/listened/__proto__?$AUTH") == 400 ]]'
 check "a body without artist/name is 400" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X PUT -d "{}" "$BASE/niche/listened/$fake?$AUTH") == 400 ]]'
 check "listening state needs auth (401)" '[[ $(code "$BASE/niche/listened") == 401 ]]'
+put=$(curl -s -X PUT -d '{"rating":3.5,"artist":"smoke","name":"test"}' "$BASE/niche/ratings/$fake?$AUTH")
+check "a half-star rating is stored" '[[ $put == *"\"rating\":3.5"* && $(curl -s "$BASE/niche/ratings?$AUTH") == *"\"$fake\""* ]]'
+check "a rating off the half-star grid is 400" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X PUT -d "{\"rating\":3.3,\"artist\":\"a\",\"name\":\"b\"}" "$BASE/niche/ratings/$fake?$AUTH") == 400 ]]'
+curl -s -o /dev/null -X PUT -d '{"rating":0,"artist":"smoke","name":"test"}' "$BASE/niche/ratings/$fake?$AUTH"
+check "rating 0 clears it" '[[ $(curl -s "$BASE/niche/ratings?$AUTH") != *"\"$fake\""* ]]'
 
 if [[ " $* " == *" --rate-limit "* ]]; then
   echo "Rate limiting"

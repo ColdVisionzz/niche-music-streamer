@@ -174,6 +174,27 @@
   font-size: 14px;
   color: var(--muted);
 }
+.stars {
+  display: inline-flex;
+  margin: 0 0 20px -2px;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--faint);
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+/* Fixed cells: ★, ½ and ☆ can come from different fallback fonts with different widths,
+   and a star must not move under the pointer when its glyph changes. */
+.stars > span {
+  display: inline-block;
+  width: 1.2em;
+  padding: 4px 0;
+  text-align: center;
+}
+.starOn {
+  color: var(--accent);
+}
 .heroActions {
   display: flex;
   align-items: center;

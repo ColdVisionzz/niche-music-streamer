@@ -15,6 +15,12 @@ export interface ListenedEntry extends AlbumSnapshot {
   at: string
 }
 
+export interface RatingEntry extends AlbumSnapshot {
+  /** 0.5 to 5 in half steps. */
+  rating: number
+  at: string
+}
+
 export interface AlbumFile<E> {
   version: 1
   albums: Record<string, E>
@@ -47,6 +53,12 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     listened: () => call<AlbumFile<ListenedEntry>>('GET', 'listened'),
     markListened: (albumId: string, snap: AlbumSnapshot) => call<ListenedEntry>('PUT', `listened/${encodeURIComponent(albumId)}`, snap),
     unmarkListened: (albumId: string) => call<object>('DELETE', `listened/${encodeURIComponent(albumId)}`),
+    ratings: () => call<AlbumFile<RatingEntry>>('GET', 'ratings'),
+    /** A rating of 0 clears it. */
+    setRating: (albumId: string, rating: number, snap: AlbumSnapshot) =>
+      call<RatingEntry | Record<string, never>>('PUT', `ratings/${encodeURIComponent(albumId)}`, { rating, ...snap }),
+    /** Batch update (the RYM import). The sidecar backs up ratings.json first. */
+    setRatings: (batch: Array<AlbumSnapshot & { albumId: string; rating: number }>) => call<{ applied: number; backup: string }>('PUT', 'ratings', batch),
     /** Move stored entries from album ids that no longer exist to their new ids. */
     rekey: (moves: Array<{ from: string; to: string }>) => call<{ moved: number }>('POST', 'rekey', moves),
   }

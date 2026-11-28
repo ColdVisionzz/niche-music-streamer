@@ -1,8 +1,9 @@
 // niche sidecar: storage and Last.fm reads for the app. Caddy proxies /niche/*
 // here. Nothing here talks to the library: matching happens in the browser.
+import { copyFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { join } from 'node:path'
-import { albumId, emptyAlbumFile, HttpError, rekey, snapshot, type AlbumFile, type Snapshot } from './albums.ts'
+import { albumId, applyRating, emptyAlbumFile, HttpError, rating, ratingBatch, rekey, snapshot, type AlbumFile, type Snapshot } from './albums.ts'
 import { makeAuth } from './auth.ts'
 import { JsonFile } from './store.ts'
 
@@ -14,6 +15,8 @@ const auth = makeAuth(NAVIDROME)
 
 type Listened = Snapshot & { at: string }
 const listened = new JsonFile<AlbumFile<Listened>>(join(DATA, 'listened.json'), emptyAlbumFile)
+type Rating = Snapshot & { rating: number; at: string }
+const ratings = new JsonFile<AlbumFile<Rating>>(join(DATA, 'ratings.json'), emptyAlbumFile)
 
 const MAX_BODY = 1 << 20
 
@@ -59,6 +62,36 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
     },
   ],
 
+  ['GET', /^\/niche\/ratings$/, async () => [200, await ratings.read()]],
+  [
+    'PUT',
+    new RegExp(`^/niche/ratings/${ID}$`),
+    async (req, [, raw]) => {
+      const id = albumId(raw!)
+      const body = (await readJson(req)) as { rating?: unknown }
+      const change = { id, rating: rating(body?.rating), snap: snapshot(body) }
+      const at = new Date().toISOString()
+      const file = await ratings.update((f) => applyRating(f, change, at))
+      return [200, file.albums[id] ?? {}]
+    },
+  ],
+  // The RYM import: a timestamped backup of ratings.json first, so an import can be undone.
+  [
+    'PUT',
+    /^\/niche\/ratings$/,
+    async (req) => {
+      const batch = ratingBatch(await readJson(req))
+      const backup = join(DATA, `ratings.backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`)
+      // backup is taken just before the queued write; fine for one user.
+      await copyFile(ratings.path, backup).catch((err: NodeJS.ErrnoException) => {
+        if (err.code !== 'ENOENT') throw err
+      })
+      const at = new Date().toISOString()
+      await ratings.update((f) => batch.forEach((c) => applyRating(f, c, at)))
+      return [200, { applied: batch.length, backup: backup.split('/').pop() }]
+    },
+  ],
+
   // An album id changed after a retag; the client found the new one by snapshot.
   [
     'POST',
@@ -66,7 +99,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
     async (req) => {
       const moves = await readJson(req)
       let moved = 0
-      await listened.update((f) => void (moved += rekey(f, moves)))
+      for (const file of [listened, ratings]) await file.update((f) => void (moved += rekey(f, moves)))
       return [200, { moved }]
     },
   ],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Album } from '../api/subsonic'
-import { rekeyMoves } from './listened'
+import { rekeyMoves } from './albumState'
 
 const al = (id: string, artist: string, name: string, year?: number): Album => ({ id, artist, name, year, songCount: 1, duration: 1 })
 
