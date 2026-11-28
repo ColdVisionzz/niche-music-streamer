@@ -14,4 +14,10 @@ export function formatDuration(seconds: number): string {
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
+/** "4.5/5", or "–/5" when unrated. */
+export const formatRating = (rating: number) => `${rating || '–'}/5`
+
+/** "128 plays"; nothing for zero or unknown. */
+export const formatPlays = (n: number | undefined) => (n ? plural(n, 'play') : '')
+
 export const cx = (...names: Array<string | false | null | undefined>) => names.filter(Boolean).join(' ')

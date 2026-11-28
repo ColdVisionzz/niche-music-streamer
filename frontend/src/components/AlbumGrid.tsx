@@ -2,6 +2,10 @@ import type { Album } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
+import { formatPlays, formatRating } from '../lib/format'
+import { ratingsStore } from '../lib/ratings'
+import { useLibrary } from '../lib/library'
+import { useAlbumPlays } from '../lib/playcounts'
 import { Cover, GRID_COVER } from './Cover'
 import * as I from './Icons'
 import s from './Library.module.css'
@@ -13,6 +17,8 @@ const EAGER = 24
 export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; showArtist?: boolean }) {
   const { client, notify } = useApp()
   const { playList } = usePlayer()
+  const ratings = ratingsStore.use()
+  const plays = useAlbumPlays(useLibrary().albums)
 
   async function play(album: Album) {
     try {
@@ -41,6 +47,11 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
             {showArtist ? a.artist : a.year}
             {showArtist && a.year ? <span className={s.faint}> · {a.year}</span> : null}
           </span>
+          {ratings.albums && (
+            <span className={s.cardStats}>
+              {[formatRating(ratings.albums[a.id]?.rating ?? 0), formatPlays(plays?.(a.id))].filter(Boolean).join(' · ')}
+            </span>
+          )}
         </li>
       ))}
     </ul>

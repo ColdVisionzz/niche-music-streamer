@@ -106,7 +106,8 @@
   }
 }
 .cardTitle,
-.cardSub {
+.cardSub,
+.cardStats {
   display: block;
   white-space: nowrap;
   overflow: hidden;
@@ -119,9 +120,13 @@
 .cardTitle:hover {
   color: var(--accent);
 }
-.cardSub {
+.cardSub,
+.cardStats {
   font-size: 12px;
   color: var(--muted);
+}
+.cardStats {
+  font-variant-numeric: tabular-nums;
 }
 .faint {
   color: var(--faint);
@@ -155,9 +160,19 @@
   font-size: 14px;
   color: var(--muted);
 }
+.heroRating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 0 0 20px;
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .stars {
   display: inline-flex;
-  margin: 0 0 20px -2px;
+  margin: 0 0 0 -2px;
   font-size: 22px;
   line-height: 1;
   color: var(--faint);
@@ -211,7 +226,7 @@
   transition: background-color var(--t);
 }
 .numbered .track {
-  grid-template-columns: minmax(0, 1fr) 52px 36px;
+  grid-template-columns: minmax(0, 1fr) auto 52px 36px;
 }
 .track:hover {
   background: var(--hover);
@@ -256,6 +271,13 @@
 }
 .trackMeta a:hover {
   color: var(--text);
+}
+.trackPlays {
+  text-align: right;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .trackTime {
   text-align: right;
@@ -778,7 +800,7 @@
   }
   .track,
   .numbered .track {
-    grid-template-columns: minmax(0, 1fr) 36px;
+    grid-template-columns: minmax(0, 1fr) auto 36px;
   }
   .trackMeta,
   .trackTime {

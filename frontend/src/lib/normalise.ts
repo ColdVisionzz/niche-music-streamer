@@ -101,3 +101,36 @@ export function matchAlbums<L extends Matchable, R extends Matchable>(local: L[]
 
   return { pairs, unmatchedLocal: local.filter((l) => !doneL.has(l)), unmatchedRemote: remote.filter((r) => !doneR.has(r)) }
 }
+
+// Track titles and artists credit guests in many ways: "X (feat. Y)", "X [feat. Y]", "X ft. Y".
+const FEAT_BRACKET = /\s*[([]\s*(?:feat\.?|ft\.?|featuring)\s[^)\]]*[)\]]/gi
+const FEAT_TAIL = /\s+(?:feat\.?|ft\.|featuring)\s.*$/i
+const stripFeat = (s: string) => s.replace(FEAT_BRACKET, '').replace(FEAT_TAIL, '').trim() || s
+
+/** Drop trailing version suffixes: "X - Remastered 2011", "X (Live)", "X (Live at Carnegie Hall)". */
+function stripVersion(title: string): string {
+  let s = title.trim()
+  for (;;) {
+    const bracket = s.match(/^(.+?)\s*[([]([^()[\]]*)[)\]]$/)
+    const dash = s.match(/^(.+?)\s+[-–—]\s+([^-–—]+)$/)
+    const m = [bracket, dash].find((x) => x && /remaster|\blive\b/i.test(x[2]!))
+    if (!m) return s
+    s = m[1]!.trim()
+  }
+}
+
+/**
+ * Match keys for a track: `exact` keeps a version suffix ("- Live", "(Remastered 2011)"), `base`
+ * drops it. Guest credits are always dropped. Try `exact` first, so a live take only falls
+ * back to the studio one when the other side has no live take.
+ */
+export function trackKeys(artist: string, title: string): { exact: string; base: string } {
+  const a = tight(key(stripFeat(artist)))
+  const t = stripFeat(title)
+  return { exact: `${a}\u0000${tight(key(t))}`, base: `${a}\u0000${tight(key(stripVersion(t)))}` }
+}
+
+/** The artists credited in "A & B", "A, B", "A x B", "A / B" (the whole name first). */
+export function creditedArtists(artist: string): string[] {
+  return [...new Set([artist, ...artist.split(/\s*(?:\/|,|&| x |•)\s*/i).filter(Boolean)])]
+}

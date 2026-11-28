@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from 'react'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
-import { cx, formatTime } from '../lib/format'
+import { cx, formatPlays, formatTime } from '../lib/format'
+import { useTrackPlays } from '../lib/playcounts'
 import { Cover } from '../components/Cover'
 import { Progress, Transport } from '../components/PlayerBar'
 import { Bars } from '../components/TrackList'
@@ -13,6 +14,7 @@ export function NowPlayingView() {
   const p = usePlayer()
   const song = p.current
   const list = useRef<HTMLOListElement>(null)
+  const plays = useTrackPlays()
   // On open, scroll the queue (not the page) so the current track is at the
   // top and "up next" is what you see first. Played tracks sit above it.
   useLayoutEffect(() => {
@@ -45,6 +47,7 @@ export function NowPlayingView() {
               <em>{song.album}</em>
             </a>
           </p>
+          {plays?.(song) ? <p className={s.npPlays}>{formatPlays(plays(song))}</p> : null}
           <Progress className={s.npProgress} />
           <Transport />
         </div>
@@ -67,6 +70,7 @@ export function NowPlayingView() {
                     <span>{q.title}</span>
                     <span className={s.faint}>{q.artist}</span>
                   </span>
+                  <span className={s.queuePlays}>{formatPlays(plays?.(q))}</span>
                   <span className={s.time}>{i === p.index && p.playing ? <Bars /> : formatTime(q.duration)}</span>
                 </button>
                 {i !== p.index && (

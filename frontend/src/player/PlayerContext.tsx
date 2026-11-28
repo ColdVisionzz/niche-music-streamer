@@ -4,6 +4,7 @@ import { useApp } from '../AppContext'
 import { applyTheme, themeFromCover } from '../lib/theme'
 import { lastMark, mark, measure } from '../lib/perf'
 import { shuffled } from '../lib/sort'
+import { addLocalScrobble } from '../lib/playcounts'
 import { coverPx, GRID_COVER, LARGE_PX } from '../components/Cover'
 import { connectAudio } from './analyser'
 import { nextIndex } from './schedule'
@@ -106,9 +107,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const timing = useRef(false)
   const tracker = useMemo(
     () => new ScrobbleTracker((id, submission, startedAt) => {
-      client.scrobble(id, submission, submission ? startedAt : undefined).catch(() => {
-        /* a missed scrobble is not worth interrupting playback */
-      })
+      const song = latest.current.q.queue.find((x) => x.id === id)
+      client.scrobble(id, submission, submission ? startedAt : undefined).then(
+        // Count it here at once; the Last.fm counts refresh every 6 hours.
+        () => submission && song && addLocalScrobble(song),
+        () => {
+          /* a missed scrobble is not worth interrupting playback */
+        },
+      )
     }),
     [client],
   )

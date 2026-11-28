@@ -38,6 +38,17 @@ export interface LastfmAlbums {
   error?: string
 }
 
+/** Same shape as LastfmAlbum; `name` is the track title. */
+export type LastfmTrack = LastfmAlbum
+
+export interface LastfmTracks {
+  configured: boolean
+  user?: string
+  fetchedAt: string | null
+  tracks: LastfmTrack[]
+  error?: string
+}
+
 export interface AlbumFile<E> {
   version: 1
   albums: Record<string, E>
@@ -71,6 +82,7 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     markListened: (albumId: string, snap: AlbumSnapshot) => call<ListenedEntry>('PUT', `listened/${encodeURIComponent(albumId)}`, snap),
     unmarkListened: (albumId: string) => call<object>('DELETE', `listened/${encodeURIComponent(albumId)}`),
     lastfmAlbums: () => call<LastfmAlbums>('GET', 'lastfm/albums'),
+    lastfmTracks: () => call<LastfmTracks>('GET', 'lastfm/tracks'),
     ratings: () => call<AlbumFile<RatingEntry>>('GET', 'ratings'),
     /** A rating of 0 clears it. */
     setRating: (albumId: string, rating: number, snap: AlbumSnapshot) =>

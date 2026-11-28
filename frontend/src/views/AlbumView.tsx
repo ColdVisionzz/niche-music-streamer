@@ -2,7 +2,9 @@ import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useAsync } from '../lib/useAsync'
 import { href } from '../lib/router'
-import { formatDuration, plural } from '../lib/format'
+import { formatDuration, formatPlays, formatRating, plural } from '../lib/format'
+import { useLibrary } from '../lib/library'
+import { useAlbumPlays } from '../lib/playcounts'
 import { Cover } from '../components/Cover'
 import { TrackList } from '../components/TrackList'
 import { useRatings } from '../lib/ratings'
@@ -15,6 +17,7 @@ export function AlbumView({ id }: { id: string }) {
   const { client, openActions } = useApp()
   const { playList } = usePlayer()
   const ratings = useRatings()
+  const plays = useAlbumPlays(useLibrary().albums)
   const { data: album, error, loading, reload } = useAsync(() => client.getAlbum(id), [client, id])
   if (!album) return <Status error={error} loading={loading} onRetry={reload} />
 
@@ -34,7 +37,12 @@ export function AlbumView({ id }: { id: string }) {
           <p className={s.heroMeta}>
             {plural(album.songCount, 'track')} · {formatDuration(album.duration)}
           </p>
-          {ratings.albums && <Stars value={ratings.ratingOf(album.id)} onChange={(v) => ratings.rate(album, v)} label={`Rating for ${album.name}`} />}
+          {ratings.albums && (
+            <div className={s.heroRating}>
+              <Stars value={ratings.ratingOf(album.id)} onChange={(v) => ratings.rate(album, v)} label={`Rating for ${album.name}`} />
+              <span>{[formatRating(ratings.ratingOf(album.id)), formatPlays(plays?.(album.id))].filter(Boolean).join(' · ')}</span>
+            </div>
+          )}
           <div className={s.heroActions}>
             <button className="btn btn-primary" onClick={() => playList(album.song)}>
               <I.Play /> Play

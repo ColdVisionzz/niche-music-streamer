@@ -24,6 +24,10 @@ export interface Song {
   duration: number
   coverArt?: string
   suffix?: string
+  /** Navidrome's own play count. */
+  playCount?: number
+  /** OpenSubsonic: the album artist as tagged. */
+  displayAlbumArtist?: string
 }
 
 export interface Album {

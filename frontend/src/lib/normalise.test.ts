@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchAlbums, normalise } from './normalise'
+import { matchAlbums, normalise, trackKeys } from './normalise'
 
 describe('normalise', () => {
   it.each([
@@ -72,5 +72,40 @@ describe('matchAlbums', () => {
     const amb = matchAlbums([L('Bladee & Ecco2k', 'Crest'), L('Bladee & Mechatok', 'Crest')], [L('Bladee', 'Crest')])
     expect(amb.pairs).toHaveLength(0)
     expect(amb.unmatchedRemote).toHaveLength(1)
+  })
+})
+
+describe('trackKeys', () => {
+  const k = (artist: string, title: string) => trackKeys(artist, title)
+  it.each([
+    // [artist, title] pairs from the library and Last.fm that must share the exact key
+    [['100 gecs', 'ringtone (Remix) (feat. Charli XCX, Rico Nasty & Kero Kero Bonito)'], ['100 gecs', 'ringtone (Remix)']],
+    [['Bladee', 'I DONT LIKE PEOPLE  (feat. Yung Lean)'], ['Bladee', 'I DONT LIKE PEOPLE']],
+    [['Kero One', 'Give Thanks [feat. Niamaj]'], ['Kero One', 'Give Thanks (feat. Niamaj)']],
+    [['Bladee', 'ebay ft. thaiboy digital & ecco2k'], ['Bladee', 'ebay (feat. thaiboy digital & ecco2k)']],
+    [['Bladee feat. Yung Lean', 'FUN FACT'], ['Bladee', 'FUN FACT']],
+    [['POLO PERKS <3 <3 <3, AyooLii & FearDorian', 'RAINBOW'], ['POLO PERKS <3 <3 <3, AyooLii & FearDorian', 'Rainbow']],
+  ])('%j matches %j exactly', (a, b) => {
+    expect(k(a[0]!, a[1]!).exact).toBe(k(b[0]!, b[1]!).exact)
+  })
+
+  it.each([
+    [['Jamiroquai', 'Runaway (Remastered 2006)'], ['Jamiroquai', 'Runaway']],
+    [['Jamiroquai', 'Scam (Live)'], ['Jamiroquai', 'Scam']],
+    [['Cameron Winter', 'Try as I May (Live at Carnegie Hall)'], ['Cameron Winter', 'Try as I May']],
+    [['Bob Dylan', 'Desire - 2019 Remastered'], ['Bob Dylan', 'Desire']],
+    [['Kenichiro Nishihara', 'my leaving (2023 Wax Alchemy Remastered) (feat. Mabanua)'], ['Kenichiro Nishihara', 'my leaving']],
+  ])('%j keeps its version in the exact key but shares the base key with %j', (a, b) => {
+    expect(k(a[0]!, a[1]!).exact).not.toBe(k(b[0]!, b[1]!).exact)
+    expect(k(a[0]!, a[1]!).base).toBe(k(b[0]!, b[1]!).base)
+  })
+
+  it.each([
+    [['2Slimey', 'Live in bass'], ['2Slimey', 'in bass']], // "Live" that is part of the title stays
+    [['Ada Rook', 'i am not alive'], ['Ada Rook', 'i am not']],
+    [['Jamiroquai', 'Light Years (4 to da Floor mix)'], ['Jamiroquai', 'Light Years']], // a mix is a different track
+    [['Daft Punk', 'Aerodynamic'], ['Da', 'Aerodynamic']],
+  ])('%j does not match %j', (a, b) => {
+    expect(k(a[0]!, a[1]!).base).not.toBe(k(b[0]!, b[1]!).base)
   })
 })
