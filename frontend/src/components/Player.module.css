@@ -260,6 +260,10 @@
 .queuePlayed .queueText span:first-child {
   color: var(--faint);
 }
+/* With collapsed tiers --faint is the text colour, so played rows are marked by size instead. */
+:global(:root[data-tiers='collapsed']) .queuePlayed .queueText {
+  font-size: 12px;
+}
 .queuePlayed .queueArt {
   width: 28px;
   height: 28px;

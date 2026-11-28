@@ -350,6 +350,9 @@ export function applyTheme(theme: Theme | null) {
     if (theme) root.setProperty(name, theme[key])
     else root.removeProperty(name)
   }
+  // Collapsed tiers: muted and faint are the text colour, so CSS carries the hierarchy by size.
+  if (theme && theme.muted === theme.text) document.documentElement.dataset.tiers = 'collapsed'
+  else delete document.documentElement.dataset.tiers
   // Native scrollbars and form controls follow a light page too.
   if (theme && lchOf(theme.bg).L > 0.6) root.setProperty('color-scheme', 'light')
   else root.removeProperty('color-scheme')

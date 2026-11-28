@@ -528,6 +528,9 @@ button.recentRow:hover {
 .recentMissing .recentWhen {
   color: var(--faint);
 }
+:global(:root[data-tiers='collapsed']) .recentMissing .recentText {
+  font-size: 12px;
+}
 .recentMore {
   margin-top: 12px;
 }
