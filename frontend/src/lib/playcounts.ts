@@ -103,6 +103,11 @@ export function addLocalScrobble(song: Pick<Song, 'id' | 'albumId'>) {
   localSubs.forEach((cb) => cb())
 }
 const useLocal = () => useSyncExternalStore(subscribeLocal, () => local)
+/** On sign-out. */
+export function resetLocalScrobbles() {
+  local = { songs: new Map(), albums: new Map() }
+  localSubs.forEach((cb) => cb())
+}
 
 /** Album scrobble totals including this session's plays, or undefined while loading. */
 export function useAlbumPlays(albums: Album[] | undefined): ((id: string) => number) | undefined {
@@ -120,10 +125,7 @@ export function useTrackPlays(): ((song: Song) => number) | undefined {
   const [data, setData] = useState<LastfmTracks | Error>()
   const extra = useLocal()
   useEffect(() => {
-    if (tracksCache?.niche !== niche) {
-      tracksCache = { niche, data: niche.lastfmTracks().catch((e: Error) => e) }
-      local = { songs: new Map(), albums: new Map() }
-    }
+    if (tracksCache?.niche !== niche) tracksCache = { niche, data: niche.lastfmTracks().catch((e: Error) => e) }
     let live = true
     void tracksCache.data.then((d) => live && setData(d))
     return () => {

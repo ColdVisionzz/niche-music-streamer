@@ -4,6 +4,7 @@ import { createNicheClient } from './api/niche'
 import { AppContext, type AppContextValue } from './AppContext'
 import { clearCaches, clearSession, loadSession, saveSession } from './session'
 import { resetLibrary } from './lib/library'
+import { resetLocalScrobbles } from './lib/playcounts'
 import { listenedStore } from './lib/listened'
 import { ratingsStore } from './lib/ratings'
 import { resetRekey } from './lib/albumState'
@@ -23,6 +24,7 @@ export function App() {
     resetLibrary()
     listenedStore.reset()
     ratingsStore.reset()
+    resetLocalScrobbles()
     resetRekey()
     setCreds(null)
     setReason(why)
