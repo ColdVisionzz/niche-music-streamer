@@ -5,7 +5,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { join } from 'node:path'
 import { albumId, applyRating, emptyAlbumFile, HttpError, rating, ratingBatch, rekey, snapshot, type AlbumFile, type Snapshot } from './albums.ts'
 import { makeAuth } from './auth.ts'
-import { fetchTopAlbums, type LastfmAlbum } from './lastfm.ts'
+import { fetchTopAlbums, fetchTopTracks, type LastfmAlbum, type LastfmTrack } from './lastfm.ts'
 import { JsonFile } from './store.ts'
 
 const NAVIDROME = process.env.NAVIDROME_URL ?? 'http://navidrome:4533'
@@ -19,7 +19,8 @@ const listened = new JsonFile<AlbumFile<Listened>>(join(DATA, 'listened.json'), 
 type Rating = Snapshot & { rating: number; at: string }
 const ratings = new JsonFile<AlbumFile<Rating>>(join(DATA, 'ratings.json'), emptyAlbumFile)
 
-// Last.fm album play counts: refreshed at start, every 6 hours and on request; one fetch at a time.
+// Last.fm album and track play counts: refreshed at start, every 6 hours and on request; one
+// refresh at a time, and within it one request at a time.
 const LASTFM_KEY = process.env.LASTFM_APIKEY ?? ''
 const LASTFM_USER = process.env.LASTFM_USER ?? ''
 interface LastfmFile {
@@ -27,18 +28,26 @@ interface LastfmFile {
   fetchedAt: string | null
   albums: LastfmAlbum[]
 }
+interface LastfmTracksFile {
+  user: string
+  fetchedAt: string | null
+  tracks: LastfmTrack[]
+}
 const lastfm = new JsonFile<LastfmFile>(join(DATA, 'lastfm-albums.json'), () => ({ user: LASTFM_USER, fetchedAt: null, albums: [] }))
+const lastfmTracks = new JsonFile<LastfmTracksFile>(join(DATA, 'lastfm-tracks.json'), () => ({ user: LASTFM_USER, fetchedAt: null, tracks: [] }))
 let lastfmError: string | null = null
 let refreshing: Promise<void> | null = null
 
 function refreshLastfm(): Promise<void> {
   if (!LASTFM_KEY || !LASTFM_USER) return Promise.resolve()
-  refreshing ??= fetchTopAlbums(LASTFM_KEY, LASTFM_USER)
-    .then(async (albums) => {
-      await lastfm.update(() => ({ user: LASTFM_USER, fetchedAt: new Date().toISOString(), albums }))
-      lastfmError = null
-      console.log(`last.fm: ${albums.length} albums for ${LASTFM_USER}`)
-    })
+  refreshing ??= (async () => {
+    const albums = await fetchTopAlbums(LASTFM_KEY, LASTFM_USER)
+    await lastfm.update(() => ({ user: LASTFM_USER, fetchedAt: new Date().toISOString(), albums }))
+    const tracks = await fetchTopTracks(LASTFM_KEY, LASTFM_USER)
+    await lastfmTracks.update(() => ({ user: LASTFM_USER, fetchedAt: new Date().toISOString(), tracks }))
+    lastfmError = null
+    console.log(`last.fm: ${albums.length} albums, ${tracks.length} tracks for ${LASTFM_USER}`)
+  })()
     .catch((err: Error) => {
       lastfmError = err.message
       console.error('last.fm refresh failed:', err.message)
@@ -131,6 +140,15 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
     async () => {
       if (!LASTFM_KEY || !LASTFM_USER) return [200, { configured: false, fetchedAt: null, albums: [] }]
       const file = await lastfm.read()
+      return [200, { configured: true, ...file, ...(lastfmError && { error: lastfmError }) }]
+    },
+  ],
+  [
+    'GET',
+    /^\/niche\/lastfm\/tracks$/,
+    async () => {
+      if (!LASTFM_KEY || !LASTFM_USER) return [200, { configured: false, fetchedAt: null, tracks: [] }]
+      const file = await lastfmTracks.read()
       return [200, { configured: true, ...file, ...(lastfmError && { error: lastfmError }) }]
     },
   ],

@@ -76,6 +76,8 @@ check "a body without artist/name is 400" '[[ $(curl -s -o /dev/null -w "%{http_
 check "listening state needs auth (401)" '[[ $(code "$BASE/niche/listened") == 401 ]]'
 check "Last.fm counts need auth (401)" '[[ $(code "$BASE/niche/lastfm/albums") == 401 ]]'
 check "Last.fm counts answer with auth" '[[ $(curl -s "$BASE/niche/lastfm/albums?$AUTH") == *"\"configured\":"* ]]'
+check "Last.fm track counts need auth (401)" '[[ $(code "$BASE/niche/lastfm/tracks") == 401 ]]'
+check "Last.fm track counts answer with auth" '[[ $(curl -s "$BASE/niche/lastfm/tracks?$AUTH") == *"\"tracks\":"* ]]'
 put=$(curl -s -X PUT -d '{"rating":3.5,"artist":"smoke","name":"test"}' "$BASE/niche/ratings/$fake?$AUTH")
 check "a half-star rating is stored" '[[ $put == *"\"rating\":3.5"* && $(curl -s "$BASE/niche/ratings?$AUTH") == *"\"$fake\""* ]]'
 check "a rating off the half-star grid is 400" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X PUT -d "{\"rating\":3.3,\"artist\":\"a\",\"name\":\"b\"}" "$BASE/niche/ratings/$fake?$AUTH") == 400 ]]'

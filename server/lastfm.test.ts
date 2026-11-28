@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fetchTopAlbums } from './lastfm.ts'
+import { fetchTopAlbums, fetchTopTracks } from './lastfm.ts'
 
 const page = (n: number, total: number, albums: unknown[]) => ({ topalbums: { album: albums, '@attr': { page: String(n), totalPages: String(total) } } })
 const fake = (responses: unknown[]) => {
@@ -37,4 +37,17 @@ test('backs off and retries when rate-limited (error 29)', async () => {
 test('other errors are reported', async () => {
   const f = fake([{ error: 10, message: 'Invalid API key' }])
   await assert.rejects(fetchTopAlbums('BAD', 'u', f.fetchFn), /Last\.fm error 10: Invalid API key/)
+})
+
+test('top tracks use the same paging and row shape', async () => {
+  const f = fake([
+    { toptracks: { track: [{ name: 'Hollywood Baby', mbid: 'm', playcount: '625', artist: { name: '100 gecs', mbid: 'x' } }], '@attr': { totalPages: '2' } } },
+    { toptracks: { track: [{ name: 'FEVER', playcount: '3', artist: { name: 'BUCKSHOT & FAKEMINK' } }], '@attr': { totalPages: '2' } } },
+  ])
+  const rows = await fetchTopTracks('KEY', 'u', f.fetchFn)
+  assert.deepEqual(rows, [
+    { name: 'Hollywood Baby', artist: '100 gecs', mbid: 'm', playcount: 625 },
+    { name: 'FEVER', artist: 'BUCKSHOT & FAKEMINK', playcount: 3 },
+  ])
+  assert.match(f.urls[0]!, /method=user\.gettoptracks&/)
 })
