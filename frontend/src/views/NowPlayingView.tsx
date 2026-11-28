@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
 import { cx, formatTime } from '../lib/format'
@@ -11,6 +12,14 @@ import s from '../components/Player.module.css'
 export function NowPlayingView() {
   const p = usePlayer()
   const song = p.current
+  const list = useRef<HTMLOListElement>(null)
+  // On open, scroll the queue (not the page) so the current track is at the
+  // top and "up next" is what you see first. Played tracks sit above it.
+  useLayoutEffect(() => {
+    const el = list.current
+    const row = el?.children[p.index] as HTMLElement | undefined
+    if (el && row) el.scrollTop = row.offsetTop
+  }, [!song])
   if (!song)
     return (
       <div className={s.npEmpty}>
@@ -21,7 +30,7 @@ export function NowPlayingView() {
       </div>
     )
 
-  const upNext = p.queue.slice(p.index + 1)
+  const upNext = p.queue.length - p.index - 1
   return (
     <div className={s.np}>
       <Cover id={song.coverArt} size={560} className={s.npArt} alt={`Cover of ${song.album}`} />
@@ -43,29 +52,30 @@ export function NowPlayingView() {
 
         <section className={s.queue} aria-label="Queue">
           <h2 className={cx('label', s.queueHead)}>
-            Up next <span className={s.faint}>{upNext.length || ''}</span>
+            Queue
+            <span className={s.faint}>
+              {p.index > 0 && `played ${p.index} · `}up next {upNext}
+            </span>
           </h2>
-          {upNext.length === 0 && <p className={s.faint}>The queue ends after this track.</p>}
-          <ol className={s.queueList}>
-            {p.queue.map((q, i) =>
-              i < p.index ? null : (
-                <li key={`${q.id}-${i}`} className={cx(s.queueItem, i === p.index && s.queueCurrent)}>
-                  <button className={s.queueMain} onClick={() => (i === p.index ? p.toggle() : p.playAt(i))}>
-                    <Cover id={q.coverArt} size={40} className={s.queueArt} />
-                    <span className={s.queueText}>
-                      <span>{q.title}</span>
-                      <span className={s.faint}>{q.artist}</span>
-                    </span>
-                    <span className={s.time}>{i === p.index && p.playing ? <Bars /> : formatTime(q.duration)}</span>
+          {upNext === 0 && <p className={s.faint}>The queue ends after this track.</p>}
+          <ol className={s.queueList} ref={list}>
+            {p.queue.map((q, i) => (
+              <li key={`${q.id}-${i}`} className={cx(s.queueItem, i === p.index && s.queueCurrent, i < p.index && s.queuePlayed)}>
+                <button className={s.queueMain} onClick={() => (i === p.index ? p.toggle() : p.playAt(i))}>
+                  <Cover id={q.coverArt} size={40} className={s.queueArt} />
+                  <span className={s.queueText}>
+                    <span>{q.title}</span>
+                    <span className={s.faint}>{q.artist}</span>
+                  </span>
+                  <span className={s.time}>{i === p.index && p.playing ? <Bars /> : formatTime(q.duration)}</span>
+                </button>
+                {i !== p.index && (
+                  <button className="icon-button" aria-label={`Remove ${q.title} from queue`} onClick={() => p.removeAt(i)}>
+                    <I.Close />
                   </button>
-                  {i !== p.index && (
-                    <button className="icon-button" aria-label={`Remove ${q.title} from queue`} onClick={() => p.removeAt(i)}>
-                      <I.Close />
-                    </button>
-                  )}
-                </li>
-              ),
-            )}
+                )}
+              </li>
+            ))}
           </ol>
         </section>
       </div>

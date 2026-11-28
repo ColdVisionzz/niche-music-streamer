@@ -206,6 +206,11 @@
   margin-left: auto;
 }
 .queueList {
+  /* Its own scroll box, so opening Now Playing can scroll played tracks out of view without moving the page. */
+  position: relative;
+  max-height: min(60dvh, 600px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -243,6 +248,16 @@
 }
 .queueCurrent .queueText span:first-child {
   color: var(--accent);
+}
+/* Played rows: faint text and a smaller, greyed cover. Not opacity, which would break the 4.5:1 contrast rule. */
+.queuePlayed .queueText span:first-child {
+  color: var(--faint);
+}
+.queuePlayed .queueArt {
+  width: 28px;
+  height: 28px;
+  margin: 6px;
+  filter: grayscale(1);
 }
 .faint {
   color: var(--faint);
