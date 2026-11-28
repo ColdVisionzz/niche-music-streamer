@@ -16,6 +16,9 @@ for (const store of [localStorage, sessionStorage]) {
   }
 }
 
+// Keeps covers across sign-ins. Only exists in secure contexts (HTTPS or localhost).
+navigator.serviceWorker?.register('/sw.js').catch(() => {})
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

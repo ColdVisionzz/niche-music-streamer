@@ -197,7 +197,7 @@ Port forwarding does not work behind CGNAT. One sign is that the WAN IP shown in
 
 All state is in this folder:
 
-- `./data/navidrome`: the database (users, play counts, playlists, scrobble history) and the image cache.
+- `./data/navidrome`: the database (users, play counts, playlists, scrobble history) and the image cache (resized covers, capped at 1 GB by `ND_IMAGECACHESIZE`).
 - `./data/caddy`: TLS certificates, if you use a domain.
 - `./data/tailscale`: the Tailscale login for this server. The new machine keeps the same `….ts.net` address. Don't run two copies at once.
 - `.env`, especially `ND_PASSWORDENCRYPTIONKEY`.
@@ -296,7 +296,8 @@ Shortcuts are ignored while you type in a field. A button or slider focused by k
   - `scripts/smoke-test.sh` checks all of this. See below.
 - **Rate limiting.**
   - Sign-in (`/rest/ping`) is limited to 10 requests per minute per IP.
-  - Cover art (`getCoverArt`) is capped at 1500 per minute per IP, because a long list loads one image per row. Caddy also lets the browser cache art for a day, so revisits do not count again.
+  - Cover art (`getCoverArt`) is capped at 1500 per minute per IP, because a long list loads one image per row. Caddy also lets the browser cache art for a year (cover IDs end in a hash of the image, so a cached URL never goes stale), so revisits do not count again.
+  - Over HTTPS or on localhost, a service worker (`frontend/public/sw.js`) also keeps covers across sign-ins, keyed by cover ID and size without the auth parameters. It stores only `200` image responses for hash-versioned IDs. Signing out deletes that cache, because it serves covers without credentials. Plain-HTTP LAN access has no service worker (browsers allow one only in a secure context), so there the browser cache lasts one session.
   - All other `/rest` calls share a cap of 600 per minute per IP.
   - Subsonic sends credentials with every request, so an attacker could also guess passwords through other endpoints. These higher caps bound that, but they are not as strict as the sign-in limit. Use a long password.
   - For stronger protection, run fail2ban on Navidrome's `API: Invalid login` log lines.

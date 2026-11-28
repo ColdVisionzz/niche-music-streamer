@@ -57,9 +57,10 @@
 
 	# Only the Subsonic API is proxied. Navidrome's own UI, /auth, /api,
 	# /share and /public routes are not reachable through this proxy.
-	# Navidrome sends no cache headers for art. The URL carries this session's
-	# token, so a private browser cache is safe and makes revisits free.
-	header /rest/getCoverArt* Cache-Control "private, max-age=86400"
+	# Cover IDs end in a hash of the image content (al-<id>_<xxh3>), so a URL never
+	# changes meaning: cache it for good. Navidrome says "public"; the URL carries
+	# this session's token, so replace that (">" = after the upstream response).
+	header /rest/getCoverArt* >Cache-Control "private, max-age=31536000, immutable"
 
 	handle /rest/* {
 		reverse_proxy navidrome:4533 {

@@ -24,7 +24,12 @@ export function saveSession(creds: Credentials, staySignedIn: boolean) {
 export function clearSession() {
   sessionStorage.removeItem(KEY)
   localStorage.removeItem(KEY)
+  // Covers cached by sw.js are served without auth, so drop them on sign-out.
+  void globalThis.caches?.delete(COVER_CACHE).catch(() => {})
 }
+
+/** Must match the cache name in public/sw.js. */
+export const COVER_CACHE = 'covers-v1'
 
 // The app used to be called "Liner" and stored everything under `liner.*`. Move those keys
 // to `niche.*` once, so an update doesn't sign anyone out or forget their settings.
