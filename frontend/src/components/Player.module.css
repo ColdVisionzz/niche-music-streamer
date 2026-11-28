@@ -11,7 +11,7 @@
   background: color-mix(in oklab, var(--bg) 94%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--accent-line);
 }
 
 .nowInfo {
@@ -65,13 +65,13 @@
   width: 40px;
   height: 40px;
   border: 0;
-  background: var(--text);
-  color: var(--bg);
+  background: var(--accent);
+  color: var(--on-accent);
   transition: background-color var(--t);
 }
 .play:hover {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--text);
+  color: var(--bg);
 }
 .buffering {
   animation: breathe 1.2s ease-in-out infinite;
@@ -125,13 +125,13 @@
   gap: clamp(32px, 5vw, 80px);
   align-items: start;
 }
-/* A flat wash of the accent, not a gradient. */
+/* A flat wash of the accent, not a gradient: the checked --accent-surface, so every text tier keeps 4.5:1. */
 .np::before {
   content: '';
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: color-mix(in oklab, var(--accent) 5%, var(--bg));
+  background: var(--accent-surface);
   pointer-events: none;
 }
 /* Art is sized to the viewport height so title and controls stay above the fold. */
@@ -145,6 +145,7 @@
   min-width: 0;
 }
 .npTitle {
+  color: var(--accent);
   font-size: clamp(28px, 3.6vw, 52px);
   line-height: 1.05;
   letter-spacing: -0.03em;
@@ -158,7 +159,7 @@
   color: var(--muted);
 }
 .npBy a:hover {
-  color: var(--text);
+  color: var(--accent);
 }
 .npBy em {
   font-style: normal;
@@ -167,7 +168,7 @@
 .npPlays {
   margin: 8px 0 0;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
 .npProgress {
@@ -201,7 +202,7 @@
 }
 
 .queue {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--accent-line);
   padding-top: 18px;
 }
 .queueHead {
@@ -270,7 +271,7 @@
 }
 .queuePlays {
   font-size: 12px;
-  color: var(--muted);
+  color: var(--accent);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

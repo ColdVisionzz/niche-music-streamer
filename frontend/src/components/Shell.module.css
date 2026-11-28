@@ -36,11 +36,9 @@
   color: var(--muted);
   text-transform: lowercase;
 }
-.navLink:hover {
-  color: var(--text);
-}
+.navLink:hover,
 .navLink.active {
-  color: var(--text);
+  color: var(--accent);
 }
 /* A prompt marks the current section instead of a filled pill. */
 .navLink.active::before {
@@ -138,7 +136,7 @@ button.tab {
     position: relative;
   }
   .tab.active {
-    color: var(--text);
+    color: var(--accent);
   }
   .tab.active::before {
     content: '';

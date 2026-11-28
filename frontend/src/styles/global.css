@@ -7,6 +7,8 @@
 @property --muted { syntax: '<color>'; inherits: true; initial-value: #a3a097; }
 @property --faint { syntax: '<color>'; inherits: true; initial-value: #8a877e; }
 @property --line-strong { syntax: '<color>'; inherits: true; initial-value: #64625c; }
+@property --accent-line { syntax: '<color>'; inherits: true; initial-value: #45724d; }
+@property --accent-surface { syntax: '<color>'; inherits: true; initial-value: #172017; }
 @property --on-accent { syntax: '<color>'; inherits: true; initial-value: #0b0b0a; }
 @property --danger { syntax: '<color>'; inherits: true; initial-value: #f08a75; }
 
@@ -15,13 +17,17 @@
   /* Default terminal theme for when nothing is playing; while a track plays, lib/theme.ts
      replaces these values with ones taken from its cover. Every colour in the app comes from
      these tokens. Each text tier keeps at least 4.5:1 against --bg, --surface and --surface-2;
-     --line-strong (input underlines, slider tracks) keeps 3:1 against --bg. */
+     --line-strong (input underlines, slider tracks) and --accent-line (section rules) keep 3:1
+     against --bg, and every text tier keeps 4.5:1 on --accent-surface (selected and hovered rows). */
   --bg: #0b0b0a;
   --surface: #141413;
   --surface-2: #1b1b19;
   --line: color-mix(in oklab, var(--text) 12%, transparent);
   --line-strong: #64625c;
-  --hover: color-mix(in oklab, var(--text) 5%, transparent);
+  --accent-line: #45724d;
+  --accent-surface: #172017;
+  /* A checked token, not a color-mix: a mix toward the text colour could cost text its 4.5:1. */
+  --hover: var(--accent-surface);
   --scrim: color-mix(in oklab, var(--bg) 70%, transparent);
   --text: #e8e6df;
   --muted: #a3a097;
@@ -37,7 +43,7 @@
   --tabs: 0px;
   --gutter: clamp(16px, 4vw, 64px);
 
-  transition-property: --bg, --surface, --surface-2, --text, --muted, --faint, --line-strong, --accent, --on-accent, --danger;
+  transition-property: --bg, --surface, --surface-2, --text, --muted, --faint, --line-strong, --accent, --accent-line, --accent-surface, --on-accent, --danger;
   transition-duration: 400ms;
   transition-timing-function: ease;
 }

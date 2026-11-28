@@ -244,7 +244,7 @@ export function themeFromPixels(rgba: ArrayLike<number>): Theme | null {
   // Pure black or white: one of them always reaches 4.58:1, whatever the accent.
   const onAccent: RGB = contrast([255, 255, 255], accent) >= contrast([0, 0, 0], accent) ? [255, 255, 255] : [0, 0, 0]
   // The strongest accent tint every text tier still reads on.
-  const accentSurface = [0.14, 0.1, 0.06, 0.03].map((t) => mix(bg, accent, t)).find((s) => minContrast(s, [text, muted, faint]) >= 4.5) ?? bg
+  const accentSurface = [0.14, 0.1, 0.06, 0.03].map((t) => mix(bg, accent, t)).find((s) => minContrast(s, [text, muted, faint, accent]) >= 4.5) ?? bg
   // Falls back to the text colour; the UI pairs errors with an icon, not colour alone.
   const danger = reach({ L: b.L, C: 0.17, h: 27 }, grounds, 4.5, dir) ?? text
 
@@ -285,7 +285,7 @@ export function checkTheme(t: Theme): string[] {
   need('on-accent', c.onAccent, [c.accent], 4.5)
   need('danger', c.danger, [c.bg], 3)
   need('accent-line', c.accentLine, [c.bg], 3)
-  for (const tier of ['text', 'muted', 'faint'] as const) need(`${tier} on accent-surface`, c[tier], [c.accentSurface], 4.5)
+  for (const tier of ['text', 'muted', 'faint', 'accent'] as const) need(`${tier} on accent-surface`, c[tier], [c.accentSurface], 4.5)
   return broken
 }
 
