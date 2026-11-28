@@ -1,0 +1,224 @@
+// Typed client for the Subsonic / OpenSubsonic API served by Navidrome.
+// Everything the UI knows about the server goes through this file.
+import SparkMD5 from 'spark-md5'
+
+const API_VERSION = '1.16.1'
+const CLIENT_NAME = 'liner'
+
+export interface Credentials {
+  username: string
+  salt: string
+  token: string
+}
+
+export interface Song {
+  id: string
+  title: string
+  album: string
+  albumId: string
+  artist: string
+  artistId?: string
+  track?: number
+  discNumber?: number
+  year?: number
+  duration: number
+  coverArt?: string
+  suffix?: string
+}
+
+export interface Album {
+  id: string
+  name: string
+  artist: string
+  artistId?: string
+  coverArt?: string
+  songCount: number
+  duration: number
+  year?: number
+  genre?: string
+}
+
+export interface AlbumWithSongs extends Album {
+  song: Song[]
+}
+
+export interface Artist {
+  id: string
+  name: string
+  albumCount: number
+  coverArt?: string
+}
+
+export interface ArtistWithAlbums extends Artist {
+  album: Album[]
+}
+
+export interface ArtistIndex {
+  name: string
+  artist: Artist[]
+}
+
+export interface Playlist {
+  id: string
+  name: string
+  songCount: number
+  duration: number
+  coverArt?: string
+  owner?: string
+}
+
+export interface PlaylistWithSongs extends Playlist {
+  entry: Song[]
+}
+
+export interface SearchResult {
+  artist: Artist[]
+  album: Album[]
+  song: Song[]
+}
+
+export type AlbumListType = 'newest' | 'recent' | 'frequent' | 'random' | 'alphabeticalByName' | 'alphabeticalByArtist'
+
+/**
+ * kind:
+ *  - "auth": credentials rejected (wrong password, user removed, password changed)
+ *  - "network": server unreachable
+ *  - "rate-limit": Caddy refused the request (HTTP 429)
+ *  - "server": anything else the API reported
+ */
+export class SubsonicError extends Error {
+  constructor(
+    message: string,
+    public kind: 'auth' | 'network' | 'rate-limit' | 'server',
+    public code?: number,
+  ) {
+    super(message)
+  }
+}
+
+// Subsonic error codes that mean the credentials no longer work.
+const AUTH_ERROR_CODES = new Set([40, 41, 42, 43, 44])
+
+/** Random hex salt. Uses getRandomValues, which (unlike crypto.subtle) also works over plain HTTP on a LAN. */
+export function randomSalt(bytes = 8): string {
+  const buf = new Uint8Array(bytes)
+  crypto.getRandomValues(buf)
+  return Array.from(buf, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/** Subsonic token auth: token = md5(password + salt). The password itself is never kept. */
+export function makeCredentials(username: string, password: string, salt = randomSalt()): Credentials {
+  return { username, salt, token: SparkMD5.hash(password + salt) }
+}
+
+export function authParams(creds: Credentials): URLSearchParams {
+  return new URLSearchParams({ u: creds.username, t: creds.token, s: creds.salt, v: API_VERSION, c: CLIENT_NAME })
+}
+
+type Params = Record<string, string | number | boolean | string[] | undefined>
+
+export function buildUrl(creds: Credentials, endpoint: string, params: Params = {}): string {
+  const q = authParams(creds)
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined) continue
+    if (Array.isArray(value)) value.forEach((v) => q.append(key, v))
+    else q.set(key, String(value))
+  }
+  return `/rest/${endpoint}?${q.toString()}`
+}
+
+export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicError) => void) {
+  async function call<T>(endpoint: string, params: Params = {}): Promise<T> {
+    let res: Response
+    try {
+      res = await fetch(buildUrl(creds, endpoint, { ...params, f: 'json' }))
+    } catch {
+      throw new SubsonicError('Cannot reach the server', 'network')
+    }
+    if (res.status === 429) throw new SubsonicError('Too many requests right now. Wait a minute and try again.', 'rate-limit')
+    if (!res.ok) throw new SubsonicError(`Server error (HTTP ${res.status})`, res.status >= 502 ? 'network' : 'server')
+
+    const body = (await res.json())['subsonic-response']
+    if (body?.status !== 'ok') {
+      const code: number | undefined = body?.error?.code
+      const err = AUTH_ERROR_CODES.has(code ?? -1)
+        ? new SubsonicError('Your session is no longer valid. Please sign in again.', 'auth', code)
+        : new SubsonicError(body?.error?.message ?? 'Unexpected server response', 'server', code)
+      if (err.kind === 'auth') onAuthFailure?.(err)
+      throw err
+    }
+    return body as T
+  }
+
+  return {
+    credentials: creds,
+
+    ping: () => call<object>('ping'),
+
+    /** Authenticated health check. Not /rest/ping, so it stays outside Caddy's sign-in rate limit. */
+    checkServer: () => call<object>('getLicense'),
+
+    getArtists: async () =>
+      (await call<{ artists: { index?: ArtistIndex[] } }>('getArtists')).artists.index ?? [],
+
+    getArtist: async (id: string) => {
+      const { artist } = await call<{ artist: ArtistWithAlbums }>('getArtist', { id })
+      return { ...artist, album: artist.album ?? [] }
+    },
+
+    getAlbum: async (id: string) => {
+      const { album } = await call<{ album: AlbumWithSongs }>('getAlbum', { id })
+      return { ...album, song: album.song ?? [] }
+    },
+
+    getAlbumList: async (type: AlbumListType, size = 60, offset = 0) =>
+      (await call<{ albumList2: { album?: Album[] } }>('getAlbumList2', { type, size, offset })).albumList2.album ?? [],
+
+    search: async (query: string, counts = { artist: 8, album: 12, song: 30 }, songOffset = 0): Promise<SearchResult> => {
+      const { searchResult3: r } = await call<{ searchResult3: Partial<SearchResult> }>('search3', {
+        query,
+        artistCount: counts.artist,
+        albumCount: counts.album,
+        songCount: counts.song,
+        songOffset,
+      })
+      return { artist: r.artist ?? [], album: r.album ?? [], song: r.song ?? [] }
+    },
+
+    /** Navidrome returns the whole library for an empty search3 query; used for the Songs view. */
+    getSongs: async (size: number, offset: number) =>
+      (await call<{ searchResult3: { song?: Song[] } }>('search3', {
+        query: '',
+        artistCount: 0,
+        albumCount: 0,
+        songCount: size,
+        songOffset: offset,
+      })).searchResult3.song ?? [],
+
+    getPlaylists: async () =>
+      (await call<{ playlists: { playlist?: Playlist[] } }>('getPlaylists')).playlists.playlist ?? [],
+
+    getPlaylist: async (id: string) => {
+      const { playlist } = await call<{ playlist: PlaylistWithSongs }>('getPlaylist', { id })
+      return { ...playlist, entry: playlist.entry ?? [] }
+    },
+
+    createPlaylist: async (name: string, songIds: string[] = []) =>
+      (await call<{ playlist: Playlist }>('createPlaylist', { name, songId: songIds })).playlist,
+
+    addToPlaylist: (playlistId: string, songIds: string[]) =>
+      call<object>('updatePlaylist', { playlistId, songIdToAdd: songIds }),
+
+    /** submission=false marks "now playing"; submission=true records a play. */
+    scrobble: (id: string, submission: boolean, time?: number) =>
+      call<object>('scrobble', { id, submission, time }),
+
+    /** format=raw serves the original file, so the browser can seek with range requests. */
+    streamUrl: (id: string) => buildUrl(creds, 'stream', { id, format: 'raw' }),
+
+    coverArtUrl: (id: string | undefined, size: number) =>
+      id ? buildUrl(creds, 'getCoverArt', { id, size }) : undefined,
+  }
+}
+
+export type Client = ReturnType<typeof createClient>

@@ -1,0 +1,65 @@
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { createClient, type Credentials, type Song } from './api/subsonic'
+import { AppContext, type AppContextValue } from './AppContext'
+import { clearSession, loadSession, saveSession } from './session'
+import { PlayerProvider } from './player/PlayerContext'
+import { LoginView } from './views/LoginView'
+import { Shell } from './components/Shell'
+import { Toasts, type Toast } from './components/Toasts'
+import { TrackActions } from './components/TrackActions'
+
+export function App() {
+  const [creds, setCreds] = useState(loadSession)
+  const [reason, setReason] = useState<string>()
+
+  const signOut = useCallback((why?: string) => {
+    clearSession()
+    setCreds(null)
+    setReason(why)
+  }, [])
+
+  if (!creds)
+    return (
+      <LoginView
+        notice={reason}
+        onSignedIn={(c, stay) => {
+          saveSession(c, stay)
+          setReason(undefined)
+          setCreds(c)
+        }}
+      />
+    )
+  return <SignedIn key={creds.token} creds={creds} signOut={signOut} />
+}
+
+function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: string) => void }) {
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const [actions, setActions] = useState<{ songs: Song[]; title: string } | null>(null)
+  const nextId = useRef(0)
+
+  const notify = useCallback((message: string, tone: 'info' | 'error' = 'info') => {
+    const id = nextId.current++
+    setToasts((t) => [...t.filter((x) => x.message !== message), { id, message, tone }])
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5000)
+  }, [])
+
+  const value = useMemo<AppContextValue>(
+    () => ({
+      client: createClient(creds, (err) => signOut(err.message)),
+      signOut,
+      notify,
+      openActions: (songs, title) => setActions({ songs, title }),
+    }),
+    [creds, signOut, notify],
+  )
+
+  return (
+    <AppContext.Provider value={value}>
+      <PlayerProvider>
+        <Shell />
+        {actions && <TrackActions {...actions} onClose={() => setActions(null)} />}
+      </PlayerProvider>
+      <Toasts toasts={toasts} />
+    </AppContext.Provider>
+  )
+}

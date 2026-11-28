@@ -1,0 +1,56 @@
+import { useApp } from '../AppContext'
+import { usePlayer } from '../player/PlayerContext'
+import { useAsync } from '../lib/useAsync'
+import { href } from '../lib/router'
+import { formatDuration, plural } from '../lib/format'
+import { Cover } from '../components/Cover'
+import { TrackList } from '../components/TrackList'
+import { Status } from '../components/Status'
+import * as I from '../components/Icons'
+import s from '../components/Library.module.css'
+
+export function AlbumView({ id }: { id: string }) {
+  const { client, openActions } = useApp()
+  const { playList } = usePlayer()
+  const { data: album, error, loading, reload } = useAsync(() => client.getAlbum(id), [client, id])
+  if (!album) return <Status error={error} loading={loading} onRetry={reload} />
+
+  // Multi-disc albums restart track numbers; insert a disc label between groups.
+  const discs = [...new Set(album.song.map((x) => x.discNumber ?? 1))]
+
+  return (
+    <article>
+      <header className={s.hero}>
+        <Cover id={album.coverArt} size={320} className={s.heroArt} alt={`Cover of ${album.name}`} />
+        <div className={s.heroText}>
+          <p className="label">Album{album.year ? ` · ${album.year}` : ''}{album.genre ? ` · ${album.genre}` : ''}</p>
+          <h1 className={s.heroTitle}>{album.name}</h1>
+          <p className={s.heroBy}>
+            {album.artistId ? <a href={href('artist', album.artistId)}>{album.artist}</a> : album.artist}
+          </p>
+          <p className={s.heroMeta}>
+            {plural(album.songCount, 'track')} · {formatDuration(album.duration)}
+          </p>
+          <div className={s.heroActions}>
+            <button className="btn btn-primary" onClick={() => playList(album.song)}>
+              <I.Play /> Play
+            </button>
+            <button className="icon-button" aria-label="More actions for this album" onClick={() => openActions(album.song, album.name)}>
+              <I.More />
+            </button>
+          </div>
+        </div>
+      </header>
+      {discs.length > 1 ? (
+        discs.map((d) => (
+          <section key={d}>
+            <h2 className={s.sectionLabel}>Disc {d}</h2>
+            <TrackList songs={album.song.filter((x) => (x.discNumber ?? 1) === d)} numbered />
+          </section>
+        ))
+      ) : (
+        <TrackList songs={album.song} numbered />
+      )}
+    </article>
+  )
+}

@@ -1,0 +1,54 @@
+import type { Song } from '../api/subsonic'
+import { useApp } from '../AppContext'
+import { usePlayer } from '../player/PlayerContext'
+import { href } from '../lib/router'
+import { cx, formatTime } from '../lib/format'
+import { Cover } from './Cover'
+import * as I from './Icons'
+import s from './Library.module.css'
+
+/** `numbered` shows track numbers (album view); otherwise rows show art, artist and album. */
+export function TrackList({ songs, numbered }: { songs: Song[]; numbered?: boolean }) {
+  const { openActions } = useApp()
+  const p = usePlayer()
+  return (
+    <ol className={cx(s.tracks, numbered && s.numbered)}>
+      {songs.map((song, i) => {
+        const isCurrent = p.current?.id === song.id
+        return (
+          <li key={`${song.id}-${i}`} className={cx(s.track, isCurrent && s.current)}>
+            <button className={s.trackMain} onClick={() => (isCurrent ? p.toggle() : p.playList(songs, i))} aria-label={`Play ${song.title}`}>
+              {numbered ? (
+                <span className={s.trackNo}>{isCurrent && p.playing ? <Bars /> : (song.track ?? i + 1)}</span>
+              ) : (
+                <Cover id={song.coverArt} size={40} className={s.trackArt} />
+              )}
+              <span className={s.trackTitle}>{song.title}</span>
+            </button>
+            {!numbered && (
+              <span className={s.trackMeta}>
+                <a href={song.artistId ? href('artist', song.artistId) : undefined}>{song.artist}</a>
+                <span aria-hidden="true"> · </span>
+                <a href={href('album', song.albumId)}>{song.album}</a>
+              </span>
+            )}
+            <span className={s.trackTime}>{formatTime(song.duration)}</span>
+            <button className="icon-button" aria-label={`More actions for ${song.title}`} onClick={() => openActions([song], song.title)}>
+              <I.More />
+            </button>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+export function Bars() {
+  return (
+    <span className={s.bars} aria-label="Playing">
+      <i />
+      <i />
+      <i />
+    </span>
+  )
+}

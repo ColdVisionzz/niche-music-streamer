@@ -1,0 +1,123 @@
+import { usePlaybackTime, usePlayer } from '../player/PlayerContext'
+import { href, navigate, useRoute } from '../lib/router'
+import { cx, formatTime } from '../lib/format'
+import { Cover } from './Cover'
+import * as I from './Icons'
+import s from './Player.module.css'
+
+export function PlayerBar() {
+  const p = usePlayer()
+  const route = useRoute()
+  const onNow = route[0] === 'now'
+  if (!p.current) return null
+  const song = p.current
+
+  return (
+    <div className={s.bar}>
+      <a className={s.nowInfo} href={href('now')} aria-label="Open now playing">
+        <Cover id={song.coverArt} size={48} className={s.barArt} />
+        <span className={s.barText}>
+          <span className={s.barTitle}>{song.title}</span>
+          <span className={s.barArtist}>{song.artist}</span>
+        </span>
+      </a>
+
+      <div className={s.center}>
+        <Transport compact />
+        <Progress className={s.barProgress} />
+      </div>
+
+      <div className={s.right}>
+        <VolumeControl />
+        <button
+          className={cx('icon-button', onNow && 'is-on')}
+          aria-label={onNow ? 'Close queue' : 'Show queue'}
+          aria-pressed={onNow}
+          onClick={() => (onNow ? history.back() : navigate('/now'))}
+        >
+          <I.Queue />
+        </button>
+      </div>
+      <MiniProgress />
+    </div>
+  )
+}
+
+export function Transport({ compact }: { compact?: boolean }) {
+  const p = usePlayer()
+  return (
+    <div className={cx(s.transport, compact && s.compact)}>
+      <button className={cx('icon-button', s.secondary, p.shuffle && 'is-on')} aria-label="Shuffle" aria-pressed={p.shuffle} onClick={p.toggleShuffle}>
+        <I.Shuffle />
+      </button>
+      <button className="icon-button" aria-label="Previous" onClick={p.previous}>
+        <I.Prev />
+      </button>
+      <button className={cx(s.play, p.buffering && s.buffering)} aria-label={p.playing ? 'Pause' : 'Play'} onClick={p.toggle}>
+        {p.playing ? <I.Pause /> : <I.Play />}
+      </button>
+      <button className="icon-button" aria-label="Next" onClick={p.next}>
+        <I.Next />
+      </button>
+      <button
+        className={cx('icon-button', s.secondary, p.repeat !== 'off' && 'is-on')}
+        aria-label={`Repeat: ${p.repeat}`}
+        onClick={p.cycleRepeat}
+      >
+        <I.Repeat one={p.repeat === 'one'} />
+      </button>
+    </div>
+  )
+}
+
+export function Progress({ className }: { className?: string }) {
+  const p = usePlayer()
+  const { position, duration } = usePlaybackTime()
+  const pct = duration ? (position / duration) * 100 : 0
+  return (
+    <div className={cx(s.progress, className)}>
+      <span className={s.time}>{formatTime(position)}</span>
+      <input
+        type="range"
+        className="slider"
+        min={0}
+        max={duration || 1}
+        step={0.1}
+        value={Math.min(position, duration || 1)}
+        style={{ ['--pct' as string]: `${pct}%` }}
+        aria-label="Seek"
+        aria-valuetext={`${formatTime(position)} of ${formatTime(duration)}`}
+        onChange={(e) => p.seek(Number(e.target.value))}
+      />
+      <span className={s.time}>{formatTime(duration)}</span>
+    </div>
+  )
+}
+
+// Thin progress line shown on phones, where the full seek bar is hidden.
+function MiniProgress() {
+  const { position, duration } = usePlaybackTime()
+  return <div className={s.mini} style={{ transform: `scaleX(${duration ? position / duration : 0})` }} />
+}
+
+function VolumeControl() {
+  const p = usePlayer()
+  return (
+    <div className={s.volume}>
+      <button className="icon-button" aria-label={p.volume ? 'Mute' : 'Unmute'} onClick={() => p.setVolume(p.volume ? 0 : 0.8)}>
+        <I.Volume muted={!p.volume} />
+      </button>
+      <input
+        type="range"
+        className="slider"
+        min={0}
+        max={1}
+        step={0.01}
+        value={p.volume}
+        style={{ ['--pct' as string]: `${p.volume * 100}%` }}
+        aria-label="Volume"
+        onChange={(e) => p.setVolume(Number(e.target.value))}
+      />
+    </div>
+  )
+}

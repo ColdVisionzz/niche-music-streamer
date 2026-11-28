@@ -1,0 +1,62 @@
+# Start with ./up.sh /path/to/music (Linux/macOS) or up.cmd D:\Music (Windows).
+# Only Caddy is published to the host. Navidrome is reachable from Caddy only.
+
+services:
+  navidrome:
+    image: deluan/navidrome:0.64.2
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      ND_MUSICFOLDER: /music
+      ND_DATAFOLDER: /data
+      ND_LOGLEVEL: info
+      ND_SCANNER_SCHEDULE: "@every 1h"
+      ND_PASSWORDENCRYPTIONKEY: ${ND_PASSWORDENCRYPTIONKEY:?set ND_PASSWORDENCRYPTIONKEY in .env}
+      # Public shares serve media without auth; keep them off.
+      ND_ENABLESHARING: "false"
+      ND_ENABLEINSIGHTSCOLLECTOR: "false"
+      ND_LASTFM_ENABLED: ${LASTFM_ENABLED:-false}
+      ND_LASTFM_APIKEY: ${LASTFM_APIKEY:-}
+      ND_LASTFM_SECRET: ${LASTFM_SECRET:-}
+    volumes:
+      - ./data/navidrome:/data
+      # The music path is given at boot by up.sh / up.cmd (they set MUSIC_DIR).
+      # Other commands (logs, exec, down) work without it. `up` without it fails
+      # instead of silently mounting an empty folder, because the path is never auto-created.
+      - type: bind
+        source: ${MUSIC_DIR:-/MUSIC_DIR-not-set}
+        target: /music
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # Builds the SPA into a shared volume, then exits.
+  frontend:
+    build: ./frontend
+    volumes:
+      - frontend_dist:/out
+
+  caddy:
+    build: ./caddy
+    restart: unless-stopped
+    # Runs as your user so ./data/caddy (TLS certificates) stays copyable.
+    # Binding :80/:443 works because Docker allows unprivileged low ports in containers.
+    user: "${PUID:-1000}:${PGID:-1000}"
+    depends_on:
+      navidrome:
+        condition: service_started
+      frontend:
+        condition: service_completed_successfully
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      XDG_CONFIG_HOME: /data/config
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+      - "${HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data/caddy:/data
+      - frontend_dist:/srv:ro
+
+volumes:
+  frontend_dist:

@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# End-to-end checks against a running stack.
+# Usage: ML_USER=me ML_PASS=secret ./scripts/smoke-test.sh [base-url] [--rate-limit]
+# --rate-limit also hammers /rest/ping until Caddy returns 429 (locks you out of login for ~1 min).
+set -u
+BASE="${1:-http://localhost:8080}"
+USER_NAME="${ML_USER:?set ML_USER}"
+PASS="${ML_PASS:?set ML_PASS}"
+fails=0
+pass() { printf '  \033[32mok\033[0m   %s\n' "$1"; }
+fail() { printf '  \033[31mFAIL\033[0m %s\n' "$1"; fails=$((fails + 1)); }
+check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
+
+SALT=$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')
+TOKEN=$(printf '%s%s' "$PASS" "$SALT" | md5sum | cut -d' ' -f1)
+AUTH="u=$USER_NAME&t=$TOKEN&s=$SALT&v=1.16.1&c=smoke"
+api() { curl -s "$BASE/rest/$1?$AUTH&f=json&${2:-}"; }
+ctype() { curl -s -o /dev/null -w '%{content_type}' "$1"; }
+
+echo "Unauthenticated requests"
+for ep in ping getAlbumList2 getArtists search3 getPlaylists; do
+  body=$(curl -s "$BASE/rest/$ep?f=json&type=newest&query=a")
+  check "$ep without auth is refused" '[[ $body == *"\"status\":\"failed\""* && $body != *"\"album\""* && $body != *"\"artist\""* ]]'
+done
+for ep in "getCoverArt?id=al-1&size=300" "stream?id=1" "download?id=1"; do
+  ct=$(ctype "$BASE/rest/$ep")
+  check "${ep%%\?*} without auth returns no media ($ct)" '[[ $ct != audio/* && $ct != image/* && $ct != application/octet-stream ]]'
+done
+bad=$(curl -s "$BASE/rest/ping?u=$USER_NAME&t=00000000000000000000000000000000&s=abc&v=1.16.1&c=smoke&f=json")
+check "wrong password is refused (code 40)" '[[ $bad == *"\"code\":40"* ]]'
+for path in /app/ /auth/login /api/song /share/abc /public/abc /metrics; do
+  body=$(curl -s -X GET "$BASE$path")
+  check "Navidrome route $path is not proxied" '[[ $body != *avidrome* ]]'
+done
+body=$(curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"x","password":"y"}' "$BASE/auth/createAdmin")
+check "POST /auth/createAdmin is not proxied" '[[ $body != *"\"id\""* && $body != *"token"* ]]'
+
+echo "Authenticated requests"
+check "ping succeeds" '[[ $(api ping) == *"\"status\":\"ok\""* ]]'
+albums=$(api getAlbumList2 "type=alphabeticalByName&size=50")
+check "album list is not empty" '[[ $albums == *"\"album\":["* ]]'
+cover=$(grep -o '"coverArt":"[^"]*"' <<<"$albums" | head -1 | cut -d'"' -f4)
+check "cover art is an image" '[[ $(ctype "$BASE/rest/getCoverArt?$AUTH&id=$cover&size=300") == image/* ]]'
+song=$(api search3 "query=&songCount=1&artistCount=0&albumCount=0" | grep -o '"song":\[{"id":"[^"]*"' | cut -d'"' -f6)
+check "found a song to stream ($song)" '[[ -n $song ]]'
+range=$(curl -s -o /dev/null -D - -H 'Range: bytes=1000-1999' "$BASE/rest/stream?$AUTH&id=$song&format=raw")
+check "stream honours Range (206 + Content-Range)" '[[ $range == *" 206"* && $range == *"Content-Range: bytes 1000-1999/"* ]]'
+check "stream is audio" '[[ $range == *"Content-Type: audio/"* ]]'
+
+before=$(api getSong "id=$song" | grep -o '"playCount":[0-9]*' | cut -d: -f2)
+api scrobble "id=$song&submission=false" >/dev/null
+check "now playing is visible to the server" '[[ $(api getNowPlaying) == *"\"id\":\"$song\""* ]]'
+api scrobble "id=$song&submission=true" >/dev/null
+after=$(api getSong "id=$song" | grep -o '"playCount":[0-9]*' | cut -d: -f2)
+check "submission scrobble increments playCount (${before:-0} -> ${after:-?})" '[[ ${after:-0} -gt ${before:-0} ]]'
+
+if [[ " $* " == *" --rate-limit "* ]]; then
+  echo "Rate limiting"
+  codes=$(for _ in $(seq 1 15); do curl -s -o /dev/null -w '%{http_code} ' "$BASE/rest/ping?u=$USER_NAME&t=bad&s=x&v=1.16.1&c=smoke"; done)
+  check "repeated login attempts hit 429 ($codes)" '[[ $codes == *429* ]]'
+fi
+
+echo
+if ((fails)); then echo "$fails check(s) failed"; exit 1; else echo "All checks passed"; fi

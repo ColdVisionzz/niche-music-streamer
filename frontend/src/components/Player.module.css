@@ -1,0 +1,290 @@
+.bar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 40;
+  height: var(--bar);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: 0 24px;
+  background: rgb(14 13 12 / 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line);
+}
+
+.nowInfo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.barArt {
+  width: 52px;
+  height: 52px;
+  flex: none;
+}
+.barText {
+  display: grid;
+  min-width: 0;
+}
+.barTitle,
+.barArtist {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.barTitle {
+  font-size: 14px;
+  font-weight: 500;
+}
+.barArtist {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.center {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.transport.compact {
+  gap: 6px;
+}
+
+.play {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+  transition: transform var(--t), background-color var(--t);
+}
+.play:hover {
+  transform: scale(1.05);
+}
+.buffering {
+  animation: breathe 1.2s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.barProgress {
+  max-width: 620px;
+}
+.time {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.right {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.volume input {
+  width: 96px;
+}
+
+.mini {
+  display: none;
+}
+
+/* Now playing */
+.np {
+  display: grid;
+  grid-template-columns: auto minmax(300px, 1fr);
+  gap: clamp(32px, 5vw, 80px);
+  align-items: start;
+}
+/* A flat wash of the accent, not a gradient. */
+.np::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in oklab, var(--accent) 5%, var(--bg));
+  pointer-events: none;
+}
+/* Art is sized to the viewport height so title and controls stay above the fold. */
+.npArt {
+  width: min(calc(100dvh - var(--bar) - 96px), 46vw, 680px);
+  border-radius: 4px;
+}
+.npSide {
+  display: grid;
+  gap: 48px;
+  align-content: start;
+  min-width: 0;
+}
+.npTitle {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 5vw, 76px);
+  line-height: 0.95;
+  letter-spacing: -0.015em;
+  margin: 12px 0 14px;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.npBy {
+  margin: 0;
+  font-size: 16px;
+  color: var(--muted);
+}
+.npBy a:hover {
+  color: var(--text);
+}
+.npBy em {
+  font-family: var(--font-display);
+  font-size: 19px;
+}
+.npProgress {
+  margin: 32px 0 18px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+}
+.npText .play {
+  width: 56px;
+  height: 56px;
+}
+.npText .transport {
+  justify-content: flex-start;
+  gap: 18px;
+}
+.npEmpty {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  padding: 80px 0;
+  font-family: var(--font-display);
+  font-size: 32px;
+}
+.npEmpty p {
+  margin: 0;
+}
+
+.queue {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.queueHead {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.queueList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.queueItem {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.queueMain {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.queueArt {
+  width: 40px;
+  height: 40px;
+}
+.queueText {
+  display: grid;
+  min-width: 0;
+  font-size: 14px;
+}
+.queueText span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.queueCurrent .queueText span:first-child {
+  color: var(--accent);
+}
+.faint {
+  color: var(--faint);
+}
+
+@media (max-width: 1100px) {
+  .volume input {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .bar {
+    bottom: var(--tabs);
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 0 8px 0 12px;
+  }
+  .barArt {
+    width: 44px;
+    height: 44px;
+  }
+  .center .transport .secondary,
+  .center .transport > :nth-child(2),
+  .barProgress,
+  .right {
+    display: none;
+  }
+  .center .play {
+    width: 38px;
+    height: 38px;
+  }
+  .mini {
+    display: block;
+    position: absolute;
+    inset: -1px 0 auto 0;
+    height: 2px;
+    background: var(--accent);
+    transform-origin: left;
+    transition: transform 250ms linear;
+  }
+  .np {
+    grid-template-columns: 1fr;
+  }
+  .npArt {
+    width: 100%;
+  }
+  .npText .transport {
+    justify-content: space-between;
+  }
+}

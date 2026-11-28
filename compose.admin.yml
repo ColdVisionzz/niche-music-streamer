@@ -1,0 +1,8 @@
+# Temporarily exposes Navidrome's own admin UI on this machine only (127.0.0.1).
+# Use it for Last.fm linking, user management and library settings, then go back
+# to the normal stack. See README "Admin tasks".
+#   docker compose -f docker-compose.yml -f compose.admin.yml up -d
+services:
+  navidrome:
+    ports:
+      - "127.0.0.1:4533:4533"

@@ -1,0 +1,274 @@
+# Liner
+
+A self-hosted music streaming web app for a personal mp3 collection. It runs as one Docker Compose stack:
+
+- **Navidrome** indexes the library and serves the Subsonic/OpenSubsonic API.
+- **Liner** is a custom single-page app (React + TypeScript + Vite) that talks only to that API.
+- **Caddy** serves the app, proxies `/rest/*` to Navidrome on the same origin, and rate-limits sign-in attempts.
+
+Every image is multi-arch, so the same files run on x86_64 and arm64 (for example a Raspberry Pi 4/5 or an Apple Silicon Mac) with no changes.
+
+---
+
+## Quick start
+
+1. Copy `.env.example` to `.env`.
+2. Set `ND_PASSWORDENCRYPTIONKEY` in `.env` to a long random string. On Linux, `openssl rand -hex 32` makes one. Any password generator works on Windows.
+3. Start the stack with the path to your music:
+
+**Linux / macOS**
+
+```sh
+./up.sh /path/to/your/music
+```
+
+**Windows** (Docker Desktop; cmd or PowerShell)
+
+```bat
+up.cmd D:\Music
+```
+
+In PowerShell, type `.\up.cmd D:\Music`.
+
+Both scripts run `docker compose up -d --build` with your music folder. Docker Compose itself cannot take a folder after `--build`, because it reads anything there as a service name, so the scripts exist to pass the folder in for you.
+
+- **The music folder is not saved in `.env`.** Give it every time you start the stack. That lets you point the same stack at a different collection.
+- **Paths:** relative paths, paths with spaces and a trailing slash all work. The folder must already exist. It is mounted **read-only** at `/music`.
+- **Extra flags** after the folder go to `docker compose up`, for example `./up.sh ~/Music --force-recreate`.
+- **Other commands do not need the folder:** `docker compose logs`, `exec`, `ps`, `down` and `restart`.
+- **A plain `docker compose up` fails** with `bind source path does not exist: /MUSIC_DIR-not-set`. It never starts with an empty library. A stack that is already running keeps its current folder.
+- **The encryption key is required.** Compose refuses to start until `ND_PASSWORDENCRYPTIONKEY` is set.
+
+Then create your account (see below) and open <http://localhost:8080>.
+
+The first build takes a few minutes because it compiles Caddy with the rate-limit plugin and builds the frontend. Navidrome scans the library on startup. For about 40 GB, expect the first scan to take a few minutes. Albums appear as they are indexed.
+
+## `.env` variables
+
+| Variable | Required | Default | Meaning |
+|---|---|---|---|
+| `ND_PASSWORDENCRYPTIONKEY` | yes | | Key Navidrome uses to encrypt stored passwords. Set it once and keep it with `./data`. If you lose or change it, existing logins stop working. |
+| `HTTP_PORT` | no | `8080` | Host port for HTTP. |
+| `HTTPS_PORT` | no | `8443` | Host port for HTTPS. Used only when `SITE_ADDRESS` is a domain. |
+| `SITE_ADDRESS` | no | `:80` | What Caddy serves. `:80` means plain HTTP on any hostname. Set a domain such as `music.example.com` with `HTTP_PORT=80` and `HTTPS_PORT=443`, and Caddy gets a TLS certificate automatically. |
+| `PUID` / `PGID` | no | `1000` | User and group Navidrome and Caddy run as. This user must be able to read your music folder and write `./data`, so everything in `./data` stays owned by you and is easy to copy. Check yours with `id -u` / `id -g`. Leave the default on Windows. |
+| `LASTFM_ENABLED` | no | `false` | Set to `true` to let Navidrome forward scrobbles to Last.fm. |
+| `LASTFM_APIKEY` / `LASTFM_SECRET` | no | | Your Last.fm API account credentials (<https://www.last.fm/api/account/create>). |
+
+## Creating the first user
+
+Navidrome's own web UI is not exposed, so create the account with Navidrome's CLI inside the running container:
+
+```sh
+docker compose exec navidrome /app/navidrome user create -u yourname --admin
+```
+
+It prompts for the password twice. Run it from a real terminal, because the prompt needs a TTY. Then sign in at <http://localhost:8080> with that username and password.
+
+To list users or change a password later:
+
+```sh
+docker compose exec navidrome /app/navidrome user list
+docker compose exec navidrome /app/navidrome user edit -u yourname --set-password
+```
+
+`user edit --help` shows the other options.
+
+## Admin tasks (Last.fm, users, library settings)
+
+Some settings exist only in Navidrome's own UI, for example linking your Last.fm account. To use that UI, publish it on this machine only (127.0.0.1):
+
+Linux / macOS:
+
+```sh
+COMPOSE_FILE=docker-compose.yml:compose.admin.yml ./up.sh /path/to/your/music
+# open http://localhost:4533 and sign in with the same account
+./up.sh /path/to/your/music        # afterwards, removes the port again
+```
+
+Windows (cmd). Note that the file separator is `;` on Windows:
+
+```bat
+set COMPOSE_FILE=docker-compose.yml;compose.admin.yml
+up.cmd D:\Music
+rem open http://localhost:4533, then afterwards:
+set COMPOSE_FILE=
+up.cmd D:\Music
+```
+
+In PowerShell, use `$env:COMPOSE_FILE = "docker-compose.yml;compose.admin.yml"`, and `Remove-Item Env:COMPOSE_FILE` afterwards.
+
+On a headless server, use an SSH tunnel: `ssh -L 4533:localhost:4533 server`.
+
+**Last.fm scrobbling:**
+
+1. Set `LASTFM_ENABLED=true`, `LASTFM_APIKEY` and `LASTFM_SECRET` in `.env`.
+2. Bring the stack up with the admin override.
+3. In Navidrome, open the user menu, then **Personal**, then turn on **Scrobble to Last.fm**.
+
+From then on, Liner's scrobbles reach Last.fm through Navidrome. The browser never talks to Last.fm.
+
+## Moving to another machine
+
+All state is in this folder:
+
+- `./data/navidrome`: the database (users, play counts, playlists, scrobble history) and the image cache.
+- `./data/caddy`: TLS certificates, if you use a domain.
+- `.env`, especially `ND_PASSWORDENCRYPTIONKEY`.
+
+To move:
+
+1. Run `docker compose down` on the old machine.
+2. Copy the whole project folder, including `.env` and `data/`. For example: `rsync -a MusicServer/ newhost:MusicServer/`.
+3. Copy or mount your music on the new machine. Change `PUID`/`PGID` in `.env` if the user IDs differ.
+4. Run `./up.sh /new/path/to/music` (Linux / macOS) or `up.cmd D:\Music` (Windows).
+
+Navidrome identifies tracks by their path relative to the music folder, so play counts and playlists survive as long as the folder layout inside the music folder stays the same. The CPU architecture can differ between machines.
+
+## Updating
+
+- Change the code or the Navidrome version: run `./up.sh /path/to/your/music` again (`up.cmd` on Windows). It rebuilds whatever changed.
+- Navidrome is pinned to a specific version in `docker-compose.yml`. Read its release notes before you change the tag.
+- Before an upgrade, back up with `docker compose exec navidrome /app/navidrome backup create`. You can also copy `./data/navidrome` while the stack is stopped.
+
+## Keyboard shortcuts
+
+| Key | Action |
+|---|---|
+| Space | Play / pause |
+| ← / → | Seek back / forward 10 s |
+| Shift + ← / → | Previous / next track |
+| ↑ / ↓ | Volume up / down |
+| / | Search |
+| Esc | Leave a text field |
+
+Shortcuts are ignored while you type in a field. A button or slider focused by keyboard keeps its native Space and arrow behaviour.
+
+---
+
+## Architecture
+
+```
+ browser ──HTTP(S)──▶ Caddy :80/:443
+                       ├─ /rest/*  ──▶ navidrome:4533  (rate-limited, Subsonic API only)
+                       └─ /*       ──▶ /srv (built SPA, index.html fallback)
+
+ frontend (build-only service): npm test && vite build ──▶ named volume "frontend_dist" ──▶ mounted by Caddy at /srv
+ navidrome: /music (MUSIC_DIR, read-only), /data (./data/navidrome)
+```
+
+**Why the same origin:** the SPA and the API share one origin, so there is no CORS. `<img>` and `<audio>` can load cover art and streams directly. The cover-art canvas used for accent colour extraction is not tainted.
+
+**Docker services**
+
+- `navidrome`: has no published ports. Only Caddy can reach it.
+- `frontend`: runs the unit tests, builds the app, copies `dist/` into a shared volume, then exits. Caddy waits for it to exit successfully. A failing test therefore stops the deploy.
+- `caddy`: a custom build (`caddy/Dockerfile`) that adds `mholt/caddy-ratelimit`. All proxy settings are in `Caddyfile`.
+
+**Frontend layout** (`frontend/src`)
+
+| Path | What it does |
+|---|---|
+| `api/subsonic.ts` | **The only module that knows about the server.** It holds the typed models, token auth, URL building, error mapping and every endpoint the UI uses. To use a different backend, replace this file. |
+| `session.ts` | Saves the token and salt to sessionStorage, or to localStorage when "stay signed in" is checked. |
+| `player/PlayerContext.tsx` | The single `<audio>` element and the queue, shuffle and repeat logic. Also Media Session, scrobble wiring, accent colour and playback error recovery. |
+| `player/scrobble.ts` | The pure scrobble timing logic. Unit-tested. |
+| `lib/` | Hash router, data-loading hooks, colour extraction and formatting. |
+| `components/`, `views/` | UI. Styles are CSS modules next to the components, plus `styles/global.css` for tokens and shared controls. |
+
+**Playback.** Each track plays from `/rest/stream?id=…&format=raw` in a plain `<audio>` element. `format=raw` makes Navidrome serve the original file, which supports HTTP Range requests. When you seek, the browser fetches only the bytes it needs and does not download the whole file.
+
+**Scrobbling** (`player/scrobble.ts`):
+
+- When a track starts, the app sends "now playing" (`submission=false`).
+- The app sends one full scrobble (`submission=true`, with the start time) after you have **actually listened** to half the track or 4 minutes, whichever comes first.
+- Listening time counts only real playback. Skipping ahead with a seek does not count.
+- Tracks of 30 seconds or less are never scrobbled. These are the Last.fm rules.
+- Repeat-one starts a new play.
+
+**Error handling**
+
+- If the server says the credentials are no longer valid (Subsonic error 40–44, for example after a password change), the app clears the session and returns to the sign-in screen with a message.
+- If the network drops, a banner appears. A stream that died can resume from its position when you press play.
+- If a track fails to play, the app pings the server to find out why. If the server is fine, the file is the problem: the app shows a message and skips to the next track. After three failures in a row it stops.
+- If cover art is missing, a neutral placeholder appears.
+
+**Extending.** Add the endpoint to `api/subsonic.ts` (Navidrome's API reference: <https://opensubsonic.netlify.app/>). Then build the view in `views/` and register its route in `components/Shell.tsx` (`RouteView`).
+
+## Security model
+
+- **Credentials.**
+  - The password is used once, at sign-in, to compute `token = md5(password + salt)` with a random salt. It is never stored and never sent.
+  - Requests carry only `u`, `t` and `s`.
+  - The token and salt work together like a password for this server. They live in sessionStorage, which is cleared when the tab closes, or in localStorage if you choose "stay signed in". Sign out clears both.
+- **Nothing is public.**
+  - Caddy proxies only `/rest/*`. Navidrome's own UI and its `/auth`, `/api`, `/share` and `/public` routes are not reachable through the proxy.
+  - Sharing is disabled (`ND_ENABLESHARING=false`).
+  - Navidrome rejects every `/rest` call without valid credentials, including `stream`, `download` and `getCoverArt`.
+  - `scripts/smoke-test.sh` checks all of this. See below.
+- **Rate limiting.**
+  - Sign-in (`/rest/ping`) is limited to 10 requests per minute per IP.
+  - Cover art (`getCoverArt`) is capped at 1500 per minute per IP, because a long list loads one image per row. Caddy also lets the browser cache art for a day, so revisits do not count again.
+  - All other `/rest` calls share a cap of 600 per minute per IP.
+  - Subsonic sends credentials with every request, so an attacker could also guess passwords through other endpoints. These higher caps bound that, but they are not as strict as the sign-in limit. Use a long password.
+  - For stronger protection, run fail2ban on Navidrome's `API: Invalid login` log lines.
+- **HTTPS.** On a LAN, plain HTTP is convenient, but anyone on the network can see the token. Outside your home network, set `SITE_ADDRESS` to a domain so Caddy serves HTTPS, or use a VPN such as Tailscale.
+- **Logs.** Caddy's access log is off, and Caddy redacts `t` and `s` from the URIs it logs in warnings.
+- **Headers.** The app is served with a strict Content-Security-Policy, `Referrer-Policy: no-referrer` and `frame-ancestors 'none'`.
+- **Docker networking.** If you run Caddy behind another reverse proxy, client IPs reach Caddy as the proxy's IP. Configure `trusted_proxies` so that rate limiting stays per-client.
+
+## Testing
+
+```sh
+cd frontend && npm install
+npm test            # unit tests: token/salt auth and scrobble timing
+npm run typecheck   # strict TypeScript
+npm run dev         # dev server on :5173, proxies /rest to the stack on :8080
+```
+
+Smoke-test a running stack (bash; on Windows, run it from Git Bash or WSL) (auth, no public media, Range support, scrobbling, optional rate limit):
+
+```sh
+ML_USER=yourname ML_PASS='your password' ./scripts/smoke-test.sh http://localhost:8080
+ML_USER=yourname ML_PASS='your password' ./scripts/smoke-test.sh http://localhost:8080 --rate-limit   # locks out sign-in for ~1 min
+```
+
+---
+
+## Design notes
+
+The brief was "editorial and calm, album-art-forward, not a Spotify clone". These are the decisions behind it:
+
+- **Type pairing.**
+  - **Instrument Serif** is the display face. It is a condensed, high-contrast serif, used large: page titles, album titles, the artist index and the search field.
+  - **IBM Plex Sans** is the text face. It has a slightly archival, technical voice, and its tabular figures keep durations aligned.
+  - The contrast between the two does the work that colour and chrome usually do. Titles read like a magazine headline over liner-note body copy, which is where the name comes from.
+  - Both fonts are bundled at build time (via Fontsource), so the app makes no third-party font requests.
+- **One accent, taken from the record.**
+  - The accent colour is extracted on the client from the current cover. The cover is downsampled to 24×24 and its pixels are grouped by hue, weighted by chroma. The strongest group wins.
+  - Its lightness is fixed so it stays legible on the dark background.
+  - It is a registered CSS custom property (`@property --accent`), so it crossfades when the track changes.
+  - It is used sparingly: the progress fill, the current track, the active-nav rule, focus rings and the primary button.
+- **Rules instead of boxes.**
+  - Hairline 1px rules separate content. There are no cards, shadows or gradients (apart from the slider's hard-edged fill).
+  - The active nav item is marked by a short accent line, not a filled pill.
+  - Track lists read like a printed tracklist.
+- **Small-caps labels.**
+  - Small tracked uppercase labels ("ALBUM · 2024 · AMBIENT") sit above big serif titles. This creates hierarchy without bold weights or extra colour.
+- **Art first.**
+  - Album grids are mostly cover art with two quiet lines of text.
+  - Now Playing sizes the cover to the viewport height, so the art, title and controls all fit above the fold. A faint flat wash of the accent tints the page.
+  - The artist list is set like a book index, with large serif names under faint letters.
+- **Motion** is 150–250 ms. It covers colour and opacity changes, a 4px rise when content appears, and the play button on album covers. It is disabled under `prefers-reduced-motion`.
+- **Phones.**
+  - The sidebar becomes a bottom tab bar.
+  - The player shrinks to a mini bar with a 2px progress line. Tap it for the full Now Playing view.
+  - The action menu becomes a bottom sheet.
+
+## Known limitations / next steps
+
+- The queue is not saved across page reloads.
+- No gapless playback. Each track is a new `<audio>` load.
+- No playlist reordering or removal yet. Use Navidrome's UI through `compose.admin.yml`, or extend `api/subsonic.ts` with `updatePlaylist`'s `songIndexToRemove`.
+- The Songs view pages through `search3` with an empty query, which is Navidrome-specific behaviour.
+- On Windows, Docker Desktop reaches `./data` and your music folder through file sharing. This is slower than native Linux, and Navidrome cannot get change notifications, so new music appears at the hourly scan or after a restart. The Windows setup has been checked under Wine with a stand-in for Docker, but not on a real Windows machine.

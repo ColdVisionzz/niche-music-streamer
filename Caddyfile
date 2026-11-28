@@ -1,0 +1,80 @@
+{
+	order rate_limit before basic_auth
+	admin off
+	# Subsonic credentials travel in the query string (u, t, s). Caddy includes the
+	# request URI in some warnings (e.g. a stream cancelled by a seek), so redact them.
+	log {
+		format filter {
+			wrap json
+			request>uri query {
+				replace t REDACTED
+				replace s REDACTED
+			}
+		}
+	}
+}
+
+{$SITE_ADDRESS::80} {
+	# Subsonic sends credentials with every request, so a brute-force attempt
+	# can target any /rest endpoint. "login" is tight and covers /rest/ping,
+	# which the sign-in screen uses. "covers" is generous because a grid or a
+	# long song list loads one image per row; "api" caps everything else.
+	rate_limit {
+		zone login {
+			match {
+				path /rest/ping /rest/ping.view
+			}
+			key {remote_host}
+			events 10
+			window 1m
+		}
+		zone covers {
+			match {
+				path /rest/getCoverArt /rest/getCoverArt.view
+			}
+			key {remote_host}
+			events 1500
+			window 1m
+		}
+		zone api {
+			match {
+				path /rest/*
+				not path /rest/getCoverArt /rest/getCoverArt.view
+			}
+			key {remote_host}
+			events 600
+			window 1m
+		}
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		-Server
+	}
+
+	# Only the Subsonic API is proxied. Navidrome's own UI, /auth, /api,
+	# /share and /public routes are not reachable through this proxy.
+	# Navidrome sends no cache headers for art. The URL carries this session's
+	# token, so a private browser cache is safe and makes revisits free.
+	header /rest/getCoverArt* Cache-Control "private, max-age=86400"
+
+	handle /rest/* {
+		reverse_proxy navidrome:4533 {
+			# Pass audio bytes through as they arrive.
+			flush_interval -1
+		}
+	}
+
+	handle {
+		root * /srv
+		encode zstd gzip
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
