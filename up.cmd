@@ -1,5 +1,5 @@
 @echo off
-rem Boot the stack with a music folder (Windows, cmd or PowerShell):
+rem Boot the stack with a music folder, then print how to reach it (Windows, cmd or PowerShell):
 rem   up.cmd C:\path\to\music [extra docker compose up flags]
 rem Runs: docker compose up -d --build, with MUSIC_DIR set to that folder.
 setlocal
@@ -21,7 +21,31 @@ goto collect
 cd /d "%~dp0"
 findstr /r /c:"^ND_PASSWORDENCRYPTIONKEY=.." .env >nul 2>&1 || goto nokey
 docker compose up -d --build%EXTRA%
-exit /b %ERRORLEVEL%
+if errorlevel 1 exit /b 1
+
+rem LAN address: the interface column of the active default route (language-independent).
+set "LAN_IP="
+for /f "tokens=4" %%a in ('route print -4 0.0.0.0 ^| findstr /r /c:"^ *0\.0\.0\.0  *0\.0\.0\.0 "') do if not defined LAN_IP set "LAN_IP=%%a"
+
+docker compose exec -T -e MUSIC_DIR="%MUSIC_DIR%" -e LAN_IP=%LAN_IP% navidrome sh -s < scripts\status-library.sh
+
+set "STOP_PUBLIC="
+docker compose config --services | findstr /b /c:"tailscale" >nul
+if errorlevel 1 (
+  echo.
+  echo   Remote access  off. Add COMPOSE_PROFILES=tailscale to .env to reach it from any network.
+) else (
+  set "STOP_PUBLIC=1"
+  docker compose exec -T tailscale sh -s < scripts\status-remote.sh || echo   Remote access  Tailscale container is not running. See: docker compose logs tailscale
+)
+
+echo.
+echo   Stop everything        docker compose down
+if defined STOP_PUBLIC echo   Stop public access     docker compose stop tailscale
+echo   Follow the logs        docker compose logs -f
+echo   (run these in %CD%)
+echo.
+exit /b 0
 
 :nokey
 echo Missing .env or ND_PASSWORDENCRYPTIONKEY. Copy .env.example to .env and set the key 1>&2

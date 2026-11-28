@@ -37,9 +37,29 @@ Both scripts run `docker compose up -d --build` with your music folder. Docker C
 - **Extra flags** after the folder go to `docker compose up`, for example `./up.sh ~/Music --force-recreate`.
 - **Other commands do not need the folder:** `docker compose logs`, `exec`, `ps`, `down` and `restart`.
 - **A plain `docker compose up` fails** with `bind source path does not exist: /MUSIC_DIR-not-set`. It never starts with an empty library. A stack that is already running keeps its current folder.
-- **The encryption key is required.** Compose refuses to start until `ND_PASSWORDENCRYPTIONKEY` is set.
+- **The encryption key is required.** The scripts stop with a clear message if `.env` or the key is missing.
 
-Then create your account (see below) and open <http://localhost:8080>.
+When the stack is up, the script prints a summary like this:
+
+```
+  Liner is running
+  ------------------------------------------------------------
+  Music folder   /home/you/Music  (read-only)
+                 1000 audio files in 80 album folders, 8.0G total
+                 Navidrome indexes in the background; albums appear as it goes.
+
+  This computer  http://localhost:8080
+  Your network   http://192.168.1.10:8080
+  Any network    https://music.your-tailnet.ts.net
+
+  Stop everything        docker compose down
+  Stop public access     docker compose stop tailscale
+  Follow the logs        docker compose logs -f
+```
+
+- **No account yet?** The summary tells you, and gives the command to create one. See below.
+- **First start with Tailscale:** instead of the public address, the summary shows a one-time login link. See [Access from other networks](#access-from-other-networks-work-phone-data).
+- **Counts:** they come from the files on disk. "Album folders" means folders that contain audio files.
 
 The first build takes a few minutes because it compiles Caddy with the rate-limit plugin and builds the frontend. Navidrome scans the library on startup. For about 40 GB, expect the first scan to take a few minutes. Albums appear as they are indexed.
 
@@ -52,6 +72,9 @@ The first build takes a few minutes because it compiles Caddy with the rate-limi
 | `HTTPS_PORT` | no | `8443` | Host port for HTTPS. Used only when `SITE_ADDRESS` is a domain. |
 | `SITE_ADDRESS` | no | `:80` | What Caddy serves. `:80` means plain HTTP on any hostname. Set a domain such as `music.example.com` with `HTTP_PORT=80` and `HTTPS_PORT=443`, and Caddy gets a TLS certificate automatically. |
 | `PUID` / `PGID` | no | `1000` | User and group Navidrome and Caddy run as. This user must be able to read your music folder and write `./data`, so everything in `./data` stays owned by you and is easy to copy. Check yours with `id -u` / `id -g`. Leave the default on Windows. |
+| `COMPOSE_PROFILES` | no | `tailscale` (in `.env.example`) | `tailscale` turns on public HTTPS access through Tailscale Funnel. Remove it to keep the server reachable only on your own network. |
+| `TS_HOSTNAME` | no | `music` | This server's name in your tailnet. The public address becomes `https://<name>.<tailnet>.ts.net`. |
+| `TS_AUTHKEY` | no | | Optional Tailscale auth key (<https://login.tailscale.com/admin/settings/keys>). Leave it empty to log in once through the link the start script prints. |
 | `LASTFM_ENABLED` | no | `false` | Set to `true` to let Navidrome forward scrobbles to Last.fm. |
 | `LASTFM_APIKEY` / `LASTFM_SECRET` | no | | Your Last.fm API account credentials (<https://www.last.fm/api/account/create>). |
 
@@ -112,19 +135,30 @@ From then on, Liner's scrobbles reach Last.fm through Navidrome. The browser nev
 
 On your home network, open `http://<server-LAN-IP>:8080`. From anywhere else you need HTTPS: the app sends a login token with every request, and over plain HTTP anyone along the route could copy it. **Never forward port 8080 on your router.** Pick one of these.
 
-### Option A: Tailscale Funnel (recommended)
+### Option A: Tailscale Funnel (built in, recommended)
 
-You get a public HTTPS address such as `https://homeserver.your-tailnet.ts.net`. It opens in any browser, so nothing needs installing on the work machine. You don't need a domain or router changes, and it also works if your internet provider puts you behind CGNAT.
+You get a public HTTPS address such as `https://music.your-tailnet.ts.net`. It opens in any browser, so nothing needs installing on the work machine. You don't need a domain or router changes, and it also works if your internet provider puts you behind CGNAT.
 
-1. Install Tailscale on the home server and sign in: <https://tailscale.com/download>. Run `sudo tailscale up`.
-2. Run `sudo tailscale funnel --bg 8080`.
-   - The first time, it prints a link to enable Funnel for your tailnet. Open it, approve, and run the command again.
-   - `--bg` keeps the setting across reboots.
-3. Open the printed `https://….ts.net` address from anywhere.
+Tailscale runs as its own container (`tailscale` in `docker-compose.yml`), so you don't install it on the server. It works the same on Linux and under Docker Desktop on Windows. It is on when `.env` contains `COMPOSE_PROFILES=tailscale`, which is the default in `.env.example`.
 
-Leave `SITE_ADDRESS=:80` as it is. Tailscale handles HTTPS and forwards to Caddy on port 8080. To stop, run `sudo tailscale funnel --bg 8080 off`. To check what is exposed, run `tailscale funnel status`.
+**One-time setup:**
 
-With Funnel, every visitor reaches Caddy from the same local address, so the rate limits apply to everyone together, not to each IP. The sign-in limit then caps password guessing at 10 per minute in total, which is stricter. The downside: someone hammering the sign-in page can block your own sign-in for about a minute.
+1. If you don't have one, create a free Tailscale account at <https://login.tailscale.com>.
+2. Run the start script. On the first start, it prints a login link and waits up to 3 minutes. Open the link and approve the new machine (`music`).
+3. In the Tailscale admin console, check that both of these are on. New accounts usually have both already.
+   - **HTTPS certificates:** DNS page, <https://login.tailscale.com/admin/dns>.
+   - **Funnel:** in the access-control policy, the `funnel` node attribute, <https://login.tailscale.com/admin/acls>.
+4. Run the start script again. The summary now shows `Any network  https://music.<tailnet>.ts.net`.
+
+The very first visit can take about 30 seconds while Tailscale issues the HTTPS certificate.
+
+- **Login is stored** in `./data/tailscale`, so it survives restarts and moves with the folder. To skip the login link, for example on a headless server, put an auth key in `TS_AUTHKEY`.
+- **Turn public access off for now:** `docker compose stop tailscale`. The next start turns it back on.
+- **Turn it off for good:** remove `COMPOSE_PROFILES=tailscale` from `.env`, then run `docker compose down --remove-orphans` and the start script.
+- **Remove the machine from your tailnet:** delete it in the admin console's Machines page, and delete `./data/tailscale/*`.
+- **Settings:** leave `SITE_ADDRESS=:80` as it is. Tailscale handles HTTPS and forwards to Caddy inside Docker.
+
+With Funnel, every visitor reaches Caddy through the Tailscale container, so the rate limits apply to everyone together, not to each IP. The sign-in limit then caps password guessing at 10 per minute in total, which is stricter. The downside: someone hammering the sign-in page can block your own sign-in for about a minute.
 
 ### Option B: your own domain, with Caddy's automatic HTTPS
 
@@ -155,6 +189,7 @@ All state is in this folder:
 
 - `./data/navidrome`: the database (users, play counts, playlists, scrobble history) and the image cache.
 - `./data/caddy`: TLS certificates, if you use a domain.
+- `./data/tailscale`: the Tailscale login for this server. The new machine keeps the same `….ts.net` address. Don't run two copies at once.
 - `.env`, especially `ND_PASSWORDENCRYPTIONKEY`.
 
 To move:
@@ -205,6 +240,8 @@ Shortcuts are ignored while you type in a field. A button or slider focused by k
 - `navidrome`: has no published ports. Only Caddy can reach it.
 - `frontend`: runs the unit tests, builds the app, copies `dist/` into a shared volume, then exits. Caddy waits for it to exit successfully. A failing test therefore stops the deploy.
 - `caddy`: a custom build (`caddy/Dockerfile`) that adds `mholt/caddy-ratelimit`. All proxy settings are in `Caddyfile`.
+- `tailscale` (optional, profile `tailscale`): runs in userspace mode, with no extra privileges. Its Funnel config (`tailscale/serve.json`) proxies `https://<name>.ts.net` to `http://caddy:80`.
+- `up.sh` / `up.cmd`: start the stack. They then run `scripts/status-library.sh` inside the navidrome container and `scripts/status-remote.sh` inside the tailscale container. The status logic is POSIX `sh` running in Linux containers, so it is the same on Linux and Windows.
 
 **Frontend layout** (`frontend/src`)
 

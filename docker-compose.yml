@@ -18,6 +18,9 @@ services:
       ND_LASTFM_ENABLED: ${LASTFM_ENABLED:-false}
       ND_LASTFM_APIKEY: ${LASTFM_APIKEY:-}
       ND_LASTFM_SECRET: ${LASTFM_SECRET:-}
+      # Read only by scripts/status-library.sh to print the right URLs at startup.
+      LINER_HTTP_PORT: ${HTTP_PORT:-8080}
+      LINER_SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     volumes:
       - ./data/navidrome:/data
       # The music path is given at boot by up.sh / up.cmd (they set MUSIC_DIR).
@@ -57,6 +60,30 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./data/caddy:/data
       - frontend_dist:/srv:ro
+
+  # Public HTTPS access through Tailscale Funnel (https://<TS_HOSTNAME>.<tailnet>.ts.net).
+  # Enabled by COMPOSE_PROFILES=tailscale in .env. Runs in userspace mode, so it needs
+  # no extra privileges and works the same under Docker Desktop on Windows.
+  tailscale:
+    image: tailscale/tailscale:v1.104.7
+    profiles: [tailscale]
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    hostname: ${TS_HOSTNAME:-music}
+    depends_on:
+      - caddy
+    environment:
+      TS_HOSTNAME: ${TS_HOSTNAME:-music}
+      # Optional. Without a key, the start script prints a one-time login link instead.
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_USERSPACE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      # Wait for that interactive login instead of giving up after 60 s.
+      TS_BOOT_TIMEOUT: 24h
+    volumes:
+      - ./data/tailscale:/var/lib/tailscale
+      - ./tailscale/serve.json:/config/serve.json:ro
 
 volumes:
   frontend_dist:
