@@ -1,19 +1,26 @@
-/* Registered so the accent can crossfade when the track (and its cover) changes. */
-@property --accent {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #7fd88f;
-}
+/* Registered so the whole theme can crossfade when the track (and its cover) changes. */
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #7fd88f; }
+@property --bg { syntax: '<color>'; inherits: true; initial-value: #0b0b0a; }
+@property --surface { syntax: '<color>'; inherits: true; initial-value: #141413; }
+@property --surface-2 { syntax: '<color>'; inherits: true; initial-value: #1b1b19; }
+@property --text { syntax: '<color>'; inherits: true; initial-value: #e8e6df; }
+@property --muted { syntax: '<color>'; inherits: true; initial-value: #a3a097; }
+@property --faint { syntax: '<color>'; inherits: true; initial-value: #8a877e; }
+@property --line-strong { syntax: '<color>'; inherits: true; initial-value: #64625c; }
+@property --on-accent { syntax: '<color>'; inherits: true; initial-value: #0b0b0a; }
+@property --danger { syntax: '<color>'; inherits: true; initial-value: #f08a75; }
 
 :root {
   color-scheme: dark;
-  /* Default terminal theme for when nothing is playing. Every colour in the app comes from
-     these tokens. Each text tier keeps at least 4.5:1 against --bg, --surface and --surface-2. */
+  /* Default terminal theme for when nothing is playing; while a track plays, lib/theme.ts
+     replaces these values with ones taken from its cover. Every colour in the app comes from
+     these tokens. Each text tier keeps at least 4.5:1 against --bg, --surface and --surface-2;
+     --line-strong (input underlines, slider tracks) keeps 3:1 against --bg. */
   --bg: #0b0b0a;
   --surface: #141413;
   --surface-2: #1b1b19;
   --line: color-mix(in oklab, var(--text) 12%, transparent);
-  --line-strong: color-mix(in oklab, var(--text) 26%, transparent);
+  --line-strong: #64625c;
   --hover: color-mix(in oklab, var(--text) 5%, transparent);
   --scrim: color-mix(in oklab, var(--bg) 70%, transparent);
   --text: #e8e6df;
@@ -30,7 +37,9 @@
   --tabs: 0px;
   --gutter: clamp(16px, 4vw, 64px);
 
-  transition: --accent 250ms ease;
+  transition-property: --bg, --surface, --surface-2, --text, --muted, --faint, --line-strong, --accent, --on-accent, --danger;
+  transition-duration: 400ms;
+  transition-timing-function: ease;
 }
 
 *,
@@ -110,6 +119,7 @@ kbd {
 }
 .label::before {
   content: '# ';
+  white-space: pre;
   color: var(--faint);
 }
 

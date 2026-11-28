@@ -270,13 +270,14 @@ Shortcuts are ignored while you type in a field. On a phone, the `search` button
 | `lib/normalise.ts` | The album-name normaliser and matcher shared by Last.fm and RYM matching. Unit-tested. |
 | `api/niche.ts` | Client for the sidecar. It sends the same auth parameters as `subsonic.ts` and maps errors to the same `SubsonicError` kinds. |
 | `session.ts` | Saves the token and salt to sessionStorage, or to localStorage when "stay signed in" is checked. Signing out also deletes the cached library index and covers. |
-| `player/PlayerContext.tsx` | Two `<audio>` elements: the active one plays, and the standby one buffers the next track once the current one is playing. They swap roles when the track changes, so the next track starts with no new request. Also the queue, shuffle and repeat logic, Media Session, scrobble wiring, accent colour and playback error recovery. |
+| `player/PlayerContext.tsx` | Two `<audio>` elements: the active one plays, and the standby one buffers the next track once the current one is playing. They swap roles when the track changes, so the next track starts with no new request. Also the queue, shuffle and repeat logic, Media Session, scrobble wiring, the cover theme and playback error recovery. |
 | `player/schedule.ts` | The pure "what plays next" rule, shared by auto-advance, the next button and the preload. Unit-tested. |
 | `player/scrobble.ts` | The pure scrobble timing logic. Unit-tested. |
 | `lib/library.ts` | The library index: every album, loaded once (`getAlbumList2` in pages of 500), cached in IndexedDB (`lib/idb.ts`) and refreshed in the background. Album views sort it in memory (`lib/sort.ts`, unit-tested), so switching sort modes makes no request. After a load it warms each album's grid-size cover in idle time, once per device. |
 | `components/SearchOverlay.tsx`, `lib/fuzzy.ts` | Type-to-search over any view. A unit-tested fuzzy scorer over the library index shows albums and artists at once. The server's `search3` results then take the lead, and local matches it missed are added after them. |
 | `lib/perf.ts` | Always-on User Timing marks for playback and the album grid. Run `nichePerf()` in the browser console for a table with medians. |
-| `lib/` (rest) | Hash router, data-loading hooks, colour extraction and formatting. |
+| `lib/theme.ts` | The cover-driven theme: OKLab clustering, contrast rules and the final check, with unit tests. |
+| `lib/` (rest) | Hash router, data-loading hooks and formatting. |
 | `public/sw.js` | Service worker that keeps cover art across sign-ins (secure contexts only). |
 | `components/`, `views/` | UI. Styles are CSS modules next to the components, plus `styles/global.css` for tokens and shared controls. |
 
@@ -356,7 +357,15 @@ The brief is a monospace, terminal-like interface that stays album-art-forward. 
 - **Every colour is a token.**
   - Colours are CSS custom properties in `styles/global.css`. The module CSS files contain no colour literals, so a theme can replace the values live.
   - The default theme is a near-black background, off-white text and one phosphor-green accent. Every text tier (`--text`, `--muted`, `--faint`) has at least 4.5:1 contrast against the background and both surfaces.
-  - While a track plays, the accent is taken from its cover. It is a registered custom property (`@property --accent`), so it crossfades when the track changes.
+  - **While a track plays, the whole theme comes from its cover** (`lib/theme.ts`).
+    - The cover is downsampled to 32×32 and clustered in OKLab. The colour covering the most area becomes the background, so a mostly blue cover gives a blue page.
+    - The most saturated other colour that covers at least 3 % of the area becomes the accent.
+    - Hard rules keep it readable:
+      - Every text tier, and the accent, has at least 4.5:1 contrast on the background and both surfaces. Line-strong has 3:1, and text on an accent fill 4.5:1.
+      - The background's lightness is moved out of the middle band where muted text can't work, and its chroma is limited.
+      - Text is light or dark, whichever contrasts more.
+    - Every rule is checked once more on the final colours. Any failure falls back to the default theme. The rules have unit tests, including 500 random palettes.
+    - All colour tokens are registered custom properties (`@property`), so the page crossfades when the track changes.
 - **Rules instead of boxes.**
   - Hairline 1px rules separate content. There are no cards, shadows or gradients (apart from the slider's hard-edged fill).
   - Track lists read like a printed tracklist.

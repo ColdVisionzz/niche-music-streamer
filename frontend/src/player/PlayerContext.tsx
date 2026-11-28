@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type SyntheticEvent } from 'react'
 import { SubsonicError, type Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
-import { extractAccent } from '../lib/color'
+import { applyTheme, themeFromCover } from '../lib/theme'
 import { lastMark, mark, measure } from '../lib/perf'
 import { shuffled } from '../lib/sort'
 import { nextIndex } from './schedule'
@@ -356,14 +356,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  // Accent color follows the current cover.
+  // The whole theme follows the playing track's cover; nothing playing, the default.
   useEffect(() => {
     const url = client.coverArtUrl(current?.coverArt, 64)
-    if (!url) return
+    if (!url) return applyTheme(null)
     let live = true
-    extractAccent(url)
-      .then((color) => live && document.documentElement.style.setProperty('--accent', color))
-      .catch(() => {})
+    themeFromCover(url)
+      .then((theme) => live && applyTheme(theme))
+      .catch(() => live && applyTheme(null))
     return () => {
       live = false
     }
