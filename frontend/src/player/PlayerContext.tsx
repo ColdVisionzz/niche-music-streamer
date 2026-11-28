@@ -4,6 +4,7 @@ import { useApp } from '../AppContext'
 import { applyTheme, themeFromCover } from '../lib/theme'
 import { lastMark, mark, measure } from '../lib/perf'
 import { shuffled } from '../lib/sort'
+import { coverPx, GRID_COVER, LARGE_PX } from '../components/Cover'
 import { connectAudio } from './analyser'
 import { nextIndex } from './schedule'
 import { ScrobbleTracker } from './scrobble'
@@ -162,6 +163,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // Waiting for `playing` keeps the preload from competing with the start of the current track.
   const upcoming = nextIndex(q.queue.length, q.index, repeat, true)
   const upcomingId = upcoming === null ? undefined : q.queue[upcoming]?.id
+  const upcomingCover = upcoming === null ? undefined : q.queue[upcoming]?.coverArt
   useEffect(() => {
     if (!standby || !current || startedId !== current.id) return
     // Nothing next, or repeat-one, which rewinds the active element instead.
@@ -170,6 +172,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     standby.dataset.songId = upcomingId
     standby.src = client.streamUrl(upcomingId)
   }, [client, standby, current, startedId, upcomingId])
+
+  // Fetch the next track's large cover at the same time, so Now Playing has it cached when the track starts.
+  const isPlaying = !!current && startedId === current.id
+  useEffect(() => {
+    if (!isPlaying || !upcomingCover || upcomingCover === current?.coverArt) return
+    const url = client.coverArtUrl(upcomingCover, LARGE_PX)
+    if (url) new Image().src = url
+  }, [client, isPlaying, upcomingCover, current?.coverArt])
 
   useEffect(() => {
     for (const el of [el0, el1]) if (el) el.volume = volume
@@ -318,10 +328,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       title: current.title,
       artist: current.artist,
       album: current.album,
-      artwork: [128, 256, 512].map((size) => ({
-        src: new URL(client.coverArtUrl(current.coverArt, size) ?? '/favicon.svg', location.href).href,
-        sizes: `${size}x${size}`,
-      })),
+      // The grid-size image, which is cached already; another size would be a cold request.
+      artwork: [
+        {
+          src: new URL(client.coverArtUrl(current.coverArt, coverPx(GRID_COVER)) ?? '/favicon.svg', location.href).href,
+          sizes: `${coverPx(GRID_COVER)}x${coverPx(GRID_COVER)}`,
+        },
+      ],
     })
   }, [client, current])
 
@@ -361,7 +374,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // The whole theme follows the playing track's cover; nothing playing, the default.
   useEffect(() => {
-    const url = client.coverArtUrl(current?.coverArt, 64)
+    const url = client.coverArtUrl(current?.coverArt, coverPx(GRID_COVER))
     if (!url) return applyTheme(null)
     let live = true
     themeFromCover(url)

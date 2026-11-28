@@ -1,30 +1,65 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../AppContext'
 import { cx } from '../lib/format'
 import { Disc } from './Icons'
 
-// Request sizes snap to a few buckets so the browser and Navidrome caches get reused.
-const BUCKETS = [64, 128, 256, 512, 1024]
-
 /** CSS size of a cover in album grids. */
 export const GRID_COVER = 220
 
-/** The pixel size actually requested for a cover shown at `size` CSS px. */
+/** Requested size for hero art (album page, Now Playing). */
+export const LARGE_PX = 1024
+
+/**
+ * The pixel size actually requested for a cover shown at `size` CSS px.
+ * Navidrome extracts and resizes each size separately, so every new size is a
+ * cold miss. The app asks for two only: the grid size, which the library
+ * warm-up preloads, and LARGE_PX. Smaller art scales the grid image down in CSS.
+ */
 export function coverPx(size: number) {
-  const want = size * Math.min(2, window.devicePixelRatio || 1)
-  return BUCKETS.find((b) => b >= want) ?? 1024
+  if (size > GRID_COVER) return LARGE_PX
+  return GRID_COVER * Math.min(2, window.devicePixelRatio || 1) <= 256 ? 256 : 512
 }
 
 export function Cover({ id, size, className, alt = '', eager = false }: { id?: string; size: number; className?: string; alt?: string; eager?: boolean }) {
   const { client } = useApp()
   const [failedSrc, setFailedSrc] = useState<string>()
+  const [decoded, setDecoded] = useState<string>()
   const src = client.coverArtUrl(id, coverPx(size))
+  const small = client.coverArtUrl(id, coverPx(GRID_COVER))
+  const progressive = src !== small
 
-  if (!src || failedSrc === src)
+  // Large art shows the cached grid-size image at once and swaps in the sharp
+  // one once it has downloaded and decoded off screen.
+  useEffect(() => {
+    if (!progressive || !src) return
+    let live = true
+    const img = new Image()
+    img.fetchPriority = 'high'
+    img.src = src
+    img.decode().then(
+      () => live && setDecoded(src),
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [progressive, src])
+
+  const shown = progressive && decoded !== src ? small : src
+  if (!shown || failedSrc === shown)
     return (
       <div className={cx('cover', 'cover-missing', className)} aria-hidden="true">
         <Disc />
       </div>
     )
-  return <img className={cx('cover', className)} src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailedSrc(src)} />
+  return (
+    <img
+      className={cx('cover', className)}
+      src={shown}
+      alt={alt}
+      loading={eager || progressive ? 'eager' : 'lazy'}
+      decoding="async"
+      onError={() => setFailedSrc(shown)}
+    />
+  )
 }
