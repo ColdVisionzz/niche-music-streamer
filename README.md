@@ -108,6 +108,47 @@ On a headless server, use an SSH tunnel: `ssh -L 4533:localhost:4533 server`.
 
 From then on, Liner's scrobbles reach Last.fm through Navidrome. The browser never talks to Last.fm.
 
+## Access from other networks (work, phone data)
+
+On your home network, open `http://<server-LAN-IP>:8080`. From anywhere else you need HTTPS: the app sends a login token with every request, and over plain HTTP anyone along the route could copy it. **Never forward port 8080 on your router.** Pick one of these.
+
+### Option A: Tailscale Funnel (recommended)
+
+You get a public HTTPS address such as `https://homeserver.your-tailnet.ts.net`. It opens in any browser, so nothing needs installing on the work machine. You don't need a domain or router changes, and it also works if your internet provider puts you behind CGNAT.
+
+1. Install Tailscale on the home server and sign in: <https://tailscale.com/download>. Run `sudo tailscale up`.
+2. Run `sudo tailscale funnel --bg 8080`.
+   - The first time, it prints a link to enable Funnel for your tailnet. Open it, approve, and run the command again.
+   - `--bg` keeps the setting across reboots.
+3. Open the printed `https://….ts.net` address from anywhere.
+
+Leave `SITE_ADDRESS=:80` as it is. Tailscale handles HTTPS and forwards to Caddy on port 8080. To stop, run `sudo tailscale funnel --bg 8080 off`. To check what is exposed, run `tailscale funnel status`.
+
+With Funnel, every visitor reaches Caddy from the same local address, so the rate limits apply to everyone together, not to each IP. The sign-in limit then caps password guessing at 10 per minute in total, which is stricter. The downside: someone hammering the sign-in page can block your own sign-in for about a minute.
+
+### Option B: your own domain, with Caddy's automatic HTTPS
+
+Use this if you have a domain, or a free dynamic-DNS name such as DuckDNS, and can forward ports on your router.
+
+1. Point the name (for example `music.example.com`) at your home's public IP. If that IP changes, use a dynamic-DNS updater.
+2. On the router, forward TCP **80** and **443** to the home server.
+3. In `.env`, set:
+   ```
+   SITE_ADDRESS=music.example.com
+   HTTP_PORT=80
+   HTTPS_PORT=443
+   ```
+4. Run `./up.sh /path/to/music` again. Caddy gets a Let's Encrypt certificate on the first request and renews it automatically. Plain HTTP redirects to HTTPS.
+
+Port forwarding does not work behind CGNAT. One sign is that the WAN IP shown in your router differs from what `curl ifconfig.me` reports. In that case, use Option A.
+
+### Either way
+
+- **Password:** the sign-in page is now reachable from the internet. Use a long, unique password for your Navidrome account.
+- **Work computers:** don't tick "Stay signed in" on a shared or managed work computer. Without it, the session ends when the tab closes.
+- **Starting after a reboot:** the containers restart by themselves (`restart: unless-stopped`) as long as Docker starts at boot. On Linux, run `sudo systemctl enable docker`.
+- **Blocked at work:** some company networks block unfamiliar domains, `*.ts.net` included. If the page won't load from work but loads on your phone's mobile data, the work network is blocking it.
+
 ## Moving to another machine
 
 All state is in this folder:
@@ -212,7 +253,7 @@ Shortcuts are ignored while you type in a field. A button or slider focused by k
   - All other `/rest` calls share a cap of 600 per minute per IP.
   - Subsonic sends credentials with every request, so an attacker could also guess passwords through other endpoints. These higher caps bound that, but they are not as strict as the sign-in limit. Use a long password.
   - For stronger protection, run fail2ban on Navidrome's `API: Invalid login` log lines.
-- **HTTPS.** On a LAN, plain HTTP is convenient, but anyone on the network can see the token. Outside your home network, set `SITE_ADDRESS` to a domain so Caddy serves HTTPS, or use a VPN such as Tailscale.
+- **HTTPS.** On a LAN, plain HTTP is convenient, but anyone on the network can see the token. For access from outside your home, use one of the HTTPS options in [Access from other networks](#access-from-other-networks-work-phone-data).
 - **Logs.** Caddy's access log is off, and Caddy redacts `t` and `s` from the URIs it logs in warnings.
 - **Headers.** The app is served with a strict Content-Security-Policy, `Referrer-Policy: no-referrer` and `frame-ancestors 'none'`.
 - **Docker networking.** If you run Caddy behind another reverse proxy, client IPs reach Caddy as the proxy's IP. Configure `trusted_proxies` so that rate limiting stays per-client.
