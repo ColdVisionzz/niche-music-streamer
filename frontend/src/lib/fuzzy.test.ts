@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Album } from '../api/subsonic'
-import { fuzzy, mergeHits, searchLocal } from './fuzzy'
+import { fuzzy, mergeHits, searchLocal, searchMove } from './fuzzy'
 
 const al = (id: string, name: string, artist: string, artistId = artist): Album => ({ id, name, artist, artistId, songCount: 1, duration: 1 })
 
@@ -50,5 +50,37 @@ describe('mergeHits', () => {
     const server = { artist: [{ id: 'Machine Girl', name: 'Machine Girl', albumCount: 2 }], album: [al('a1', 'MG Ultra', 'Machine Girl')], song: [] }
     const merged = mergeHits(local, server)
     expect(merged.map((h) => `${h.kind}:${h.id}`)).toEqual(['artist:Machine Girl', 'album:a1', 'album:a9'])
+  })
+})
+
+describe('searchMove', () => {
+  const kinds = ['artist', 'artist', 'album', 'album', 'album', 'song', 'song'] as const
+  const move = (active: number, key: string) => searchMove([...kinds], active, key)
+
+  it('← and → move within a row and stop at its ends', () => {
+    expect(move(0, 'ArrowRight')).toBe(1)
+    expect(move(1, 'ArrowRight')).toBe(1)
+    expect(move(3, 'ArrowLeft')).toBe(2)
+    expect(move(2, 'ArrowLeft')).toBe(2)
+  })
+
+  it('← and → are left to the text field in the song list', () => {
+    expect(move(5, 'ArrowRight')).toBeUndefined()
+  })
+
+  it('↑ and ↓ jump between sections and step through songs, wrapping', () => {
+    expect(move(1, 'ArrowDown')).toBe(2) // artists → first album
+    expect(move(3, 'ArrowDown')).toBe(5) // albums → first song
+    expect(move(5, 'ArrowDown')).toBe(6)
+    expect(move(6, 'ArrowDown')).toBe(0) // wrap
+    expect(move(5, 'ArrowUp')).toBe(2) // first song → albums
+    expect(move(4, 'ArrowUp')).toBe(0) // albums → artists
+    expect(move(0, 'ArrowUp')).toBe(6) // wrap up into the songs: the last one
+  })
+
+  it('a single section still wraps', () => {
+    expect(searchMove(['song', 'song'], 1, 'ArrowDown')).toBe(0)
+    expect(searchMove(['album'], 0, 'ArrowDown')).toBe(0)
+    expect(searchMove([], 0, 'ArrowDown')).toBeUndefined()
   })
 })

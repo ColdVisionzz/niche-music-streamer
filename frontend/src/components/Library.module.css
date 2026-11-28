@@ -628,24 +628,90 @@
 .overlayInput::-webkit-search-cancel-button {
   display: none;
 }
-.overlayList {
+.overlayBody {
+  overflow-y: auto;
+  padding: 4px 0 12px;
+}
+.overlaySection {
+  padding-top: 12px;
+}
+.overlayLabel {
+  margin: 0 24px 6px;
+}
+/* Artists and albums: horizontal rows that scroll sideways on narrow screens. */
+.overlay_artist,
+.overlay_album {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
   list-style: none;
   margin: 0;
-  padding: 6px 0;
-  overflow-y: auto;
+  padding: 4px 24px 8px;
+  scrollbar-width: thin;
+}
+.overlay_song {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 .overlayItem {
-  display: grid;
-  grid-template-columns: 7ch minmax(0, auto) minmax(0, 1fr);
-  align-items: baseline;
-  gap: 2ch;
-  padding: 7px 24px;
+  min-width: 0;
   cursor: pointer;
   font-size: 13px;
+}
+.overlay_artist .overlayItem {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 26ch;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.chipArt {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+.chipInitial {
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-weight: 700;
+}
+.overlay_album .overlayItem {
+  flex: none;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  width: 112px;
+  padding: 6px;
+}
+.overlay_song .overlayItem {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 24px;
+}
+.overlayText {
+  display: grid;
+  min-width: 0;
+}
+.overlayTime {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .overlayActive {
   background: var(--hover);
   box-shadow: inset 2px 0 var(--accent);
+}
+.overlay_artist .overlayActive,
+.overlay_album .overlayActive {
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .overlayTitle,
 .overlaySub {
@@ -683,16 +749,18 @@
     margin: 0;
     border: 0;
   }
-  .overlayItem {
-    grid-template-columns: 7ch minmax(0, 1fr);
-    gap: 0 2ch;
+  .overlay_artist,
+  .overlay_album {
+    padding-inline: 16px;
+  }
+  .overlay_song .overlayItem {
     padding: 8px 16px;
+  }
+  .overlayLabel {
+    margin-inline: 16px;
   }
   .overlayKeys {
     display: none;
-  }
-  .overlaySub {
-    grid-column: 2;
   }
   .overlayHead {
     padding: 16px;

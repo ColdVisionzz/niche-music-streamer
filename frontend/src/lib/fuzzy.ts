@@ -119,3 +119,27 @@ export function mergeHits(local: Hit[], server: SearchResult | null): Hit[] {
     .sort((a, b) => order[a.h.kind] - order[b.h.kind] || a.i - b.i)
     .map(({ h }) => h)
 }
+
+/**
+ * Keyboard movement in the search overlay. `kinds` is the kind of each hit, grouped as
+ * mergeHits returns them. Artists and albums are rows: ← and → move within the row, and
+ * ↑ and ↓ jump to the next section. Songs are a list: ↑ and ↓ step through it and leave it
+ * at its ends. Movement wraps around. Undefined means the key isn't handled here.
+ */
+export function searchMove(kinds: Hit['kind'][], active: number, key: string): number | undefined {
+  const kind = kinds[active]
+  if (!kind) return undefined
+  if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    if (kind === 'song') return undefined
+    const next = active + (key === 'ArrowRight' ? 1 : -1)
+    return kinds[next] === kind ? next : active
+  }
+  if (key !== 'ArrowDown' && key !== 'ArrowUp') return undefined
+  const down = key === 'ArrowDown'
+  if (kind === 'song' && kinds[active + (down ? 1 : -1)] === 'song') return active + (down ? 1 : -1)
+  const starts = kinds.flatMap((k, i) => (i === 0 || k !== kinds[i - 1] ? [i] : []))
+  const here = starts.filter((i) => i <= active).length - 1
+  const target = starts[(here + (down ? 1 : -1) + starts.length) % starts.length]!
+  // Moving up into the song list lands on its last song.
+  return !down && kinds[target] === 'song' ? kinds.length - 1 : target
+}

@@ -3,9 +3,10 @@ import type { SearchResult } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useLibrary } from '../lib/library'
-import { fuzzy, mergeHits, searchLocal, type Hit } from '../lib/fuzzy'
+import { fuzzy, mergeHits, searchLocal, searchMove, type Hit } from '../lib/fuzzy'
 import { navigate } from '../lib/router'
-import { cx } from '../lib/format'
+import { cx, formatTime } from '../lib/format'
+import { Cover } from './Cover'
 import s from './Library.module.css'
 
 /** Matched characters of `text` wrapped in <mark>. */
@@ -78,9 +79,14 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const next = searchMove(
+      hits.map((h) => h.kind),
+      active,
+      e.key,
+    )
+    if (next !== undefined) {
       e.preventDefault()
-      if (hits.length) setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length)
+      setActive(next)
     } else if (e.key === 'Enter' && hits[active]) {
       e.preventDefault()
       choose(hits[active]!, e.shiftKey)
@@ -88,12 +94,36 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   }
 
   useEffect(() => {
-    document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: 'nearest' })
+    document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [active, listId])
 
-  const label = { artist: 'artist', album: 'album', song: 'song' }
+  // Navidrome artist images are often empty, so an artist shows its first album's cover.
+  const artistCover = useMemo(() => {
+    const m = new Map<string, string | undefined>()
+    for (const a of albums ?? []) if (a.artistId && !m.has(a.artistId)) m.set(a.artistId, a.coverArt)
+    return m
+  }, [albums])
+
+  const sections = (['artist', 'album', 'song'] as const)
+    .map((kind) => ({ kind, items: hits.flatMap((h, i) => (h.kind === kind ? [{ h, i }] : [])) }))
+    .filter((x) => x.items.length)
+  const title = { artist: 'artists', album: 'albums', song: 'songs' }
+  const option = (h: Hit, i: number) => ({
+    id: `${listId}-${i}`,
+    role: 'option',
+    'aria-selected': i === active,
+    onPointerMove: () => setActive(i),
+    onClick: (e: { shiftKey: boolean }) => choose(h, e.shiftKey),
+  })
+
   return (
-    <dialog ref={ref} className={s.overlay} aria-label="Search" onClose={onClose} onClick={(e) => e.target === ref.current && ref.current.close()}>
+    <dialog
+      ref={ref}
+      className={s.overlay}
+      aria-label="Search"
+      onClose={onClose}
+      onClick={(e) => e.target === ref.current && ref.current.close()}
+    >
       <div className={s.overlayHead}>
         <input
           className={s.overlayInput}
@@ -102,7 +132,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
           enterKeyHint="search"
           role="combobox"
           aria-expanded={hits.length > 0}
-          aria-controls={listId}
+          aria-controls={sections.map((x) => `${listId}-list-${x.kind}`).join(' ') || undefined}
           aria-activedescendant={hits.length ? `${listId}-${active}` : undefined}
           aria-autocomplete="list"
           aria-label="Search your library"
@@ -118,31 +148,51 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
           [esc] close
         </button>
         <p className={cx(s.hint, s.overlayKeys)}>
-          <kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>Enter</kbd> open or play · <kbd>Shift</kbd>+<kbd>Enter</kbd> queue a song · <kbd>Esc</kbd> close
+          <kbd>↑</kbd> <kbd>↓</kbd> sections and songs · <kbd>←</kbd> <kbd>→</kbd> along a row · <kbd>Enter</kbd> open or play ·{' '}
+          <kbd>Shift</kbd>+<kbd>Enter</kbd> queue a song · <kbd>Esc</kbd> close
         </p>
       </div>
       <p className={s.srOnly} aria-live="polite">
         {q ? `${hits.length} results` : ''}
       </p>
-      <ul id={listId} role="listbox" aria-label="Results" className={s.overlayList}>
-        {hits.map((h, i) => (
-          <li
-            key={`${h.kind}:${h.id}`}
-            id={`${listId}-${i}`}
-            role="option"
-            aria-selected={i === active}
-            className={cx(s.overlayItem, i === active && s.overlayActive)}
-            onPointerMove={() => setActive(i)}
-            onClick={(e) => choose(h, e.shiftKey)}
-          >
-            <span className={s.faint}>{label[h.kind]}</span>
-            <span className={s.overlayTitle}>
-              <Highlight text={h.title} query={q} />
-            </span>
-            {h.sub && <span className={s.overlaySub}>{h.sub}</span>}
-          </li>
+      <div className={s.overlayBody}>
+        {sections.map(({ kind, items }) => (
+          <section key={kind} className={s.overlaySection}>
+            <h3 className={cx('label', s.overlayLabel)} id={`${listId}-${kind}`}>
+              {title[kind]}
+            </h3>
+            <ul id={`${listId}-list-${kind}`} role="listbox" aria-labelledby={`${listId}-${kind}`} className={s[`overlay_${kind}`]}>
+              {items.map(({ h, i }) => (
+                <li key={`${h.kind}:${h.id}`} {...option(h, i)} className={cx(s.overlayItem, i === active && s.overlayActive)}>
+                  {h.kind === 'artist' ? (
+                    artistCover.get(h.id) ? (
+                      <Cover id={artistCover.get(h.id)} size={40} className={s.chipArt} />
+                    ) : (
+                      <span className={cx(s.chipArt, s.chipInitial)} aria-hidden="true">
+                        {[...h.title][0]?.toUpperCase()}
+                      </span>
+                    )
+                  ) : (
+                    <Cover id={h.kind === 'album' ? h.album.coverArt : h.song.coverArt} size={h.kind === 'album' ? 120 : 40} />
+                  )}
+                  <span className={s.overlayText}>
+                    <span className={s.overlayTitle}>
+                      <Highlight text={h.title} query={q} />
+                    </span>
+                    {h.kind === 'album' && <span className={s.overlaySub}>{h.album.artist}</span>}
+                    {h.kind === 'song' && (
+                      <span className={s.overlaySub}>
+                        {h.song.artist} — {h.song.album}
+                      </span>
+                    )}
+                  </span>
+                  {h.kind === 'song' && <span className={s.overlayTime}>{formatTime(h.song.duration)}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
       {q && !hits.length && server?.q === q && <p className={s.overlayEmpty}>Nothing matches “{q}”.</p>}
     </dialog>
   )
