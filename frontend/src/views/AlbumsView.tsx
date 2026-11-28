@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLibrary } from '../lib/library'
 import { listenedStore, useListened } from '../lib/listened'
 import { ratingsStore } from '../lib/ratings'
+import { usePlayCounts, type PlayCounts } from '../lib/playcounts'
 import { rekeyAll } from '../lib/albumState'
 import { useApp } from '../AppContext'
 import { sortAlbums, type AlbumSort } from '../lib/sort'
@@ -60,6 +61,7 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
   const listened = useListened()
   const ratings = ratingsStore.use()
   const unlistened = sort === 'unlistened'
+  const plays = usePlayCounts(library.albums, sort === 'played')
   useEffect(() => {
     if (library.albums && listened.albums && ratings.albums) void rekeyAll(niche, library.albums, [listenedStore, ratingsStore])
   }, [niche, library.albums, listened.albums, ratings.albums])
@@ -68,10 +70,11 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
   const listenedDep = unlistened ? listened.albums : undefined
   const sorted = useMemo(() => {
     if (!library.albums) return undefined
+    if (sort === 'played') return plays && sortAlbums(library.albums, sort, plays.counts)
     if (!unlistened) return sortAlbums(library.albums, sort)
     if (!listenedDep) return undefined
     return sortAlbums(library.albums, 'artist').filter((a) => !Object.hasOwn(listenedDep, a.id))
-  }, [library.albums, sort, unlistened, listenedDep])
+  }, [library.albums, sort, unlistened, listenedDep, plays])
   const error = library.error ?? (unlistened ? listened.error : undefined)
   const retry = () => (library.error ? library.retry() : listened.retry())
   const shown = !!sorted?.length
@@ -90,6 +93,7 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
   }, [shown])
   return (
     <>
+      {plays && <PlaysNote plays={plays} />}
       {sorted && <AlbumGrid albums={sorted} />}
       <Status
         error={sorted ? undefined : error}
@@ -98,5 +102,30 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
         empty={sorted && !sorted.length ? (unlistened ? 'Nothing left: every album is marked as listened.' : 'No albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.') : undefined}
       />
     </>
+  )
+}
+
+/** Where "Most played" counts come from, and which Last.fm albums matched nothing. */
+function PlaysNote({ plays }: { plays: PlayCounts }) {
+  const when = plays.fetchedAt && new Date(plays.fetchedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  return (
+    <div className={s.playsNote}>
+      {plays.source === 'lastfm' ? <p>scrobbles from Last.fm{when ? `, fetched ${when}` : ''}.</p> : null}
+      {plays.note && <p>{plays.note}</p>}
+      {plays.unmatched.length > 0 && (
+        <details>
+          <summary>{plays.unmatched.length} Last.fm albums not found in the library</summary>
+          <ul className={s.importList}>
+            {[...plays.unmatched]
+              .sort((a, b) => b.playcount - a.playcount)
+              .map((u, i) => (
+                <li key={i}>
+                  {u.playcount} <span className={s.faint}>·</span> {u.artist} — {u.name}
+                </li>
+              ))}
+          </ul>
+        </details>
+      )}
+    </div>
   )
 }

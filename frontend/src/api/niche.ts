@@ -21,6 +21,23 @@ export interface RatingEntry extends AlbumSnapshot {
   at: string
 }
 
+export interface LastfmAlbum {
+  name: string
+  artist: string
+  mbid?: string
+  playcount: number
+}
+
+export interface LastfmAlbums {
+  /** false: no LASTFM_APIKEY or LASTFM_USER on the server. */
+  configured: boolean
+  user?: string
+  fetchedAt: string | null
+  albums: LastfmAlbum[]
+  /** The last refresh failed; `albums` may be stale. */
+  error?: string
+}
+
 export interface AlbumFile<E> {
   version: 1
   albums: Record<string, E>
@@ -53,6 +70,7 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     listened: () => call<AlbumFile<ListenedEntry>>('GET', 'listened'),
     markListened: (albumId: string, snap: AlbumSnapshot) => call<ListenedEntry>('PUT', `listened/${encodeURIComponent(albumId)}`, snap),
     unmarkListened: (albumId: string) => call<object>('DELETE', `listened/${encodeURIComponent(albumId)}`),
+    lastfmAlbums: () => call<LastfmAlbums>('GET', 'lastfm/albums'),
     ratings: () => call<AlbumFile<RatingEntry>>('GET', 'ratings'),
     /** A rating of 0 clears it. */
     setRating: (albumId: string, rating: number, snap: AlbumSnapshot) =>

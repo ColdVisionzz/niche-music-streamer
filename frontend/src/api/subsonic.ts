@@ -38,6 +38,8 @@ export interface Album {
   genre?: string
   /** ISO date the album was added to the library. */
   created?: string
+  /** MusicBrainz release id, when tagged. */
+  musicBrainzId?: string
   /** OpenSubsonic: every credited artist, and the artist line as tagged ("A & B"). */
   artists?: Array<{ id: string; name: string }>
   displayArtist?: string

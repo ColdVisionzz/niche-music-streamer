@@ -58,6 +58,11 @@ describe('sortAlbums', () => {
     expect(names(sortAlbums(lib, 'played')).slice(0, 4)).toEqual(['High the Lonestarr Mixtape', 'MG Ultra', 'Homogenic', 'Pet Sounds'])
   })
 
+  it('most played can use outside counts (Last.fm) instead of playCount', () => {
+    const plays = new Map([['Björk/Debut', 50], ['Machine Girl/WLFGRL', 80]])
+    expect(names(sortAlbums(lib, 'played', plays)).slice(0, 2)).toEqual(['WLFGRL', 'Debut'])
+  })
+
   it('recently added first', () => {
     expect(names(sortAlbums(lib, 'newest')).slice(0, 3)).toEqual(['Debut', 'WLFGRL', 'MG Ultra'])
   })

@@ -26,6 +26,12 @@ else
   echo "                 Navidrome indexes in the background; albums appear as it goes."
 fi
 echo
+if [ "${ND_LASTFM_ENABLED:-false}" = "true" ] && [ -n "${ND_LASTFM_APIKEY:-}" ]; then
+  echo "  Last.fm        forwarding enabled (link your account once: README, Admin tasks)"
+else
+  echo "  Last.fm        not configured"
+fi
+echo
 case "${NICHE_SITE_ADDRESS:-:80}" in
   :*)
     echo "  This computer  http://localhost:${NICHE_HTTP_PORT:-8080}"

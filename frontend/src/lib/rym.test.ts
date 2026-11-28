@@ -82,3 +82,18 @@ describe('planImport', () => {
     expect(p.overwrites.map((o) => [o.album.id, o.from, o.to])).toEqual([['gecs', 3, 4.5]])
   })
 })
+
+describe('matchLibrary with shared albums (play counts)', () => {
+  it('gives every edition to the one album, so their counts can add up', async () => {
+    const { matchLibrary } = await import('./matchLibrary')
+    const lib = [al('crest', 'Bladee & Ecco2k', 'Crest', { artists: [{ id: '1', name: 'Bladee' }, { id: '2', name: 'Ecco2k' }] }), al('doom', 'MF DOOM', 'Operation: Doomsday')]
+    const items = [
+      { artist: 'Bladee & Ecco2k', title: 'Crest' },
+      { artist: 'Bladee', title: 'Crest' },
+      { artist: 'MF DOOM', title: 'Operation: Doomsday (Complete)' },
+    ]
+    expect(matchLibrary(items, lib, true).pairs.map(([a, i]) => `${a.id}<-${i.artist}`)).toEqual(['crest<-Bladee & Ecco2k', 'crest<-Bladee', 'doom<-MF DOOM'])
+    // One-to-one mode (the RYM import) keeps only the exact match for Crest.
+    expect(matchLibrary(items, lib).pairs.filter(([a]) => a.id === 'crest')).toHaveLength(1)
+  })
+})

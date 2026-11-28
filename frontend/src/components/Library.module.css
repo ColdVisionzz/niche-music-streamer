@@ -553,6 +553,24 @@
   color: var(--accent);
 }
 
+/* Where the "Most played" counts come from */
+.playsNote {
+  margin: -24px 0 32px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.playsNote p {
+  margin: 0 0 4px;
+}
+.playsNote summary {
+  cursor: pointer;
+}
+.playsNote ul {
+  max-height: 320px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+
 /* Ratings import */
 .importText {
   max-width: 72ch;

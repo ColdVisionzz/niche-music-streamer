@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { join } from 'node:path'
 import { albumId, applyRating, emptyAlbumFile, HttpError, rating, ratingBatch, rekey, snapshot, type AlbumFile, type Snapshot } from './albums.ts'
 import { makeAuth } from './auth.ts'
+import { fetchTopAlbums, type LastfmAlbum } from './lastfm.ts'
 import { JsonFile } from './store.ts'
 
 const NAVIDROME = process.env.NAVIDROME_URL ?? 'http://navidrome:4533'
@@ -17,6 +18,36 @@ type Listened = Snapshot & { at: string }
 const listened = new JsonFile<AlbumFile<Listened>>(join(DATA, 'listened.json'), emptyAlbumFile)
 type Rating = Snapshot & { rating: number; at: string }
 const ratings = new JsonFile<AlbumFile<Rating>>(join(DATA, 'ratings.json'), emptyAlbumFile)
+
+// Last.fm album play counts: refreshed at start, every 6 hours and on request; one fetch at a time.
+const LASTFM_KEY = process.env.LASTFM_APIKEY ?? ''
+const LASTFM_USER = process.env.LASTFM_USER ?? ''
+interface LastfmFile {
+  user: string
+  fetchedAt: string | null
+  albums: LastfmAlbum[]
+}
+const lastfm = new JsonFile<LastfmFile>(join(DATA, 'lastfm-albums.json'), () => ({ user: LASTFM_USER, fetchedAt: null, albums: [] }))
+let lastfmError: string | null = null
+let refreshing: Promise<void> | null = null
+
+function refreshLastfm(): Promise<void> {
+  if (!LASTFM_KEY || !LASTFM_USER) return Promise.resolve()
+  refreshing ??= fetchTopAlbums(LASTFM_KEY, LASTFM_USER)
+    .then(async (albums) => {
+      await lastfm.update(() => ({ user: LASTFM_USER, fetchedAt: new Date().toISOString(), albums }))
+      lastfmError = null
+      console.log(`last.fm: ${albums.length} albums for ${LASTFM_USER}`)
+    })
+    .catch((err: Error) => {
+      lastfmError = err.message
+      console.error('last.fm refresh failed:', err.message)
+    })
+    .finally(() => (refreshing = null))
+  return refreshing
+}
+void refreshLastfm()
+setInterval(() => void refreshLastfm(), 6 * 60 * 60_000).unref()
 
 const MAX_BODY = 1 << 20
 
@@ -89,6 +120,26 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
       const at = new Date().toISOString()
       await ratings.update((f) => batch.forEach((c) => applyRating(f, c, at)))
       return [200, { applied: batch.length, backup: backup.split('/').pop() }]
+    },
+  ],
+
+  // Raw rows; the client matches them. `configured: false` or an `error` means: fall back to
+  // Navidrome's own play counts. Stale rows are still returned with an error.
+  [
+    'GET',
+    /^\/niche\/lastfm\/albums$/,
+    async () => {
+      if (!LASTFM_KEY || !LASTFM_USER) return [200, { configured: false, fetchedAt: null, albums: [] }]
+      const file = await lastfm.read()
+      return [200, { configured: true, ...file, ...(lastfmError && { error: lastfmError }) }]
+    },
+  ],
+  [
+    'POST',
+    /^\/niche\/lastfm\/refresh$/,
+    async () => {
+      await refreshLastfm()
+      return [200, { fetchedAt: (await lastfm.read()).fetchedAt, error: lastfmError }]
     },
   ],
 

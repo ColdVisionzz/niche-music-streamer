@@ -32,13 +32,14 @@ const byTitle = (a: Album, b: Album) => collator.compare(a.name, b.name)
 const artistName = (a: Album) => a.artist.replace(/^the\s+/i, '')
 const byArtist = (a: Album, b: Album) => collator.compare(artistName(a), artistName(b)) || byDate(a, b) || byTitle(a, b)
 
-/** A sorted copy of `albums`. `random` reshuffles on every call. */
-export function sortAlbums(albums: Album[], sort: AlbumSort): Album[] {
+/** A sorted copy of `albums`. `random` reshuffles on every call. `played` uses `plays` (album id -> count) when given, else Navidrome's playCount. */
+export function sortAlbums(albums: Album[], sort: AlbumSort, plays?: Map<string, number>): Album[] {
+  const count = (a: Album) => (plays ? (plays.get(a.id) ?? 0) : (a.playCount ?? 0))
   if (sort === 'random') return shuffled(albums)
   if (sort === 'unlistened') throw new Error('filter by the listened map, then sort by artist')
   const compare = {
     artist: byArtist,
-    played: (a: Album, b: Album) => (b.playCount ?? 0) - (a.playCount ?? 0) || byArtist(a, b),
+    played: (a: Album, b: Album) => count(b) - count(a) || byArtist(a, b),
     newest: (a: Album, b: Album) => (b.created ?? '').localeCompare(a.created ?? ''),
     title: (a: Album, b: Album) => byTitle(a, b) || byArtist(a, b),
   }[sort]
