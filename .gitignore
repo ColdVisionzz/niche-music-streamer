@@ -4,3 +4,6 @@ data/*/*
 frontend/node_modules/
 frontend/dist/
 frontend/*.tsbuildinfo
+
+# Personal exports (RateYourMusic ratings), imported through the app, not versioned.
+rym-ratings*.json

@@ -13,6 +13,7 @@ import { SongsView } from '../views/SongsView'
 import { PlaylistsView } from '../views/PlaylistsView'
 import { PlaylistView } from '../views/PlaylistView'
 import { NowPlayingView } from '../views/NowPlayingView'
+import { ImportView } from '../views/ImportView'
 import s from './Shell.module.css'
 
 const NAV = [
@@ -69,6 +70,9 @@ export function Shell() {
           ))}
         </nav>
         <div className={s.account}>
+          <a className="link-button" href={href('import')}>
+            import ratings
+          </a>
           <span>{client.credentials.username}</span>
           <button className="link-button" onClick={() => signOut()}>
             Sign out
@@ -115,6 +119,8 @@ function RouteView({ route }: { route: string[] }) {
       return <PlaylistView key={id} id={id!} />
     case 'now':
       return <NowPlayingView />
+    case 'import':
+      return <ImportView />
     default:
       return <AlbumsView />
   }

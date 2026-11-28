@@ -38,6 +38,9 @@ export interface Album {
   genre?: string
   /** ISO date the album was added to the library. */
   created?: string
+  /** OpenSubsonic: every credited artist, and the artist line as tagged ("A & B"). */
+  artists?: Array<{ id: string; name: string }>
+  displayArtist?: string
   /** OpenSubsonic. Any part can be missing, or the whole object empty. */
   originalReleaseDate?: ReleaseDate
   releaseDate?: ReleaseDate
