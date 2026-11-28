@@ -1,6 +1,8 @@
-// The app's colours follow the cover of the playing track: the colour covering
-// the most area becomes the background, the strongest other colour the accent, and every
-// token is then moved in OKLCH lightness until it meets its WCAG contrast rule.
+// The app's colours follow the cover of the playing track: the colour
+// covering the most area becomes the background at its own lightness and chroma, the most vivid
+// other colour the accent, and every other token is moved in OKLCH lightness until it meets its
+// WCAG contrast rule. When a background leaves too little room for three text tiers, they
+// collapse into one and the hierarchy is carried by weight and size.
 
 export interface Theme {
   bg: string
@@ -11,13 +13,17 @@ export interface Theme {
   faint: string
   lineStrong: string
   accent: string
+  /** Hairline rules in the accent hue: 3:1 against bg. */
+  accentLine: string
+  /** A subtle accent tint for selected and hovered rows; every text tier keeps 4.5:1 on it. */
+  accentSurface: string
   onAccent: string
   danger: string
 }
 
 type RGB = [number, number, number] // 0-255
 type Lab = [number, number, number]
-interface LCH {
+export interface LCH {
   L: number
   C: number
   h: number // degrees
@@ -92,19 +98,22 @@ const minContrast = (c: RGB, against: RGB[]) => Math.min(...against.map((x) => c
  * a linear scan in 0.005 steps (at most 200), which is plenty for a few tokens.
  */
 function reach(base: LCH, against: RGB[], target: number, dir: 1 | -1): RGB | null {
-  for (let L = base.L; L >= 0 && L <= 1; L += dir * 0.005) {
+  // Clamped, so the last step is exactly black or white, the only colours that clear 4.5:1 on a worst-case background.
+  for (let i = 0; ; i++) {
+    const L = Math.min(1, Math.max(0, base.L + dir * 0.005 * i))
     const rgb = lchToRgb({ ...base, L })
     if (minContrast(rgb, against) >= target) return rgb
+    if (L === (dir > 0 ? 1 : 0)) return null
   }
-  return null
 }
 
 // --- clustering ---
 
 const dist = (p: Lab, q: Lab) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+const mean = (g: Lab[]) => [0, 1, 2].map((d) => g.reduce((s, p) => s + p[d]!, 0) / g.length) as Lab
 
 /** k-means in OKLab with farthest-point seeding (deterministic), then near-duplicate clusters merged. */
-function clusters(px: Lab[], k = 6): Array<{ c: Lab; n: number }> {
+function clusters(px: Lab[], k = 6): Lab[][] {
   const centers: Lab[] = [px[0]!]
   while (centers.length < k) {
     let far = px[0]!
@@ -124,75 +133,135 @@ function clusters(px: Lab[], k = 6): Array<{ c: Lab; n: number }> {
       centers.forEach((c, i) => dist(p, c) < dist(p, centers[bi]!) && (bi = i))
       groups[bi]!.push(p)
     }
-    groups.forEach((g, i) => {
-      if (g.length) centers[i] = [0, 1, 2].map((d) => g.reduce((s, p) => s + p[d]!, 0) / g.length) as Lab
-    })
+    groups.forEach((g, i) => g.length && (centers[i] = mean(g)))
   }
-  let out = centers.map((c, i) => ({ c, n: groups[i]!.length })).filter((x) => x.n > 0)
+  const out = groups.filter((g) => g.length)
   // A gradient can be split in two; join clusters that are nearly the same colour.
   for (let merged = true; merged; ) {
     merged = false
     outer: for (let i = 0; i < out.length; i++)
       for (let j = i + 1; j < out.length; j++)
-        if (dist(out[i]!.c, out[j]!.c) < 0.08) {
-          const [a, b] = [out[i]!, out[j]!]
-          const n = a.n + b.n
-          out[i] = { c: [0, 1, 2].map((d) => (a.c[d]! * a.n + b.c[d]! * b.n) / n) as Lab, n }
-          out.splice(j, 1)
+        if (dist(mean(out[i]!), mean(out[j]!)) < 0.08) {
+          out[i] = [...out[i]!, ...out.splice(j, 1)[0]!]
           merged = true
           break outer
         }
   }
-  return out.sort((a, b) => b.n - a.n)
+  return out.sort((a, b) => b.length - a.length)
+}
+
+/**
+ * The colour that stands for a cluster. A mean of noisy pixels has less chroma than the pixels
+ * themselves, so: the median lightness, the chroma-weighted mean hue, and the 80th percentile of chroma.
+ */
+function represent(g: Lab[]): LCH {
+  const at = (xs: number[], q: number) => xs.sort((a, b) => a - b)[Math.floor(q * (xs.length - 1))]!
+  const a = g.reduce((s, p) => s + p[1], 0)
+  const b = g.reduce((s, p) => s + p[2], 0)
+  return {
+    L: at(g.map((p) => p[0]), 0.5),
+    C: at(g.map((p) => Math.hypot(p[1], p[2])), 0.8),
+    h: ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360,
+  }
+}
+
+export interface Swatch {
+  lch: LCH
+  /** Share of the opaque pixels, 0-1. */
+  share: number
+}
+
+/** The cover's colours, largest area first. */
+export function palette(rgba: ArrayLike<number>): Swatch[] {
+  const px: Lab[] = []
+  for (let i = 0; i + 3 < rgba.length; i += 4) if (rgba[i + 3]! >= 128) px.push(rgbToLab([rgba[i]!, rgba[i + 1]!, rgba[i + 2]!]))
+  return px.length ? clusters(px).map((g) => ({ lch: represent(g), share: g.length / px.length })) : []
 }
 
 // --- the theme ---
 
-const BAND: [number, number] = [0.38, 0.78] // background L that leaves no room for muted text
-const MAX_BG_CHROMA = 0.12
+/** Above this chroma a large area vibrates; only extreme neon is held back. */
+const MAX_BG_CHROMA = 0.3
+/** Below this a colour counts as neutral and has no hue worth using. */
+const NEUTRAL = 0.03
+/** Text contrast below which muted and faint can't stay apart from text: the tiers collapse into one. */
+const COLLAPSE_BELOW = 7.5
 
-/** A theme for these RGBA pixels, or null when no theme passes every rule (use the default). */
+const mix = (p: RGB, q: RGB, t: number) => p.map((x, i) => Math.round(x + (q[i]! - x) * t)) as RGB
+
+/** A theme for these RGBA pixels, or null when there are none (use the default). */
 export function themeFromPixels(rgba: ArrayLike<number>): Theme | null {
-  const px: Lab[] = []
-  for (let i = 0; i + 3 < rgba.length; i += 4) if (rgba[i + 3]! >= 128) px.push(rgbToLab([rgba[i]!, rgba[i + 1]!, rgba[i + 2]!]))
-  if (!px.length) return null
-  const groups = clusters(px)
-  const main = groups[0]!
+  const swatches = palette(rgba)
+  if (!swatches.length) return null
+  const main = swatches[0]!
 
-  // Background: the largest area, moved out of the mid-lightness band, chroma limited.
-  const b = toLCH(main.c)
-  if (b.L > BAND[0] && b.L < BAND[1]) b.L = b.L < (BAND[0] + BAND[1]) / 2 ? BAND[0] - 0.01 : BAND[1] + 0.01
-  b.C = Math.min(b.C, MAX_BG_CHROMA)
+  // Background: the largest area at its own lightness and chroma (gamut-mapped by lchToRgb).
+  const b = { ...main.lch, C: Math.min(main.lch.C, MAX_BG_CHROMA) }
   const bg = lchToRgb(b)
 
-  // Light or dark text, whichever contrasts more with the background.
+  // Light or dark text, whichever contrasts more with the background. Either reaches 4.58:1.
   const light = contrast([255, 255, 255], bg) >= contrast([0, 0, 0], bg)
   const dir = light ? 1 : -1
-  const surface = lchToRgb({ ...b, L: b.L + dir * 0.035 })
-  const surface2 = lchToRgb({ ...b, L: b.L + dir * 0.07 })
+  // Surfaces step toward the text colour, unless that would leave the text short of 4.5:1;
+  // then away from it, which only adds contrast.
+  const extreme: RGB = light ? [255, 255, 255] : [0, 0, 0]
+  const sdir = contrast(extreme, lchToRgb({ ...b, L: b.L + dir * 0.07 })) >= 4.6 ? dir : -dir
+  const surface = lchToRgb({ ...b, L: b.L + sdir * 0.035 })
+  const surface2 = lchToRgb({ ...b, L: b.L + sdir * 0.07 })
   const grounds = [bg, surface, surface2]
   const tint = { C: Math.min(b.C, 0.02), h: b.h }
 
   const text = reach({ ...tint, L: light ? 0.96 : 0.2 }, grounds, 4.5, dir)
   if (!text) return null
   // Muted and faint sit at fixed fractions of the way from 4.5:1 to the text's own contrast,
-  // so the three tiers stay apart on any background (on the default theme: ~8 and ~5.5).
+  // so the three tiers stay apart (on the default theme: ~8 and ~5.5). Without the room for
+  // that, all three are the text colour.
   const textC = minContrast(text, grounds)
-  const muted = reach({ ...tint, L: b.L }, grounds, 4.5 + (textC - 4.5) * 0.3, dir)
-  const faint = reach({ ...tint, L: b.L }, grounds, Math.max(4.6, 4.5 + (textC - 4.5) * 0.08), dir)
-  const lineStrong = reach({ ...tint, L: b.L }, [bg], 3, dir)
+  const tier = (share: number, floor: number) => (textC < COLLAPSE_BELOW ? null : reach({ ...tint, L: b.L }, grounds, Math.max(floor, 4.5 + (textC - 4.5) * share), dir))
+  const muted = tier(0.3, 4.5) ?? text
+  const faint = (muted === text ? null : tier(0.08, 4.6)) ?? text
+  const lineStrong = reach({ ...tint, L: b.L }, [bg], 3, dir) ?? text
 
-  // Accent: the most saturated other colour that is clearly different and not a speck.
-  const candidates = groups.slice(1).filter((g) => g.n / px.length >= 0.03 && dist(g.c, main.c) > 0.15)
-  const pick = candidates.map((g) => toLCH(g.c)).sort((x, y) => y.C - x.C)[0]
-  const accentBase = pick ?? (b.C > 0.03 ? { L: b.L, C: 0.12, h: (b.h + 180) % 360 } : null)
-  // Used as text too (current track, links), so 4.5:1. If no lightness works, the text colour.
-  const accent = (accentBase && reach(accentBase, grounds, 4.5, dir)) ?? text
-  const onAccent = [lchToRgb({ L: 0.15, C: 0, h: 0 }), lchToRgb({ L: 0.99, C: 0, h: 0 })].sort((x, y) => contrast(y, accent) - contrast(x, accent))[0]!
-  const danger = reach({ L: b.L, C: 0.17, h: 27 }, grounds, 4.5, dir)
+  // Accent: the most vivid other colour, by chroma and (more gently) area. With none, the
+  // background's own hue at high chroma; a neutral cover gets the text colour. Never a hue
+  // that isn't in the cover.
+  const score = (s: Swatch) => s.lch.C * Math.sqrt(s.share)
+  const pick = swatches
+    .slice(1)
+    .filter((s) => s.share >= 0.01 && s.lch.C >= NEUTRAL && dist(toLab(s.lch), toLab(main.lch)) >= 0.1)
+    .sort((x, y) => score(y) - score(x))[0]?.lch
+  const accentBase = pick ?? (b.C >= NEUTRAL ? { L: b.L, C: 0.25, h: b.h } : null)
+  // Used as text too (current track, titles), so 4.5:1. lchToRgb keeps as much chroma as the
+  // gamut allows at each lightness. Lighter or darker, whichever keeps more of it: on a mid
+  // red page a light accent would be nearly white, a dark one stays red.
+  const vivid = (target: number, against: RGB[]) =>
+    accentBase &&
+    [reach(accentBase, against, target, dir), reach(accentBase, against, target, -dir as 1 | -1)]
+      .filter((x): x is RGB => !!x)
+      .sort((x, y) => toLCH(rgbToLab(y)).C - toLCH(rgbToLab(x)).C)[0]
+  const accent = vivid(4.5, grounds) ?? text
+  const accentLine = vivid(3, [bg]) ?? lineStrong
+  // Pure black or white: one of them always reaches 4.58:1, whatever the accent.
+  const onAccent: RGB = contrast([255, 255, 255], accent) >= contrast([0, 0, 0], accent) ? [255, 255, 255] : [0, 0, 0]
+  // The strongest accent tint every text tier still reads on.
+  const accentSurface = [0.14, 0.1, 0.06, 0.03].map((t) => mix(bg, accent, t)).find((s) => minContrast(s, [text, muted, faint]) >= 4.5) ?? bg
+  // Falls back to the text colour; the UI pairs errors with an icon, not colour alone.
+  const danger = reach({ L: b.L, C: 0.17, h: 27 }, grounds, 4.5, dir) ?? text
 
-  if (!muted || !faint || !lineStrong || !danger) return null
-  const theme: Theme = { bg: hex(bg), surface: hex(surface), surface2: hex(surface2), text: hex(text), muted: hex(muted), faint: hex(faint), lineStrong: hex(lineStrong), accent: hex(accent), onAccent: hex(onAccent), danger: hex(danger) }
+  const theme: Theme = {
+    bg: hex(bg),
+    surface: hex(surface),
+    surface2: hex(surface2),
+    text: hex(text),
+    muted: hex(muted),
+    faint: hex(faint),
+    lineStrong: hex(lineStrong),
+    accent: hex(accent),
+    accentLine: hex(accentLine),
+    accentSurface: hex(accentSurface),
+    onAccent: hex(onAccent),
+    danger: hex(danger),
+  }
   // Last resort: check every rule again on what will actually be rendered.
   const broken = checkTheme(theme)
   if (broken.length) {
@@ -215,9 +284,8 @@ export function checkTheme(t: Theme): string[] {
   need('line-strong', c.lineStrong, [c.bg], 3)
   need('on-accent', c.onAccent, [c.accent], 4.5)
   need('danger', c.danger, [c.bg], 3)
-  const b = toLCH(rgbToLab(c.bg))
-  if (b.L > BAND[0] + 0.005 && b.L < BAND[1] - 0.005) broken.push(`bg L ${b.L.toFixed(3)} inside the mid band`)
-  if (b.C > MAX_BG_CHROMA + 0.01) broken.push(`bg chroma ${b.C.toFixed(3)}`)
+  need('accent-line', c.accentLine, [c.bg], 3)
+  for (const tier of ['text', 'muted', 'faint'] as const) need(`${tier} on accent-surface`, c[tier], [c.accentSurface], 4.5)
   return broken
 }
 
@@ -228,18 +296,25 @@ export const lchOf = (h: string) => toLCH(rgbToLab(parseHex(h)))
 
 const cache = new Map<string, Theme | null>()
 
-/** Reads a cover (same origin, so the canvas is not tainted) and builds its theme. Cached per URL. */
-export async function themeFromCover(url: string): Promise<Theme | null> {
-  if (cache.has(url)) return cache.get(url)!
+/** The cover as 64×64 RGBA. Nearest-neighbour, so clusters see real cover pixels, not blends of neighbours. */
+export async function coverPixels(url: string): Promise<Uint8ClampedArray | null> {
   const img = new Image()
   img.src = url
   await img.decode()
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 32
+  canvas.width = canvas.height = 64
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) return null
-  ctx.drawImage(img, 0, 0, 32, 32)
-  const theme = themeFromPixels(ctx.getImageData(0, 0, 32, 32).data)
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(img, 0, 0, 64, 64)
+  return ctx.getImageData(0, 0, 64, 64).data
+}
+
+/** Reads a cover (same origin, so the canvas is not tainted) and builds its theme. Cached per URL. */
+export async function themeFromCover(url: string): Promise<Theme | null> {
+  if (cache.has(url)) return cache.get(url)!
+  const px = await coverPixels(url)
+  const theme = px && themeFromPixels(px)
   cache.set(url, theme)
   return theme
 }
@@ -253,6 +328,8 @@ const VARS: Record<keyof Theme, string> = {
   faint: '--faint',
   lineStrong: '--line-strong',
   accent: '--accent',
+  accentLine: '--accent-line',
+  accentSurface: '--accent-surface',
   onAccent: '--on-accent',
   danger: '--danger',
 }

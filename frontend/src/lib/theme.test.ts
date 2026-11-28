@@ -47,21 +47,47 @@ describe('themeFromPixels: synthetic covers', () => {
     expect(lchOf(t.text).L).toBeGreaterThan(0.8)
   })
 
-  it('mid grey (#777) is moved out of the mid band', () => {
+  it('mid grey (#777) keeps its own lightness; the text tiers collapse into one', () => {
     const t = themeFromPixels(image([[[0x77, 0x77, 0x77], 1]]))
     expectValid(t)
-    const L = lchOf(t.bg).L
-    expect(L <= 0.38 || L >= 0.78).toBe(true)
+    expect(Math.abs(lchOf(t.bg).L - lchOf('#777777').L)).toBeLessThan(0.01)
+    expect(t.muted).toBe(t.text)
+    expect(t.faint).toBe(t.text)
   })
 
-  it('saturated yellow, pure blue: background keeps the hue, with limited chroma', () => {
+  it('saturated yellow, pure blue: background keeps the hue and the chroma', () => {
     const yellow = themeFromPixels(image([[[255, 255, 0], 1]]))
     expectValid(yellow)
     expect(hueNear(lchOf(yellow.bg).h, 110, 20)).toBe(true)
+    expect(lchOf(yellow.bg).C).toBeGreaterThan(0.85 * lchOf('#ffff00').C)
     const blue = themeFromPixels(image([[[0, 0, 255], 1]]))
     expectValid(blue)
     expect(hueNear(lchOf(blue.bg).h, 264, 15)).toBe(true)
-    expect(lchOf(blue.bg).C).toBeLessThanOrEqual(0.13)
+    expect(lchOf(blue.bg).C).toBeGreaterThan(0.85 * lchOf('#0000ff').C) // only neon above C 0.3 is held back
+  })
+
+  it('a vivid blue cover gives a vivid blue page at the cover’s lightness', () => {
+    const t = themeFromPixels(image([[[20, 80, 230], 0.8], [[240, 240, 240], 0.2]]))
+    expectValid(t)
+    const cover = lchOf('#1450e6')
+    expect(Math.abs(lchOf(t.bg).L - cover.L)).toBeLessThan(0.02)
+    expect(lchOf(t.bg).C).toBeGreaterThan(0.9 * cover.C)
+  })
+
+  it('a black-and-white cover gives a neutral theme with no invented colour', () => {
+    const t = themeFromPixels(image([[[10, 10, 10], 0.6], [[245, 245, 245], 0.4]]))
+    expectValid(t)
+    for (const token of [t.bg, t.text, t.accent, t.accentLine, t.accentSurface]) expect(lchOf(token).C).toBeLessThan(0.03)
+  })
+
+  it('a one-colour cover gets a tonal accent in its own hue', () => {
+    const t = themeFromPixels(image([[[200, 40, 60], 1]]))
+    expectValid(t)
+    const red = lchOf('#c8283c').h
+    // At 4.5:1 on a mid red the accent text is nearly white, but still a red white; the 3:1 rules keep more colour.
+    expect(hueNear(lchOf(t.accent).h, red, 25)).toBe(true)
+    expect(hueNear(lchOf(t.accentLine).h, red, 15)).toBe(true)
+    expect(lchOf(t.accentLine).C).toBeGreaterThan(0.05)
   })
 
   it('a mostly blue cover gives a blue background', () => {
@@ -81,10 +107,13 @@ describe('themeFromPixels: synthetic covers', () => {
     expect(hueNear(lchOf(t.accent).h, 27, 20)).toBe(true)
   })
 
-  it('a speck under 3% of the area is not the accent', () => {
-    const t = themeFromPixels(image([[[250, 250, 250], 0.99], [[220, 20, 30], 0.01]]))
-    expectValid(t)
-    expect(hueNear(lchOf(t.accent).h, 27, 30)).toBe(false)
+  it('a small vivid detail (2% of the area) is the accent; a speck under 1% is not', () => {
+    const logo = themeFromPixels(image([[[250, 250, 250], 0.98], [[220, 20, 30], 0.02]]))
+    expectValid(logo)
+    expect(hueNear(lchOf(logo.accent).h, 27, 20)).toBe(true)
+    const speck = themeFromPixels(image([[[250, 250, 250], 0.995], [[220, 20, 30], 0.005]]))
+    expectValid(speck)
+    expect(hueNear(lchOf(speck.accent).h, 27, 30)).toBe(false)
   })
 
   it('a two-colour 50/50 split', () => {
@@ -103,18 +132,32 @@ describe('themeFromPixels: synthetic covers', () => {
 })
 
 describe('text tiers', () => {
-  it('text, muted and faint stay apart, on dark, light and mid backgrounds', () => {
-    for (const rgb of [[0, 0, 0], [255, 255, 255], [188, 184, 200], [0, 79, 15], [10, 62, 125]] as RGB[]) {
-      const t = themeFromPixels(image([[rgb, 1]]))!
-      const c = (x: string) => contrast(...([t.bg, x].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))) as [RGB, RGB]))
-      expect(c(t.text) - c(t.muted), `muted vs text on ${rgb}`).toBeGreaterThan(1)
-      expect(c(t.muted) - c(t.faint), `faint vs muted on ${rgb}`).toBeGreaterThan(0.5)
+  const c = (t: Theme, x: string) => contrast(...([t.bg, x].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))) as [RGB, RGB]))
+
+  it('text, muted and faint stay apart where there is room, and collapse into one where there is not', () => {
+    for (const rgb of [[0, 0, 0], [255, 255, 255], [188, 184, 200], [0, 79, 15], [10, 62, 125], [119, 119, 119], [200, 120, 40]] as RGB[]) {
+      const t = themeFromPixels(image([[rgb, 1]]))
+      expectValid(t)
+      if (t.muted === t.text) {
+        expect(t.faint, `collapsed on ${rgb}`).toBe(t.text)
+        continue
+      }
+      expect(c(t, t.text) - c(t, t.muted), `muted vs text on ${rgb}`).toBeGreaterThan(1)
+      expect(c(t, t.muted) - c(t, t.faint), `faint vs muted on ${rgb}`).toBeGreaterThan(0.5)
     }
+  })
+
+  it('black and white covers have room for all three tiers', () => {
+    for (const rgb of [[0, 0, 0], [255, 255, 255]] as RGB[]) expect(themeFromPixels(image([[rgb, 1]]))!.muted).not.toBe(themeFromPixels(image([[rgb, 1]]))!.text)
+  })
+
+  it('no background is rejected for its secondary tokens: every grey from black to white gets a theme', () => {
+    for (let v = 0; v <= 255; v += 5) expectValid(themeFromPixels(image([[[v, v, v], 1]])))
   })
 })
 
 describe('themeFromPixels: 500 random palettes', () => {
-  it('every rule holds for every theme it returns, and it nearly always returns one', () => {
+  it('every rule holds for every theme, it always returns one, and the accent is a hue from the cover', () => {
     const r = seeded(42)
     let none = 0
     for (let k = 0; k < 500; k++) {
@@ -123,9 +166,16 @@ describe('themeFromPixels: 500 random palettes', () => {
       const sum = shares.reduce((a, b) => a + b)
       const parts = shares.map((s): [RGB, number] => [[0, 0, 0].map(() => Math.floor(r() * 256)) as RGB, s / sum])
       const t = themeFromPixels(image(parts))
-      if (!t) none++
-      else expect(checkTheme(t), JSON.stringify(parts)).toEqual([])
+      if (!t) {
+        none++
+        continue
+      }
+      expect(checkTheme(t), JSON.stringify(parts)).toEqual([])
+      // Rounding to 8 bits blurs the hue of greyish colours, so only clearly coloured accents are checked.
+      const a = lchOf(t.accent)
+      const hues = parts.map(([rgb]) => lchOf('#' + rgb.map((x) => x.toString(16).padStart(2, '0')).join(''))).filter((x) => x.C >= 0.03)
+      if (a.C >= 0.06) expect(hues.some((x) => hueNear(a.h, x.h, 20)), `accent ${t.accent} from ${JSON.stringify(parts)}`).toBe(true)
     }
-    expect(none).toBeLessThan(10)
+    expect(none).toBe(0)
   })
 })
