@@ -7,7 +7,9 @@ let ctx: AudioContext | null = null
 let analyser: AnalyserNode | null = null
 const routed = new WeakSet<HTMLMediaElement>()
 
-const desktop = () => typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches
+// An iPad with a trackpad matches hover + fine pointer too, so any touch support counts as a phone.
+// touchscreen laptops lose the visualizer as well; acceptable for the safe default.
+const desktop = () => typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches && navigator.maxTouchPoints === 0
 
 /** Call from a user gesture. Routes the elements once and resumes a suspended context. */
 export function connectAudio(elements: Array<HTMLMediaElement | null>) {

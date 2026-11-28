@@ -139,7 +139,8 @@ function useKeyboardShortcuts(openSearch?: (initial: string) => void) {
   const p = usePlayer()
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.metaKey || e.ctrlKey || e.altKey || !openSearch) return
+      // A control that handled the key itself (the rating slider) keeps it.
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || !openSearch) return
       if (isTextInput(e.target)) {
         if (e.key === 'Escape') (e.target as HTMLElement).blur()
         return

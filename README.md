@@ -271,7 +271,7 @@ Shortcuts are ignored while you type in a field. On a phone, the `search` button
 | `api/niche.ts` | Client for the sidecar. It sends the same auth parameters as `subsonic.ts` and maps errors to the same `SubsonicError` kinds. |
 | `session.ts` | Saves the token and salt to sessionStorage, or to localStorage when "stay signed in" is checked. Signing out also deletes the cached library index and covers. |
 | `player/PlayerContext.tsx` | Two `<audio>` elements: the active one plays, and the standby one buffers the next track once the current one is playing. They swap roles when the track changes, so the next track starts with no new request. Also the queue, shuffle and repeat logic, Media Session, scrobble wiring, the cover theme and playback error recovery. |
-| `player/analyser.ts`, `components/Visualizer.tsx`, `lib/spectrum.ts` | The Now Playing spectrum. On desktop browsers, both `<audio>` elements are routed through a Web Audio `AnalyserNode` inside the first play click, and a canvas draws block-character columns in the accent colour at 30 fps. The loop stops while paused, hidden or off screen; under reduced motion it is one level meter. **Phones get no visualizer:** routing audio through Web Audio can stop lock-screen and background playback (iOS Safari), so phone playback keeps the plain path. |
+| `player/analyser.ts`, `components/Visualizer.tsx`, `lib/spectrum.ts` | The Now Playing spectrum. On desktop browsers, both `<audio>` elements are routed through a Web Audio `AnalyserNode` inside the first play click, and a canvas draws block-character columns in the accent colour at 30 fps. The loop stops while paused, hidden or off screen; under reduced motion it is one level meter. **Phones and other touch devices get no visualizer:** routing audio through Web Audio can stop lock-screen and background playback (iOS Safari), so their playback keeps the plain path. That includes iPads with a trackpad and touchscreen laptops. |
 | `player/schedule.ts` | The pure "what plays next" rule, shared by auto-advance, the next button and the preload. Unit-tested. |
 | `player/scrobble.ts` | The pure scrobble timing logic. Unit-tested. |
 | `lib/library.ts` | The library index: every album, loaded once (`getAlbumList2` in pages of 500), cached in IndexedDB (`lib/idb.ts`) and refreshed in the background. Album views sort it in memory (`lib/sort.ts`, unit-tested), so switching sort modes makes no request. After a load it warms each album's grid-size cover in idle time, once per device. |
@@ -328,16 +328,17 @@ Shortcuts are ignored while you type in a field. On a phone, the `search` button
 
 ```sh
 cd frontend && npm install
-npm test            # unit tests: token/salt auth and scrobble timing
+npm test            # unit tests (auth, scrobble timing, sorting, matching, ratings, search, theme, ...)
 npm run typecheck   # strict TypeScript
 npm run dev         # dev server on :5173, proxies /rest to the stack on :8080
 ```
 
-Smoke-test a running stack (bash; on Windows, run it from Git Bash or WSL) (auth, no public media, Range support, scrobbling, optional rate limit):
+Smoke-test a running stack (bash; on Windows, run it from Git Bash or WSL). It checks auth, that no media is public, Range support and the sidecar's endpoints. Rate limiting and scrobbling are optional:
 
 ```sh
 ML_USER=yourname ML_PASS='your password' ./scripts/smoke-test.sh http://localhost:8080
 ML_USER=yourname ML_PASS='your password' ./scripts/smoke-test.sh http://localhost:8080 --rate-limit   # locks out sign-in for ~1 min
+ML_USER=yourname ML_PASS='your password' ./scripts/smoke-test.sh http://localhost:8080 --scrobble     # submits a real play (and to Last.fm when forwarding is on)
 ```
 
 ---

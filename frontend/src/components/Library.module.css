@@ -123,6 +123,10 @@
   .cardPlay {
     display: none;
   }
+  /* Invisible but tappable would mark albums by accident; phones use the album page. */
+  .cardListened:not(.isListened) {
+    display: none;
+  }
 }
 .cardTitle,
 .cardSub {

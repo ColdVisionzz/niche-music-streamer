@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end checks against a running stack.
-# Usage: ML_USER=me ML_PASS=secret ./scripts/smoke-test.sh [base-url] [--rate-limit]
+# Usage: ML_USER=me ML_PASS=secret ./scripts/smoke-test.sh [base-url] [--rate-limit] [--scrobble]
+# --scrobble also submits a real scrobble (counts as a play in Navidrome, and on Last.fm when forwarding is on).
 # --rate-limit also hammers /rest/ping until Caddy returns 429 (locks you out of login for ~1 min).
 set -u
 BASE="${1:-http://localhost:8080}"
@@ -47,12 +48,15 @@ range=$(curl -s -o /dev/null -D - -H 'Range: bytes=1000-1999' "$BASE/rest/stream
 check "stream honours Range (206 + Content-Range)" '[[ $range == *" 206"* && $range == *"Content-Range: bytes 1000-1999/"* ]]'
 check "stream is audio" '[[ $range == *"Content-Type: audio/"* ]]'
 
+# Scrobbling is opt-in: it adds a real play to Navidrome and, with Last.fm forwarding on, to Last.fm.
+if [[ " $* " == *" --scrobble "* ]]; then
 before=$(api getSong "id=$song" | grep -o '"playCount":[0-9]*' | cut -d: -f2)
 api scrobble "id=$song&submission=false" >/dev/null
 check "now playing is visible to the server" '[[ $(api getNowPlaying) == *"\"id\":\"$song\""* ]]'
 api scrobble "id=$song&submission=true" >/dev/null
 after=$(api getSong "id=$song" | grep -o '"playCount":[0-9]*' | cut -d: -f2)
 check "submission scrobble increments playCount (${before:-0} -> ${after:-?})" '[[ ${after:-0} -gt ${before:-0} ]]'
+fi
 
 echo "Sidecar (/niche)"
 code() { curl -s -o /dev/null -w '%{http_code}' "$1"; }
