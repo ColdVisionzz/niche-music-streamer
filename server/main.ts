@@ -4,9 +4,11 @@ import { copyFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import { albumId, applyRating, emptyAlbumFile, HttpError, rating, ratingBatch, rekey, snapshot, type AlbumFile, type Snapshot } from './albums.ts'
+import { createAdmin, redact } from './admin.ts'
 import { makeAuth } from './auth.ts'
 import { encodeSince, fetchRecentPage, History } from './history.ts'
 import { fetchRecentTracks, fetchTopAlbums, fetchTopTracks, type LastfmAlbum, type LastfmRecent, type LastfmTrack } from './lastfm.ts'
+import { parseSize } from './perf.ts'
 import { JsonFile } from './store.ts'
 
 const NAVIDROME = process.env.NAVIDROME_URL ?? 'http://navidrome:4533'
@@ -38,10 +40,13 @@ const lastfm = new JsonFile<LastfmFile>(join(DATA, 'lastfm-albums.json'), () => 
 const lastfmTracks = new JsonFile<LastfmTracksFile>(join(DATA, 'lastfm-tracks.json'), () => ({ user: LASTFM_USER, fetchedAt: null, tracks: [] }))
 let lastfmError: string | null = null
 let refreshing: Promise<void> | null = null
+const REFRESH_EVERY = 6 * 60 * 60_000
+const jobs = { refreshStartedAt: 0, nextRefreshAt: 0, nextHistoryAt: 0, recentAt: 0 }
 
 function refreshLastfm(): Promise<void> {
   if (!LASTFM_KEY || !LASTFM_USER) return Promise.resolve()
   refreshing ??= (async () => {
+    jobs.refreshStartedAt = Date.now()
     const albums = await fetchTopAlbums(LASTFM_KEY, LASTFM_USER)
     await lastfm.update(() => ({ user: LASTFM_USER, fetchedAt: new Date().toISOString(), albums }))
     const tracks = await fetchTopTracks(LASTFM_KEY, LASTFM_USER)
@@ -57,7 +62,11 @@ function refreshLastfm(): Promise<void> {
   return refreshing
 }
 void refreshLastfm()
-setInterval(() => void refreshLastfm(), 6 * 60 * 60_000).unref()
+jobs.nextRefreshAt = Date.now() + REFRESH_EVERY
+setInterval(() => {
+  jobs.nextRefreshAt = Date.now() + REFRESH_EVERY
+  void refreshLastfm()
+}, REFRESH_EVERY).unref()
 
 // Recent scrobbles change all the time: kept in memory for a minute per limit, never on disk.
 const recentCache = new Map<number, { at: number; tracks: Promise<LastfmRecent[]> }>()
@@ -65,6 +74,7 @@ async function recentTracks(limit: number): Promise<{ fetchedAt: string; tracks:
   const hit = recentCache.get(limit)
   if (hit && Date.now() - hit.at < 60_000) return { fetchedAt: new Date(hit.at).toISOString(), tracks: await hit.tracks }
   const entry = { at: Date.now(), tracks: fetchRecentTracks(LASTFM_KEY, LASTFM_USER, limit) }
+  jobs.recentAt = entry.at
   recentCache.set(limit, entry)
   entry.tracks.catch(() => recentCache.get(limit) === entry && recentCache.delete(limit)) // never cache a failure
   return { fetchedAt: new Date(entry.at).toISOString(), tracks: await entry.tracks }
@@ -81,10 +91,29 @@ if (LASTFM_KEY && LASTFM_USER)
   void history.load().then(
     () => {
       void history.backfill().then(() => console.log(`last.fm history: ${history.rows.length} scrobbles${history.error ? `, ${history.error}` : ''}`))
-      setInterval(() => void history.update(), 5 * 60_000).unref()
+      jobs.nextHistoryAt = Date.now() + 5 * 60_000
+      setInterval(() => {
+        jobs.nextHistoryAt = Date.now() + 5 * 60_000
+        void history.update()
+      }, 5 * 60_000).unref()
     },
     (err: Error) => console.error('last.fm history: cannot read the stored files:', err.message),
   )
+
+const iso = (ms: number) => (ms ? new Date(ms).toISOString() : null)
+const admin = createAdmin({
+  navidrome: NAVIDROME,
+  dataDir: DATA,
+  imageCacheDir: process.env.IMAGE_CACHE_DIR ?? '/navcache/images',
+  imageCacheLimit: parseSize(process.env.IMAGE_CACHE_SIZE ?? ''),
+  // Whether the key is set, never its value.
+  lastfm: () => ({
+    configured: { apiKey: !!LASTFM_KEY, user: !!LASTFM_USER },
+    counts: { startedAt: iso(jobs.refreshStartedAt), running: !!refreshing, nextAt: iso(jobs.nextRefreshAt), error: lastfmError && redact(lastfmError) },
+    recent: { fetchedAt: iso(jobs.recentAt) },
+    history: { ...history.status(), error: history.error && redact(history.error), nextAt: iso(jobs.nextHistoryAt) },
+  }),
+})
 
 const MAX_BODY = 1 << 20
 
@@ -224,6 +253,10 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
     },
   ],
 
+  // Admin only: `handle` checks adminRole before these run.
+  ['GET', /^\/niche\/admin\/status$/, async (req) => [200, await admin.status(new URL(req.url ?? '/', 'http://niche').searchParams)]],
+  ['GET', /^\/niche\/admin\/history$/, async () => [200, { samples: admin.history() }]],
+
   // An album id changed after a retag; the client found the new one by snapshot.
   [
     'POST',
@@ -252,6 +285,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<number
   const who = await auth(url.searchParams)
   if (who === 'unavailable') return send(res, 503, { error: 'cannot reach Navidrome to check credentials' }), 503
   if (who === 'denied') return send(res, 401, { error: 'unauthorised' }), 401
+  if (url.pathname.startsWith('/niche/admin/')) {
+    const role = await auth.admin(url.searchParams)
+    if (role === 'unavailable') return send(res, 503, { error: 'cannot reach Navidrome to check credentials' }), 503
+    if (role === 'denied') return send(res, 401, { error: 'unauthorised' }), 401
+    if (role === 'forbidden') return send(res, 403, { error: 'admins only' }), 403
+  }
 
   try {
     const [status, body] = await route[2](req, route[1]!)
@@ -275,5 +314,8 @@ createServer(async (req, res) => {
     console.error(`${req.method} ${path} failed:`, err instanceof Error ? err.message : err)
     if (!res.headersSent) send(res, 500, { error: 'internal error' })
   }
-  console.log(`${req.method} ${path} ${status} ${Math.round(performance.now() - start)}ms`)
+  const ms = Math.round(performance.now() - start)
+  // Unknown paths share one row, so junk requests can't flood the perf tab's route table.
+  admin.record(req.method ?? '', routes.some(([, re]) => re.test(path ?? '')) ? (path ?? '') : '(unknown path)', status, ms)
+  console.log(`${req.method} ${path} ${status} ${ms}ms`)
 }).listen(PORT, () => console.log(`niche listening on :${PORT}`))

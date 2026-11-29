@@ -70,6 +70,12 @@
 		}
 	}
 
+	# Navidrome's Prometheus metrics stay on the internal network. Without this
+	# the SPA fallback would answer with index.html; say plainly that there is nothing here.
+	handle /metrics* {
+		respond 404
+	}
+
 	# The sidecar (server/): storage and Last.fm reads.
 	handle /niche/* {
 		reverse_proxy niche:3000

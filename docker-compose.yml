@@ -12,11 +12,15 @@ services:
       ND_LOGLEVEL: info
       ND_SCANNER_SCHEDULE: "@every 1h"
       # The 100 MB default holds about half the library's resized covers, so it kept evicting.
-      ND_IMAGECACHESIZE: "1GB"
+      ND_IMAGECACHESIZE: &imagecache "1GB"
       ND_PASSWORDENCRYPTIONKEY: ${ND_PASSWORDENCRYPTIONKEY:?set ND_PASSWORDENCRYPTIONKEY in .env}
       # Public shares serve media without auth; keep them off.
       ND_ENABLESHARING: "false"
       ND_ENABLEINSIGHTSCOLLECTOR: "false"
+      # Metrics at http://navidrome:4533/metrics for the admin perf tab. Internal
+      # network only: Caddy proxies /rest/* and /niche/* and nothing else, and the smoke test
+      # checks that /metrics is not reachable through it.
+      ND_PROMETHEUS_ENABLED: "true"
       ND_LASTFM_ENABLED: ${LASTFM_ENABLED:-false}
       ND_LASTFM_APIKEY: ${LASTFM_APIKEY:-}
       ND_LASTFM_SECRET: ${LASTFM_SECRET:-}
@@ -37,7 +41,11 @@ services:
 
   # Builds the SPA into a shared volume, then exits.
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      # Set by up.sh / up.cmd from `git rev-parse --short HEAD`; the admin perf tab shows it.
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
     volumes:
       - frontend_dist:/out
 
@@ -51,8 +59,12 @@ services:
     environment:
       LASTFM_APIKEY: ${LASTFM_APIKEY:-}
       LASTFM_USER: ${LASTFM_USER:-}
+      # The image cache limit, shown against the cache's size on the admin perf tab.
+      IMAGE_CACHE_SIZE: *imagecache
     volumes:
       - ./data/niche:/data
+      # Read-only, so the admin perf tab can show the cover cache's size.
+      - ./data/navidrome/cache/images:/navcache/images:ro
 
   caddy:
     build: ./caddy

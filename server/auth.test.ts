@@ -46,3 +46,37 @@ test('Navidrome down is reported as unavailable, not as bad credentials', async 
   const check = makeAuth('http://nd', fakeNavidrome('down').fetchFn)
   assert.equal(await check(creds), 'unavailable')
 })
+
+function fakeGetUser(user: { adminRole?: boolean } | null) {
+  const calls: string[] = []
+  const fetchFn = (async (url: string) => {
+    calls.push(url)
+    return new Response(JSON.stringify({ 'subsonic-response': user ? { status: 'ok', user } : { status: 'failed', error: { code: 40 } } }))
+  }) as typeof fetch
+  return { calls, fetchFn }
+}
+
+test('admin: an admin passes, and the role is cached for 5 minutes', async () => {
+  let now = 0
+  const nd = fakeGetUser({ adminRole: true })
+  const auth = makeAuth('http://nd', nd.fetchFn, () => now)
+  assert.equal(await auth.admin(creds), 'ok')
+  assert.equal(await auth.admin(creds), 'ok')
+  assert.equal(nd.calls.length, 1)
+  assert.match(nd.calls[0]!, /^http:\/\/nd\/rest\/getUser\.view\?u=me&t=tok&s=salt&.*username=me/)
+  now = 5 * 60_000 + 1
+  await auth.admin(creds)
+  assert.equal(nd.calls.length, 2)
+})
+
+test('admin: a valid non-admin is forbidden (403), an invalid user denied (401)', async () => {
+  assert.equal(await makeAuth('http://nd', fakeGetUser({ adminRole: false }).fetchFn).admin(creds), 'forbidden')
+  assert.equal(await makeAuth('http://nd', fakeGetUser({}).fetchFn).admin(creds), 'forbidden')
+  const bad = fakeGetUser(null)
+  const auth = makeAuth('http://nd', bad.fetchFn)
+  assert.equal(await auth.admin(creds), 'denied')
+  assert.equal(await auth.admin(creds), 'denied')
+  assert.equal(bad.calls.length, 2) // never cached
+  assert.equal(await auth.admin(new URLSearchParams({ u: 'me' })), 'denied')
+  assert.equal(await makeAuth('http://nd', fakeNavidrome('down').fetchFn).admin(creds), 'unavailable')
+})

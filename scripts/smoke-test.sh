@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # End-to-end checks against a running stack.
 # Usage: ML_USER=me ML_PASS=secret ./scripts/smoke-test.sh [base-url] [--rate-limit] [--scrobble]
+# ML_USER should be an admin (the perf tab's endpoints). Set ML_NONADMIN_USER and ML_NONADMIN_PASS
+# to a throwaway non-admin account to also check that those endpoints refuse it with 403.
 # --scrobble also submits a real scrobble (counts as a play in Navidrome, and on Last.fm when forwarding is on).
 # --rate-limit also hammers /rest/ping until Caddy returns 429 (locks you out of login for ~1 min).
 set -u
@@ -33,6 +35,7 @@ for path in /app/ /auth/login /api/song /share/abc /public/abc /metrics; do
   body=$(curl -s -X GET "$BASE$path")
   check "Navidrome route $path is not proxied" '[[ $body != *avidrome* ]]'
 done
+check "/metrics is 404 through Caddy" '[[ $(curl -s -o /dev/null -w "%{http_code}" "$BASE/metrics") == 404 ]]'
 body=$(curl -s -X POST -H 'Content-Type: application/json' -d '{"username":"x","password":"y"}' "$BASE/auth/createAdmin")
 check "POST /auth/createAdmin is not proxied" '[[ $body != *"\"id\""* && $body != *"token"* ]]'
 
@@ -88,6 +91,24 @@ check "a half-star rating is stored" '[[ $put == *"\"rating\":3.5"* && $(curl -s
 check "a rating off the half-star grid is 400" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X PUT -d "{\"rating\":3.3,\"artist\":\"a\",\"name\":\"b\"}" "$BASE/niche/ratings/$fake?$AUTH") == 400 ]]'
 curl -s -o /dev/null -X PUT -d '{"rating":0,"artist":"smoke","name":"test"}' "$BASE/niche/ratings/$fake?$AUTH"
 check "rating 0 clears it" '[[ $(curl -s "$BASE/niche/ratings?$AUTH") != *"\"$fake\""* ]]'
+
+echo "Admin endpoints (perf tab)"
+for ep in admin/status admin/history; do
+  check "/niche/$ep without credentials is 401" '[[ $(code "$BASE/niche/$ep") == 401 ]]'
+  check "/niche/$ep with a wrong password is 401" '[[ $(code "$BASE/niche/$ep?u=$USER_NAME&t=00000000000000000000000000000000&s=abc&v=1.16.1&c=smoke") == 401 ]]'
+done
+status=$(curl -s "$BASE/niche/admin/status?$AUTH")
+check "admin status answers for $USER_NAME (an admin)" '[[ $status == *"\"sidecar\":"* ]]'
+key=$(grep -s '^LASTFM_APIKEY=' "$(dirname "$0")/../.env" | cut -d= -f2-)
+check "admin status holds no token, salt, query string or API key" '[[ $status != *"$TOKEN"* && $status != *"$SALT"* && $status != *"t="* && $status != *"s="* && ( -z $key || $status != *"$key"* ) ]]'
+check "admin history answers" '[[ $(curl -s "$BASE/niche/admin/history?$AUTH") == *"\"samples\":"* ]]'
+if [[ -n ${ML_NONADMIN_USER:-} ]]; then
+  nsalt=$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  ntoken=$(printf '%s%s' "${ML_NONADMIN_PASS:?set ML_NONADMIN_PASS}" "$nsalt" | md5sum | cut -d' ' -f1)
+  nauth="u=$ML_NONADMIN_USER&t=$ntoken&s=$nsalt&v=1.16.1&c=smoke"
+  check "a non-admin can use the sidecar" '[[ $(code "$BASE/niche/health?$nauth") == 200 ]]'
+  check "a non-admin gets 403 from /niche/admin/status" '[[ $(code "$BASE/niche/admin/status?$nauth") == 403 ]]'
+fi
 
 if [[ " $* " == *" --rate-limit "* ]]; then
   echo "Rate limiting"

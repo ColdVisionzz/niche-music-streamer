@@ -8,29 +8,65 @@ const TTL = 5 * 60_000
 
 export type AuthResult = 'ok' | 'denied' | 'unavailable'
 
+type Body = { 'subsonic-response'?: { status?: string; user?: { adminRole?: boolean } } }
+
 export function makeAuth(navidrome: string, fetchFn: typeof fetch = fetch, now: () => number = Date.now) {
   const valid = new Map<string, number>() // key -> expiry
+  // Admin rights, cached the same way: key -> { admin, expiry }. A valid
+  // non-admin is cached too; failures never are.
+  const roles = new Map<string, { admin: boolean; exp: number }>()
 
-  return async function check(params: URLSearchParams): Promise<AuthResult> {
+  function parts(params: URLSearchParams) {
     const u = params.get('u')
     const t = params.get('t')
     const s = params.get('s')
-    if (!u || !t || !s) return 'denied'
+    if (!u || !t || !s) return null
     const key = createHash('sha256').update(`${u}\0${t}\0${s}`).digest('hex')
-    if ((valid.get(key) ?? 0) > now()) return 'ok'
+    return { u, key, q: new URLSearchParams({ u, t, s, v: params.get('v') || '1.16.1', c: params.get('c') || 'niche', f: 'json' }) }
+  }
 
-    const q = new URLSearchParams({ u, t, s, v: params.get('v') || '1.16.1', c: params.get('c') || 'niche', f: 'json' })
-    let body: { 'subsonic-response'?: { status?: string } }
+  async function ask(path: string, q: URLSearchParams): Promise<Body | 'unavailable'> {
     try {
-      const res = await fetchFn(`${navidrome}/rest/ping.view?${q}`)
-      body = await res.json()
+      const res = await fetchFn(`${navidrome}/rest/${path}?${q}`)
+      return (await res.json()) as Body
     } catch {
       return 'unavailable'
     }
-    if (body['subsonic-response']?.status !== 'ok') return 'denied'
+  }
 
-    for (const [k, exp] of valid) if (exp <= now()) valid.delete(k)
-    valid.set(key, now() + TTL)
+  function prune(map: Map<string, number | { exp: number }>) {
+    for (const [k, v] of map) if ((typeof v === 'number' ? v : v.exp) <= now()) map.delete(k)
+  }
+
+  async function check(params: URLSearchParams): Promise<AuthResult> {
+    const p = parts(params)
+    if (!p) return 'denied'
+    if ((valid.get(p.key) ?? 0) > now()) return 'ok'
+    const body = await ask('ping.view', p.q)
+    if (body === 'unavailable') return body
+    if (body['subsonic-response']?.status !== 'ok') return 'denied'
+    prune(valid)
+    valid.set(p.key, now() + TTL)
     return 'ok'
   }
+
+  /** 'ok' for an admin, 'forbidden' for a valid non-admin. Navidrome decides, through getUser with the caller's own credentials. */
+  async function admin(params: URLSearchParams): Promise<AuthResult | 'forbidden'> {
+    const p = parts(params)
+    if (!p) return 'denied'
+    const hit = roles.get(p.key)
+    if (hit && hit.exp > now()) return hit.admin ? 'ok' : 'forbidden'
+    const q = new URLSearchParams(p.q)
+    q.set('username', p.u)
+    const body = await ask('getUser.view', q)
+    if (body === 'unavailable') return body
+    const r = body['subsonic-response']
+    if (r?.status !== 'ok' || !r.user) return 'denied'
+    const isAdmin = r.user.adminRole === true
+    prune(roles)
+    roles.set(p.key, { admin: isAdmin, exp: now() + TTL })
+    return isAdmin ? 'ok' : 'forbidden'
+  }
+
+  return Object.assign(check, { admin })
 }
