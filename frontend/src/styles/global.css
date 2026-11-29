@@ -290,6 +290,8 @@ kbd {
 img.cover {
   opacity: 0;
   transition: opacity var(--t);
+  background-size: cover;
+  background-position: center;
 }
 img.cover[data-loaded] {
   opacity: 1;
@@ -298,8 +300,6 @@ img.cover[data-loaded] {
 img.cover[data-placeholder] {
   opacity: 1;
   object-position: -99999px 0;
-  background-size: cover;
-  background-position: center;
 }
 .cover-missing {
   display: grid;

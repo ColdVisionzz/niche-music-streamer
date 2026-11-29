@@ -127,10 +127,10 @@ type Params = Record<string, string | number | boolean | string[] | undefined>
 
 /**
  * Part of every cover URL. Browsers cache covers as immutable, keyed by URL, so bumping it makes
- * every browser fetch them again (2: WebP). Navidrome ignores the parameter. Bump CACHE in
+ * every browser fetch them again (2: WebP, 3: square). Navidrome ignores the parameter. Bump CACHE in
  * public/sw.js and COVER_CACHE in session.ts with it.
  */
-export const COVER_REV = 2
+export const COVER_REV = 3
 
 export function buildUrl(creds: Credentials, endpoint: string, params: Params = {}): string {
   const q = authParams(creds)
@@ -228,9 +228,13 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
     /** format=raw serves the original file, so the browser can seek with range requests. */
     streamUrl: (id: string) => buildUrl(creds, 'stream', { id, format: 'raw' }),
 
-    /** `size` 0 is the original image, unresized. */
+    /**
+     * `size` 0 is the original image, unresized. Resized ones ask for `square`: without it,
+     * Navidrome passes an original that already fits through as is (PNGs of 300+ KB); with it,
+     * every one is re-encoded as WebP. A non-square cover gets transparent padding.
+     */
     coverArtUrl: (id: string | undefined, size: number) =>
-      id ? buildUrl(creds, 'getCoverArt', { id, size, rev: COVER_REV }) : undefined,
+      id ? buildUrl(creds, 'getCoverArt', { id, size, ...(size > 0 && { square: true }), rev: COVER_REV }) : undefined,
   }
 }
 

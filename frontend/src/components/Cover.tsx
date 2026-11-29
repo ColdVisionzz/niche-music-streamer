@@ -40,6 +40,7 @@ export function Cover({ id: ownId, albumId, size, className, alt = '', eager = f
   // arrive. Keyed by id, so the small-to-sharp swap below doesn't hide it again.
   const [loadedId, setLoadedId] = useState<string>()
   // With a placeholder, the cover's tiny version (upscaled, so blurred) shows instead until then.
+  // It stays as the background after, so a square-padded cover's transparent bars show it too.
   const placeholder = usePlaceholder(id)
   const waiting = !!placeholder && loadedId !== id
   const src = client.coverArtUrl(id, full ? FULL_PX : coverPx(size))
@@ -80,7 +81,7 @@ export function Cover({ id: ownId, albumId, size, className, alt = '', eager = f
       decoding="async"
       data-loaded={loadedId === id || undefined}
       data-placeholder={waiting || undefined}
-      style={waiting ? { backgroundImage: `url("${placeholder}")` } : undefined}
+      style={placeholder ? { backgroundImage: `url("${placeholder}")` } : undefined}
       onLoad={() => setLoadedId(id)}
       onError={() => setFailedSrc(shown)}
     />

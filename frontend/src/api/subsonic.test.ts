@@ -45,3 +45,14 @@ describe('token auth', () => {
     expect(new URL(client.streamUrl('42'), 'http://x').searchParams.get('format')).toBe('raw')
   })
 })
+
+describe('coverArtUrl', () => {
+  const client = createClient(makeCredentials('u', 'p', 's'))
+  it('asks for square (so re-encoded) resized covers and the plain original at size 0', () => {
+    const resized = new URLSearchParams(client.coverArtUrl('al-1_0123456789abcdef', 512)!.split('?')[1])
+    expect([resized.get('size'), resized.get('square'), resized.get('rev')]).toEqual(['512', 'true', '3'])
+    const original = new URLSearchParams(client.coverArtUrl('al-1_0123456789abcdef', 0)!.split('?')[1])
+    expect([original.get('size'), original.get('square')]).toEqual(['0', null])
+    expect(client.coverArtUrl(undefined, 512)).toBeUndefined()
+  })
+})
