@@ -143,6 +143,46 @@
   gap: clamp(28px, 4vw, 56px);
   margin-bottom: 48px;
 }
+/* Artist page: image and biography */
+.artistAbout {
+  display: grid;
+  grid-template-columns: minmax(140px, 240px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(20px, 4vw, 48px);
+  margin-bottom: 48px;
+}
+.artistText {
+  max-width: 72ch;
+}
+.artistBio {
+  margin: 0;
+  white-space: pre-line;
+  color: var(--muted);
+}
+.artistBioClamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  overflow: hidden;
+}
+.artistLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 2ch;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.artistLinks a {
+  color: var(--accent);
+}
+@media (max-width: 860px) {
+  .artistAbout {
+    grid-template-columns: 1fr;
+  }
+  .artistImage {
+    width: min(60vw, 240px);
+  }
+}
 .heroTitle {
   margin: 10px 0 12px;
   color: var(--accent);

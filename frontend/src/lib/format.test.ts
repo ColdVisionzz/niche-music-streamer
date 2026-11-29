@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatPlays, formatRating, timeAgo } from './format'
+import { formatPlays, formatRating, plainBiography, timeAgo } from './format'
 
 describe('timeAgo', () => {
   const now = new Date(2026, 10, 28, 15, 0).getTime()
@@ -25,5 +25,22 @@ describe('formatRating and formatPlays', () => {
     expect(formatPlays(undefined)).toBe('')
     expect(formatPlays(1)).toBe('1 play')
     expect(formatPlays(312)).toBe('312 plays')
+  })
+})
+
+describe('plainBiography', () => {
+  it('drops the Last.fm link, the licence line and any markup, and decodes entities', () => {
+    const bio =
+      'Machine Girl is a <b>digital hardcore</b> project from Long Island &amp; NYC. It&#39;s loud. <a href="https://www.last.fm/music/Machine+Girl">Read more on Last.fm</a>. User-contributed text is available under the Creative Commons By-SA License; additional terms may apply.'
+    expect(plainBiography(bio)).toBe("Machine Girl is a digital hardcore project from Long Island & NYC. It's loud.")
+  })
+
+  it('is empty when there is only the link, or nothing', () => {
+    expect(plainBiography(' <a href="https://www.last.fm/music/x">Read more on Last.fm</a>')).toBe('')
+    expect(plainBiography(undefined)).toBe('')
+  })
+
+  it('never lets markup through', () => {
+    expect(plainBiography('<img src=x onerror=alert(1)>hi<script>x</script>')).toBe('hix')
   })
 })

@@ -35,4 +35,23 @@ export function timeAgo(unixSeconds: number | undefined, now = Date.now()): stri
   return then.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(then.getFullYear() !== new Date(now).getFullYear() && { year: 'numeric' }) })
 }
 
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+
+/**
+ * A Last.fm biography (HTML with a "Read more on Last.fm" link and a licence line) as plain text,
+ * so it never goes into the page as markup. The page credits Last.fm itself.
+ */
+export function plainBiography(html: string | undefined): string {
+  return (html ?? '')
+    .replace(/<a\b[^>]*>\s*Read more on Last\.fm\s*<\/a>\.?/gi, '')
+    .replace(/\s*User-contributed text is available under the Creative Commons[^.]*(\.[^.]*apply)?\.?/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e: string) =>
+      e[0] === '#' ? String.fromCodePoint(parseInt(e.slice(e[1] === 'x' || e[1] === 'X' ? 2 : 1), e[1] === 'x' || e[1] === 'X' ? 16 : 10)) : (ENTITIES[e.toLowerCase()] ?? m),
+    )
+    .replace(/[ \t]+/g, ' ')
+    .trim()
+}
+
 export const cx = (...names: Array<string | false | null | undefined>) => names.filter(Boolean).join(' ')

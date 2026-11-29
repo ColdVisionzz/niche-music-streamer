@@ -180,6 +180,10 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
       return { ...artist, album: artist.album ?? [] }
     },
 
+    /** Biography and links, fetched by Navidrome from its agents (Last.fm). Image URLs are third-party, so they aren't used. */
+    getArtistInfo: async (id: string) =>
+      (await call<{ artistInfo2: { biography?: string; lastFmUrl?: string } }>('getArtistInfo2', { id })).artistInfo2 ?? {},
+
     getAlbum: async (id: string) => {
       const { album } = await call<{ album: AlbumWithSongs }>('getAlbum', { id })
       return { ...album, song: album.song ?? [] }
