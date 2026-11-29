@@ -344,7 +344,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // The grid-size image, which is cached already; another size would be a cold request.
       artwork: [
         {
-          src: new URL(client.coverArtUrl(currentCover, coverPx(GRID_COVER)) ?? '/favicon.svg', location.href).href,
+          src: new URL(client.coverArtUrl(currentCover ?? undefined, coverPx(GRID_COVER)) ?? '/favicon.svg', location.href).href,
           sizes: `${coverPx(GRID_COVER)}x${coverPx(GRID_COVER)}`,
         },
       ],
@@ -387,6 +387,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // The whole theme follows the playing track's cover; nothing playing, the default.
   useEffect(() => {
+    if (currentCover === null) return // the library is still loading
     const url = client.coverArtUrl(currentCover, coverPx(GRID_COVER))
     if (!url) return applyTheme(null)
     let live = true

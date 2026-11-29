@@ -24,7 +24,8 @@ export function coverPx(size: number) {
 /** Pass `albumId` for a song's cover, so it reuses the album's cached image (see useSongCover). */
 export function Cover({ id: ownId, albumId, size, className, alt = '', eager = false }: { id?: string; albumId?: string; size: number; className?: string; alt?: string; eager?: boolean }) {
   const { client } = useApp()
-  const id = useSongCover({ albumId, coverArt: ownId })
+  const songCover = useSongCover({ albumId, coverArt: ownId })
+  const id = songCover ?? undefined
   const [failedSrc, setFailedSrc] = useState<string>()
   const [decoded, setDecoded] = useState<string>()
   const src = client.coverArtUrl(id, coverPx(size))
@@ -49,6 +50,7 @@ export function Cover({ id: ownId, albumId, size, className, alt = '', eager = f
   }, [progressive, src])
 
   const shown = progressive && decoded !== src ? small : src
+  if (songCover === null) return <div className={cx('cover', className)} aria-hidden="true" />
   if (!shown || failedSrc === shown)
     return (
       <div className={cx('cover', 'cover-missing', className)} aria-hidden="true">

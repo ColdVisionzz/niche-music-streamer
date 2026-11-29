@@ -127,8 +127,11 @@ export function useLibrary() {
  */
 export function useSongCover(song?: { albumId?: string; coverArt?: string }) {
   useLoad()
-  const albumCover = useSyncExternalStore(subscribe, () => (song?.albumId ? albumCovers.get(song.albumId) : undefined))
-  return albumCover ?? song?.coverArt
+  // Until the library loads, `null`: render nothing yet rather than start the song's own fetch.
+  const albumCover = useSyncExternalStore(subscribe, () =>
+    !song?.albumId ? undefined : !state.albums && !state.error ? null : albumCovers.get(song.albumId),
+  )
+  return albumCover === null ? null : (albumCover ?? song?.coverArt)
 }
 
 /** Forget the in-memory index, for sign-out. (session.ts clears the IndexedDB copy.) */
