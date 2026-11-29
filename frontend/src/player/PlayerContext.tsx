@@ -5,7 +5,7 @@ import { applyTheme, themeFromCover } from '../lib/theme'
 import { lastMark, mark, measure } from '../lib/perf'
 import { shuffled } from '../lib/sort'
 import { addLocalScrobble } from '../lib/playcounts'
-import { coverPx, GRID_COVER, LARGE_PX } from '../components/Cover'
+import { coverPx, GRID_COVER, largePx } from '../components/Cover'
 import { useSongCover } from '../lib/library'
 import { connectAudio } from './analyser'
 import { moveInQueue } from './queue'
@@ -188,7 +188,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const isPlaying = !!current && startedId === current.id
   useEffect(() => {
     if (!isPlaying || !upcomingCover || upcomingCover === currentCover) return
-    const url = client.coverArtUrl(upcomingCover, LARGE_PX)
+    const url = client.coverArtUrl(upcomingCover, largePx())
     if (url) new Image().src = url
   }, [client, isPlaying, upcomingCover, currentCover])
 

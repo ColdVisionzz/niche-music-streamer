@@ -15,7 +15,7 @@ services:
       # The 100 MB default holds about half the library's resized covers, so it kept evicting.
       ND_IMAGECACHESIZE: &imagecache "1GB"
       # Resized covers as WebP: the grid's PNG covers averaged 146 KB, which made a first load
-      # slow over Funnel. Large art is one 680 px size (LARGE_PX in Cover.tsx).
+      # slow over Funnel. Large art is sized to the screen (largePx in Cover.tsx).
       # Navidrome's cache key includes the encoder, so switching this re-renders every cover.
       ND_ENABLEWEBPENCODING: "true"
       ND_PASSWORDENCRYPTIONKEY: ${ND_PASSWORDENCRYPTIONKEY:?set ND_PASSWORDENCRYPTIONKEY in .env}

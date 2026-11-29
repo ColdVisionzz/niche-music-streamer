@@ -10,19 +10,22 @@ export const GRID_COVER = 220
 
 /**
  * Requested size for large art (Now Playing, album and artist pages): Now Playing's widest, 680
- * CSS px (Player.module.css), on a 1440p desktop at 1x. One size for all three, so they share a
- * cached image. Originals run to 17 MB; this is a WebP of under 100 KB. A 2x screen upscales it.
+ * CSS px (Player.module.css), times the screen's pixel ratio rounded up to 1x, 1.25x, 1.5x or 2x,
+ * so every screen of one kind shares a cached size. Native on the main screens: 680 on a 1440p
+ * desktop at 1x, 850 on a 3200x2000 laptop at 1.25x, 1360 on a MacBook Pro at 2x. Originals
+ * run to 17 MB; these are WebPs of a few hundred KB at most. Read per call: a window can move
+ * to another screen.
  */
-export const LARGE_PX = 680
+export const largePx = () => 680 * ([1, 1.25, 1.5, 2].find((r) => r >= (window.devicePixelRatio || 1)) ?? 2)
 
 /**
  * The pixel size actually requested for a cover shown at `size` CSS px.
  * Navidrome extracts and resizes each size separately, so every new size is a
  * cold miss. The app asks for two only: the grid size, which the library
- * warm-up preloads, and LARGE_PX. Smaller art scales the grid image down in CSS.
+ * warm-up preloads, and largePx(). Smaller art scales the grid image down in CSS.
  */
 export function coverPx(size: number) {
-  if (size > GRID_COVER) return LARGE_PX
+  if (size > GRID_COVER) return largePx()
   return GRID_COVER * Math.min(2, window.devicePixelRatio || 1) <= 256 ? 256 : 512
 }
 
