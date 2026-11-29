@@ -125,6 +125,13 @@ export function authParams(creds: Credentials): URLSearchParams {
 
 type Params = Record<string, string | number | boolean | string[] | undefined>
 
+/**
+ * Part of every cover URL. Browsers cache covers as immutable, keyed by URL, so bumping it makes
+ * every browser fetch them again (2: WebP). Navidrome ignores the parameter. Bump CACHE in
+ * public/sw.js and COVER_CACHE in session.ts with it.
+ */
+export const COVER_REV = 2
+
 export function buildUrl(creds: Credentials, endpoint: string, params: Params = {}): string {
   const q = authParams(creds)
   for (const [key, value] of Object.entries(params)) {
@@ -221,8 +228,9 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
     /** format=raw serves the original file, so the browser can seek with range requests. */
     streamUrl: (id: string) => buildUrl(creds, 'stream', { id, format: 'raw' }),
 
+    /** `size` 0 is the original image, unresized. */
     coverArtUrl: (id: string | undefined, size: number) =>
-      id ? buildUrl(creds, 'getCoverArt', { id, size }) : undefined,
+      id ? buildUrl(creds, 'getCoverArt', { id, size, rev: COVER_REV }) : undefined,
   }
 }
 

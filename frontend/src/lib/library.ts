@@ -1,7 +1,7 @@
 // The whole album list, loaded once, cached in IndexedDB and refreshed in the background
 // (stale-while-revalidate). Album views sort and filter it in memory.
 import { useEffect, useSyncExternalStore } from 'react'
-import type { Album, Client } from '../api/subsonic'
+import { COVER_REV, type Album, type Client } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { coverPx, GRID_COVER } from '../components/Cover'
 import { idbGet, idbSet } from './idb'
@@ -74,15 +74,15 @@ async function warmCovers(client: Client, albums: Album[]) {
   const px = coverPx(GRID_COVER)
   let warmed = new Set<string>()
   try {
-    const saved = JSON.parse(localStorage.getItem(WARMED) ?? 'null') as { px: number; ids: string[] } | null
-    if (saved?.px === px) warmed = new Set(saved.ids)
+    const saved = JSON.parse(localStorage.getItem(WARMED) ?? 'null') as { px: number; rev?: number; ids: string[] } | null
+    if (saved?.px === px && saved.rev === COVER_REV) warmed = new Set(saved.ids)
   } catch {
     /* no storage: warm everything */
   }
   const ids = albums.map((a) => a.coverArt).filter((id): id is string => !!id)
   const save = () => {
     try {
-      localStorage.setItem(WARMED, JSON.stringify({ px, ids: ids.filter((id) => warmed.has(id)) }))
+      localStorage.setItem(WARMED, JSON.stringify({ px, rev: COVER_REV, ids: ids.filter((id) => warmed.has(id)) }))
     } catch {
       /* storage full or blocked */
     }

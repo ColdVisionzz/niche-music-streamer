@@ -176,6 +176,10 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
       call<RatingEntry | Record<string, never>>('PUT', `ratings/${encodeURIComponent(albumId)}`, { rating, ...snap }),
     /** Batch update (the RYM import). The sidecar backs up ratings.json first. */
     setRatings: (batch: Array<AlbumSnapshot & { albumId: string; rating: number }>) => call<{ applied: number; backup: string }>('PUT', 'ratings', batch),
+    /** Cover id -> data URI of a tiny version, shown blurred while the cover loads. */
+    placeholders: () => call<{ covers: Record<string, string> }>('GET', 'placeholders'),
+    /** Admin only: send every cover id the library has; the sidecar adds a batch of missing placeholders. */
+    buildPlaceholders: (ids: string[]) => call<{ covers: Record<string, string>; remaining: number }>('POST', 'placeholders', { ids }),
     /** Move stored entries from album ids that no longer exist to their new ids. */
     rekey: (moves: Array<{ from: string; to: string }>) => call<{ moved: number }>('POST', 'rekey', moves),
   }

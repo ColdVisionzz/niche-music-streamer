@@ -34,7 +34,7 @@ export function NowPlayingView() {
   const upNext = p.queue.length - p.index - 1
   return (
     <div className={s.np}>
-      <Cover id={song.coverArt} albumId={song.albumId} size={560} className={s.npArt} alt={`Cover of ${song.album}`} />
+      <Cover id={song.coverArt} albumId={song.albumId} size={560} full className={s.npArt} alt={`Cover of ${song.album}`} />
       <div className={s.npSide}>
         <div className={s.npText}>
           <p className="label">Now playing</p>

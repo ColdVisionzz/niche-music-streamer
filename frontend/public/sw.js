@@ -2,10 +2,18 @@
 // session's token and salt, which change on every sign-in, so the cache key is id + size only.
 // Only versioned IDs are cached: they end in a hash of the image (al-<id>_<16 hex>).
 // no eviction; the whole library at a few sizes is tens of MB.
-const CACHE = 'covers-v1' // must match COVER_CACHE in src/session.ts
+const CACHE = 'covers-v2' // must match COVER_CACHE in src/session.ts; bumped with COVER_REV
 
 self.addEventListener('install', () => self.skipWaiting())
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
+// Older cover caches (another COVER_REV) are deleted.
+self.addEventListener('activate', (e) =>
+  e.waitUntil(
+    caches
+      .keys()
+      .then((names) => Promise.all(names.filter((n) => n.startsWith('covers-') && n !== CACHE).map((n) => caches.delete(n))))
+      .then(() => self.clients.claim()),
+  ),
+)
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)

@@ -10,6 +10,7 @@ import { resetAdmin } from './lib/admin'
 import { listenedStore } from './lib/listened'
 import { ratingsStore } from './lib/ratings'
 import { resetRekey } from './lib/albumState'
+import { resetPlaceholders } from './lib/placeholders'
 import { PlayerProvider } from './player/PlayerContext'
 import { LoginView } from './views/LoginView'
 import { Shell } from './components/Shell'
@@ -30,6 +31,7 @@ export function App() {
     resetScrobbleHistory()
     resetAdmin()
     resetRekey()
+    resetPlaceholders()
     setCreds(null)
     setReason(why)
   }, [])

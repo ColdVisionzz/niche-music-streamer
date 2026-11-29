@@ -294,6 +294,13 @@ img.cover {
 img.cover[data-loaded] {
   opacity: 1;
 }
+/* The placeholder is the background; the image itself is drawn off its box until it has loaded. */
+img.cover[data-placeholder] {
+  opacity: 1;
+  object-position: -99999px 0;
+  background-size: cover;
+  background-position: center;
+}
 .cover-missing {
   display: grid;
   place-items: center;

@@ -9,6 +9,7 @@ import { makeAuth, needsAdmin } from './auth.ts'
 import { encodeSince, fetchRecentPage, History } from './history.ts'
 import { fetchRecentTracks, fetchTopAlbums, fetchTopTracks, type LastfmAlbum, type LastfmRecent, type LastfmTrack } from './lastfm.ts'
 import { parseSize } from './perf.ts'
+import { BATCH, coverIds, emptyPlaceholders, fetchPlaceholder, merge, PX, type PlaceholderFile } from './placeholders.ts'
 import { JsonFile } from './store.ts'
 
 const NAVIDROME = process.env.NAVIDROME_URL ?? 'http://navidrome:4533'
@@ -21,6 +22,7 @@ type Listened = Snapshot & { at: string }
 const listened = new JsonFile<AlbumFile<Listened>>(join(DATA, 'listened.json'), emptyAlbumFile)
 type Rating = Snapshot & { rating: number; at: string }
 const ratings = new JsonFile<AlbumFile<Rating>>(join(DATA, 'ratings.json'), emptyAlbumFile)
+const placeholders = new JsonFile<PlaceholderFile>(join(DATA, 'placeholders.json'), emptyPlaceholders)
 
 // Last.fm album and track play counts: refreshed at start, every 6 hours and on request; one
 // refresh at a time, and within it one request at a time.
@@ -256,6 +258,32 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
   // Admin only: `handle` checks adminRole before these run (see needsAdmin).
   ['GET', /^\/niche\/admin\/status$/, async (req) => [200, await admin.status(new URL(req.url ?? '/', 'http://niche').searchParams)]],
   ['GET', /^\/niche\/admin\/history$/, async () => [200, { samples: admin.history() }]],
+
+  // Blurred stand-ins for covers (placeholders.ts). Anyone reads; a POST is admin-only (needsAdmin).
+  ['GET', /^\/niche\/placeholders$/, async () => [200, await placeholders.read()]],
+  // The body lists every cover id the library has. Entries for others are dropped, and up to
+  // BATCH missing ones are fetched from Navidrome with the caller's own credentials.
+  [
+    'POST',
+    /^\/niche\/placeholders$/,
+    async (req) => {
+      const ids = coverIds(await readJson(req))
+      const have = (await placeholders.read()).covers
+      const missing = ids.filter((id) => !Object.hasOwn(have, id))
+      const creds = new URL(req.url ?? '/', 'http://niche').searchParams
+      const added: Record<string, string> = {}
+      for (const id of missing.slice(0, BATCH)) {
+        const q = new URLSearchParams({ u: creds.get('u') ?? '', t: creds.get('t') ?? '', s: creds.get('s') ?? '', v: '1.16.1', c: 'niche', id, size: String(PX) })
+        try {
+          added[id] = await fetchPlaceholder(`${NAVIDROME}/rest/getCoverArt.view?${q}`)
+        } catch {
+          /* Navidrome unreachable: tried again on the next batch */
+        }
+      }
+      await placeholders.update((f) => merge(f, ids, added))
+      return [200, { covers: added, remaining: missing.length - Object.keys(added).length }]
+    },
+  ],
 
   // An album id changed after a retag; the client found the new one by snapshot.
   [

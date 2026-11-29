@@ -10,6 +10,7 @@ import { mark, measure } from '../lib/perf'
 import { AlbumGrid } from '../components/AlbumGrid'
 import { Status } from '../components/Status'
 import { useIsAdmin } from '../lib/admin'
+import { buildPlaceholders } from '../lib/placeholders'
 import s from '../components/Library.module.css'
 
 const LABELS: Record<AlbumSort, string> = {
@@ -61,6 +62,7 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
   useEffect(() => {
     // Rekey writes the shared files, which only admins may change.
     if (isAdmin && library.albums && listened.albums && ratings.albums) void rekeyAll(niche, library.albums, [listenedStore, ratingsStore])
+    if (isAdmin && library.albums) void buildPlaceholders(niche, library.albums.flatMap((a) => (a.coverArt ? [a.coverArt] : [])))
   }, [isAdmin, niche, library.albums, listened.albums, ratings.albums])
   // Ratings are a dependency only for the modes that use them, so rating an album elsewhere
   // doesn't reshuffle Random. Rating an album drops it from Unlistened at once.
