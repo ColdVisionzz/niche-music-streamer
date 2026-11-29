@@ -241,6 +241,7 @@ Navidrome identifies tracks by their path relative to the music folder, so play 
 | A letter or digit | Open search, starting with that character |
 | ↑ / ↓, Enter, Shift + Enter (in search) | Move through results, open an album or artist or play a song, queue a song |
 | Esc | Close search, or leave a text field |
+| Enter (on an album page) | Play the album |
 | Space / Enter, ↑ / ↓, Esc (on a queue row's `⋮⋮` handle) | Lift the row, move it, drop it or put it back. Seek and volume stay off while a row is lifted |
 
 Shortcuts are ignored while you type in a field. On a phone, the `search` button in the tab bar opens search. A button or slider focused by keyboard keeps its native Space and arrow behaviour.

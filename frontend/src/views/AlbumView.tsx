@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useAsync } from '../lib/useAsync'
@@ -19,6 +20,23 @@ export function AlbumView({ id }: { id: string }) {
   const ratings = useRatings()
   const plays = useAlbumPlays(useLibrary().albums)
   const { data: album, error, loading, reload } = useAsync(() => client.getAlbum(id), [client, id])
+
+  // Enter plays the album. A text field, an open dialog and a keyboard-focused control keep
+  // Enter for themselves; a control that only has focus from a mouse click doesn't.
+  useEffect(() => {
+    if (!album) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+      const el = e.target instanceof HTMLElement ? e.target : null
+      if (document.querySelector('dialog[open]') || el?.closest('input, textarea, select, [contenteditable]')) return
+      if (el?.matches(':focus-visible') && el.closest('a, button, [tabindex]')) return
+      e.preventDefault()
+      playSongs(album.song)
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [album, playSongs])
+
   if (!album) return <Status error={error} loading={loading} onRetry={reload} />
 
   // Multi-disc albums restart track numbers; insert a disc label between groups.

@@ -51,18 +51,17 @@ export function NowPlayingView() {
           <Transport />
         </div>
         <Visualizer />
-
-        <section className={s.queue} aria-label="Queue">
-          <h2 className={cx('label', s.queueHead)}>
-            Queue
-            <span className={s.faint}>
-              {p.index > 0 && `played ${p.index} · `}up next {upNext}
-            </span>
-          </h2>
-          {upNext === 0 && <p className={s.faint}>The queue ends after this track.</p>}
-          <QueueList listRef={list} />
-        </section>
       </div>
+      <section className={s.queue} aria-label="Queue">
+        <h2 className={cx('label', s.queueHead)}>
+          Queue
+          <span className={s.faint}>
+            {p.index > 0 && `played ${p.index} · `}up next {upNext}
+          </span>
+        </h2>
+        {upNext === 0 && <p className={s.faint}>The queue ends after this track.</p>}
+        <QueueList listRef={list} />
+      </section>
     </div>
   )
 }

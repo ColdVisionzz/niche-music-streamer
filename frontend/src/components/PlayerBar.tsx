@@ -12,8 +12,15 @@ export function PlayerBar() {
   if (!p.current) return null
   const song = p.current
 
+  // The whole bar opens (or closes) Now Playing; its own controls keep their clicks. The
+  // cover-and-title link is the keyboard way in.
   return (
-    <div className={s.bar}>
+    <div
+      className={s.bar}
+      onClick={(e) => {
+        if (!(e.target as Element).closest('a, button, input')) toggleNowPlaying(onNow)
+      }}
+    >
       <a
         className={s.nowInfo}
         href={href('now')}

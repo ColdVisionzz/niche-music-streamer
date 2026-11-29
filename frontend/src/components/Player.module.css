@@ -8,10 +8,9 @@
   align-items: center;
   gap: 24px;
   padding: 0 24px;
-  background: color-mix(in oklab, var(--bg) 94%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--bg);
   border-top: 1px solid var(--accent-line);
+  cursor: pointer;
 }
 
 .nowInfo {
@@ -193,6 +192,8 @@
 }
 
 .queue {
+  /* Full width, under both the cover and the side column. */
+  grid-column: 1 / -1;
   border-top: 1px solid var(--accent-line);
   padding-top: 18px;
 }
