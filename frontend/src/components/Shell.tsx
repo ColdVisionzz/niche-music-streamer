@@ -78,9 +78,12 @@ export function Shell() {
           ))}
         </nav>
         <div className={s.account}>
-          <a className="link-button" href={href('import')}>
-            import ratings
-          </a>
+          {/* Ratings are the owner's; the sidecar refuses writes from other accounts. */}
+          {isAdmin && (
+            <a className="link-button" href={href('import')}>
+              import ratings
+            </a>
+          )}
           <span>{client.credentials.username}</span>
           <button className="link-button" onClick={() => signOut()}>
             Sign out

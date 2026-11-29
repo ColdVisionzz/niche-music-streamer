@@ -28,6 +28,7 @@ services:
       # Read only by scripts/status-library.sh to print the right URLs at startup.
       NICHE_HTTP_PORT: ${HTTP_PORT:-8080}
       NICHE_SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      NICHE_BIND_ADDRESS: ${BIND_ADDRESS:-127.0.0.1}
     volumes:
       - ./data/navidrome:/data
       - ./navidrome.toml:/etc/navidrome/navidrome.toml:ro
@@ -84,9 +85,12 @@ services:
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
       XDG_CONFIG_HOME: /data/config
+    # This computer only by default: on someone else's Wi-Fi a LAN port is plain HTTP with
+    # replayable tokens, and Docker's port rules bypass the host firewall. Funnel does not need
+    # these ports. BIND_ADDRESS=0.0.0.0 opens them to your network (or for a real domain's TLS).
     ports:
-      - "${HTTP_PORT:-8080}:80"
-      - "${HTTPS_PORT:-8443}:443"
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8080}:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-8443}:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./data/caddy:/data

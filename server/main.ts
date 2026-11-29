@@ -5,7 +5,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { join } from 'node:path'
 import { albumId, applyRating, emptyAlbumFile, HttpError, rating, ratingBatch, rekey, snapshot, type AlbumFile, type Snapshot } from './albums.ts'
 import { createAdmin, redact } from './admin.ts'
-import { makeAuth } from './auth.ts'
+import { makeAuth, needsAdmin } from './auth.ts'
 import { encodeSince, fetchRecentPage, History } from './history.ts'
 import { fetchRecentTracks, fetchTopAlbums, fetchTopTracks, type LastfmAlbum, type LastfmRecent, type LastfmTrack } from './lastfm.ts'
 import { parseSize } from './perf.ts'
@@ -253,7 +253,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
     },
   ],
 
-  // Admin only: `handle` checks adminRole before these run.
+  // Admin only: `handle` checks adminRole before these run (see needsAdmin).
   ['GET', /^\/niche\/admin\/status$/, async (req) => [200, await admin.status(new URL(req.url ?? '/', 'http://niche').searchParams)]],
   ['GET', /^\/niche\/admin\/history$/, async () => [200, { samples: admin.history() }]],
 
@@ -285,7 +285,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<number
   const who = await auth(url.searchParams)
   if (who === 'unavailable') return send(res, 503, { error: 'cannot reach Navidrome to check credentials' }), 503
   if (who === 'denied') return send(res, 401, { error: 'unauthorised' }), 401
-  if (url.pathname.startsWith('/niche/admin/')) {
+  if (needsAdmin(req.method ?? '', url.pathname)) {
     const role = await auth.admin(url.searchParams)
     if (role === 'unavailable') return send(res, 503, { error: 'cannot reach Navidrome to check credentials' }), 503
     if (role === 'denied') return send(res, 401, { error: 'unauthorised' }), 401

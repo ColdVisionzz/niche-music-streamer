@@ -2,7 +2,7 @@
 # End-to-end checks against a running stack.
 # Usage: ML_USER=me ML_PASS=secret ./scripts/smoke-test.sh [base-url] [--rate-limit] [--scrobble]
 # ML_USER should be an admin (the perf tab's endpoints). Set ML_NONADMIN_USER and ML_NONADMIN_PASS
-# to a throwaway non-admin account to also check that those endpoints refuse it with 403.
+# to a throwaway non-admin account to also check that those endpoints, and writes, refuse it with 403.
 # --scrobble also submits a real scrobble (counts as a play in Navidrome, and on Last.fm when forwarding is on).
 # --rate-limit also hammers /rest/ping until Caddy returns 429 (locks you out of login for ~1 min).
 set -u
@@ -108,6 +108,8 @@ if [[ -n ${ML_NONADMIN_USER:-} ]]; then
   nauth="u=$ML_NONADMIN_USER&t=$ntoken&s=$nsalt&v=1.16.1&c=smoke"
   check "a non-admin can use the sidecar" '[[ $(code "$BASE/niche/health?$nauth") == 200 ]]'
   check "a non-admin gets 403 from /niche/admin/status" '[[ $(code "$BASE/niche/admin/status?$nauth") == 403 ]]'
+  check "a non-admin can read ratings" '[[ $(code "$BASE/niche/ratings?$nauth") == 200 ]]'
+  check "a non-admin gets 403 when changing a rating" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X PUT -H "content-type: application/json" -d "{\"rating\":0,\"artist\":\"x\",\"name\":\"x\"}" "$BASE/niche/ratings/smoke0?$nauth") == 403 ]]'
 fi
 
 if [[ " $* " == *" --rate-limit "* ]]; then

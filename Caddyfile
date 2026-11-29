@@ -1,6 +1,15 @@
 {
 	order rate_limit before basic_auth
 	admin off
+	# Tailscale Funnel connects on :8081 (tailscale/serve.json), so every public request comes
+	# from the tailscale container. Tailscale replaces X-Forwarded-For with the real client
+	# address, so on this listener only, trust it: {client_ip} is then the visitor, and each
+	# visitor gets their own rate-limit buckets. :8081 is not published to the host. On :80
+	# nothing is trusted and {client_ip} is the connection's address, so it cannot be spoofed.
+	servers :8081 {
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+	}
 	# Subsonic credentials travel in the query string (u, t, s). Caddy includes the
 	# request URI in some warnings (e.g. a stream cancelled by a seek), so redact them.
 	log {
@@ -14,7 +23,7 @@
 	}
 }
 
-{$SITE_ADDRESS::80} {
+{$SITE_ADDRESS::80}, http://:8081 {
 	# Subsonic sends credentials with every request, so a brute-force attempt
 	# can target any /rest endpoint, and /niche checks them too. "login" is tight
 	# and covers /rest/ping, which the sign-in screen uses. "covers" is generous
@@ -25,7 +34,7 @@
 			match {
 				path /rest/ping /rest/ping.view
 			}
-			key {remote_host}
+			key {client_ip}
 			events 10
 			window 1m
 		}
@@ -33,7 +42,7 @@
 			match {
 				path /rest/getCoverArt /rest/getCoverArt.view
 			}
-			key {remote_host}
+			key {client_ip}
 			events 1500
 			window 1m
 		}
@@ -42,7 +51,7 @@
 				path /rest/* /niche/*
 				not path /rest/getCoverArt /rest/getCoverArt.view
 			}
-			key {remote_host}
+			key {client_ip}
 			events 600
 			window 1m
 		}

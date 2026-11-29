@@ -50,7 +50,7 @@ When the stack is up, the script prints a summary like this:
                  Navidrome indexes in the background; albums appear as it goes.
 
   This computer  http://localhost:8080
-  Your network   http://192.168.1.10:8080
+  Your network   off (set BIND_ADDRESS=0.0.0.0 in .env to open it)
   Any network    https://music.your-tailnet.ts.net
 
   Stop everything        docker compose down
@@ -71,6 +71,7 @@ The first build takes a few minutes because it compiles Caddy with the rate-limi
 | `ND_PASSWORDENCRYPTIONKEY` | yes | | Key Navidrome uses to encrypt stored passwords. Set it once and keep it with `./data`. If you lose or change it, existing logins stop working. |
 | `HTTP_PORT` | no | `8080` | Host port for HTTP. |
 | `HTTPS_PORT` | no | `8443` | Host port for HTTPS. Used only when `SITE_ADDRESS` is a domain. |
+| `BIND_ADDRESS` | no | `127.0.0.1` | Host address the ports listen on. The default means this computer only, which Tailscale Funnel does not need more than. `0.0.0.0` opens the ports to your local network over plain HTTP (anyone on that network can copy a login token, and Docker's port rules bypass the host firewall), and a real domain needs it so Caddy can get a certificate. |
 | `SITE_ADDRESS` | no | `:80` | What Caddy serves. `:80` means plain HTTP on any hostname. Set a domain such as `music.example.com` with `HTTP_PORT=80` and `HTTPS_PORT=443`, and Caddy gets a TLS certificate automatically. |
 | `PUID` / `PGID` | no | `1000` | User and group Navidrome and Caddy run as. This user must be able to read your music folder and write `./data`, so everything in `./data` stays owned by you and is easy to copy. Check yours with `id -u` / `id -g`. Leave the default on Windows. |
 | `COMPOSE_PROFILES` | no | `tailscale` (in `.env.example`) | `tailscale` turns on public HTTPS access through Tailscale Funnel. Remove it to keep the server reachable only on your own network. |
@@ -143,7 +144,7 @@ From then on, every play reaches Last.fm through Navidrome: "now playing" when a
 
 ## Access from other networks (work, phone data)
 
-On your home network, open `http://<server-LAN-IP>:8080`. From anywhere else you need HTTPS: the app sends a login token with every request, and over plain HTTP anyone along the route could copy it. **Never forward port 8080 on your router.** Pick one of these.
+On your home network, set `BIND_ADDRESS=0.0.0.0` in `.env` and open `http://<server-LAN-IP>:8080`; by default the ports answer on this computer only. From anywhere else you need HTTPS: the app sends a login token with every request, and over plain HTTP anyone along the route could copy it. **Never forward port 8080 on your router.** Pick one of these.
 
 ### Option A: Tailscale Funnel (built in, recommended)
 
@@ -178,7 +179,7 @@ The very first visit can take about 30 seconds while Tailscale issues the HTTPS 
 - **Remove the machine from your tailnet:** delete it in the admin console's Machines page, and delete `./data/tailscale/*`.
 - **Settings:** leave `SITE_ADDRESS=:80` as it is. Tailscale handles HTTPS and forwards to Caddy inside Docker.
 
-With Funnel, every visitor reaches Caddy through the Tailscale container, so the rate limits apply to everyone together, not to each IP. The sign-in limit then caps password guessing at 10 per minute in total, which is stricter. The downside: someone hammering the sign-in page can block your own sign-in for about a minute.
+With Funnel, every visitor reaches Caddy through the Tailscale container, which replaces `X-Forwarded-For` with the visitor's real address. Funnel connects to a separate Caddy listener, `:8081`, which is not published to the host and is the only one that trusts that header. So the rate limits stay per visitor: a stranger hammering the sign-in page blocks only themselves.
 
 ### Option B: your own domain, with Caddy's automatic HTTPS
 
@@ -251,7 +252,7 @@ Shortcuts are ignored while you type in a field. On a phone, the `search` button
 ## Architecture
 
 ```
- browser ──HTTP(S)──▶ Caddy :80/:443
+ browser ──HTTP(S)──▶ Caddy :80/:443 (Funnel: :8081)
                        ├─ /rest/*  ──▶ navidrome:4533  (rate-limited, Subsonic API only)
                        ├─ /niche/* ──▶ niche:3000      (rate-limited; checks credentials with a ping to Navidrome)
                        └─ /*       ──▶ /srv (built SPA, index.html fallback)
@@ -268,7 +269,7 @@ Shortcuts are ignored while you type in a field. On a phone, the `search` button
 - `frontend`: runs the unit tests, builds the app, copies `dist/` into a shared volume, then exits. Caddy waits for it to exit successfully. A failing test therefore stops the deploy.
 - `niche`: the sidecar (`server/`). It has no published ports and no Navidrome credentials of its own. Every request must carry the same `u`, `t`, `s` parameters as `/rest`. The sidecar checks them with a `ping` to Navidrome and caches a success for 5 minutes. Its JSON files live in `./data/niche`, and every write goes to a temp file that is renamed over the target. Its Dockerfile runs `node --test` before the final stage, so a failing test stops the deploy. It never logs query strings. Endpoints: `GET /niche/health`; `GET /niche/listened`, `PUT` and `DELETE /niche/listened/<albumId>` (the `PUT` body is `{ artist, name, year }`); `GET /niche/ratings`, `PUT /niche/ratings/<albumId>` (body `{ rating, artist, name, year }`, where a rating of 0 clears it) and `PUT /niche/ratings` with a batch, which first writes a timestamped `ratings.backup-*.json`; `POST /niche/rekey` with `[{ from, to }]`, which applies to every file; `GET /niche/lastfm/albums` and `GET /niche/lastfm/tracks` (the raw Last.fm top-album and top-track rows, refreshed at start and every 6 hours, stored in `lastfm-albums.json` and `lastfm-tracks.json`), `GET /niche/lastfm/recent?limit=50` (the latest scrobbles, up to 200, kept in memory for 60 seconds and never written to disk), `POST /niche/lastfm/refresh`, `GET /niche/lastfm/scrobbles?since=<uts>` (the full scrobble history newer than `since`, dictionary-encoded as `{ artists, albums, tracks, rows: [[uts, artist, album, track]], state }`) and `POST /niche/lastfm/sync` (fetch new scrobbles now). Admins only (`403` for other users): `GET /niche/admin/status` (one snapshot for the perf tab: sidecar process and event-loop delay, per-route request times from an in-memory ring buffer, host load, memory and free disk, Navidrome's ping, Prometheus metrics and scan status, the image cache's size against `ND_IMAGECACHESIZE`, sidecar file sizes and the Last.fm jobs; each source has a 2-second timeout and shows as unavailable on its own) and `GET /niche/admin/history` (one sample every 10 seconds for the last hour, in memory only). The history lives in `scrobbles.ndjson` (one row per line) with its checkpoint in `scrobbles-state.json`. It is backfilled newest first at start until complete, then updated every 5 minutes. The sidecar only reads from Last.fm; Navidrome remains the only scrobbler.
 - `caddy`: a custom build (`caddy/Dockerfile`) that adds `mholt/caddy-ratelimit`. All proxy settings are in `Caddyfile`.
-- `tailscale` (optional, profile `tailscale`): runs in userspace mode, with no extra privileges. Its Funnel config (`tailscale/serve.json`) proxies `https://<name>.ts.net` to `http://caddy:80`.
+- `tailscale` (optional, profile `tailscale`): runs in userspace mode, with no extra privileges. Its Funnel config (`tailscale/serve.json`) proxies `https://<name>.ts.net` to `http://caddy:8081`, the listener that trusts its `X-Forwarded-For` (see Rate limiting).
 - `up.sh` / `up.cmd`: start the stack. They then run `scripts/status-library.sh` inside the navidrome container and `scripts/status-remote.sh` inside the tailscale container. The status logic is POSIX `sh` running in Linux containers, so it is the same on Linux and Windows.
 
 **Frontend layout** (`frontend/src`)
@@ -330,9 +331,10 @@ Shortcuts are ignored while you type in a field. On a phone, the `search` button
   - Navidrome rejects every `/rest` call without valid credentials, including `stream`, `download` and `getCoverArt`. The sidecar answers `401` to any `/niche` call whose credentials Navidrome does not accept.
   - Navidrome's Prometheus metrics (`ND_PROMETHEUS_ENABLED`, for the perf tab) stay on the internal Docker network: Caddy answers `404` for `/metrics`.
   - The `/niche/admin/*` endpoints (the perf tab) also require Navidrome's `adminRole`, checked by the sidecar with the caller's own credentials through `getUser` and cached for 5 minutes like the auth check. A valid non-admin gets `403`. Hiding the tab from non-admins is only a convenience. The endpoints report whether secrets are set, never their values, and pass error messages through the same redaction as the logs. The sidecar has no access to the Docker socket.
+  - **The sidecar's files belong to the owner.** `listened.json`, `ratings.json` and the Last.fm data are shared by every account, so only admins may change them: every `PUT`, `DELETE` and `POST` to `/niche` needs `adminRole` (`needsAdmin` in `server/auth.ts`), except `POST /niche/lastfm/sync`, which the last.fm tab sends for everyone. Other accounts can read everything, including your ratings and Last.fm history, and the app shows them ratings without the stars control and no import link.
   - `scripts/smoke-test.sh` checks all of this. See below.
 - **Rate limiting.**
-  - Sign-in (`/rest/ping`) is limited to 10 requests per minute per IP.
+  - Sign-in (`/rest/ping`) is limited to 10 requests per minute per IP. Through Funnel, "IP" is the visitor's real address (see Option A).
   - Cover art (`getCoverArt`) is capped at 1500 per minute per IP, because a long list loads one image per row. Caddy also lets the browser cache art for a year (cover IDs end in a hash of the image, so a cached URL never goes stale), so revisits do not count again.
   - Over HTTPS or on localhost, a service worker (`frontend/public/sw.js`) also keeps covers across sign-ins, keyed by cover ID and size without the auth parameters. It stores only `200` image responses for hash-versioned IDs. Signing out deletes that cache, because it serves covers without credentials. Plain-HTTP LAN access has no service worker (browsers allow one only in a secure context), so there the browser cache lasts one session.
   - All other `/rest` calls share a cap of 600 per minute per IP.
@@ -358,7 +360,7 @@ Smoke-test a running stack (bash; on Windows, run it from Git Bash or WSL). It c
 ML_USER=yourname ML_PASS='your password' ./scripts/smoke-test.sh http://localhost:8080
 ML_USER=yourname ML_PASS='your password' ./scripts/smoke-test.sh http://localhost:8080 --rate-limit   # locks out sign-in for ~1 min
 ML_USER=yourname ML_PASS='your password' ./scripts/smoke-test.sh http://localhost:8080 --scrobble     # submits a real play (and to Last.fm when forwarding is on)
-# ML_USER should be an admin. To also check that a non-admin gets 403 from the perf tab's endpoints:
+# ML_USER should be an admin. To also check that a non-admin gets 403 from the perf tab and from writes:
 ML_NONADMIN_USER=smoke ML_NONADMIN_PASS='its password' ML_USER=yourname ML_PASS='your password' ./scripts/smoke-test.sh
 ```
 

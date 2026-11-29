@@ -35,7 +35,11 @@ echo
 case "${NICHE_SITE_ADDRESS:-:80}" in
   :*)
     echo "  This computer  http://localhost:${NICHE_HTTP_PORT:-8080}"
-    [ -n "${LAN_IP:-}" ] && echo "  Your network   http://$LAN_IP:${NICHE_HTTP_PORT:-8080}"
+    if [ "${NICHE_BIND_ADDRESS:-127.0.0.1}" = "127.0.0.1" ]; then
+      echo "  Your network   off (set BIND_ADDRESS=0.0.0.0 in .env to open it)"
+    elif [ -n "${LAN_IP:-}" ]; then
+      echo "  Your network   http://$LAN_IP:${NICHE_HTTP_PORT:-8080}"
+    fi
     ;;
   *)
     echo "  Your domain    https://$NICHE_SITE_ADDRESS"

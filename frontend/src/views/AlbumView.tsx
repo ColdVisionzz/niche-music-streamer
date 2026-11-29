@@ -10,6 +10,7 @@ import { Cover } from '../components/Cover'
 import { TrackList } from '../components/TrackList'
 import { isRatable, useRatings } from '../lib/ratings'
 import { Stars } from '../components/Stars'
+import { useIsAdmin } from '../lib/admin'
 import { Status } from '../components/Status'
 import * as I from '../components/Icons'
 import s from '../components/Library.module.css'
@@ -18,6 +19,8 @@ export function AlbumView({ id }: { id: string }) {
   const { client, openActions } = useApp()
   const { playSongs } = usePlayer()
   const ratings = useRatings()
+  // Only admins may change ratings (the sidecar enforces it); others see the text below.
+  const isAdmin = useIsAdmin()
   const plays = useAlbumPlays(useLibrary().albums)
   const { data: album, error, loading, reload } = useAsync(() => client.getAlbum(id), [client, id])
 
@@ -57,7 +60,7 @@ export function AlbumView({ id }: { id: string }) {
           </p>
           {ratings.albums && (
             <div className={s.heroRating}>
-              {isRatable(album) && <Stars value={ratings.ratingOf(album.id)} onChange={(v) => ratings.rate(album, v)} label={`Rating for ${album.name}`} />}
+              {isRatable(album) && isAdmin && <Stars value={ratings.ratingOf(album.id)} onChange={(v) => ratings.rate(album, v)} label={`Rating for ${album.name}`} />}
               <span>{[isRatable(album) && formatRating(ratings.ratingOf(album.id)), formatPlays(plays?.(album.id))].filter(Boolean).join(' · ')}</span>
             </div>
           )}

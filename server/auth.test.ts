@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { makeAuth } from './auth.ts'
+import { makeAuth, needsAdmin } from './auth.ts'
 
 const creds = new URLSearchParams({ u: 'me', t: 'tok', s: 'salt', v: '1.16.1', c: 'niche' })
 
@@ -79,4 +79,25 @@ test('admin: a valid non-admin is forbidden (403), an invalid user denied (401)'
   assert.equal(bad.calls.length, 2) // never cached
   assert.equal(await auth.admin(new URLSearchParams({ u: 'me' })), 'denied')
   assert.equal(await makeAuth('http://nd', fakeNavidrome('down').fetchFn).admin(creds), 'unavailable')
+})
+
+test('only admins change the shared files; anyone can read and sync', () => {
+  for (const [method, path] of [
+    ['PUT', '/niche/ratings'],
+    ['PUT', '/niche/ratings/abc'],
+    ['PUT', '/niche/listened/abc'],
+    ['DELETE', '/niche/listened/abc'],
+    ['POST', '/niche/rekey'],
+    ['POST', '/niche/lastfm/refresh'],
+    ['GET', '/niche/admin/status'],
+    ['GET', '/niche/admin/history'],
+  ])
+    assert.equal(needsAdmin(method!, path!), true, `${method} ${path}`)
+  for (const [method, path] of [
+    ['GET', '/niche/ratings'],
+    ['GET', '/niche/listened'],
+    ['GET', '/niche/lastfm/scrobbles'],
+    ['POST', '/niche/lastfm/sync'],
+  ])
+    assert.equal(needsAdmin(method!, path!), false, `${method} ${path}`)
 })

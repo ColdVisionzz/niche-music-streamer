@@ -9,6 +9,7 @@ import { ALBUM_SORTS, parseSort, sortAlbums, type AlbumSort } from '../lib/sort'
 import { mark, measure } from '../lib/perf'
 import { AlbumGrid } from '../components/AlbumGrid'
 import { Status } from '../components/Status'
+import { useIsAdmin } from '../lib/admin'
 import s from '../components/Library.module.css'
 
 const LABELS: Record<AlbumSort, string> = {
@@ -50,6 +51,7 @@ export function AlbumsView() {
 function SortedAlbums({ sort }: { sort: AlbumSort }) {
   useState(() => mark('grid:enter')) // once, on mount, before the first render
   const { niche } = useApp()
+  const isAdmin = useIsAdmin()
   const library = useLibrary()
   // Loaded so stored listened entries still follow a retag, though nothing shows them now.
   const listened = listenedStore.use()
@@ -57,8 +59,9 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
   const byRating = sort === 'rating' || sort === 'unlistened'
   const plays = usePlayCounts(library.albums, sort === 'played')
   useEffect(() => {
-    if (library.albums && listened.albums && ratings.albums) void rekeyAll(niche, library.albums, [listenedStore, ratingsStore])
-  }, [niche, library.albums, listened.albums, ratings.albums])
+    // Rekey writes the shared files, which only admins may change.
+    if (isAdmin && library.albums && listened.albums && ratings.albums) void rekeyAll(niche, library.albums, [listenedStore, ratingsStore])
+  }, [isAdmin, niche, library.albums, listened.albums, ratings.albums])
   // Ratings are a dependency only for the modes that use them, so rating an album elsewhere
   // doesn't reshuffle Random. Rating an album drops it from Unlistened at once.
   const ratingsDep = byRating ? ratings.albums : undefined
