@@ -47,21 +47,22 @@ describe('local buckets', () => {
 })
 
 describe('windowOf', () => {
-  it('7 days is today and the 6 days before, from local midnight', () => {
+  it('7 days rolls back to the same local time 7 days ago', () => {
     const now = local(2026, 11, 29, 10, 30)
     const w = windowOf(7, now)
-    expect(w.from).toBe(local(2026, 11, 23))
+    expect(w.from).toBe(local(2026, 11, 22, 10, 30))
     expect(w.to).toBe(now)
-    expect(w.prevFrom).toBe(local(2026, 11, 16))
+    expect(w.prevFrom).toBe(local(2026, 11, 15, 10, 30))
   })
-  it('a 7-day window across the DST change still covers 7 calendar days', () => {
-    const w = windowOf(7, local(2026, 10, 28, 12))
-    expect(w.from).toBe(local(2026, 10, 22))
-    expect(w.prevFrom).toBe(local(2026, 10, 15))
+  it('a 7-day window across the DST change keeps the clock time (and is an hour longer)', () => {
+    const now = local(2026, 10, 28, 12)
+    const w = windowOf(7, now)
+    expect(w.from).toBe(local(2026, 10, 21, 12))
+    expect(now - w.from).toBe(7 * 86400 + 3600)
   })
-  it('the window edge is at local midnight: a scrobble at 23:59 the day before is outside', () => {
+  it('the window edge: a scrobble a minute before it is outside, one at it is inside', () => {
     const now = local(2026, 11, 29, 10)
-    const rows = [row(local(2026, 11, 22, 23, 59), 'Before'), row(local(2026, 11, 23, 0, 0), 'First'), row(now, 'Now')]
+    const rows = [row(local(2026, 11, 22, 9, 59), 'Before'), row(local(2026, 11, 22, 10, 0), 'First'), row(now, 'Now')]
     expect(periodStats(rows, 7, now).rows.map((r) => r.artist)).toEqual(['First', 'Now'])
   })
 })

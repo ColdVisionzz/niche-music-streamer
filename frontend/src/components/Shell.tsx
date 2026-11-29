@@ -10,6 +10,7 @@ import { AlbumView } from '../views/AlbumView'
 import { ArtistsView } from '../views/ArtistsView'
 import { ArtistView } from '../views/ArtistView'
 import { SongsView } from '../views/SongsView'
+import { LastfmView } from '../views/LastfmView'
 import { NowPlayingView } from '../views/NowPlayingView'
 import { ImportView } from '../views/ImportView'
 import { ThemeDebugView } from '../views/ThemeDebugView'
@@ -19,6 +20,7 @@ const NAV = [
   { key: 'albums', label: 'Albums' },
   { key: 'artists', label: 'Artists' },
   { key: 'songs', label: 'Songs' },
+  { key: 'lastfm', label: 'last.fm' },
 ]
 
 const subscribeOnline = (cb: () => void) => {
@@ -47,9 +49,9 @@ export function Shell() {
     setSearch('')
   }, [section])
 
-  // Playlists were removed: old links land on the albums.
+  // Playlists were removed: old links land on the Last.fm tab, which took their place.
   useEffect(() => {
-    if (section === 'playlists' || section === 'playlist') location.replace('#/albums')
+    if (section === 'playlists' || section === 'playlist') location.replace('#/lastfm')
   }, [section])
 
   useEffect(() => restoreScroll(), [route.join('/')])
@@ -114,6 +116,8 @@ function RouteView({ route }: { route: string[] }) {
       return <ArtistView key={id} id={id!} />
     case 'songs':
       return <SongsView />
+    case 'lastfm':
+      return <LastfmView />
     case 'now':
       return <NowPlayingView />
     case 'import':

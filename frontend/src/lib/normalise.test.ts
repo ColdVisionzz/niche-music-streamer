@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { albumFinder, matchAlbums, normalise, trackKeys } from './normalise'
+import { albumFinder, artistFinder, matchAlbums, normalise, trackKeys } from './normalise'
 
 describe('normalise', () => {
   it.each([
@@ -123,5 +123,19 @@ describe('albumFinder', () => {
     expect(find('Charli XCX', 'CRASH (Deluxe)')?.id).toBe('crash')
     expect(find('Charli XCX', 'BRAT')).toBeUndefined()
     expect(find('Charli XCX', '')).toBeUndefined()
+  })
+})
+
+describe('artistFinder', () => {
+  const find = artistFinder([
+    { artist: 'Bladee & Ecco2k', artistId: 'be', coverArt: 'crest', artists: [{ id: 'b', name: 'Bladee' }, { id: 'e', name: 'Ecco2k' }] },
+    { artist: 'Bladee', artistId: 'b', coverArt: 'gluee' },
+    { artist: 'Björk', artistId: 'bj', coverArt: 'debut' },
+  ])
+  it('finds the artist and the cover of its first album', () => {
+    expect(find('Bladee')).toEqual({ id: 'b', coverArt: 'crest' })
+    expect(find('bjork')?.id).toBe('bj')
+    expect(find('Ecco2k & Someone')?.id).toBe('e')
+    expect(find('Nobody')).toBeUndefined()
   })
 })

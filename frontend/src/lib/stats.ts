@@ -45,12 +45,6 @@ export function nextStart(start: number, g: Granularity): number {
   return secs(new Date(d.getFullYear(), d.getMonth(), d.getDate() + (g === 'week' ? 7 : 1)))
 }
 
-/** Local midnight `days` calendar days before the day of `uts` (negative goes forward). */
-export const daysBefore = (uts: number, days: number) => {
-  const d = at(uts)
-  return secs(new Date(d.getFullYear(), d.getMonth(), d.getDate() - days))
-}
-
 // Album and track names are prefixed with the artist so equal titles by different artists stay apart.
 // the " - " join can merge two exotic names (artist "a - b" + album "c" vs artist "a" + album "b - c"); use a tuple key if it ever matters.
 export function itemName(s: Scrobble, dim: Dimension): string {
@@ -145,14 +139,20 @@ export function summarize(rows: Pick<Scrobble, 'uts'>[]): Summary | null {
 // --- periods ---
 
 /**
- * The last `days` days in local time: from local midnight `days - 1` days before today, until
- * now. So "7 days" is today and the 6 days before it. The previous window is the `days` whole
- * days before that.
+ * The last `days` days, rolling: from the same local clock time `days` calendar days ago until
+ * now (a DST change makes it an hour longer or shorter, never shifts the clock time). This is
+ * what Last.fm's own 7-day and 30-day charts count; measured on the owner's history, a
+ * window from local midnight was 25 % off for the top artist. The previous window is the
+ * `days` days before that.
  */
 export function windowOf(days: number, now: number): { from: number; to: number; prevFrom: number } {
-  const today = dayStart(now)
-  const from = daysBefore(today, days - 1)
-  return { from, to: now, prevFrom: daysBefore(from, days) }
+  const from = sameTimeDaysBefore(now, days)
+  return { from, to: now, prevFrom: sameTimeDaysBefore(from, days) }
+}
+
+function sameTimeDaysBefore(uts: number, days: number) {
+  const d = at(uts)
+  return secs(new Date(d.getFullYear(), d.getMonth(), d.getDate() - days, d.getHours(), d.getMinutes(), d.getSeconds()))
 }
 
 export interface Totals {

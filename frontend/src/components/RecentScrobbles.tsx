@@ -8,14 +8,33 @@ import { cx, timeAgo } from '../lib/format'
 import { Cover } from './Cover'
 import s from './Library.module.css'
 
+/** Plays a track named by Last.fm: a search3 lookup, matched by the normalised artist and title. */
+export function usePlayTrack() {
+  const { client, notify } = useApp()
+  const { playSongs } = usePlayer()
+  return async (artist: string, title: string) => {
+    const want = trackKeys(artist, title)
+    try {
+      const { song } = await client.search(`${artist} ${title}`, { artist: 0, album: 0, song: 20 })
+      const hit =
+        song.find((x) => trackKeys(x.artist, x.title).exact === want.exact) ??
+        song.find((x) => [x.artist, x.displayAlbumArtist ?? x.artist].some((a) => trackKeys(a, x.title).base === want.base))
+      if (hit) playSongs([hit])
+      else notify(`“${title}” isn’t in the library`, 'error')
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Search failed', 'error')
+    }
+  }
+}
+
 /**
  * The latest scrobbles from the owner's Last.fm profile. Covers come from the
  * library, since Last.fm images are blocked by the CSP; rows whose album isn't in the
  * library are faint and can't be played. Refreshes every minute while the page is visible.
  */
 export function RecentScrobbles() {
-  const { niche, client, notify } = useApp()
-  const { playSongs } = usePlayer()
+  const { niche } = useApp()
+  const playTrack = usePlayTrack()
   const { albums } = useLibrary()
   const [limit, setLimit] = useState(50)
   const [data, setData] = useState<LastfmRecentTracks | Error>()
@@ -43,19 +62,7 @@ export function RecentScrobbles() {
 
   const find = useMemo(() => albumFinder(albums ?? []), [albums])
 
-  async function play(row: LastfmRecent) {
-    const want = trackKeys(row.artist, row.name)
-    try {
-      const { song } = await client.search(`${row.artist} ${row.name}`, { artist: 0, album: 0, song: 20 })
-      const hit =
-        song.find((x) => trackKeys(x.artist, x.title).exact === want.exact) ??
-        song.find((x) => [x.artist, x.displayAlbumArtist ?? x.artist].some((a) => trackKeys(a, x.title).base === want.base))
-      if (hit) playSongs([hit])
-      else notify(`“${row.name}” isn’t in the library`, 'error')
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Search failed', 'error')
-    }
-  }
+  const play = (row: LastfmRecent) => playTrack(row.artist, row.name)
 
   const rows = data && !(data instanceof Error) ? data.tracks : []
   const problem =

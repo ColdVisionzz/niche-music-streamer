@@ -155,3 +155,26 @@ export function albumFinder<T extends Matchable & { artists?: Array<{ name: stri
     return undefined
   }
 }
+
+/**
+ * Finds a library artist by an outside name (a Last.fm artist): its id and the cover of its
+ * first album in `albums`, as the search overlay shows artists. Credited artists count.
+ */
+export function artistFinder(albums: Array<{ artist: string; artistId?: string; coverArt?: string; artists?: Array<{ id?: string; name: string }> }>) {
+  const byKey = new Map<string, { id: string; coverArt?: string }>()
+  const add = (name: string, id: string | undefined, coverArt: string | undefined) => {
+    const k = tight(key(name))
+    if (id && !byKey.has(k)) byKey.set(k, { id, coverArt })
+  }
+  for (const a of albums) {
+    add(a.artist, a.artistId, a.coverArt)
+    for (const x of a.artists ?? []) add(x.name, x.id, a.coverArt)
+  }
+  return (name: string) => {
+    for (const part of creditedArtists(name)) {
+      const hit = byKey.get(tight(key(part)))
+      if (hit) return hit
+    }
+    return undefined
+  }
+}
