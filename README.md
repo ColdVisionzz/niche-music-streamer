@@ -384,7 +384,7 @@ The brief is a monospace, terminal-like interface that stays album-art-forward. 
   - Track lists read like a printed tracklist.
 - **Art first.**
   - Album grids are mostly cover art with two quiet lines of text.
-  - Now Playing sizes the cover to the viewport height, so the art, title and controls all fit above the fold. A faint flat wash of the accent tints the page. On desktop, a block-character spectrum of the real audio sits under the controls.
+  - Now Playing sizes the cover to the viewport height, so the art, title and controls all fit above the fold. The page keeps the plain `--bg`, the same colour as the album grid (no accent wash). On desktop, a block-character spectrum of the real audio sits under the controls.
 - **Motion** is 150–250 ms. It covers colour and opacity changes, a 4px rise when content appears, and the play button on album covers. It is disabled under `prefers-reduced-motion`, and the cursor stops blinking.
 - **Phones.**
   - The sidebar becomes a bottom tab bar.

@@ -125,15 +125,6 @@
   gap: clamp(32px, 5vw, 80px);
   align-items: start;
 }
-/* A flat wash of the accent, not a gradient: the checked --accent-surface, so every text tier keeps 4.5:1. */
-.np::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: var(--accent-surface);
-  pointer-events: none;
-}
 /* Art is sized to the viewport height so title and controls stay above the fold. */
 .npArt {
   width: min(calc(100dvh - var(--bar) - 96px), 46vw, 680px);
