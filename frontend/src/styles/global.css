@@ -287,6 +287,13 @@ kbd {
   object-fit: cover;
   background: var(--surface-2);
 }
+img.cover {
+  opacity: 0;
+  transition: opacity var(--t);
+}
+img.cover[data-loaded] {
+  opacity: 1;
+}
 .cover-missing {
   display: grid;
   place-items: center;

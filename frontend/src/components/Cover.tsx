@@ -28,6 +28,10 @@ export function Cover({ id: ownId, albumId, size, className, alt = '', eager = f
   const id = songCover ?? undefined
   const [failedSrc, setFailedSrc] = useState<string>()
   const [decoded, setDecoded] = useState<string>()
+  // The cover id whose image has loaded. Until then the <img> stays transparent over the
+  // placeholder background and fades in whole, instead of painting top to bottom as bytes
+  // arrive. Keyed by id, so the small-to-sharp swap below doesn't hide it again.
+  const [loadedId, setLoadedId] = useState<string>()
   const src = client.coverArtUrl(id, coverPx(size))
   const small = client.coverArtUrl(id, coverPx(GRID_COVER))
   const progressive = src !== small
@@ -64,6 +68,8 @@ export function Cover({ id: ownId, albumId, size, className, alt = '', eager = f
       alt={alt}
       loading={eager || progressive ? 'eager' : 'lazy'}
       decoding="async"
+      data-loaded={loadedId === id || undefined}
+      onLoad={() => setLoadedId(id)}
       onError={() => setFailedSrc(shown)}
     />
   )
