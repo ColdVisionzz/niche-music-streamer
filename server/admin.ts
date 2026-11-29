@@ -83,7 +83,8 @@ export function createAdmin(opts: {
   fetchFn?: typeof fetch
 }) {
   const fetchFn = opts.fetchFn ?? fetch
-  const loop = monitorEventLoopDelay({ resolution: 20 })
+  const RESOLUTION = 20 // ms
+  const loop = monitorEventLoopDelay({ resolution: RESOLUTION })
   loop.enable()
   const requests = new Ring<RequestRecord>(5000)
   const samples = new Ring<Sample>(360) // one hour at one sample per 10 s
@@ -102,7 +103,8 @@ export function createAdmin(opts: {
     return { ms: Math.round(performance.now() - start), version: body['subsonic-response']?.serverVersion ?? null }
   }
 
-  const ms = (ns: number) => Math.round(ns / 1e4) / 100
+  // The histogram records the whole time between its timer's ticks; the delay is what exceeds the resolution.
+  const ms = (ns: number) => Math.max(0, Math.round((ns / 1e6 - RESOLUTION) * 100) / 100)
 
   async function sample() {
     const p = await within(2000, ping)
