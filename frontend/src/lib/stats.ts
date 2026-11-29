@@ -1,0 +1,229 @@
+// Aggregation of the Last.fm scrobble history, all in the browser.
+// Ported from the LastFMVisualizer's buckets.ts, with two changes: a day granularity, and
+// buckets in local time instead of UTC, so "the last 7 days" means your days. Local days are
+// stepped with calendar arithmetic (new Date(y, m, d + 1)), never + 86400, so DST changes
+// give 23- and 25-hour days instead of drifting bucket edges.
+
+export interface Scrobble {
+  uts: number
+  artist: string
+  album: string
+  track: string
+}
+export type Dimension = 'artist' | 'album' | 'track'
+export type Granularity = 'day' | 'week' | 'month'
+export interface Bucket {
+  bucketStart: number
+  key: string
+  count: number
+}
+
+const at = (uts: number) => new Date(uts * 1000)
+const secs = (d: Date) => d.getTime() / 1000
+
+/** Local midnight of the day `uts` falls in. */
+export const dayStart = (uts: number) => {
+  const d = at(uts)
+  return secs(new Date(d.getFullYear(), d.getMonth(), d.getDate()))
+}
+/** Local midnight of the Monday that starts the week of `uts`. */
+export const weekStart = (uts: number) => {
+  const d = at(uts)
+  return secs(new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)))
+}
+/** Local midnight of the 1st of the month. */
+export const monthStart = (uts: number) => {
+  const d = at(uts)
+  return secs(new Date(d.getFullYear(), d.getMonth(), 1))
+}
+export const bucketStart = (uts: number, g: Granularity) => (g === 'day' ? dayStart(uts) : g === 'week' ? weekStart(uts) : monthStart(uts))
+
+/** The start of the bucket after the one starting at `start`. */
+export function nextStart(start: number, g: Granularity): number {
+  const d = at(start)
+  if (g === 'month') return secs(new Date(d.getFullYear(), d.getMonth() + 1, 1))
+  return secs(new Date(d.getFullYear(), d.getMonth(), d.getDate() + (g === 'week' ? 7 : 1)))
+}
+
+/** Local midnight `days` calendar days before the day of `uts` (negative goes forward). */
+export const daysBefore = (uts: number, days: number) => {
+  const d = at(uts)
+  return secs(new Date(d.getFullYear(), d.getMonth(), d.getDate() - days))
+}
+
+// Album and track names are prefixed with the artist so equal titles by different artists stay apart.
+// the " - " join can merge two exotic names (artist "a - b" + album "c" vs artist "a" + album "b - c"); use a tuple key if it ever matters.
+export function itemName(s: Scrobble, dim: Dimension): string {
+  if (dim === 'artist') return s.artist
+  return `${s.artist} - ${dim === 'album' ? s.album || '(no album)' : s.track}`
+}
+
+export interface TopItem {
+  name: string
+  total: number
+  artist: string
+  /** The album or track title; the artist for the artist dimension. */
+  title: string
+  /** The album of the first scrobble seen, for tracks (to find a cover). */
+  album: string
+}
+
+/** Most played first; equal totals sorted by name so the result is stable. */
+export function topItems(rows: Scrobble[], dim: Dimension, n: number): TopItem[] {
+  const totals = new Map<string, TopItem>()
+  for (const s of rows) {
+    const name = itemName(s, dim)
+    const hit = totals.get(name)
+    if (hit) hit.total++
+    else totals.set(name, { name, total: 1, artist: s.artist, title: dim === 'artist' ? s.artist : dim === 'album' ? s.album || '(no album)' : s.track, album: s.album })
+  }
+  return [...totals.values()].sort((a, b) => b.total - a.total || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).slice(0, n)
+}
+
+/** Only buckets that have plays. Items not in `keep` (the top N names) are dropped. */
+export function buildBuckets(rows: Scrobble[], dim: Dimension, g: Granularity, keep: string[]): Bucket[] {
+  const wanted = new Set(keep)
+  const counts = new Map<string, Bucket>()
+  for (const s of rows) {
+    const key = itemName(s, dim)
+    if (!wanted.has(key)) continue
+    const start = bucketStart(s.uts, g)
+    const id = JSON.stringify([start, key])
+    const b = counts.get(id)
+    if (b) b.count++
+    else counts.set(id, { bucketStart: start, key, count: 1 })
+  }
+  return [...counts.values()].sort((a, b) => a.bucketStart - b.bucketStart || (a.key < b.key ? -1 : 1))
+}
+
+/** Guards against bogus timestamps blowing up memory. */
+export const MAX_BUCKETS: Record<Granularity, number> = { day: 40_000, week: 5000, month: 4800 }
+
+/**
+ * Chart-friendly shape: one list of periods (gaps filled with 0) and one count array per item,
+ * in the order of `keep`. The periods run from `range.from` (or the first bucket) to
+ * `range.to` (or the last). Over the cap returns empty, so callers must check.
+ */
+export function toSeries(buckets: Bucket[], g: Granularity, keep: string[], range: { from?: number; to?: number } = {}) {
+  const empty = { starts: [] as number[], series: [] as Array<{ name: string; data: number[] }> }
+  const first = range.from !== undefined ? bucketStart(range.from, g) : buckets[0]?.bucketStart
+  const last = range.to !== undefined ? bucketStart(range.to, g) : buckets.at(-1)?.bucketStart
+  if (first === undefined || last === undefined) return empty
+  const starts: number[] = []
+  const index = new Map<number, number>()
+  for (let t = first; t <= last; t = nextStart(t, g)) {
+    if (starts.length >= MAX_BUCKETS[g]) return empty
+    index.set(t, starts.length)
+    starts.push(t)
+  }
+  const byName = new Map(keep.map((name) => [name, new Array<number>(starts.length).fill(0)]))
+  for (const b of buckets) {
+    const i = index.get(b.bucketStart)
+    const data = byName.get(b.key)
+    if (i !== undefined && data) data[i] = b.count
+  }
+  return { starts, series: [...byName.entries()].map(([name, data]) => ({ name, data })) }
+}
+
+export interface Summary {
+  total: number
+  firstUts: number
+  lastUts: number
+}
+
+export function summarize(rows: Pick<Scrobble, 'uts'>[]): Summary | null {
+  if (rows.length === 0) return null
+  let firstUts = Infinity
+  let lastUts = -Infinity
+  for (const s of rows) {
+    if (s.uts < firstUts) firstUts = s.uts
+    if (s.uts > lastUts) lastUts = s.uts
+  }
+  return { total: rows.length, firstUts, lastUts }
+}
+
+// --- periods ---
+
+/**
+ * The last `days` days in local time: from local midnight `days - 1` days before today, until
+ * now. So "7 days" is today and the 6 days before it. The previous window is the `days` whole
+ * days before that.
+ */
+export function windowOf(days: number, now: number): { from: number; to: number; prevFrom: number } {
+  const today = dayStart(now)
+  const from = daysBefore(today, days - 1)
+  return { from, to: now, prevFrom: daysBefore(from, days) }
+}
+
+export interface Totals {
+  scrobbles: number
+  artists: number
+  albums: number
+  tracks: number
+  perDay: number
+}
+
+export function totals(rows: Scrobble[], days: number): Totals {
+  const artists = new Set<string>()
+  const albums = new Set<string>()
+  const tracks = new Set<string>()
+  for (const s of rows) {
+    artists.add(s.artist)
+    if (s.album) albums.add(itemName(s, 'album'))
+    tracks.add(itemName(s, 'track'))
+  }
+  return { scrobbles: rows.length, artists: artists.size, albums: albums.size, tracks: tracks.size, perDay: rows.length / days }
+}
+
+/** The change from `prev` to `now` as a fraction (0.12 is +12 %), or null when there is nothing to compare. */
+export const change = (now: number, prev: number) => (prev ? (now - prev) / prev : null)
+
+/** Rows with `from <= uts < to`. */
+export const between = (rows: Scrobble[], from: number, to: number) => rows.filter((s) => s.uts >= from && s.uts < to)
+
+export interface PeriodStats {
+  from: number
+  to: number
+  days: number
+  rows: Scrobble[]
+  now: Totals
+  prev: Totals
+  /** Change against the previous window, per total. */
+  delta: Record<keyof Totals, number | null>
+}
+
+export function periodStats(rows: Scrobble[], days: number, now: number): PeriodStats {
+  const w = windowOf(days, now)
+  const cur = between(rows, w.from, w.to + 1)
+  const a = totals(cur, days)
+  const b = totals(between(rows, w.prevFrom, w.from), days)
+  const delta = Object.fromEntries((Object.keys(a) as Array<keyof Totals>).map((k) => [k, change(a[k], b[k])])) as PeriodStats['delta']
+  return { from: w.from, to: w.to, days, rows: cur, now: a, prev: b, delta }
+}
+
+/** The chart grouping for a period, in days (null is all time). */
+export const granularityFor = (days: number | null): Granularity => (days === null ? 'month' : days <= 30 ? 'day' : 'week')
+
+/** "+12 %", "−3 %", "±0 %", or "" with nothing to compare. */
+export function formatChange(c: number | null): string {
+  if (c === null) return ''
+  const pct = Math.round(c * 100)
+  return pct > 0 ? `+${pct} %` : pct < 0 ? `−${-pct} %` : '±0 %'
+}
+
+/** A text bar of `width` cells for value / max, with eighth-cell precision: "███▍". */
+export function textBar(value: number, max: number, width: number): string {
+  if (max <= 0 || value <= 0) return ''
+  const eighths = Math.max(1, Math.round((value / max) * width * 8))
+  return '█'.repeat(Math.floor(eighths / 8)) + (['', '▏', '▎', '▍', '▌', '▋', '▊', '▉'][eighths % 8] ?? '')
+}
+
+/** A 7 × 24 grid of counts: [weekday Monday = 0][local hour]. */
+export function listeningClock(rows: Pick<Scrobble, 'uts'>[]): number[][] {
+  const grid = Array.from({ length: 7 }, () => new Array<number>(24).fill(0))
+  for (const s of rows) {
+    const d = at(s.uts)
+    grid[(d.getDay() + 6) % 7]![d.getHours()]!++
+  }
+  return grid
+}

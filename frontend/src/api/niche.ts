@@ -66,6 +66,28 @@ export interface LastfmRecentTracks {
   error?: string
 }
 
+export interface HistoryStatus {
+  newestUts: number
+  oldestUts: number
+  /** The backfill reached the start of the history. */
+  complete: boolean
+  total: number
+  syncedAt: string | null
+  error: string | null
+  running: 'backfill' | 'update' | null
+}
+
+/** Scrobbles newer than `since`, dictionary-encoded: rows are [uts, artist, album, track] indexes. */
+export interface ScrobblePage {
+  configured: boolean
+  user?: string
+  artists: string[]
+  albums: string[]
+  tracks: string[]
+  rows: Array<[number, number, number, number]>
+  state: HistoryStatus
+}
+
 export interface AlbumFile<E> {
   version: 1
   albums: Record<string, E>
@@ -101,6 +123,10 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     lastfmAlbums: () => call<LastfmAlbums>('GET', 'lastfm/albums'),
     lastfmTracks: () => call<LastfmTracks>('GET', 'lastfm/tracks'),
     lastfmRecent: (limit = 50) => call<LastfmRecentTracks>('GET', `lastfm/recent?limit=${limit}`),
+    lastfmScrobbles: (since = 0) => call<ScrobblePage>('GET', `lastfm/scrobbles?since=${since}`),
+    /** Ask the sidecar to fetch new scrobbles now (waits up to 10 s). */
+    lastfmSync: () => call<{ configured: boolean; state: HistoryStatus }>('POST', 'lastfm/sync'),
+    lastfmRefresh: () => call<{ fetchedAt: string | null; error: string | null }>('POST', 'lastfm/refresh'),
     ratings: () => call<AlbumFile<RatingEntry>>('GET', 'ratings'),
     /** A rating of 0 clears it. */
     setRating: (albumId: string, rating: number, snap: AlbumSnapshot) =>
