@@ -35,9 +35,9 @@ describe('token auth', () => {
   })
 
   it('repeats array params for multi-value endpoints', () => {
-    const url = buildUrl(makeCredentials('u', 'p', 's'), 'updatePlaylist', { playlistId: '9', songIdToAdd: ['a', 'b'] })
+    const url = buildUrl(makeCredentials('u', 'p', 's'), 'scrobble', { id: ['a', 'b'] })
     const q = new URL(url, 'http://x').searchParams
-    expect(q.getAll('songIdToAdd')).toEqual(['a', 'b'])
+    expect(q.getAll('id')).toEqual(['a', 'b'])
   })
 
   it('requests the original file so the browser can seek', () => {

@@ -19,7 +19,7 @@ api() { curl -s "$BASE/rest/$1?$AUTH&f=json&${2:-}"; }
 ctype() { curl -s -o /dev/null -w '%{content_type}' "$1"; }
 
 echo "Unauthenticated requests"
-for ep in ping getAlbumList2 getArtists search3 getPlaylists; do
+for ep in ping getAlbumList2 getArtists search3 getSong; do
   body=$(curl -s "$BASE/rest/$ep?f=json&type=newest&query=a")
   check "$ep without auth is refused" '[[ $body == *"\"status\":\"failed\""* && $body != *"\"album\""* && $body != *"\"artist\""* ]]'
 done

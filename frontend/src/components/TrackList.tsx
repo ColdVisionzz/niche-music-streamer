@@ -19,7 +19,7 @@ export function TrackList({ songs, numbered }: { songs: Song[]; numbered?: boole
         const isCurrent = p.current?.id === song.id
         return (
           <li key={`${song.id}-${i}`} className={cx(s.track, isCurrent && s.current)}>
-            <button className={s.trackMain} onClick={() => (isCurrent ? p.toggle() : p.playList(songs, i))} aria-label={`Play ${song.title}`}>
+            <button className={s.trackMain} onClick={() => (isCurrent ? p.toggle() : p.playSongs(songs, i))} aria-label={`Play ${song.title}`}>
               {numbered ? (
                 <span className={s.trackNo}>{isCurrent && p.playing ? <Bars /> : (song.track ?? i + 1)}</span>
               ) : (

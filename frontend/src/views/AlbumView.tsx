@@ -15,7 +15,7 @@ import s from '../components/Library.module.css'
 
 export function AlbumView({ id }: { id: string }) {
   const { client, openActions } = useApp()
-  const { playList } = usePlayer()
+  const { playSongs } = usePlayer()
   const ratings = useRatings()
   const plays = useAlbumPlays(useLibrary().albums)
   const { data: album, error, loading, reload } = useAsync(() => client.getAlbum(id), [client, id])
@@ -44,7 +44,7 @@ export function AlbumView({ id }: { id: string }) {
             </div>
           )}
           <div className={s.heroActions}>
-            <button className="btn btn-primary" onClick={() => playList(album.song)}>
+            <button className="btn btn-primary" onClick={() => playSongs(album.song)}>
               <I.Play /> Play
             </button>
             <button className="icon-button" aria-label="More actions for this album" onClick={() => openActions(album.song, album.name)}>

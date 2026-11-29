@@ -33,7 +33,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
  */
 export function SearchOverlay({ initial, onClose }: { initial: string; onClose: () => void }) {
   const { client } = useApp()
-  const { playList, enqueue } = usePlayer()
+  const { playSongs, enqueue } = usePlayer()
   const { albums } = useLibrary()
   const ref = useRef<HTMLDialogElement>(null)
   const [query, setQuery] = useState(initial)
@@ -73,7 +73,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   useEffect(() => setActive(0), [q])
 
   function choose(h: Hit, queue = false) {
-    if (h.kind === 'song') queue ? enqueue([h.song]) : playList([h.song])
+    if (h.kind === 'song') queue ? enqueue([h.song]) : playSongs([h.song])
     else navigate(`/${h.kind}/${h.id}`)
     ref.current?.close()
   }

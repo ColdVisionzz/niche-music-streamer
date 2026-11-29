@@ -16,13 +16,13 @@ const EAGER = 24
 
 export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; showArtist?: boolean }) {
   const { client, notify } = useApp()
-  const { playList } = usePlayer()
+  const { playSongs } = usePlayer()
   const ratings = ratingsStore.use()
   const plays = useAlbumPlays(useLibrary().albums)
 
   async function play(album: Album) {
     try {
-      playList((await client.getAlbum(album.id)).song)
+      playSongs((await client.getAlbum(album.id)).song)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Could not load album', 'error')
     }

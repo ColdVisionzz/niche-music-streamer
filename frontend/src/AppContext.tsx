@@ -8,7 +8,7 @@ export interface AppContextValue {
   niche: NicheClient
   signOut: (reason?: string) => void
   notify: (message: string, tone?: 'info' | 'error') => void
-  /** Opens the action sheet (play next, add to queue, add to playlist) for these songs. */
+  /** Opens the action sheet (play next, add to queue) for these songs. */
   openActions: (songs: Song[], title: string) => void
 }
 

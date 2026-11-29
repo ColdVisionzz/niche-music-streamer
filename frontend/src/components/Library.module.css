@@ -135,7 +135,7 @@
   color: var(--faint);
 }
 
-/* Album / playlist header */
+/* Album header */
 .hero {
   display: grid;
   grid-template-columns: minmax(200px, 320px) minmax(0, 1fr);
@@ -443,7 +443,7 @@
   color: var(--accent);
 }
 
-/* Playlists */
+/* Rows (theme debug view) */
 .rows {
   list-style: none;
   margin: 0;
@@ -475,7 +475,7 @@
   color: var(--accent);
 }
 
-/* Recently scrobbled (Playlists) */
+/* Recently scrobbled */
 .recent {
   list-style: none;
   margin: 0;
@@ -535,28 +535,6 @@ button.recentRow:hover {
   margin-top: 12px;
 }
 
-.inlineForm {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.inlineForm input {
-  flex: 1;
-  min-width: 0;
-  padding: 8px 0;
-  border: 0;
-  border-bottom: 1px solid var(--line-strong);
-  border-radius: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  transition: border-color var(--t);
-}
-.inlineForm input:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-
 /* Action sheet */
 .sheet {
   width: min(440px, calc(100vw - 32px));
@@ -588,34 +566,6 @@ button.recentRow:hover {
   gap: 10px;
   margin-bottom: 14px;
 }
-.sheetList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: 240px;
-  overflow-y: auto;
-  border-top: 1px solid var(--line);
-}
-.sheetList li.faint {
-  padding: 12px 0;
-}
-.sheetList button {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 0;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background: none;
-  text-align: left;
-  font-size: 14px;
-  transition: color var(--t);
-}
-.sheetList button:hover {
-  color: var(--accent);
-}
-
 /* Where the "Most played" counts come from */
 .playsNote {
   margin: -24px 0 32px;

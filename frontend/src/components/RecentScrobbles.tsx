@@ -1,70 +1,21 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { LastfmRecent, LastfmRecentTracks } from '../api/niche'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
-import { useAsync } from '../lib/useAsync'
 import { useLibrary } from '../lib/library'
 import { albumFinder, trackKeys } from '../lib/normalise'
-import { href } from '../lib/router'
-import { cx, formatDuration, plural, timeAgo } from '../lib/format'
-import { Cover } from '../components/Cover'
-import { Status } from '../components/Status'
-import s from '../components/Library.module.css'
-
-export function PlaylistsView() {
-  const { client, notify } = useApp()
-  const { data, error, loading, reload } = useAsync(() => client.getPlaylists(), [client])
-  const [name, setName] = useState('')
-
-  async function create(e: FormEvent) {
-    e.preventDefault()
-    try {
-      await client.createPlaylist(name.trim())
-      setName('')
-      reload()
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not create playlist', 'error')
-    }
-  }
-
-  return (
-    <section>
-      <header className={s.pageHead}>
-        <h1 className={s.pageTitle}>playlists</h1>
-        <form className={s.inlineForm} onSubmit={create}>
-          <input placeholder="New playlist" value={name} onChange={(e) => setName(e.target.value)} aria-label="New playlist name" />
-          <button className="btn" disabled={!name.trim()}>
-            Create
-          </button>
-        </form>
-      </header>
-      <Status error={error} loading={loading && !data} onRetry={reload} empty={data && !data.length ? 'No playlists yet. Create one here, or use “…” on any track.' : undefined} />
-      <ul className={s.rows}>
-        {data?.map((pl) => (
-          <li key={pl.id}>
-            <a href={href('playlist', pl.id)} className={s.row}>
-              <Cover id={pl.coverArt} size={64} className={s.rowArt} />
-              <span className={s.rowName}>{pl.name}</span>
-              <span className={s.faint}>
-                {plural(pl.songCount, 'track')} · {formatDuration(pl.duration)}
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-      <RecentScrobbles />
-    </section>
-  )
-}
+import { cx, timeAgo } from '../lib/format'
+import { Cover } from './Cover'
+import s from './Library.module.css'
 
 /**
  * The latest scrobbles from the owner's Last.fm profile. Covers come from the
  * library, since Last.fm images are blocked by the CSP; rows whose album isn't in the
  * library are faint and can't be played. Refreshes every minute while the page is visible.
  */
-function RecentScrobbles() {
+export function RecentScrobbles() {
   const { niche, client, notify } = useApp()
-  const { playList } = usePlayer()
+  const { playSongs } = usePlayer()
   const { albums } = useLibrary()
   const [limit, setLimit] = useState(50)
   const [data, setData] = useState<LastfmRecentTracks | Error>()
@@ -99,7 +50,7 @@ function RecentScrobbles() {
       const hit =
         song.find((x) => trackKeys(x.artist, x.title).exact === want.exact) ??
         song.find((x) => [x.artist, x.displayAlbumArtist ?? x.artist].some((a) => trackKeys(a, x.title).base === want.base))
-      if (hit) playList([hit])
+      if (hit) playSongs([hit])
       else notify(`“${row.name}” isn’t in the library`, 'error')
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Search failed', 'error')

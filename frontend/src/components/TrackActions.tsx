@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import type { Playlist, Song } from '../api/subsonic'
+import { useEffect, useRef } from 'react'
+import type { Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { plural } from '../lib/format'
@@ -7,42 +7,18 @@ import s from './Library.module.css'
 
 // Native <dialog> as an action sheet: focus trapping, Escape and backdrop come for free.
 export function TrackActions({ songs, title, onClose }: { songs: Song[]; title: string; onClose: () => void }) {
-  const { client, notify } = useApp()
+  const { notify } = useApp()
   const { playNext, enqueue } = usePlayer()
   const ref = useRef<HTMLDialogElement>(null)
-  const [playlists, setPlaylists] = useState<Playlist[] | null>(null)
-  const [name, setName] = useState('')
-  const ids = songs.map((x) => x.id)
   const what = songs.length === 1 ? `“${title}”` : plural(songs.length, 'track')
 
   useEffect(() => {
     ref.current?.showModal()
-    client.getPlaylists().then(setPlaylists, () => setPlaylists([]))
-  }, [client])
+  }, [])
 
   function done(message: string) {
     notify(message)
     onClose()
-  }
-
-  async function addTo(pl: Playlist) {
-    try {
-      await client.addToPlaylist(pl.id, ids)
-      done(`Added ${what} to ${pl.name}`)
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not update playlist', 'error')
-    }
-  }
-
-  async function create(e: FormEvent) {
-    e.preventDefault()
-    if (!name.trim()) return
-    try {
-      await client.createPlaylist(name.trim(), ids)
-      done(`Created ${name.trim()}`)
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not create playlist', 'error')
-    }
   }
 
   return (
@@ -58,24 +34,6 @@ export function TrackActions({ songs, title, onClose }: { songs: Song[]; title: 
             Add to queue
           </button>
         </div>
-        <p className="label">Add to playlist</p>
-        <ul className={s.sheetList}>
-          {playlists === null && <li className={s.faint}>Loading…</li>}
-          {playlists?.map((pl) => (
-            <li key={pl.id}>
-              <button onClick={() => addTo(pl)}>
-                <span>{pl.name}</span>
-                <span className={s.faint}>{plural(pl.songCount, 'track')}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <form className={s.inlineForm} onSubmit={create}>
-          <input placeholder="New playlist name" value={name} onChange={(e) => setName(e.target.value)} aria-label="New playlist name" />
-          <button className="btn" disabled={!name.trim()}>
-            Create
-          </button>
-        </form>
       </div>
     </dialog>
   )

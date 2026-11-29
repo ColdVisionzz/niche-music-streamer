@@ -79,19 +79,6 @@ export interface ArtistIndex {
   artist: Artist[]
 }
 
-export interface Playlist {
-  id: string
-  name: string
-  songCount: number
-  duration: number
-  coverArt?: string
-  owner?: string
-}
-
-export interface PlaylistWithSongs extends Playlist {
-  entry: Song[]
-}
-
 export interface SearchResult {
   artist: Artist[]
   album: Album[]
@@ -216,19 +203,6 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
         songOffset: offset,
       })).searchResult3.song ?? [],
 
-    getPlaylists: async () =>
-      (await call<{ playlists: { playlist?: Playlist[] } }>('getPlaylists')).playlists.playlist ?? [],
-
-    getPlaylist: async (id: string) => {
-      const { playlist } = await call<{ playlist: PlaylistWithSongs }>('getPlaylist', { id })
-      return { ...playlist, entry: playlist.entry ?? [] }
-    },
-
-    createPlaylist: async (name: string, songIds: string[] = []) =>
-      (await call<{ playlist: Playlist }>('createPlaylist', { name, songId: songIds })).playlist,
-
-    addToPlaylist: (playlistId: string, songIds: string[]) =>
-      call<object>('updatePlaylist', { playlistId, songIdToAdd: songIds }),
 
     /** submission=false marks "now playing"; submission=true records a play. */
     scrobble: (id: string, submission: boolean, time?: number) =>

@@ -33,7 +33,7 @@ export interface Player {
   shuffle: boolean
   repeat: Repeat
   volume: number
-  playList: (songs: Song[], start?: number) => void
+  playSongs: (songs: Song[], start?: number) => void
   playAt: (index: number) => void
   toggle: () => void
   next: () => void
@@ -201,7 +201,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const playAt = useCallback((index: number) => setQ((s) => ({ ...s, index, loadId: s.loadId + 1 })), [])
 
-  const playList = useCallback(
+  const playSongs = useCallback(
     (songs: Song[], start = 0) => {
       if (!songs.length) return
       connectAudio([el0, el1]) // inside the user's gesture (see analyser.ts)
@@ -253,22 +253,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const enqueue = useCallback(
     (songs: Song[]) => {
-      if (!latest.current.q.queue.length) return playList(songs)
+      if (!latest.current.q.queue.length) return playSongs(songs)
       setQ((s) => ({ ...s, queue: [...s.queue, ...songs], original: s.original && [...s.original, ...songs] }))
     },
-    [playList],
+    [playSongs],
   )
 
   const playNext = useCallback(
     (songs: Song[]) => {
-      if (!latest.current.q.queue.length) return playList(songs)
+      if (!latest.current.q.queue.length) return playSongs(songs)
       setQ((s) => {
         const queue = [...s.queue]
         queue.splice(s.index + 1, 0, ...songs)
         return { ...s, queue, original: s.original && [...s.original, ...songs] }
       })
     },
-    [playList],
+    [playSongs],
   )
 
   const removeAt = useCallback((i: number) => {
@@ -406,7 +406,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     shuffle,
     repeat,
     volume,
-    playList,
+    playSongs,
     playAt: (i) => {
       connectAudio([el0, el1])
       mark('play:request')

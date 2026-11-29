@@ -9,14 +9,14 @@ import s from '../components/Library.module.css'
 
 export function ArtistView({ id }: { id: string }) {
   const { client, notify } = useApp()
-  const { playList } = usePlayer()
+  const { playSongs } = usePlayer()
   const { data: artist, error, loading, reload } = useAsync(() => client.getArtist(id), [client, id])
   if (!artist) return <Status error={error} loading={loading} onRetry={reload} />
 
   async function playAll() {
     try {
       const albums = await Promise.all(artist!.album.map((a) => client.getAlbum(a.id)))
-      playList(albums.flatMap((a) => a.song))
+      playSongs(albums.flatMap((a) => a.song))
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Could not load albums', 'error')
     }
