@@ -218,12 +218,18 @@ export function textBar(value: number, max: number, width: number): string {
   return '█'.repeat(Math.floor(eighths / 8)) + (['', '▏', '▎', '▍', '▌', '▋', '▊', '▉'][eighths % 8] ?? '')
 }
 
-/** A 7 × 24 grid of counts: [weekday Monday = 0][local hour]. */
-export function listeningClock(rows: Pick<Scrobble, 'uts'>[]): number[][] {
-  const grid = Array.from({ length: 7 }, () => new Array<number>(24).fill(0))
+/** Scrobble counts by local time: `week` is [weekday, Monday = 0][hour], `year` is [month][hour]. */
+export function listeningClock(rows: Pick<Scrobble, 'uts'>[]): { week: number[][]; year: number[][] } {
+  const grid = (n: number) => Array.from({ length: n }, () => new Array<number>(24).fill(0))
+  const week = grid(7)
+  const year = grid(12)
   for (const s of rows) {
     const d = at(s.uts)
-    grid[(d.getDay() + 6) % 7]![d.getHours()]!++
+    week[(d.getDay() + 6) % 7]![d.getHours()]!++
+    year[d.getMonth()]![d.getHours()]!++
   }
-  return grid
+  return { week, year }
 }
+
+/** Local New Year of `year` and of the year after, for `between`. */
+export const yearBounds = (year: number): [number, number] => [secs(new Date(year, 0, 1)), secs(new Date(year + 1, 0, 1))]

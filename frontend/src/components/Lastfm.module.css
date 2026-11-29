@@ -284,30 +284,135 @@ button.itemMain:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* Listening clock */
-.clock {
-  border-collapse: collapse;
-  font-size: 13px;
-  line-height: 1.1;
+/* Listening clock: density as dither patterns of the accent (░ ▒ ▓ █), every pixel full accent. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0 0 16px;
 }
-.clock th {
-  padding: 0 8px 0 0;
-  font-weight: 400;
+.facts dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+  color: var(--accent);
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.readout {
+  margin: 0 0 8px;
+  min-height: 1.6em;
+  font-size: 13px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.readout::before {
+  content: '> ';
+  color: var(--accent);
+}
+.heat {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 2px;
   font-size: 11px;
+}
+.heat th {
+  width: 4ch;
+  padding: 0 6px 0 0;
+  font-weight: 400;
   color: var(--muted);
   text-align: left;
+  white-space: nowrap;
+  overflow: visible;
 }
-.clock thead th {
+.heat thead th {
+  width: auto;
   padding: 0 0 4px;
 }
-.clock td {
+.heat td {
+  height: 30px;
   padding: 0;
-  width: 1.2ch;
-  color: var(--accent);
-  text-align: center;
 }
-.clock .clockEmpty {
-  color: var(--faint);
+.heat thead td {
+  width: 4.5ch;
+  height: auto;
+}
+.heat td[data-level] {
+  cursor: crosshair;
+}
+.heat td[data-level='0'] {
+  background: radial-gradient(circle, var(--faint) 1px, transparent 1.5px);
+}
+.heat td[data-level='1'] {
+  background: conic-gradient(var(--accent) 0 25%, transparent 0) 0 0 / 6px 6px;
+}
+.heat td[data-level='2'] {
+  background: repeating-conic-gradient(var(--accent) 0 25%, transparent 0 50%) 0 0 / 4px 4px;
+}
+.heat td[data-level='3'] {
+  background: conic-gradient(transparent 0 25%, var(--accent) 0) 0 0 / 4px 4px;
+}
+.heat td[data-level='4'] {
+  background: var(--accent);
+}
+.heat td[data-level]:hover {
+  outline: 1px solid var(--text);
+}
+.heat .heatTotal {
+  width: 6ch;
+  padding: 0 0 0 8px;
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dialBox {
+  display: flex;
+  justify-content: center;
+}
+.dial {
+  display: block;
+  width: 100%;
+  max-width: 460px;
+}
+.dialTrack {
+  fill: var(--line);
+}
+.dialBar {
+  fill: var(--accent);
+}
+.dialPeak {
+  fill: var(--text);
+}
+.dial g {
+  cursor: crosshair;
+}
+.dial g:hover path {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.dialHour,
+.dialMinor,
+.dialPeakText {
+  font-family: var(--font);
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+.dialHour {
+  fill: var(--muted);
+  font-size: 13px;
+}
+.dialMinor {
+  fill: var(--faint);
+  font-size: 11px;
+}
+.dialPeakText {
+  fill: var(--accent);
+  font-size: 28px;
+  font-weight: 700;
 }
 
 @media (max-width: 860px) {
@@ -333,8 +438,20 @@ button.itemMain:hover {
   .columnHead {
     display: none;
   }
-  .clock {
-    font-size: 11px;
+  .heat td {
+    height: 18px;
+  }
+  .heat thead th:nth-child(6n + 5) {
+    font-size: 0;
+  }
+  .heat .heatTotal {
+    display: none;
+  }
+  .facts {
+    gap: 8px 20px;
+  }
+  .facts dd {
+    font-size: 16px;
   }
 }
 

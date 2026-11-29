@@ -15,6 +15,8 @@ import {
   topItems,
   weekStart,
   windowOf,
+  yearBounds,
+  between,
 } from './stats'
 
 // Local time is the point of these tests: run them in a zone with DST.
@@ -155,8 +157,18 @@ describe('small helpers', () => {
     expect(textBar(1, 1000, 4)).toBe('▏')
   })
   it('listeningClock counts by local weekday (Monday first) and hour', () => {
-    const g = listeningClock([{ uts: local(2026, 11, 30, 23, 30) }, { uts: local(2026, 11, 29, 0, 10) }])
+    const g = listeningClock([{ uts: local(2026, 11, 30, 23, 30) }, { uts: local(2026, 11, 29, 0, 10) }]).week
     expect(g[0]![23]).toBe(1) // Monday
     expect(g[6]![0]).toBe(1) // Sunday
+  })
+  it('listeningClock counts by local month and hour', () => {
+    const g = listeningClock([{ uts: local(2026, 1, 31, 23, 30) }, { uts: local(2026, 2, 1, 0, 10) }]).year
+    expect(g[0]![23]).toBe(1) // January
+    expect(g[1]![0]).toBe(1) // February
+  })
+  it('yearBounds splits at local New Year', () => {
+    const rows = [row(local(2026, 1, 1, 0, 10), 'A'), row(local(2025, 12, 31, 23, 30), 'B')]
+    expect(between(rows, ...yearBounds(2026)).map((r) => r.artist)).toEqual(['A'])
+    expect(between(rows, ...yearBounds(2025)).map((r) => r.artist)).toEqual(['B'])
   })
 })

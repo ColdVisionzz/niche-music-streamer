@@ -7,6 +7,7 @@ import { albumFinder, artistFinder } from '../lib/normalise'
 import { href } from '../lib/router'
 import { cx, timeAgo } from '../lib/format'
 import {
+  between,
   buildBuckets,
   formatChange,
   granularityFor,
@@ -15,6 +16,7 @@ import {
   textBar,
   toSeries,
   topItems,
+  yearBounds,
   type Dimension,
   type PeriodStats,
   type Scrobble,
@@ -118,9 +120,9 @@ export function LastfmView() {
       {stats && (
         <>
           <Summary stats={stats} partial={partial} />
+          <Clock rows={rows!} stats={stats} />
           <TopLists stats={stats} />
           <OverTime rows={rows!} stats={stats} />
-          <Clock stats={stats} />
         </>
       )}
       <RecentScrobbles />
@@ -322,42 +324,202 @@ function Choice<T extends string | number | boolean>({ label, options, value, on
 }
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
-const SHADES = ['·', '░', '▒', '▓', '█']
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+const PARTS: Array<[string, number]> = [
+  ['night', 0],
+  ['morning', 6],
+  ['afternoon', 12],
+  ['evening', 18],
+]
+const hh = (h: number) => `${String(h).padStart(2, '0')}:00`
+const level = (c: number, max: number) => (c ? Math.max(1, Math.round((c / max) * 4)) : 0)
+const pct = (n: number, total: number) => `${Math.round((n / (total || 1)) * 100)} %`
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
+type ClockView = 'week' | 'day' | 'year'
+type ClockRange = 'period' | 'all' | number
 
-/** When you listen: weekday × hour in local time, in block characters. */
-function Clock({ stats }: { stats: PeriodStats }) {
-  const grid = useMemo(() => listeningClock(stats.rows), [stats.rows])
-  const max = Math.max(1, ...grid.flat())
+/**
+ * When you listen, in local time, for its own range: the page period, a
+ * calendar year or all time. Three faces: weekday × hour, a 24-hour dial, and month × hour.
+ * Intensity is glyph-like density (░▒▓█ as dither patterns) or bar length, never a faded
+ * accent, so every mark keeps the theme's contrast.
+ */
+function Clock({ rows, stats }: { rows: Scrobble[]; stats: PeriodStats }) {
+  const [view, setView] = useState<ClockView>('week')
+  const [range, setRange] = useState<ClockRange>('period')
+  const [at, setAt] = useState<string>()
+  // Rows are newest first.
+  const years = useMemo(() => {
+    if (!rows.length) return []
+    const last = new Date(rows[0]!.uts * 1000).getFullYear()
+    const first = new Date(rows.at(-1)!.uts * 1000).getFullYear()
+    return Array.from({ length: last - first + 1 }, (_, i) => last - i)
+  }, [rows])
+  const shown = useMemo(() => (range === 'period' ? stats.rows : range === 'all' ? rows : between(rows, ...yearBounds(range))), [rows, stats.rows, range])
+  const clock = useMemo(() => listeningClock(shown), [shown])
+  // Month × hour needs months to compare: not for a short period.
+  const long = range !== 'period' || stats.days >= 180
+  const face = view === 'year' && !long ? 'week' : view
+  const label = range === 'period' ? `last ${stats.days} days` : range === 'all' ? 'all time' : String(range)
+
+  const hours = clock.week[0]!.map((_, h) => sum(clock.week.map((d) => d[h]!)))
+  const days = clock.week.map(sum)
+  const total = sum(days)
+  let peak = [0, 0]
+  for (const [i, d] of clock.week.entries()) for (const [h, c] of d.entries()) if (c > clock.week[peak[0]!]![peak[1]!]!) peak = [i, h]
+  const busiest = days.indexOf(Math.max(...days))
+  const peakHour = hours.indexOf(Math.max(...hours))
+
   return (
     <section aria-labelledby="clock-head">
       <h2 className={lib.sectionLabel} id="clock-head">
-        listening clock
+        listening clock · {label}
       </h2>
-      <table className={s.clock}>
-        <caption className="sr-only">Scrobbles by weekday and hour, last {stats.days} days</caption>
-        <thead>
-          <tr>
-            <td />
-            {grid[0]!.map((_, h) => (
-              <th key={h} scope="col" aria-label={`${h}:00`}>
-                {h % 6 === 0 ? String(h).padStart(2, '0') : ''}
-              </th>
+      <div className={s.controls}>
+        <Choice
+          label="clock"
+          options={(
+            [
+              ['week', 'week'],
+              ['day', '24h'],
+              ['year', 'year'],
+            ] as Array<[ClockView, string]>
+          ).filter(([v]) => v !== 'year' || long)}
+          value={face}
+          onChange={(v) => (setView(v), setAt(undefined))}
+        />
+        <Choice label="range" options={[['period', `${stats.days}d`], ...years.map((y): [number, string] => [y, String(y)]), ['all', 'all']]} value={range} onChange={(v) => (setRange(v), setAt(undefined))} />
+      </div>
+      {!total ? (
+        <p className={s.faint}>No scrobbles in this range.</p>
+      ) : (
+        <>
+          <dl className={s.facts}>
+            <div>
+              <dt>peak</dt>
+              <dd>
+                {DAYS[peak[0]!]} {hh(peak[1]!)}
+              </dd>
+            </div>
+            <div>
+              <dt>busiest day</dt>
+              <dd>{DAYS[busiest]}</dd>
+            </div>
+            <div>
+              <dt>busiest hour</dt>
+              <dd>{hh(peakHour)}</dd>
+            </div>
+            {PARTS.map(([name, from]) => (
+              <div key={name}>
+                <dt>
+                  {name} <span className={s.faint}>{String(from).padStart(2, '0')}–{String(from + 6).padStart(2, '0')}</span>
+                </dt>
+                <dd>{pct(sum(hours.slice(from, from + 6)), total)}</dd>
+              </div>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {grid.map((hours, d) => (
-            <tr key={d}>
-              <th scope="row">{DAYS[d]}</th>
+          </dl>
+          <p className={s.readout} aria-hidden>
+            {at ?? 'hover or tap a cell'}
+          </p>
+          {face === 'day' ? (
+            <Dial hours={hours} peak={peakHour} label={label} onAt={setAt} />
+          ) : (
+            <Heat grid={face === 'week' ? clock.week : clock.year} rowNames={face === 'week' ? DAYS : MONTHS} caption={`Scrobbles by ${face === 'week' ? 'weekday' : 'month'} and hour, ${label}`} onAt={setAt} />
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+function Heat({ grid, rowNames, caption, onAt }: { grid: number[][]; rowNames: string[]; caption: string; onAt: (s: string) => void }) {
+  const max = Math.max(1, ...grid.flat())
+  return (
+    <table className={s.heat}>
+      <caption className="sr-only">{caption}</caption>
+      <thead>
+        <tr>
+          <td />
+          {grid[0]!.map((_, h) => (
+            <th key={h} scope="col" aria-label={hh(h)}>
+              {h % 3 === 0 ? String(h).padStart(2, '0') : ''}
+            </th>
+          ))}
+          <th scope="col" className={s.heatTotal}>
+            Σ
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {grid.map((hours, r) => {
+          const text = (h: number) => `${rowNames[r]} ${hh(h)} · ${fmt(hours[h]!)}`
+          return (
+            <tr key={r}>
+              <th scope="row">{rowNames[r]}</th>
               {hours.map((c, h) => (
-                <td key={h} title={`${DAYS[d]} ${h}:00 · ${c}`} aria-label={`${c}`} className={cx(!c && s.clockEmpty)}>
-                  {SHADES[c ? Math.max(1, Math.round((c / max) * 4)) : 0]}
-                </td>
+                <td key={h} data-level={level(c, max)} title={text(h)} aria-label={fmt(c)} onPointerEnter={() => onAt(text(h))} onClick={() => onAt(text(h))} />
               ))}
+              <td className={s.heatTotal}>{fmt(sum(hours))}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
+const R0 = 62
+const R1 = 150
+const C = 180
+
+/** A 24-hour dial: midnight at the top, one bar per hour, its length the count. */
+function Dial({ hours, peak, label, onAt }: { hours: number[]; peak: number; label: string; onAt: (s: string) => void }) {
+  const max = Math.max(1, ...hours)
+  const total = sum(hours)
+  const point = (r: number, a: number) => `${(C + r * Math.sin(a)).toFixed(2)} ${(C - r * Math.cos(a)).toFixed(2)}`
+  const wedge = (h: number, r: number) => {
+    const a0 = ((h + 0.06) / 24) * 2 * Math.PI
+    const a1 = ((h + 0.94) / 24) * 2 * Math.PI
+    return `M${point(R0, a0)} L${point(r, a0)} A${r} ${r} 0 0 1 ${point(r, a1)} L${point(R0, a1)} A${R0} ${R0} 0 0 0 ${point(R0, a0)}Z`
+  }
+  return (
+    <div className={s.dialBox}>
+      <svg viewBox={`0 0 ${2 * C} ${2 * C}`} className={s.dial} role="img" aria-label={`Scrobbles by hour, ${label}. Busiest hour ${hh(peak)}.`}>
+        {hours.map((c, h) => {
+          const text = `${hh(h)} · ${fmt(c)} · ${pct(c, total)}`
+          return (
+            <g key={h} onPointerEnter={() => onAt(text)} onClick={() => onAt(text)}>
+              <title>{text}</title>
+              <path d={wedge(h, R1)} className={s.dialTrack} />
+              {c > 0 && <path d={wedge(h, R0 + Math.max(2, ((R1 - R0) * c) / max))} className={h === peak ? s.dialPeak : s.dialBar} />}
+            </g>
+          )
+        })}
+        {hours.map((_, h) =>
+          h % 3 === 0 ? (
+            <text key={h} x={C + (R1 + 16) * Math.sin((h / 24) * 2 * Math.PI)} y={C - (R1 + 16) * Math.cos((h / 24) * 2 * Math.PI)} className={h % 6 === 0 ? s.dialHour : s.dialMinor}>
+              {String(h).padStart(2, '0')}
+            </text>
+          ) : null,
+        )}
+        <text x={C} y={C - 4} className={s.dialPeakText}>
+          {hh(peak)}
+        </text>
+        <text x={C} y={C + 18} className={s.dialMinor}>
+          busiest hour
+        </text>
+      </svg>
+      <table className="sr-only">
+        <caption>Scrobbles by hour, {label}</caption>
+        <tbody>
+          {hours.map((c, h) => (
+            <tr key={h}>
+              <th scope="row">{hh(h)}</th>
+              <td>{c}</td>
             </tr>
           ))}
         </tbody>
       </table>
-    </section>
+    </div>
   )
 }
