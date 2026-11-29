@@ -20,6 +20,9 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin || !/^\/rest\/getCoverArt(\.view)?$/.test(url.pathname)) return
   const id = url.searchParams.get('id') ?? ''
   if (!/_[0-9a-f]{16}$/.test(id)) return
+  // Originals (size 0 or none, Now Playing) can be megabytes each; this cache never evicts, so
+  // leave them to the browser's HTTP cache, which does.
+  if (!Number(url.searchParams.get('size'))) return
   const key = `/covers/${encodeURIComponent(id)}?size=${url.searchParams.get('size') ?? ''}`
   e.respondWith(
     (async () => {
