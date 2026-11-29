@@ -1,0 +1,16 @@
+/**
+ * Moves the queue entry at `from` so it ends up at `to`. `index` follows the
+ * current track, so playback never restarts. Anything else in the state (the pre-shuffle
+ * `original` order) is left alone: a move applies to the order that is shown.
+ */
+export function moveInQueue<S extends { queue: unknown[]; index: number }>(state: S, from: number, to: number): S {
+  const n = state.queue.length
+  if (from === to || from < 0 || to < 0 || from >= n || to >= n) return state
+  const queue = [...state.queue]
+  queue.splice(to, 0, ...queue.splice(from, 1))
+  let { index } = state
+  if (from === index) index = to
+  else if (from < index && to >= index) index--
+  else if (from > index && to <= index) index++
+  return { ...state, queue, index }
+}

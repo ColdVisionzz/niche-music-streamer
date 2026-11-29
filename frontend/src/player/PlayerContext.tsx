@@ -7,6 +7,7 @@ import { shuffled } from '../lib/sort'
 import { addLocalScrobble } from '../lib/playcounts'
 import { coverPx, GRID_COVER, LARGE_PX } from '../components/Cover'
 import { connectAudio } from './analyser'
+import { moveInQueue } from './queue'
 import { nextIndex } from './schedule'
 import { ScrobbleTracker } from './scrobble'
 
@@ -45,6 +46,8 @@ export interface Player {
   enqueue: (songs: Song[]) => void
   playNext: (songs: Song[]) => void
   removeAt: (index: number) => void
+  /** Moves a queue entry; the current track keeps playing. The standby element follows the new next track. */
+  move: (from: number, to: number) => void
 }
 
 const PlayerContext = createContext<Player | null>(null)
@@ -282,6 +285,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const move = useCallback((from: number, to: number) => setQ((s) => moveInQueue(s, from, to)), [])
+
   const toggleShuffle = useCallback(() => {
     setShuffle((on) => {
       setQ((s) => {
@@ -418,6 +423,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     enqueue,
     playNext,
     removeAt,
+    move,
   }
 
   // The standby element's events (its preload) are ignored; only the active one drives state.

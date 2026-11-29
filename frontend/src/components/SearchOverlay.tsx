@@ -152,7 +152,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
           <kbd>Shift</kbd>+<kbd>Enter</kbd> queue a song · <kbd>Esc</kbd> close
         </p>
       </div>
-      <p className={s.srOnly} aria-live="polite">
+      <p className="sr-only" aria-live="polite">
         {q ? `${hits.length} results` : ''}
       </p>
       <div className={s.overlayBody}>

@@ -218,6 +218,55 @@
   align-items: center;
   border-bottom: 1px solid var(--line);
 }
+.queueHandle {
+  flex: none;
+  align-self: stretch;
+  width: 28px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  letter-spacing: -0.3em;
+  cursor: grab;
+  /* Only the handle takes over touch: the rest of the row still scrolls the list. */
+  touch-action: none;
+}
+.queueHandle:hover,
+.queueHandle[aria-pressed='true'] {
+  color: var(--accent);
+}
+.queueDragging,
+.queueDragging .queueHandle {
+  cursor: grabbing;
+  user-select: none;
+}
+.queueDragging .queueItem {
+  transition: transform var(--t);
+}
+.queueItem.queueLifted {
+  position: relative;
+  z-index: 1;
+  background: var(--accent-surface);
+  outline: 1px solid var(--accent-line);
+  transition: none;
+}
+.queuePlaceholder {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.queueMove {
+  display: flex;
+}
+.queueMove .icon-button {
+  width: 28px;
+}
+.queueMove .icon-button:disabled {
+  visibility: hidden;
+}
 .queueMain {
   flex: 1;
   min-width: 0;

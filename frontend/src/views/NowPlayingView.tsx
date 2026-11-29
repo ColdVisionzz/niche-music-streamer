@@ -1,13 +1,12 @@
 import { useLayoutEffect, useRef } from 'react'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
-import { cx, formatPlays, formatTime } from '../lib/format'
+import { cx, formatPlays } from '../lib/format'
 import { useTrackPlays } from '../lib/playcounts'
 import { Cover } from '../components/Cover'
 import { Progress, Transport } from '../components/PlayerBar'
-import { Bars } from '../components/TrackList'
+import { QueueList } from '../components/QueueList'
 import { Visualizer } from '../components/Visualizer'
-import * as I from '../components/Icons'
 import s from '../components/Player.module.css'
 
 export function NowPlayingView() {
@@ -61,26 +60,7 @@ export function NowPlayingView() {
             </span>
           </h2>
           {upNext === 0 && <p className={s.faint}>The queue ends after this track.</p>}
-          <ol className={s.queueList} ref={list}>
-            {p.queue.map((q, i) => (
-              <li key={`${q.id}-${i}`} className={cx(s.queueItem, i === p.index && s.queueCurrent, i < p.index && s.queuePlayed)}>
-                <button className={s.queueMain} onClick={() => (i === p.index ? p.toggle() : p.playAt(i))}>
-                  <Cover id={q.coverArt} size={40} className={s.queueArt} />
-                  <span className={s.queueText}>
-                    <span>{q.title}</span>
-                    <span className={s.faint}>{q.artist}</span>
-                  </span>
-                  <span className={s.queuePlays}>{formatPlays(plays?.(q))}</span>
-                  <span className={s.time}>{i === p.index && p.playing ? <Bars /> : formatTime(q.duration)}</span>
-                </button>
-                {i !== p.index && (
-                  <button className="icon-button" aria-label={`Remove ${q.title} from queue`} onClick={() => p.removeAt(i)}>
-                    <I.Close />
-                  </button>
-                )}
-              </li>
-            ))}
-          </ol>
+          <QueueList listRef={list} />
         </section>
       </div>
     </div>

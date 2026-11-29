@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest'
+import { moveInQueue } from './queue'
+
+const q = (index: number, original: string[] | null = null) => ({ queue: ['a', 'b', 'c', 'd', 'e'], index, original, loadId: 7 })
+const at = (s: { queue: string[]; index: number }) => s.queue[s.index]
+
+describe('moveInQueue', () => {
+  it('moves a track from before the current one to after it, and index follows', () => {
+    const s = moveInQueue(q(2), 0, 3)
+    expect(s.queue).toEqual(['b', 'c', 'd', 'a', 'e'])
+    expect(s.index).toBe(1)
+    expect(at(s)).toBe('c')
+  })
+
+  it('moves a track from after the current one to before it', () => {
+    const s = moveInQueue(q(2), 4, 0)
+    expect(s.queue).toEqual(['e', 'a', 'b', 'c', 'd'])
+    expect(at(s)).toBe('c')
+  })
+
+  it('leaves index alone for moves on one side of the current track', () => {
+    expect(moveInQueue(q(2), 3, 4).index).toBe(2)
+    expect(moveInQueue(q(2), 0, 1).index).toBe(2)
+  })
+
+  it('moves the current track, and index moves with it', () => {
+    const s = moveInQueue(q(1), 1, 4)
+    expect(s.queue).toEqual(['a', 'c', 'd', 'e', 'b'])
+    expect(s.index).toBe(4)
+  })
+
+  it('handles the first and last positions', () => {
+    expect(moveInQueue(q(0), 4, 0).queue).toEqual(['e', 'a', 'b', 'c', 'd'])
+    expect(moveInQueue(q(0), 4, 0).index).toBe(1)
+    expect(moveInQueue(q(4), 0, 4).queue).toEqual(['b', 'c', 'd', 'e', 'a'])
+    expect(moveInQueue(q(4), 0, 4).index).toBe(3)
+  })
+
+  it('returns the same state for a move onto itself or out of range', () => {
+    const s = q(2)
+    expect(moveInQueue(s, 3, 3)).toBe(s)
+    expect(moveInQueue(s, -1, 2)).toBe(s)
+    expect(moveInQueue(s, 1, 5)).toBe(s)
+  })
+
+  it('with shuffle on, keeps the pre-shuffle order and the load id', () => {
+    const original = ['e', 'd', 'c', 'b', 'a']
+    const s = moveInQueue(q(2, original), 4, 1)
+    expect(s.original).toBe(original)
+    expect(s.loadId).toBe(7)
+    expect(s.queue).toEqual(['a', 'e', 'b', 'c', 'd'])
+    expect(at(s)).toBe('c')
+  })
+})

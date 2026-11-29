@@ -240,6 +240,7 @@ Navidrome identifies tracks by their path relative to the music folder, so play 
 | A letter or digit | Open search, starting with that character |
 | ↑ / ↓, Enter, Shift + Enter (in search) | Move through results, open an album or artist or play a song, queue a song |
 | Esc | Close search, or leave a text field |
+| Space / Enter, ↑ / ↓, Esc (on a queue row's `⋮⋮` handle) | Lift the row, move it, drop it or put it back. Seek and volume stay off while a row is lifted |
 
 Shortcuts are ignored while you type in a field. On a phone, the `search` button in the tab bar opens search. A button or slider focused by keyboard keeps its native Space and arrow behaviour.
 
@@ -278,6 +279,7 @@ Shortcuts are ignored while you type in a field. On a phone, the `search` button
 | `lib/normalise.ts` | The album-name normaliser and matcher shared by Last.fm and RYM matching. Unit-tested. |
 | `api/niche.ts` | Client for the sidecar. It sends the same auth parameters as `subsonic.ts` and maps errors to the same `SubsonicError` kinds. |
 | `session.ts` | Saves the token and salt to sessionStorage, or to localStorage when "stay signed in" is checked. Signing out also deletes the cached library index and covers. |
+| `player/queue.ts`, `components/QueueList.tsx` | Queue reordering: `moveInQueue` (unit-tested) keeps the current track playing while rows move, and the standby element follows the new next track. Rows drag by their handle with Pointer Events (touch works, the rest of the row still scrolls), by keyboard, or with the ↑/↓ buttons. |
 | `player/PlayerContext.tsx` | Two `<audio>` elements: the active one plays, and the standby one buffers the next track once the current one is playing. They swap roles when the track changes, so the next track starts with no new request. Also the queue, shuffle and repeat logic, Media Session, scrobble wiring, the cover theme and playback error recovery. |
 | `player/analyser.ts`, `components/Visualizer.tsx`, `lib/spectrum.ts` | The Now Playing spectrum. On desktop browsers, both `<audio>` elements are routed through a Web Audio `AnalyserNode` inside the first play click, and a canvas draws block-character columns in the accent colour at 30 fps. The loop stops while paused, hidden or off screen; under reduced motion it is one level meter. **Phones and other touch devices get no visualizer:** routing audio through Web Audio can stop lock-screen and background playback (iOS Safari), so their playback keeps the plain path. That includes iPads with a trackpad and touchscreen laptops. |
 | `player/schedule.ts` | The pure "what plays next" rule, shared by auto-advance, the next button and the preload. Unit-tested. |
