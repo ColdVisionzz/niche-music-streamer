@@ -1,10 +1,11 @@
+import { useEffect } from 'react'
 import type { Album } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
 import { formatPlays, formatRating } from '../lib/format'
 import { isRatable, ratingsStore } from '../lib/ratings'
-import { useLibrary } from '../lib/library'
+import { useLibrary, warmFirst } from '../lib/library'
 import { useAlbumPlays } from '../lib/playcounts'
 import { Cover, GRID_COVER } from './Cover'
 import * as I from './Icons'
@@ -19,6 +20,7 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
   const { playSongs } = usePlayer()
   const ratings = ratingsStore.use()
   const plays = useAlbumPlays(useLibrary().albums)
+  useEffect(() => warmFirst(albums.flatMap((a) => (a.coverArt ? [a.coverArt] : []))), [albums])
 
   async function play(album: Album) {
     try {

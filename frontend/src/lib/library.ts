@@ -66,10 +66,28 @@ const WARMED = 'niche.warmedCovers'
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const idle = () => new Promise((r) => (window.requestIdleCallback ?? setTimeout)(r))
 
+// The grid's display order (warmFirst): the warm-up fetches those covers first.
+let warmOrder: string[] = []
+
+/** Called by album grids with their covers in display order, so the warm-up starts with what is on screen. */
+export function warmFirst(ids: string[]) {
+  warmOrder = ids
+}
+
 // Fetch every album's grid-size cover once per device, in idle time. This fills Navidrome's
 // image cache (so a cold cover never has to be extracted from an mp3 while someone waits) and
-// the service worker or browser cache. One at a time, at most ~5 per second: well under
-// Caddy's covers zone of 1500 per minute, and it leaves connections free for the music.
+// the service worker or browser cache. WARM_PARALLEL at a time: over Funnel (~0.65 MB/s) the
+// library's ~18 MB takes about 30 s, locally a few seconds. One pass of ~500 covers stays under
+// Caddy's covers zone of 1500 per minute.
+const WARM_PARALLEL = 4
+
+/** Removes and returns the first id of `order` still in `todo`, else any one left. */
+// scans `order` per pick, O(n²) over ~500 covers; a cursor if libraries get big.
+export function takeNext(order: string[], todo: Set<string>): string | undefined {
+  const id = order.find((id) => todo.has(id)) ?? todo.values().next().value
+  if (id) todo.delete(id)
+  return id
+}
 async function warmCovers(client: Client, albums: Album[]) {
   const px = coverPx(GRID_COVER)
   let warmed = new Set<string>()
@@ -87,20 +105,25 @@ async function warmCovers(client: Client, albums: Album[]) {
       /* storage full or blocked */
     }
   }
-  for (const [i, id] of ids.filter((id) => !warmed.has(id)).entries()) {
-    await idle()
-    await sleep(200)
-    if (loadedFor !== client) return
-    try {
-      const res = await fetch(client.coverArtUrl(id, px)!)
-      await res.blob()
-      if (res.ok) warmed.add(id)
-      else if (res.status === 429) await sleep(60_000)
-    } catch {
-      /* offline: try again on the next page load */
+  const todo = new Set(ids.filter((id) => !warmed.has(id)))
+  const next = () => takeNext(warmOrder, todo)
+  let done = 0
+  async function worker() {
+    for (let id = next(); id; id = next()) {
+      await idle()
+      if (loadedFor !== client) return
+      try {
+        const res = await fetch(client.coverArtUrl(id, px)!)
+        await res.blob()
+        if (res.ok) warmed.add(id)
+        else if (res.status === 429) await sleep(60_000)
+      } catch {
+        /* offline: try again on the next page load */
+      }
+      if (++done % 25 === 0) save()
     }
-    if (i % 25 === 24) save()
   }
+  await Promise.all(Array.from({ length: WARM_PARALLEL }, worker))
   save()
 }
 

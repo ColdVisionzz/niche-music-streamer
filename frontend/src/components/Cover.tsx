@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../AppContext'
 import { cx } from '../lib/format'
 import { useSongCover } from '../lib/library'
@@ -9,24 +9,47 @@ import { Disc } from './Icons'
 export const GRID_COVER = 220
 
 /**
- * Requested size for large art (Now Playing, album and artist pages): Now Playing's widest, 680
- * CSS px (Player.module.css), times the screen's pixel ratio rounded up to 1x, 1.25x, 1.5x or 2x,
- * so every screen of one kind shares a cached size. Native on the main screens: 680 on a 1440p
- * desktop at 1x, 850 on a 3200x2000 laptop at 1.25x, 1360 on a MacBook Pro at 2x. Originals
- * run to 17 MB; these are WebPs of a few hundred KB at most. Read per call: a window can move
- * to another screen.
+ * The screen's pixel ratio rounded up to 1, 1.25, 1.5 or 2, so every screen of one kind shares
+ * cached sizes. Read per call: a window can move to another screen.
  */
-export const largePx = () => 680 * ([1, 1.25, 1.5, 2].find((r) => r >= (window.devicePixelRatio || 1)) ?? 2)
+const ratio = () => [1, 1.25, 1.5, 2].find((r) => r >= (window.devicePixelRatio || 1)) ?? 2
+
+/**
+ * Requested size for large art (Now Playing, album and artist pages): Now Playing's widest, 680
+ * CSS px (Player.module.css), times the ratio. Native on the main screens: 680 on a 1440p
+ * desktop at 1x, 850 on a 3200x2000 laptop at 1.25x, 1360 on a MacBook Pro at 2x. Originals
+ * run to 17 MB; these are WebPs of a few hundred KB at most.
+ */
+export const largePx = () => 680 * ratio()
 
 /**
  * The pixel size actually requested for a cover shown at `size` CSS px.
  * Navidrome extracts and resizes each size separately, so every new size is a
- * cold miss. The app asks for two only: the grid size, which the library
- * warm-up preloads, and largePx(). Smaller art scales the grid image down in CSS.
+ * cold miss. The app asks for two only: the grid size (220, 275, 330 or 440), which the
+ * library warm-up preloads, and largePx(). Smaller art scales the grid image down in CSS.
  */
 export function coverPx(size: number) {
-  if (size > GRID_COVER) return largePx()
-  return GRID_COVER * Math.min(2, window.devicePixelRatio || 1) <= 256 ? 256 : 512
+  return size > GRID_COVER ? largePx() : GRID_COVER * ratio()
+}
+
+// Lazy covers start loading two screens before they scroll into view: native lazy loading's
+// margin is small (in Firefox, about none), so a fast scroll met covers still downloading.
+// Switching `loading` to eager starts the load. One observer for every cover.
+const nearby = new Map<Element, () => void>()
+let observer: IntersectionObserver | undefined
+function whenNear(el: Element, cb: () => void) {
+  observer ??= new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) if (e.isIntersecting) nearby.get(e.target)?.()
+    },
+    { rootMargin: '200% 0px' },
+  )
+  nearby.set(el, cb)
+  observer.observe(el)
+  return () => {
+    nearby.delete(el)
+    observer!.unobserve(el)
+  }
 }
 
 /** Pass `albumId` for a song's cover, so it reuses the album's cached image (see useSongCover). */
@@ -66,6 +89,13 @@ export function Cover({ id: ownId, albumId, size, className, alt = '', eager = f
   }, [progressive, src])
 
   const shown = progressive && decoded !== src ? small : src
+  const ref = useRef<HTMLImageElement>(null)
+  const [near, setNear] = useState(false)
+  const lazy = !(eager || progressive || near)
+  useEffect(() => {
+    if (lazy && ref.current) return whenNear(ref.current, () => setNear(true))
+  }, [lazy, shown])
+
   if (songCover === null) return <div className={cx('cover', className)} aria-hidden="true" />
   if (!shown || failedSrc === shown)
     return (
@@ -75,10 +105,11 @@ export function Cover({ id: ownId, albumId, size, className, alt = '', eager = f
     )
   return (
     <img
+      ref={ref}
       className={cx('cover', className)}
       src={shown}
       alt={alt}
-      loading={eager || progressive ? 'eager' : 'lazy'}
+      loading={lazy ? 'lazy' : 'eager'}
       decoding="async"
       data-loaded={loadedId === id || undefined}
       data-placeholder={waiting || undefined}
