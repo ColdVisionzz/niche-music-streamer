@@ -208,6 +208,7 @@ Port forwarding does not work behind CGNAT. One sign is that the WAN IP shown in
 All state is in this folder:
 
 - `./data/niche`: the sidecar's JSON files, pretty-printed so you can edit them by hand. `listened.json` lists the albums marked as listened (no longer shown in the app; the Unlistened sort now means unrated albums), and `ratings.json` holds album ratings from 0.5 to 5 stars. Only releases with 2 or more tracks take a rating; a rating stored on a single stays in the file but is not shown. A hand edit shows up after a page reload. To undo a batch import, copy a `ratings.backup-*.json` back over `ratings.json`. `scrobbles.ndjson` and `scrobbles-state.json` hold the Last.fm scrobble history; delete both to fetch it again from scratch.
+- `navidrome.toml` (versioned, mounted read-only into Navidrome): settings environment variables can't express. It limits artist credits to the artist tags (`TPE1`/`ARTIST`), because Navidrome's default also reads `author`, where Deezer downloads store the songwriter. After changing it, touch the affected files or run a full scan so Navidrome reads them again.
 - `./data/navidrome`: the database (users, play counts, playlists, scrobble history) and the image cache (resized covers, capped at 1 GB by `ND_IMAGECACHESIZE`).
 - `./data/caddy`: TLS certificates, if you use a domain.
 - `./data/tailscale`: the Tailscale login for this server. The new machine keeps the same `….ts.net` address. Don't run two copies at once.

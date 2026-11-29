@@ -1,0 +1,7 @@
+# Navidrome settings that environment variables can't express. Mounted read-only (docker-compose.yml).
+
+# Artist credits come from the artist tags only. Navidrome's built-in map also reads "author",
+# where Deezer downloads store the songwriter, which credited songwriters as artists
+# (fakemink "London's Saviour" showed "fakemink • tina le temps").
+[Tags.artist]
+Aliases = ["tpe1", "artist", "©art", "iart"]

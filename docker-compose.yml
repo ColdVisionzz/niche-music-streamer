@@ -10,6 +10,7 @@ services:
       ND_MUSICFOLDER: /music
       ND_DATAFOLDER: /data
       ND_LOGLEVEL: info
+      ND_CONFIGFILE: /etc/navidrome/navidrome.toml
       ND_SCANNER_SCHEDULE: "@every 1h"
       # The 100 MB default holds about half the library's resized covers, so it kept evicting.
       ND_IMAGECACHESIZE: &imagecache "1GB"
@@ -29,6 +30,7 @@ services:
       NICHE_SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     volumes:
       - ./data/navidrome:/data
+      - ./navidrome.toml:/etc/navidrome/navidrome.toml:ro
       # The music path is given at boot by up.sh / up.cmd (they set MUSIC_DIR).
       # Other commands (logs, exec, down) work without it. `up` without it fails
       # instead of silently mounting an empty folder, because the path is never auto-created.
