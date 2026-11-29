@@ -120,8 +120,8 @@ export function LastfmView() {
       {stats && (
         <>
           <Summary stats={stats} partial={partial} />
-          <Clock rows={rows!} stats={stats} />
           <TopLists stats={stats} />
+          <Clock rows={rows!} stats={stats} />
           <OverTime rows={rows!} stats={stats} />
         </>
       )}
