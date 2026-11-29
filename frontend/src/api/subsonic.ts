@@ -169,6 +169,9 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
     /** The signed-in user's roles; `adminRole` decides whether the perf tab shows. */
     getUser: async (username: string) => (await call<{ user: { username: string; adminRole?: boolean } }>('getUser', { username })).user,
 
+    /** Rescans the music folder for new, changed and removed files (admins only; Navidrome refuses others). */
+    startScan: () => call<object>('startScan'),
+
     getArtists: async () =>
       (await call<{ artists: { index?: ArtistIndex[] } }>('getArtists')).artists.index ?? [],
 

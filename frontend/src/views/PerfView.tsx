@@ -285,14 +285,14 @@ function Storage({ status }: { status: AdminStatus }) {
 }
 
 function Jobs({ status }: { status: AdminStatus }) {
-  const { niche, notify } = useApp()
+  const { niche, client, notify } = useApp()
   const [busy, setBusy] = useState<string>()
   const lf = status.lastfm
-  async function run(name: string, job: () => Promise<unknown>) {
+  async function run(name: string, job: () => Promise<unknown>, done = `${name}: done`) {
     setBusy(name)
     try {
       await job()
-      notify(`${name}: done`)
+      notify(done)
     } catch (err) {
       notify(err instanceof Error ? err.message : `${name} failed`, 'error')
     } finally {
@@ -300,12 +300,21 @@ function Jobs({ status }: { status: AdminStatus }) {
     }
   }
   const h = lf.history
+  const scan = status.scan
   return (
     <section aria-labelledby="jobs-head">
       <h2 className={lib.sectionLabel} id="jobs-head">
         background jobs
       </h2>
       <dl className={s.pairs}>
+        <dt>library scan</dt>
+        <dd>
+          {scan.ok ? (scan.value.scanning ? 'scanning…' : 'idle') : `unavailable (${scan.reason})`}
+          {scan.ok && ` · last ${when(scan.value.lastScan)}`}{' '}
+          <button className="link-button" disabled={!!busy || (scan.ok && scan.value.scanning)} onClick={() => run('rescan', client.startScan, 'Rescan started. New albums show up once it finishes and the page reloads.')}>
+            [ rescan ]
+          </button>
+        </dd>
         <Row k="last.fm key" v={lf.configured.apiKey ? 'set' : 'not set'} />
         <Row k="last.fm user" v={lf.configured.user ? 'set' : 'not set'} />
         <dt>album and track counts</dt>
