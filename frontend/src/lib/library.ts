@@ -14,9 +14,15 @@ interface LibraryState {
 
 let state: LibraryState = {}
 let loadedFor: Client | null = null
+let albumCovers = new Map<string, string>()
 const subscribers = new Set<() => void>()
+const subscribe = (cb: () => void) => {
+  subscribers.add(cb)
+  return () => void subscribers.delete(cb)
+}
 
 function set(next: LibraryState) {
+  if (next.albums !== state.albums) albumCovers = new Map(next.albums?.flatMap((a) => (a.coverArt ? [[a.id, a.coverArt] as const] : [])))
   state = next
   subscribers.forEach((cb) => cb())
 }
@@ -99,19 +105,30 @@ async function warmCovers(client: Client, albums: Album[]) {
 }
 
 /** Every album in the library. `albums` is undefined until the cache or the server answers. */
-export function useLibrary() {
+function useLoad() {
   const { client } = useApp()
   useEffect(() => {
     if (loadedFor !== client) void refresh(client)
   }, [client])
-  const snapshot = useSyncExternalStore(
-    (cb) => {
-      subscribers.add(cb)
-      return () => subscribers.delete(cb)
-    },
-    () => state,
-  )
+  return client
+}
+
+export function useLibrary() {
+  const client = useLoad()
+  const snapshot = useSyncExternalStore(subscribe, () => state)
   return { ...snapshot, retry: () => void refresh(client) }
+}
+
+/**
+ * The cover id to show for a song: its album's, when the library knows the album. Songs with
+ * embedded art get their own id from Navidrome (mf-…), so a 12-track album would be 12 cold
+ * fetches and extractions; the album's id (al-…) is the one the grid and warmCovers cached.
+ * per-track art on compilations shows the album cover instead.
+ */
+export function useSongCover(song?: { albumId?: string; coverArt?: string }) {
+  useLoad()
+  const albumCover = useSyncExternalStore(subscribe, () => (song?.albumId ? albumCovers.get(song.albumId) : undefined))
+  return albumCover ?? song?.coverArt
 }
 
 /** Forget the in-memory index, for sign-out. (session.ts clears the IndexedDB copy.) */

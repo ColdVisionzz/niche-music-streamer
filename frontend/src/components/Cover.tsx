@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../AppContext'
 import { cx } from '../lib/format'
+import { useSongCover } from '../lib/library'
 import { Disc } from './Icons'
 
 /** CSS size of a cover in album grids. */
@@ -20,8 +21,10 @@ export function coverPx(size: number) {
   return GRID_COVER * Math.min(2, window.devicePixelRatio || 1) <= 256 ? 256 : 512
 }
 
-export function Cover({ id, size, className, alt = '', eager = false }: { id?: string; size: number; className?: string; alt?: string; eager?: boolean }) {
+/** Pass `albumId` for a song's cover, so it reuses the album's cached image (see useSongCover). */
+export function Cover({ id: ownId, albumId, size, className, alt = '', eager = false }: { id?: string; albumId?: string; size: number; className?: string; alt?: string; eager?: boolean }) {
   const { client } = useApp()
+  const id = useSongCover({ albumId, coverArt: ownId })
   const [failedSrc, setFailedSrc] = useState<string>()
   const [decoded, setDecoded] = useState<string>()
   const src = client.coverArtUrl(id, coverPx(size))

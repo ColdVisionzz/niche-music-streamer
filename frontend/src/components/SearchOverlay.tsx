@@ -173,7 +173,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
                       </span>
                     )
                   ) : (
-                    <Cover id={h.kind === 'album' ? h.album.coverArt : h.song.coverArt} size={h.kind === 'album' ? 120 : 40} />
+                    <Cover id={h.kind === 'album' ? h.album.coverArt : h.song.coverArt} albumId={h.kind === 'song' ? h.song.albumId : undefined} size={h.kind === 'album' ? 120 : 40} />
                   )}
                   <span className={s.overlayText}>
                     <span className={s.overlayTitle}>

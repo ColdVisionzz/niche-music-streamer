@@ -23,7 +23,7 @@ export function TrackList({ songs, numbered }: { songs: Song[]; numbered?: boole
               {numbered ? (
                 <span className={s.trackNo}>{isCurrent && p.playing ? <Bars /> : (song.track ?? i + 1)}</span>
               ) : (
-                <Cover id={song.coverArt} size={40} className={s.trackArt} />
+                <Cover id={song.coverArt} albumId={song.albumId} size={40} className={s.trackArt} />
               )}
               <span className={s.trackTitle}>{song.title}</span>
             </button>

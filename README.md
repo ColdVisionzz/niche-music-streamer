@@ -50,7 +50,6 @@ When the stack is up, the script prints a summary like this:
                  Navidrome indexes in the background; albums appear as it goes.
 
   This computer  http://localhost:8080
-  Your network   off (set BIND_ADDRESS=0.0.0.0 in .env to open it)
   Any network    https://music.your-tailnet.ts.net
 
   Stop everything        docker compose down

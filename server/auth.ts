@@ -14,7 +14,7 @@ export type AuthResult = 'ok' | 'denied' | 'unavailable'
  * ask for a scrobble sync (the last.fm tab does on open; concurrent syncs share one run).
  */
 export const needsAdmin = (method: string, path: string) =>
-  path.startsWith('/niche/admin/') || (method !== 'GET' && method !== 'HEAD' && path !== '/niche/lastfm/sync')
+  path.startsWith('/niche/admin/') || (method !== 'GET' && path !== '/niche/lastfm/sync')
 
 type Body = { 'subsonic-response'?: { status?: string; user?: { adminRole?: boolean } } }
 

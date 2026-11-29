@@ -31,7 +31,7 @@ export function PlayerBar() {
           toggleNowPlaying(onNow)
         }}
       >
-        <Cover id={song.coverArt} size={48} className={s.barArt} />
+        <Cover id={song.coverArt} albumId={song.albumId} size={48} className={s.barArt} />
         <span className={s.barText}>
           <span className={s.barTitle}>{song.title}</span>
           <span className={s.barArtist}>{song.artist}</span>

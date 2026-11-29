@@ -6,6 +6,7 @@ import { lastMark, mark, measure } from '../lib/perf'
 import { shuffled } from '../lib/sort'
 import { addLocalScrobble } from '../lib/playcounts'
 import { coverPx, GRID_COVER, LARGE_PX } from '../components/Cover'
+import { useSongCover } from '../lib/library'
 import { connectAudio } from './analyser'
 import { moveInQueue } from './queue'
 import { nextIndex } from './schedule'
@@ -172,7 +173,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // Waiting for `playing` keeps the preload from competing with the start of the current track.
   const upcoming = nextIndex(q.queue.length, q.index, repeat, true)
   const upcomingId = upcoming === null ? undefined : q.queue[upcoming]?.id
-  const upcomingCover = upcoming === null ? undefined : q.queue[upcoming]?.coverArt
+  const upcomingCover = useSongCover(upcoming === null ? undefined : q.queue[upcoming])
+  const currentCover = useSongCover(current)
   useEffect(() => {
     if (!standby || !current || startedId !== current.id) return
     // Nothing next, or repeat-one, which rewinds the active element instead.
@@ -185,10 +187,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // Fetch the next track's large cover at the same time, so Now Playing has it cached when the track starts.
   const isPlaying = !!current && startedId === current.id
   useEffect(() => {
-    if (!isPlaying || !upcomingCover || upcomingCover === current?.coverArt) return
+    if (!isPlaying || !upcomingCover || upcomingCover === currentCover) return
     const url = client.coverArtUrl(upcomingCover, LARGE_PX)
     if (url) new Image().src = url
-  }, [client, isPlaying, upcomingCover, current?.coverArt])
+  }, [client, isPlaying, upcomingCover, currentCover])
 
   useEffect(() => {
     for (const el of [el0, el1]) if (el) el.volume = volume
@@ -342,12 +344,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // The grid-size image, which is cached already; another size would be a cold request.
       artwork: [
         {
-          src: new URL(client.coverArtUrl(current.coverArt, coverPx(GRID_COVER)) ?? '/favicon.svg', location.href).href,
+          src: new URL(client.coverArtUrl(currentCover, coverPx(GRID_COVER)) ?? '/favicon.svg', location.href).href,
           sizes: `${coverPx(GRID_COVER)}x${coverPx(GRID_COVER)}`,
         },
       ],
     })
-  }, [client, current])
+  }, [client, current, currentCover])
 
   useEffect(() => {
     if (!('mediaSession' in navigator)) return
@@ -385,7 +387,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // The whole theme follows the playing track's cover; nothing playing, the default.
   useEffect(() => {
-    const url = client.coverArtUrl(current?.coverArt, coverPx(GRID_COVER))
+    const url = client.coverArtUrl(currentCover, coverPx(GRID_COVER))
     if (!url) return applyTheme(null)
     let live = true
     themeFromCover(url)
@@ -394,7 +396,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     return () => {
       live = false
     }
-  }, [client, current?.coverArt])
+  }, [client, currentCover])
 
   const value: Player = {
     audio,

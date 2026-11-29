@@ -211,7 +211,7 @@ function QueueRow({ song, i, plays }: { song: Song; i: number; plays: number | u
   const p = usePlayer()
   return (
     <button className={s.queueMain} onClick={() => (i === p.index ? p.toggle() : p.playAt(i))}>
-      <Cover id={song.coverArt} size={40} className={s.queueArt} />
+      <Cover id={song.coverArt} albumId={song.albumId} size={40} className={s.queueArt} />
       <span className={s.queueText}>
         <span>{song.title}</span>
         <span className={s.faint}>{song.artist}</span>

@@ -47,9 +47,12 @@ export function plainBiography(html: string | undefined): string {
     .replace(/\s*User-contributed text is available under the Creative Commons[^.]*(\.[^.]*apply)?\.?/gi, '')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<[^>]*>/g, '')
-    .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e: string) =>
-      e[0] === '#' ? String.fromCodePoint(parseInt(e.slice(e[1] === 'x' || e[1] === 'X' ? 2 : 1), e[1] === 'x' || e[1] === 'X' ? 16 : 10)) : (ENTITIES[e.toLowerCase()] ?? m),
-    )
+    // Number() reads "065" and "0x41" alike. Bios are user-edited, so an out-of-range code stays as text instead of throwing.
+    .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (m, e: string) => {
+      if (e[0] !== '#') return ENTITIES[e.toLowerCase()] ?? m
+      const code = Number('0' + e.slice(1))
+      return code <= 0x10ffff ? String.fromCodePoint(code) : m
+    })
     .replace(/[ \t]+/g, ' ')
     .trim()
 }

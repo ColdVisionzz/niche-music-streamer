@@ -40,6 +40,10 @@ describe('plainBiography', () => {
     expect(plainBiography(undefined)).toBe('')
   })
 
+  it('keeps invalid character codes as text instead of throwing', () => {
+    expect(plainBiography('a &#x110000; b &#99999999; c &#abc; d &#X41;&#66;')).toBe('a &#x110000; b &#99999999; c &#abc; d AB')
+  })
+
   it('never lets markup through', () => {
     expect(plainBiography('<img src=x onerror=alert(1)>hi<script>x</script>')).toBe('hix')
   })
