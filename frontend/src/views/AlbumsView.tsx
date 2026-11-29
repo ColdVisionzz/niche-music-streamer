@@ -94,7 +94,7 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
         error={sorted ? undefined : error}
         onRetry={retry}
         loading={!sorted && !error}
-        empty={sorted && !sorted.length ? (sort === 'unlistened' ? 'Nothing left: every album has a rating.' : 'No albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.') : undefined}
+        empty={sorted && !sorted.length ? (sort === 'unlistened' ? 'Nothing left: every album with 2 or more tracks has a rating.' : 'No albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.') : undefined}
       />
     </>
   )

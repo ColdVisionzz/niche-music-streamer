@@ -69,6 +69,7 @@ export function ImportView() {
         <div className={s.importPlan}>
           <p role="status">
             {plan.total} entries: <strong>{plan.assign.length} albums matched</strong>, {plan.unmatched.length} unmatched
+            {plan.singles.length ? `, ${plan.singles.length} skipped (single)` : ''}
             {plan.overwrites.length ? `, ${plan.overwrites.length} existing ratings change` : ''}.
           </p>
           <button className="btn btn-primary" disabled={busy || !plan.assign.length} onClick={apply}>
@@ -82,6 +83,9 @@ export function ImportView() {
           )}
           {plan.conflicts.length > 0 && (
             <ImportList title={`several entries for one album (${plan.conflicts.length}), the first wins`} items={plan.conflicts.map((c) => [c.entries.map(line).join(' | '), c.album.id, `${c.album.artist} — ${c.album.name}`])} />
+          )}
+          {plan.singles.length > 0 && (
+            <ImportList title={`skipped: single (${plan.singles.length}), only releases with 2 or more tracks take a rating`} items={plan.singles.map((x) => [line(x.entry), x.album.id, `${x.album.artist} — ${x.album.name}`])} />
           )}
           {plan.unmatched.length > 0 && (
             <>

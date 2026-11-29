@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ratingFromKey, ratingFromPress, starGlyphs } from './ratings'
+import { isRatable, ratingFromKey, ratingFromPress, starGlyphs } from './ratings'
 
 describe('starGlyphs', () => {
   it.each([
@@ -41,5 +41,13 @@ describe('ratingFromKey', () => {
     expect(ratingFromKey(1, 'End')).toBe(5)
     expect(ratingFromKey(1, '4')).toBe(4)
     expect(ratingFromKey(1, 'x')).toBeUndefined()
+  })
+})
+
+describe('isRatable', () => {
+  it('needs 2 or more tracks', () => {
+    expect(isRatable({ songCount: 0 })).toBe(false)
+    expect(isRatable({ songCount: 1 })).toBe(false)
+    expect(isRatable({ songCount: 2 })).toBe(true)
   })
 })

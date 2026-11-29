@@ -3,7 +3,7 @@ import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
 import { formatPlays, formatRating } from '../lib/format'
-import { ratingsStore } from '../lib/ratings'
+import { isRatable, ratingsStore } from '../lib/ratings'
 import { useLibrary } from '../lib/library'
 import { useAlbumPlays } from '../lib/playcounts'
 import { Cover, GRID_COVER } from './Cover'
@@ -49,7 +49,7 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
           </span>
           {ratings.albums && (
             <span className={s.cardStats}>
-              {[formatRating(ratings.albums[a.id]?.rating ?? 0), formatPlays(plays?.(a.id))].filter(Boolean).join(' · ')}
+              {[isRatable(a) && formatRating(ratings.albums[a.id]?.rating ?? 0), formatPlays(plays?.(a.id))].filter(Boolean).join(' · ')}
             </span>
           )}
         </li>

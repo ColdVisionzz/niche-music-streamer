@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Album } from '../api/subsonic'
 import { parseSort, releaseKey, sortAlbums } from './sort'
 
-const al = (name: string, artist: string, extra: Partial<Album> = {}): Album => ({ id: `${artist}/${name}`, name, artist, artistId: artist, songCount: 1, duration: 1, ...extra })
+const al = (name: string, artist: string, extra: Partial<Album> = {}): Album => ({ id: `${artist}/${name}`, name, artist, artistId: artist, songCount: 2, duration: 1, ...extra })
 const names = (xs: Album[]) => xs.map((a) => a.name)
 
 // Deliberately not in artist order: sorting must not depend on the server's order.
@@ -111,6 +111,22 @@ describe('sortAlbums', () => {
       'Undated',
     ])
     expect(sortAlbums(lib, 'unlistened')).toHaveLength(lib.length)
+  })
+
+  // Singles (1 track) can't be rated; a stored rating on one is ignored.
+  const withSingles = [...lib, al('Single B', 'Abba', { songCount: 1 }), al('Single A', 'Zappa', { songCount: 1 })]
+  const singleRated = new Map([...ratings, ['Abba/Single B', 5]])
+
+  it('rating: singles go last, after the unrated, in album-artist order, even with a stored rating', () => {
+    const sorted = names(sortAlbums(withSingles, 'rating', undefined, singleRated))
+    expect(sorted).toHaveLength(withSingles.length)
+    expect(sorted.slice(0, 4)).toEqual(['WLFGRL', 'Debut', 'gemini', 'Pet Sounds'])
+    expect(sorted.slice(-3)).toEqual(['Undated', 'Single B', 'Single A'])
+  })
+
+  it('unlistened: leaves singles out', () => {
+    expect(names(sortAlbums(withSingles, 'unlistened', undefined, singleRated))).not.toContain('Single A')
+    expect(sortAlbums(withSingles, 'unlistened')).toHaveLength(lib.length)
   })
 })
 

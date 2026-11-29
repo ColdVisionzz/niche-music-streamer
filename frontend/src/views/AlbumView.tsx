@@ -7,7 +7,7 @@ import { useLibrary } from '../lib/library'
 import { useAlbumPlays } from '../lib/playcounts'
 import { Cover } from '../components/Cover'
 import { TrackList } from '../components/TrackList'
-import { useRatings } from '../lib/ratings'
+import { isRatable, useRatings } from '../lib/ratings'
 import { Stars } from '../components/Stars'
 import { Status } from '../components/Status'
 import * as I from '../components/Icons'
@@ -39,8 +39,8 @@ export function AlbumView({ id }: { id: string }) {
           </p>
           {ratings.albums && (
             <div className={s.heroRating}>
-              <Stars value={ratings.ratingOf(album.id)} onChange={(v) => ratings.rate(album, v)} label={`Rating for ${album.name}`} />
-              <span>{[formatRating(ratings.ratingOf(album.id)), formatPlays(plays?.(album.id))].filter(Boolean).join(' · ')}</span>
+              {isRatable(album) && <Stars value={ratings.ratingOf(album.id)} onChange={(v) => ratings.rate(album, v)} label={`Rating for ${album.name}`} />}
+              <span>{[isRatable(album) && formatRating(ratings.ratingOf(album.id)), formatPlays(plays?.(album.id))].filter(Boolean).join(' · ')}</span>
             </div>
           )}
           <div className={s.heroActions}>

@@ -25,6 +25,13 @@ export function useRatings() {
   return { ...state, ratingOf: (id: string) => state.albums?.[id]?.rating ?? 0, rate }
 }
 
+/**
+ * Only releases with 2 or more tracks can be rated or show a rating. The rule
+ * uses the track count, not the MusicBrainz release type, which is sparse and inconsistent here.
+ * Ratings already stored on singles stay in ratings.json; they are hidden, not deleted.
+ */
+export const isRatable = (album: Pick<Album, 'songCount'>) => album.songCount >= 2
+
 const clamp = (v: number) => Math.min(5, Math.max(0, v))
 
 /** "★★★½☆" */

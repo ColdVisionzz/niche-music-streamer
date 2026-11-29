@@ -3,6 +3,7 @@
 // Parsing, matching and the preview all happen in the browser.
 import type { Album } from '../api/subsonic'
 import { matchLibrary } from './matchLibrary'
+import { isRatable } from './ratings'
 
 export interface RymEntry {
   artist: string
@@ -38,6 +39,8 @@ export interface ImportPlan {
   conflicts: Array<{ album: Album; entries: RymEntry[] }>
   /** Matched on the title alone (the artist is spelled too differently); listed for a check. */
   byTitleOnly: Array<{ album: Album; entry: RymEntry }>
+  /** Matches to single-track albums, which can't be rated; skipped. */
+  singles: Array<{ album: Album; entry: RymEntry }>
   /** Assignments that change an existing rating. */
   overwrites: Array<{ album: Album; from: number; to: number }>
 }
@@ -46,7 +49,12 @@ export interface ImportPlan {
 export function planImport(entries: RymEntry[], albums: Album[], current: Record<string, { rating: number }> = {}): ImportPlan {
   const { pairs, unmatched, byTitleOnly } = matchLibrary(entries, albums)
   const byAlbum = new Map<string, { album: Album; entries: RymEntry[] }>()
+  const singles: ImportPlan['singles'] = []
   for (const [album, e] of pairs) {
+    if (!isRatable(album)) {
+      singles.push({ album, entry: e })
+      continue
+    }
     const slot = byAlbum.get(album.id) ?? { album, entries: [] }
     if (!slot.entries.includes(e)) slot.entries.push(e)
     byAlbum.set(album.id, slot)
@@ -56,7 +64,8 @@ export function planImport(entries: RymEntry[], albums: Album[], current: Record
     assign,
     unmatched,
     conflicts: [...byAlbum.values()].filter((x) => x.entries.length > 1),
-    byTitleOnly: byTitleOnly.map(([album, entry]) => ({ album, entry })),
+    byTitleOnly: byTitleOnly.filter(([album]) => isRatable(album)).map(([album, entry]) => ({ album, entry })),
+    singles,
     overwrites: assign.filter((a) => current[a.album.id] && current[a.album.id]!.rating !== a.rating).map((a) => ({ album: a.album, from: current[a.album.id]!.rating, to: a.rating })),
   }
 }

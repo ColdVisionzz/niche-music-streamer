@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Album } from '../api/subsonic'
 import { parseRym, planImport, type RymEntry } from './rym'
 
-const al = (id: string, artist: string, name: string, extra: Partial<Album> = {}): Album => ({ id, artist, name, songCount: 1, duration: 1, ...extra })
+const al = (id: string, artist: string, name: string, extra: Partial<Album> = {}): Album => ({ id, artist, name, songCount: 2, duration: 1, ...extra })
 const rym = (artist: string, title: string, rating = 4): RymEntry => ({ artist, title, rating })
 const matched = (entries: RymEntry[], albums: Album[]) =>
   Object.fromEntries(planImport(entries, albums).assign.map((a) => [`${a.entry.artist} — ${a.entry.title}`, a.album.id]))
@@ -75,6 +75,14 @@ describe('planImport', () => {
     const p = planImport([rym('Someone Else', 'Crest'), rym('Z', 'Music')], lib)
     expect(p.assign).toEqual([])
     expect(p.unmatched).toHaveLength(2)
+  })
+
+  it('skips matches to single-track albums and lists them', () => {
+    const lib = [al('one', 'Bladee', 'Be Nice 2 Me', { songCount: 1 }), al('two', 'Bladee', 'Eversince')]
+    const p = planImport([rym('Bladee', 'Be Nice 2 Me'), rym('Bladee', 'Eversince')], lib, { one: { rating: 2 } })
+    expect(p.assign.map((a) => a.album.id)).toEqual(['two'])
+    expect(p.singles.map((x) => x.album.id)).toEqual(['one'])
+    expect(p.overwrites).toEqual([])
   })
 
   it('reports the ratings it would change', () => {
