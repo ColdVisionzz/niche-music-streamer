@@ -1,0 +1,105 @@
+/* The admin perf tab: the Last.fm tab's terminal style, theme tokens only. */
+.page {
+  min-width: 0;
+}
+.muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+.statusLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: 14px;
+}
+.indicator .glyph {
+  color: var(--accent);
+  font-weight: 700;
+  white-space: pre;
+}
+/* Trouble: the glyph and word carry it; --danger is only 3:1, so it marks a rule, not the text. */
+.bad .glyph {
+  color: var(--text);
+  border-bottom: 2px solid var(--danger);
+}
+.pairs {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 24px;
+  margin: 0;
+  font-size: 13px;
+}
+.pairs dt {
+  color: var(--muted);
+}
+.pairs dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.err {
+  color: var(--text);
+  text-decoration: underline wavy var(--danger);
+}
+.sparks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 20px 28px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sparks li {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.num {
+  color: var(--accent);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.table th,
+.table td {
+  padding: 6px 12px 6px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+.table th:first-child {
+  text-align: left;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.table thead th {
+  color: var(--muted);
+  font-weight: 400;
+}
+.badCell {
+  font-weight: 700;
+  text-decoration: underline var(--danger);
+}
+.bar {
+  color: var(--accent);
+  background: var(--accent-surface);
+  white-space: pre;
+}
+@media (max-width: 860px) {
+  .pairs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .pairs dd {
+    margin-bottom: 8px;
+  }
+}

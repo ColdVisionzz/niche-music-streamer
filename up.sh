@@ -20,6 +20,9 @@ if ! grep -q '^ND_PASSWORDENCRYPTIONKEY=..*' .env 2>/dev/null; then
   echo "(generate one with: openssl rand -hex 32). Keep it: changing it later breaks logins." >&2
   exit 1
 fi
+# Shown on the admin perf tab. The frontend's build context has no .git, so it comes in as a build arg.
+GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
+export GIT_COMMIT
 docker compose up -d --build "$@"
 
 # LAN address of this machine (Linux, then macOS).

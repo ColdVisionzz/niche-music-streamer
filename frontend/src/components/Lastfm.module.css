@@ -337,3 +337,15 @@ button.itemMain:hover {
     font-size: 11px;
   }
 }
+
+/* Sparklines (the perf tab) */
+.spark {
+  display: block;
+  max-width: 100%;
+}
+.sparkLine {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}

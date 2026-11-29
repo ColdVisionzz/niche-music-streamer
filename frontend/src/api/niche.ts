@@ -88,6 +88,44 @@ export interface ScrobblePage {
   state: HistoryStatus
 }
 
+/** A source the sidecar may fail to read; it then says why. */
+export type Source<T> = { ok: true; value: T } | { ok: false; reason: string }
+
+export interface RouteStats {
+  route: string
+  count: number
+  p50: number | null
+  p95: number | null
+  errors4xx: number
+  errors5xx: number
+}
+
+export interface AdminStatus {
+  at: string
+  sidecar: { uptime: number; node: string; rss: number; heapUsed: number; heapTotal: number; loopP50: number; loopP99: number }
+  requests: { perMinute: number; total: number; routes: RouteStats[] }
+  host: { load: number[]; cpus: number; totalmem: number; freemem: number; disk: Source<{ free: number; total: number }> }
+  navidrome: Source<{ ms: number; version: string | null }>
+  metrics: Source<Record<string, number | string>>
+  scan: Source<{ scanning: boolean; count: number; folderCount: number; lastScan: string | null }>
+  storage: { images: Source<{ bytes: number; files: number; limit: number | null }>; files: Source<Record<string, number>> }
+  lastfm: {
+    configured: { apiKey: boolean; user: boolean }
+    counts: { startedAt: string | null; running: boolean; nextAt: string | null; error: string | null }
+    recent: { fetchedAt: string | null }
+    history: HistoryStatus & { nextAt: string | null }
+  }
+}
+
+export interface AdminSample {
+  at: number
+  rss: number
+  loopP99: number
+  load1: number
+  pingMs: number | null
+  rpm: number
+}
+
 export interface AlbumFile<E> {
   version: 1
   albums: Record<string, E>
@@ -110,6 +148,7 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
       onAuthFailure?.(err)
       throw err
     }
+    if (res.status === 403) throw new SubsonicError('Admins only.', 'server', 403)
     if (res.status === 429) throw new SubsonicError('Too many requests right now. Wait a minute and try again.', 'rate-limit')
     if (!res.ok) throw new SubsonicError(`Server error (HTTP ${res.status})`, res.status >= 502 ? 'network' : 'server')
     return (await res.json()) as T
@@ -127,6 +166,10 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     /** Ask the sidecar to fetch new scrobbles now (waits up to 10 s). */
     lastfmSync: () => call<{ configured: boolean; state: HistoryStatus }>('POST', 'lastfm/sync'),
     lastfmRefresh: () => call<{ fetchedAt: string | null; error: string | null }>('POST', 'lastfm/refresh'),
+    /** Admin only: one snapshot of the server's state. */
+    adminStatus: () => call<AdminStatus>('GET', 'admin/status'),
+    /** Admin only: one sample per 10 s for the last hour. */
+    adminHistory: () => call<{ samples: AdminSample[] }>('GET', 'admin/history'),
     ratings: () => call<AlbumFile<RatingEntry>>('GET', 'ratings'),
     /** A rating of 0 clears it. */
     setRating: (albumId: string, rating: number, snap: AlbumSnapshot) =>

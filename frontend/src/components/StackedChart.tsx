@@ -243,3 +243,23 @@ export function StackedChart({ starts, series, granularity, title }: { starts: n
     </div>
   )
 }
+
+/** A small line of the last hour (the perf tab), in the same plain SVG. Gaps (null) break the line. */
+export function Sparkline({ values, label, width = 180, height = 36 }: { values: Array<number | null>; label: string; width?: number; height?: number }) {
+  const nums = values.filter((v): v is number => v !== null)
+  const max = Math.max(...nums, 0) || 1
+  const min = Math.min(...nums, max)
+  const x = (i: number) => (values.length < 2 ? width / 2 : (i / (values.length - 1)) * width)
+  const y = (v: number) => 2 + (1 - (v - min) / (max - min || 1)) * (height - 4)
+  let d = ''
+  values.forEach((v, i) => {
+    if (v === null) return
+    d += `${i && values[i - 1] !== null ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`
+  })
+  return (
+    <svg width={width} height={height} role="img" aria-label={label} className={s.spark}>
+      <line x1={0} x2={width} y1={height - 0.5} y2={height - 0.5} className={s.axis} />
+      <path d={d} className={s.sparkLine} />
+    </svg>
+  )
+}

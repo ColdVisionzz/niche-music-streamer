@@ -1,0 +1,377 @@
+import { useEffect, useState } from 'react'
+import type { AdminSample, AdminStatus, Source } from '../api/niche'
+import { useApp } from '../AppContext'
+import { useIsAdmin } from '../lib/admin'
+import { browserPerf, formatReport } from '../lib/perf'
+import { textBar } from '../lib/stats'
+import { cx, timeAgo } from '../lib/format'
+import { Sparkline } from '../components/StackedChart'
+import { Status } from '../components/Status'
+import lib from '../components/Library.module.css'
+import s from '../components/Perf.module.css'
+
+const MB = (n: number) => `${Math.round(n / 1e6)} MB`
+function size(n: number) {
+  return n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? MB(n) : n >= 1e3 ? `${Math.round(n / 1e3)} KB` : `${n} B`
+}
+function uptime(sec: number) {
+  const d = Math.floor(sec / 86400)
+  const h = Math.floor((sec % 86400) / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${Math.floor(sec % 60)}s`
+}
+const ms = (v: number | null | undefined) => (v === null || v === undefined ? '–' : `${Math.round(v)} ms`)
+const when = (iso: string | null | undefined) => (iso ? timeAgo(Date.parse(iso) / 1000) : '–')
+const until = (iso: string | null | undefined) => {
+  if (!iso) return '–'
+  const min = Math.round((Date.parse(iso) - Date.now()) / 60_000)
+  return min <= 0 ? 'due' : min < 60 ? `in ${min} min` : `in ${Math.round(min / 60)} h`
+}
+
+/** Runs `fn` now and every `every` ms while the page is visible; stops when it is hidden. */
+function useVisibleInterval(fn: () => void, every: number, deps: unknown[]) {
+  useEffect(() => {
+    let timer: ReturnType<typeof setInterval> | undefined
+    const start = () => {
+      clearInterval(timer)
+      if (document.hidden) return
+      fn()
+      timer = setInterval(fn, every)
+    }
+    start()
+    document.addEventListener('visibilitychange', start)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', start)
+    }
+  }, deps)
+}
+
+/** The admin perf tab. Hiding the tab is a convenience; the sidecar refuses non-admins. */
+export function PerfView() {
+  const isAdmin = useIsAdmin()
+  if (isAdmin === false)
+    return (
+      <section>
+        <header className={lib.pageHead}>
+          <h1 className={lib.pageTitle}>perf</h1>
+        </header>
+        <p>admins only.</p>
+      </section>
+    )
+  return <PerfPage />
+}
+
+function PerfPage() {
+  const { niche } = useApp()
+  const [status, setStatus] = useState<AdminStatus>()
+  const [samples, setSamples] = useState<AdminSample[]>([])
+  const [error, setError] = useState<Error>()
+  const [, setTick] = useState(0)
+
+  useVisibleInterval(
+    () => {
+      niche.adminStatus().then(
+        (st) => (setStatus(st), setError(undefined)),
+        (e: Error) => setError(e),
+      )
+      setTick((n) => n + 1) // re-reads the browser numbers
+    },
+    5000,
+    [niche],
+  )
+  useVisibleInterval(() => void niche.adminHistory().then((h) => setSamples(h.samples), () => {}), 10_000, [niche])
+
+  if (error && (error as { code?: number }).code === 403)
+    return (
+      <section>
+        <header className={lib.pageHead}>
+          <h1 className={lib.pageTitle}>perf</h1>
+        </header>
+        <p>admins only.</p>
+      </section>
+    )
+  return (
+    <section className={s.page}>
+      <header className={lib.pageHead}>
+        <h1 className={lib.pageTitle}>perf</h1>
+        <span className={s.muted}>{status ? `updated ${new Date(status.at).toLocaleTimeString()} · every 5 s` : ''}</span>
+      </header>
+      {!status ? (
+        <Status error={error} loading={!error} onRetry={() => setError(undefined)} />
+      ) : (
+        <>
+          <StatusLine status={status} reachable={!error} />
+          {error && <p className={s.muted}>The sidecar stopped answering ({error.message}); showing the last snapshot.</p>}
+          <Versions status={status} />
+          <Live samples={samples} status={status} />
+          <Requests status={status} />
+          <Storage status={status} />
+          <Jobs status={status} />
+        </>
+      )}
+      <Browser />
+    </section>
+  )
+}
+
+function Indicator({ ok, name, detail }: { ok: boolean; name: string; detail: string }) {
+  // A glyph and a word, never colour alone.
+  return (
+    <li className={cx(s.indicator, !ok && s.bad)}>
+      <span className={s.glyph}>{ok ? '[ ok ]' : '[ !! ]'}</span> {name}
+      <span className={s.muted}> {detail}</span>
+    </li>
+  )
+}
+
+function StatusLine({ status, reachable }: { status: AdminStatus; reachable: boolean }) {
+  const lf = status.lastfm
+  const lfOk = lf.configured.apiKey && lf.configured.user && !lf.counts.error && !lf.history.error
+  const scan = status.scan
+  return (
+    <ul className={s.statusLine} aria-label="Status">
+      <Indicator ok={reachable} name="sidecar" detail={reachable ? 'answering' : 'not answering'} />
+      <Indicator ok={status.navidrome.ok} name="navidrome" detail={status.navidrome.ok ? ms(status.navidrome.value.ms) : status.navidrome.reason} />
+      <Indicator ok={lfOk} name="last.fm" detail={!lf.configured.apiKey || !lf.configured.user ? 'not configured' : (lf.counts.error ?? lf.history.error ?? 'ok')} />
+      <Indicator ok={scan.ok} name="library scan" detail={scan.ok ? (scan.value.scanning ? 'scanning…' : 'idle') : scan.reason} />
+    </ul>
+  )
+}
+
+function Row({ k, v }: { k: string; v: string }) {
+  return (
+    <>
+      <dt>{k}</dt>
+      <dd>{v}</dd>
+    </>
+  )
+}
+
+function value<T>(src: Source<T>, show: (v: T) => string) {
+  return src.ok ? show(src.value) : `unavailable (${src.reason})`
+}
+
+function Versions({ status }: { status: AdminStatus }) {
+  const m = status.metrics
+  const started = m.ok ? Number(m.value.process_start_time_seconds) : NaN
+  return (
+    <section aria-labelledby="ver-head">
+      <h2 className={lib.sectionLabel} id="ver-head">
+        uptime and versions
+      </h2>
+      <dl className={s.pairs}>
+        <Row k="sidecar uptime" v={uptime(status.sidecar.uptime)} />
+        <Row k="navidrome uptime" v={Number.isFinite(started) ? uptime(Date.now() / 1000 - started) : m.ok ? '–' : `unavailable (${m.reason})`} />
+        <Row k="node" v={status.sidecar.node} />
+        <Row k="navidrome" v={value(status.navidrome, (n) => n.version ?? '–')} />
+        <Row k="app build" v={`${__GIT_COMMIT__} · ${new Date(__BUILD_TIME__).toLocaleString()}`} />
+        <Row k="host" v={`${status.host.cpus} CPUs · load ${status.host.load.map((l) => l.toFixed(2)).join(' ')} · ${size(status.host.freemem)} free of ${size(status.host.totalmem)}`} />
+        {m.ok && (
+          <Row
+            k="navidrome internals"
+            v={[
+              m.value.process_resident_memory_bytes !== undefined && `${MB(Number(m.value.process_resident_memory_bytes))} rss`,
+              m.value.go_goroutines !== undefined && `${m.value.go_goroutines} goroutines`,
+              m.value['db.media'] !== undefined && `${m.value['db.media']} tracks, ${m.value['db.album']} albums, ${m.value['db.artist']} artists`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          />
+        )}
+        {status.scan.ok && (
+          <Row k="library scan" v={`${status.scan.value.count} tracks · ${status.scan.value.folderCount} folders · last ${when(status.scan.value.lastScan)}`} />
+        )}
+      </dl>
+    </section>
+  )
+}
+
+function Live({ samples, status }: { samples: AdminSample[]; status: AdminStatus }) {
+  const charts: Array<[string, Array<number | null>, string]> = [
+    ['sidecar memory', samples.map((x) => x.rss), MB(status.sidecar.rss)],
+    ['event-loop delay p99', samples.map((x) => x.loopP99), `${status.sidecar.loopP99} ms (p50 ${status.sidecar.loopP50} ms)`],
+    ['host load (1 min)', samples.map((x) => x.load1), status.host.load[0]!.toFixed(2)],
+    ['navidrome ping', samples.map((x) => x.pingMs), status.navidrome.ok ? ms(status.navidrome.value.ms) : 'unreachable'],
+    ['requests per minute', samples.map((x) => x.rpm), String(status.requests.perMinute)],
+  ]
+  return (
+    <section aria-labelledby="live-head">
+      <h2 className={lib.sectionLabel} id="live-head">
+        last hour
+      </h2>
+      <ul className={s.sparks}>
+        {charts.map(([label, values, now]) => (
+          <li key={label}>
+            <span className={s.muted}>{label}</span>
+            <Sparkline values={values} label={`${label}, last hour; now ${now}`} />
+            <span className={s.num}>{now}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Requests({ status }: { status: AdminStatus }) {
+  return (
+    <section aria-labelledby="req-head">
+      <h2 className={lib.sectionLabel} id="req-head">
+        requests · last hour
+      </h2>
+      <table className={s.table}>
+        <thead>
+          <tr>
+            <th scope="col">route</th>
+            <th scope="col">count</th>
+            <th scope="col">p50</th>
+            <th scope="col">p95</th>
+            <th scope="col">4xx</th>
+            <th scope="col">5xx</th>
+          </tr>
+        </thead>
+        <tbody>
+          {status.requests.routes.map((r) => (
+            <tr key={r.route}>
+              <th scope="row">{r.route}</th>
+              <td>{r.count}</td>
+              <td>{ms(r.p50)}</td>
+              <td>{ms(r.p95)}</td>
+              <td>{r.errors4xx || ''}</td>
+              <td className={cx(r.errors5xx > 0 && s.badCell)}>{r.errors5xx || ''}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+function Storage({ status }: { status: AdminStatus }) {
+  const img = status.storage.images
+  const disk = status.host.disk
+  return (
+    <section aria-labelledby="disk-head">
+      <h2 className={lib.sectionLabel} id="disk-head">
+        storage
+      </h2>
+      <dl className={s.pairs}>
+        <dt>image cache</dt>
+        <dd>
+          {img.ok ? (
+            img.value.limit ? (
+              <>
+                <span className={s.bar} aria-hidden>
+                  {textBar(img.value.bytes, img.value.limit, 10).padEnd(10, '░')}
+                </span>{' '}
+                {size(img.value.bytes)} / {size(img.value.limit)} · {img.value.files} files
+              </>
+            ) : (
+              `${size(img.value.bytes)} · ${img.value.files} files`
+            )
+          ) : (
+            `unavailable (${img.reason})`
+          )}
+        </dd>
+        <Row k="free disk (./data, host)" v={value(disk, (d) => `${size(d.free)} of ${size(d.total)}`)} />
+        {status.storage.files.ok ? (
+          Object.entries(status.storage.files.value).map(([name, n]) => <Row key={name} k={name} v={size(n)} />)
+        ) : (
+          <Row k="sidecar files" v={`unavailable (${status.storage.files.reason})`} />
+        )}
+      </dl>
+    </section>
+  )
+}
+
+function Jobs({ status }: { status: AdminStatus }) {
+  const { niche, notify } = useApp()
+  const [busy, setBusy] = useState<string>()
+  const lf = status.lastfm
+  async function run(name: string, job: () => Promise<unknown>) {
+    setBusy(name)
+    try {
+      await job()
+      notify(`${name}: done`)
+    } catch (err) {
+      notify(err instanceof Error ? err.message : `${name} failed`, 'error')
+    } finally {
+      setBusy(undefined)
+    }
+  }
+  const h = lf.history
+  return (
+    <section aria-labelledby="jobs-head">
+      <h2 className={lib.sectionLabel} id="jobs-head">
+        background jobs
+      </h2>
+      <dl className={s.pairs}>
+        <Row k="last.fm key" v={lf.configured.apiKey ? 'set' : 'not set'} />
+        <Row k="last.fm user" v={lf.configured.user ? 'set' : 'not set'} />
+        <dt>album and track counts</dt>
+        <dd>
+          last run {when(lf.counts.startedAt)}
+          {lf.counts.running ? ' (running)' : ''} · next {until(lf.counts.nextAt)}
+          {lf.counts.error && <span className={s.err}> · {lf.counts.error}</span>}{' '}
+          <button className="link-button" disabled={!!busy} onClick={() => run('counts', niche.lastfmRefresh)}>
+            [ run now ]
+          </button>
+        </dd>
+        <Row k="recent scrobbles" v={`fetched ${when(lf.recent.fetchedAt)} (cached 60 s)`} />
+        <dt>scrobble history</dt>
+        <dd>
+          {h.total.toLocaleString()} scrobbles · {h.complete ? 'complete' : 'backfilling…'}
+          {h.running ? ` (${h.running} running)` : ''} · synced {when(h.syncedAt)} · next {until(h.nextAt)}
+          {h.error && <span className={s.err}> · {h.error}</span>}{' '}
+          <button className="link-button" disabled={!!busy} onClick={() => run('history sync', niche.lastfmSync)}>
+            [ run now ]
+          </button>
+        </dd>
+      </dl>
+    </section>
+  )
+}
+
+function Browser() {
+  const { notify } = useApp()
+  const p = browserPerf(performance.getEntriesByType('measure'), performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+  const report = () =>
+    formatReport(p, {
+      build: `${__GIT_COMMIT__} (${__BUILD_TIME__})`,
+      time: new Date().toISOString(),
+      'user agent': navigator.userAgent,
+      'service worker': navigator.serviceWorker?.controller ? 'active' : 'off',
+    })
+  async function copy() {
+    const text = report()
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      // No Clipboard API on plain-HTTP LAN access: fall back to a selected textarea.
+      const area = document.createElement('textarea')
+      area.value = text
+      document.body.append(area)
+      area.select()
+      document.execCommand('copy')
+      area.remove()
+    }
+    notify('Copied the report')
+  }
+  return (
+    <section aria-labelledby="browser-head">
+      <h2 className={lib.sectionLabel} id="browser-head">
+        this browser
+      </h2>
+      <dl className={s.pairs}>
+        <Row k="click to play" v={`median ${ms(p.clickToPlay.median)} · latest ${ms(p.clickToPlay.latest)} · ${p.clickToPlay.count} plays`} />
+        <Row k="track-to-track gap" v={`median ${ms(p.gap.median)} · latest ${ms(p.gap.latest)} · ${p.gap.count} changes`} />
+        <Row k="getCoverArt" v={`p50 ${ms(p.covers.p50)} · p95 ${ms(p.covers.p95)} · ${p.covers.cached} cached, ${p.covers.network} from the network`} />
+        <Row k="/rest" v={`p50 ${ms(p.rest.p50)} · p95 ${ms(p.rest.p95)} · ${p.rest.count} requests`} />
+        <Row k="/niche" v={`p50 ${ms(p.niche.p50)} · p95 ${ms(p.niche.p95)} · ${p.niche.count} requests`} />
+      </dl>
+      <button className="link-button" onClick={copy}>
+        [ copy as text ]
+      </button>
+    </section>
+  )
+}

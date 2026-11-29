@@ -166,6 +166,9 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
     /** Authenticated health check. Not /rest/ping, so it stays outside Caddy's sign-in rate limit. */
     checkServer: () => call<object>('getLicense'),
 
+    /** The signed-in user's roles; `adminRole` decides whether the perf tab shows. */
+    getUser: async (username: string) => (await call<{ user: { username: string; adminRole?: boolean } }>('getUser', { username })).user,
+
     getArtists: async () =>
       (await call<{ artists: { index?: ArtistIndex[] } }>('getArtists')).artists.index ?? [],
 

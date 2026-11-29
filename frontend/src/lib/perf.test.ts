@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { browserPerf, formatReport, percentile } from './perf'
+
+describe('percentile', () => {
+  it('nearest rank', () => {
+    expect(percentile([], 50)).toBeNull()
+    expect(percentile([5], 95)).toBe(5)
+    const v = Array.from({ length: 100 }, (_, i) => 100 - i)
+    expect(percentile(v, 50)).toBe(50)
+    expect(percentile(v, 95)).toBe(95)
+    expect(percentile([1, 2, 3, 4], 50)).toBe(2)
+  })
+})
+
+describe('browserPerf and formatReport', () => {
+  const auth = 'u=me&t=0123456789abcdef&s=salty&v=1.16.1&c=niche'
+  const p = browserPerf(
+    [
+      { name: 'play: request → playing', duration: 300 },
+      { name: 'play: request → playing', duration: 100 },
+      { name: 'play: ended → next playing (gap)', duration: 12 },
+    ],
+    [
+      { name: `http://host/rest/getCoverArt?${auth}&id=1`, duration: 40, transferSize: 0 },
+      { name: `http://host/rest/getCoverArt?${auth}&id=2`, duration: 80, transferSize: 5000 },
+      { name: `http://host/rest/stream?${auth}&id=3`, duration: 9000, transferSize: 1 },
+      { name: `http://host/rest/getAlbum?${auth}`, duration: 20, transferSize: 1 },
+      { name: `http://host/niche/ratings?${auth}`, duration: 7, transferSize: 1 },
+    ],
+  )
+  it('sorts resources by path, leaving streams out of /rest', () => {
+    expect(p.clickToPlay).toEqual({ median: 100, latest: 100, count: 2 })
+    expect(p.covers).toEqual({ p50: 40, p95: 80, count: 2, cached: 1, network: 1 })
+    expect(p.rest.count).toBe(1)
+    expect(p.niche.p50).toBe(7)
+  })
+  it('the report has the numbers and no URL or credential', () => {
+    const text = formatReport(p, { build: 'abc123', 'user agent': 'Firefox' })
+    expect(text).toContain('click to play: median 100 ms, latest 100 ms (2)')
+    expect(text).toContain('covers: p50 40 ms, p95 80 ms (2; 1 cached, 1 network)')
+    for (const bad of ['t=', 's=', '0123456789abcdef', 'salty', 'http']) expect(text).not.toContain(bad)
+  })
+})

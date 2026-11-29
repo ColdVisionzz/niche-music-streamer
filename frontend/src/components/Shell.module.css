@@ -121,7 +121,9 @@ button.tab {
     inset: auto 0 0 0;
     z-index: 45;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    /* One column per tab: 5, or 6 with the admin perf tab. */
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     height: var(--tabs);
     padding-bottom: env(safe-area-inset-bottom);
     background: var(--bg);

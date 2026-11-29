@@ -3,7 +3,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm test && npm run build
+ARG GIT_COMMIT=unknown
+RUN npm test && GIT_COMMIT=$GIT_COMMIT npm run build
 
 FROM alpine:3.22
 COPY --from=build /app/dist /dist

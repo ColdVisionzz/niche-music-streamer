@@ -3,6 +3,7 @@ import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href, restoreScroll, useRoute } from '../lib/router'
 import { cx } from '../lib/format'
+import { useIsAdmin } from '../lib/admin'
 import { PlayerBar } from './PlayerBar'
 import { SearchOverlay } from './SearchOverlay'
 import { AlbumsView } from '../views/AlbumsView'
@@ -11,6 +12,7 @@ import { ArtistsView } from '../views/ArtistsView'
 import { ArtistView } from '../views/ArtistView'
 import { SongsView } from '../views/SongsView'
 import { LastfmView } from '../views/LastfmView'
+import { PerfView } from '../views/PerfView'
 import { NowPlayingView } from '../views/NowPlayingView'
 import { ImportView } from '../views/ImportView'
 import { ThemeDebugView } from '../views/ThemeDebugView'
@@ -40,6 +42,9 @@ export function Shell() {
   // The search overlay's starting text, or null when it is closed.
   const [search, setSearch] = useState<string | null>(null)
   useKeyboardShortcuts(search === null ? setSearch : undefined)
+  // The perf tab is appended for admins only; the sidecar enforces it anyway.
+  const isAdmin = useIsAdmin()
+  const nav = isAdmin ? [...NAV, { key: 'perf', label: 'perf' }] : NAV
 
   // #/search still works as a link: it opens the overlay over the albums.
   useEffect(() => {
@@ -66,7 +71,7 @@ export function Shell() {
           / search
         </button>
         <nav className={s.nav} aria-label="Library">
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <a key={n.key} href={href(n.key)} className={cx(s.navLink, section === n.key && s.active)} aria-current={section === n.key ? 'page' : undefined}>
               {n.label}
             </a>
@@ -91,7 +96,7 @@ export function Shell() {
       <PlayerBar />
 
       <nav className={s.tabs} aria-label="Library">
-        {NAV.map((n) => (
+        {nav.map((n) => (
           <a key={n.key} href={href(n.key)} className={cx(s.tab, section === n.key && s.active)} aria-current={section === n.key ? 'page' : undefined}>
             {n.label}
           </a>
@@ -118,6 +123,8 @@ function RouteView({ route }: { route: string[] }) {
       return <SongsView />
     case 'lastfm':
       return <LastfmView />
+    case 'perf':
+      return <PerfView />
     case 'now':
       return <NowPlayingView />
     case 'import':

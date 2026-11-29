@@ -6,6 +6,7 @@ import { clearCaches, clearSession, loadSession, saveSession } from './session'
 import { resetLibrary } from './lib/library'
 import { resetLocalScrobbles } from './lib/playcounts'
 import { resetScrobbleHistory } from './lib/scrobbles'
+import { resetAdmin } from './lib/admin'
 import { listenedStore } from './lib/listened'
 import { ratingsStore } from './lib/ratings'
 import { resetRekey } from './lib/albumState'
@@ -27,6 +28,7 @@ export function App() {
     ratingsStore.reset()
     resetLocalScrobbles()
     resetScrobbleHistory()
+    resetAdmin()
     resetRekey()
     setCreds(null)
     setReason(why)
