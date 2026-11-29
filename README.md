@@ -341,7 +341,7 @@ Shortcuts are ignored while you type in a field. On a phone, the `search` button
   - Subsonic sends credentials with every request, so an attacker could also guess passwords through other endpoints. These higher caps bound that, but they are not as strict as the sign-in limit. Use a long password.
   - For stronger protection, run fail2ban on Navidrome's `API: Invalid login` log lines.
 - **HTTPS.** On a LAN, plain HTTP is convenient, but anyone on the network can see the token. For access from outside your home, use one of the HTTPS options in [Access from other networks](#access-from-other-networks-work-phone-data).
-- **Logs.** Caddy's access log is off, and Caddy redacts `t` and `s` from the URIs it logs in warnings.
+- **Logs.** Caddy's access log is off, and Caddy redacts `t`, `s` and `p` (a plaintext password some Subsonic clients send) from the URIs it logs in warnings.
 - **Headers.** The app is served with a strict Content-Security-Policy, `Referrer-Policy: no-referrer` and `frame-ancestors 'none'`.
 - **Docker networking.** If you run Caddy behind another reverse proxy, client IPs reach Caddy as the proxy's IP. Configure `trusted_proxies` so that rate limiting stays per-client.
 

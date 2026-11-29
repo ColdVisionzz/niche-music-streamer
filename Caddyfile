@@ -10,14 +10,16 @@
 		trusted_proxies static private_ranges
 		trusted_proxies_strict
 	}
-	# Subsonic credentials travel in the query string (u, t, s). Caddy includes the
-	# request URI in some warnings (e.g. a stream cancelled by a seek), so redact them.
+	# Subsonic credentials travel in the query string (u, t, s, or a plaintext p that other
+	# clients may send). Caddy includes the request URI in some warnings (e.g. a stream
+	# cancelled by a seek), so redact them.
 	log {
 		format filter {
 			wrap json
 			request>uri query {
 				replace t REDACTED
 				replace s REDACTED
+				replace p REDACTED
 			}
 		}
 	}
