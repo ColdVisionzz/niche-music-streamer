@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backgroundFit, checkTheme, contrast, lchOf, palette, themeFromPixels, type Theme } from './theme'
+import { backgroundFit, checkTheme, contrast, lchOf, palette, parseHex, seriesColors, themeFromPixels, type Theme } from './theme'
 
 type RGB = [number, number, number]
 const SIZE = 32 * 32
@@ -180,5 +180,33 @@ describe('themeFromPixels: 500 random palettes', () => {
       if (a.C >= 0.06) expect(hues.some((x) => hueNear(a.h, x.h, 20)), `accent ${t.accent} from ${JSON.stringify(parts)}`).toBe(true)
     }
     expect(none).toBe(0)
+  })
+})
+
+describe('seriesColors', () => {
+  const lab = (h: string) => {
+    const c = lchOf(h)
+    return [c.L, c.C * Math.cos((c.h * Math.PI) / 180), c.C * Math.sin((c.h * Math.PI) / 180)]
+  }
+  const dE = (a: string, b: string) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]!))
+  const cases = [
+    ['dark', '#7fd88f', '#0b0b0a'],
+    ['light', '#8a3b12', '#f4efe6'],
+    ['vivid', '#ffd23f', '#1d3fbf'],
+    ['neutral', '#e8e6df', '#111111'],
+  ] as const
+  for (const [name, accent, bg] of cases)
+    for (const n of [5, 10])
+      it(`${name}, ${n} series: 3:1 on the background and neighbours apart`, () => {
+        const colors = seriesColors(accent, bg, n)
+        expect(colors).toHaveLength(n)
+        for (const [i, c] of colors.entries()) {
+          expect(contrast(parseHex(c), parseHex(bg))).toBeGreaterThanOrEqual(3)
+          if (i) expect(dE(c, colors[i - 1]!)).toBeGreaterThanOrEqual(0.08)
+        }
+      })
+  it('keeps the accent hue while one hue suffices', () => {
+    const colors = seriesColors('#7fd88f', '#0b0b0a', 3)
+    for (const c of colors) expect(Math.abs(lchOf(c).h - lchOf('#7fd88f').h)).toBeLessThan(12)
   })
 })
