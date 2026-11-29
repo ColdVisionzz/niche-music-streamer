@@ -80,6 +80,9 @@ check "Last.fm track counts need auth (401)" '[[ $(code "$BASE/niche/lastfm/trac
 check "Last.fm track counts answer with auth" '[[ $(curl -s "$BASE/niche/lastfm/tracks?$AUTH") == *"\"tracks\":"* ]]'
 check "recent scrobbles need auth (401)" '[[ $(code "$BASE/niche/lastfm/recent") == 401 ]]'
 check "recent scrobbles answer with auth" '[[ $(curl -s "$BASE/niche/lastfm/recent?limit=5&$AUTH") == *"\"tracks\":"* ]]'
+check "scrobble history needs auth (401)" '[[ $(code "$BASE/niche/lastfm/scrobbles") == 401 ]]'
+check "scrobble history answers with auth" '[[ $(curl -s "$BASE/niche/lastfm/scrobbles?since=9999999999&$AUTH") == *"\"rows\":[]"* ]]'
+check "history sync needs auth (401)" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST "$BASE/niche/lastfm/sync") == 401 ]]'
 put=$(curl -s -X PUT -d '{"rating":3.5,"artist":"smoke","name":"test"}' "$BASE/niche/ratings/$fake?$AUTH")
 check "a half-star rating is stored" '[[ $put == *"\"rating\":3.5"* && $(curl -s "$BASE/niche/ratings?$AUTH") == *"\"$fake\""* ]]'
 check "a rating off the half-star grid is 400" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X PUT -d "{\"rating\":3.3,\"artist\":\"a\",\"name\":\"b\"}" "$BASE/niche/ratings/$fake?$AUTH") == 400 ]]'

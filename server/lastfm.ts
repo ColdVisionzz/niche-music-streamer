@@ -68,15 +68,16 @@ interface RecentPage {
   error?: number
   message?: string
   recenttracks?: {
-    track?: Array<{
-      name?: string
-      mbid?: string
-      artist?: { '#text'?: string }
-      album?: { '#text'?: string }
-      date?: { uts?: string }
-      '@attr'?: { nowplaying?: string }
-    }>
+    track?: RecentRow | RecentRow[]
   }
+}
+type RecentRow = {
+  name?: string
+  mbid?: string
+  artist?: { '#text'?: string }
+  album?: { '#text'?: string }
+  date?: { uts?: string }
+  '@attr'?: { nowplaying?: string }
 }
 
 /** The user's latest scrobbles, newest first; a track playing now comes first with `nowPlaying`. */
@@ -84,7 +85,8 @@ export async function fetchRecentTracks(apiKey: string, user: string, limit: num
   const q = new URLSearchParams({ method: 'user.getrecenttracks', user, limit: String(limit), api_key: apiKey, format: 'json' })
   const body = (await (await fetchFn(`${API}?${q}`)).json()) as RecentPage
   if (body.error || !body.recenttracks) throw new Error(`Last.fm error ${body.error ?? '?'}: ${body.message ?? 'unexpected response'}`)
-  return (body.recenttracks.track ?? []).flatMap((t): LastfmRecent[] => {
+  // A single track comes back as an object, not an array.
+  return [body.recenttracks.track ?? []].flat().flatMap((t): LastfmRecent[] => {
     const artist = t.artist?.['#text']
     if (!t.name || !artist) return []
     const nowPlaying = t['@attr']?.nowplaying === 'true'

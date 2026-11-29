@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { join } from 'node:path'
 import { albumId, applyRating, emptyAlbumFile, HttpError, rating, ratingBatch, rekey, snapshot, type AlbumFile, type Snapshot } from './albums.ts'
 import { makeAuth } from './auth.ts'
+import { encodeSince, fetchRecentPage, History } from './history.ts'
 import { fetchRecentTracks, fetchTopAlbums, fetchTopTracks, type LastfmAlbum, type LastfmRecent, type LastfmTrack } from './lastfm.ts'
 import { JsonFile } from './store.ts'
 
@@ -68,6 +69,22 @@ async function recentTracks(limit: number): Promise<{ fetchedAt: string; tracks:
   entry.tracks.catch(() => recentCache.get(limit) === entry && recentCache.delete(limit)) // never cache a failure
   return { fetchedAt: new Date(entry.at).toISOString(), tracks: await entry.tracks }
 }
+
+// The full scrobble history: backfilled newest first at start until complete,
+// then updated every 5 minutes and when the Last.fm tab opens.
+const history = new History({
+  dataPath: join(DATA, 'scrobbles.ndjson'),
+  statePath: join(DATA, 'scrobbles-state.json'),
+  fetchPage: (range) => fetchRecentPage(LASTFM_KEY, LASTFM_USER, range),
+})
+if (LASTFM_KEY && LASTFM_USER)
+  void history.load().then(
+    () => {
+      void history.backfill().then(() => console.log(`last.fm history: ${history.rows.length} scrobbles${history.error ? `, ${history.error}` : ''}`))
+      setInterval(() => void history.update(), 5 * 60_000).unref()
+    },
+    (err: Error) => console.error('last.fm history: cannot read the stored files:', err.message),
+  )
 
 const MAX_BODY = 1 << 20
 
@@ -176,6 +193,26 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
       } catch (err) {
         return [200, { configured: true, fetchedAt: null, tracks: [], error: (err as Error).message }]
       }
+    },
+  ],
+  // Scrobbles newer than ?since=<uts>, dictionary-encoded (see history.ts). No aggregation here.
+  [
+    'GET',
+    /^\/niche\/lastfm\/scrobbles$/,
+    async (req) => {
+      if (!LASTFM_KEY || !LASTFM_USER) return [200, { configured: false, artists: [], albums: [], tracks: [], rows: [], state: history.status() }]
+      const since = Math.max(0, Math.trunc(Number(new URL(req.url ?? '/', 'http://niche').searchParams.get('since') ?? 0)) || 0)
+      return [200, { configured: true, user: LASTFM_USER, ...encodeSince(history.rows, since), state: history.status() }]
+    },
+  ],
+  // Fetch new scrobbles now. Waits up to 10 s; while the backfill runs it only queues the update.
+  [
+    'POST',
+    /^\/niche\/lastfm\/sync$/,
+    async () => {
+      if (!LASTFM_KEY || !LASTFM_USER) return [200, { configured: false, state: history.status() }]
+      await Promise.race([history.update(), new Promise((r) => setTimeout(r, 10_000))])
+      return [200, { configured: true, state: history.status() }]
     },
   ],
   [
