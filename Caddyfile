@@ -89,6 +89,9 @@
 
 	# The sidecar (server/): storage and Last.fm reads.
 	handle /niche/* {
+		# JSON only: /niche/lastfm/tracks alone is ~750 KB raw. Not on /rest/*,
+		# so audio and covers pass through byte for byte.
+		encode zstd gzip
 		reverse_proxy niche:3000
 	}
 

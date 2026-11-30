@@ -50,6 +50,7 @@ check "found a song to stream ($song)" '[[ -n $song ]]'
 range=$(curl -s -o /dev/null -D - -H 'Range: bytes=1000-1999' "$BASE/rest/stream?$AUTH&id=$song&format=raw")
 check "stream honours Range (206 + Content-Range)" '[[ $range == *" 206"* && $range == *"Content-Range: bytes 1000-1999/"* ]]'
 check "stream is audio" '[[ $range == *"Content-Type: audio/"* ]]'
+check "Caddy does not compress /rest/stream" '[[ $(curl -s -D - -o /dev/null -H "Accept-Encoding: gzip" "$BASE/rest/stream?$AUTH&id=$song&format=raw" | tr A-Z a-z) != *"content-encoding:"* ]]'
 
 # Scrobbling is opt-in: it adds a real play to Navidrome and, with Last.fm forwarding on, to Last.fm.
 if [[ " $* " == *" --scrobble "* ]]; then
@@ -81,6 +82,8 @@ check "Last.fm counts need auth (401)" '[[ $(code "$BASE/niche/lastfm/albums") =
 check "Last.fm counts answer with auth" '[[ $(curl -s "$BASE/niche/lastfm/albums?$AUTH") == *"\"configured\":"* ]]'
 check "Last.fm track counts need auth (401)" '[[ $(code "$BASE/niche/lastfm/tracks") == 401 ]]'
 check "Last.fm track counts answer with auth" '[[ $(curl -s "$BASE/niche/lastfm/tracks?$AUTH") == *"\"tracks\":"* ]]'
+gz=$(curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip' "$BASE/niche/lastfm/tracks?$AUTH")
+check "/niche JSON is gzipped" '[[ ${gz,,} == *"content-encoding: gzip"* ]]'
 check "recent scrobbles need auth (401)" '[[ $(code "$BASE/niche/lastfm/recent") == 401 ]]'
 check "recent scrobbles answer with auth" '[[ $(curl -s "$BASE/niche/lastfm/recent?limit=5&$AUTH") == *"\"tracks\":"* ]]'
 check "scrobble history needs auth (401)" '[[ $(code "$BASE/niche/lastfm/scrobbles") == 401 ]]'
