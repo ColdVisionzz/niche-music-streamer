@@ -35,6 +35,28 @@ export interface RequestRecord {
   route: string
   status: number
   ms: number
+  /** The Subsonic username, once auth() has accepted it. Admins see it; it is never logged. */
+  user?: string
+}
+
+export interface UserStats {
+  user: string
+  requests: number
+  /** Unix ms of the user's latest request. */
+  lastAt: number
+}
+
+/** Requests per user in the hour before `now`, busiest first. */
+export function userStats(records: RequestRecord[], now: number): UserStats[] {
+  const by = new Map<string, UserStats>()
+  for (const r of records) {
+    if (!r.user || r.at <= now - 3_600_000) continue
+    const u = by.get(r.user) ?? { user: r.user, requests: 0, lastAt: 0 }
+    u.requests++
+    u.lastAt = Math.max(u.lastAt, r.at)
+    by.set(r.user, u)
+  }
+  return [...by.values()].sort((a, b) => b.requests - a.requests || b.lastAt - a.lastAt)
 }
 
 /** A route without its ids, so /niche/ratings/abc and /niche/ratings/xyz share a row. */

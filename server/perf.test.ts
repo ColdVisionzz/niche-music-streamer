@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bytes, parseSize, percentile, perMinute, Ring, routeOf, routeStats } from './perf.ts'
+import { bytes, parseSize, percentile, perMinute, Ring, routeOf, routeStats, userStats } from './perf.ts'
 
 test('Ring keeps the newest items, oldest first, across wrap-around', () => {
   const r = new Ring<number>(3)
@@ -51,4 +51,15 @@ test('sizes', () => {
   assert.equal(bytes(812_000_000), '812 MB')
   assert.equal(bytes(1_500_000_000), '1.5 GB')
   assert.equal(bytes(12), '12 B')
+})
+
+test('userStats: requests per user in the last hour, busiest first, without anonymous ones', () => {
+  const now = 10_000_000
+  const r = (at: number, user?: string) => ({ at, route: 'GET /niche/health', status: 200, ms: 1, user })
+  const records = [r(now - 4_000_000, 'old'), r(now - 5000, 'a'), r(now - 4000, 'b'), r(now - 3000, 'b'), r(now - 2000), r(now - 1000, 'a'), r(now - 500, 'b')]
+  assert.deepEqual(userStats(records, now), [
+    { user: 'b', requests: 3, lastAt: now - 500 },
+    { user: 'a', requests: 2, lastAt: now - 1000 },
+  ])
+  assert.deepEqual(userStats([], now), [])
 })

@@ -106,11 +106,12 @@ function PerfPage() {
           <Versions status={status} />
           <Live samples={samples} status={status} />
           <Requests status={status} />
+          <Users status={status} />
           <Storage status={status} />
           <Jobs status={status} />
         </>
       )}
-      <Browser />
+      <Browser users={status?.users} />
     </section>
   )
 }
@@ -247,6 +248,39 @@ function Requests({ status }: { status: AdminStatus }) {
   )
 }
 
+// Who used the app: the sidecar's own requests (app loads and, since F19, every track start).
+function Users({ status }: { status: AdminStatus }) {
+  return (
+    <section aria-labelledby="users-head">
+      <h2 className={lib.sectionLabel} id="users-head">
+        users
+      </h2>
+      {status.users.length ? (
+        <table className={s.table}>
+          <thead>
+            <tr>
+              <th scope="col">user</th>
+              <th scope="col">requests (last hour)</th>
+              <th scope="col">last online</th>
+            </tr>
+          </thead>
+          <tbody>
+            {status.users.map((u) => (
+              <tr key={u.user}>
+                <th scope="row">{u.user}</th>
+                <td>{u.requests}</td>
+                <td title={new Date(u.lastSeen).toLocaleString()}>{when(u.lastSeen)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className={s.muted}>nobody yet.</p>
+      )}
+    </section>
+  )
+}
+
 function Storage({ status }: { status: AdminStatus }) {
   const img = status.storage.images
   const disk = status.host.disk
@@ -341,7 +375,7 @@ function Jobs({ status }: { status: AdminStatus }) {
   )
 }
 
-function Browser() {
+function Browser({ users }: { users?: AdminStatus['users'] }) {
   const { notify } = useApp()
   const p = browserPerf(performance.getEntriesByType('measure'), performance.getEntriesByType('resource') as PerformanceResourceTiming[])
   const report = () =>
@@ -350,7 +384,7 @@ function Browser() {
       time: new Date().toISOString(),
       'user agent': navigator.userAgent,
       'service worker': navigator.serviceWorker?.controller ? 'active' : 'off',
-    })
+    }, users)
   async function copy() {
     const text = report()
     try {

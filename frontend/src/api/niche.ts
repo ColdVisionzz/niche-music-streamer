@@ -104,6 +104,8 @@ export interface AdminStatus {
   at: string
   sidecar: { uptime: number; node: string; rss: number; heapUsed: number; heapTotal: number; loopP50: number; loopP99: number }
   requests: { perMinute: number; total: number; routes: RouteStats[] }
+  /** Users the sidecar has seen: this hour's busiest first, then the rest with 0 requests. */
+  users: Array<{ user: string; requests: number; lastSeen: string }>
   host: { load: number[]; cpus: number; totalmem: number; freemem: number; disk: Source<{ free: number; total: number }> }
   navidrome: Source<{ ms: number; version: string | null }>
   metrics: Source<Record<string, number | string>>

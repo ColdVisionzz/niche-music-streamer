@@ -7,7 +7,8 @@ import { cpus, freemem, loadavg, totalmem } from 'node:os'
 import { readdir, stat, statfs } from 'node:fs/promises'
 import { join } from 'node:path'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
-import { perMinute, Ring, routeOf, routeStats, type RequestRecord } from './perf.ts'
+import { perMinute, Ring, routeOf, routeStats, userStats, type RequestRecord } from './perf.ts'
+import { JsonFile } from './store.ts'
 
 /** Error text without URLs or query strings, the same rule as the request log. */
 export const redact = (msg: string) =>
@@ -90,9 +91,40 @@ export function createAdmin(opts: {
   const samples = new Ring<Sample>(360) // one hour at one sample per 10 s
   let imageCache: { at: number; value: Awaited<ReturnType<typeof dirSize>> } | undefined
 
-  /** Called by the request logger. */
-  function record(method: string, path: string, status: number, ms: number) {
-    requests.push({ at: Date.now(), route: routeOf(method, path), status, ms })
+  // When each user was last online: user -> unix ms. Updated in memory on every
+  // request, written to seen.json at most once a minute by the sampler, so it survives a restart.
+  // Only users the sidecar has seen: it has no user list of its own. Shown to admins, never logged.
+  const seenFile = new JsonFile<{ users: Record<string, string> }>(join(opts.dataDir, 'seen.json'), () => ({ users: {} }))
+  const lastSeen = new Map<string, number>()
+  let seenDirty = false
+  let seenSavedAt = 0
+  void seenFile.read().then(
+    (f) => {
+      for (const [user, at] of Object.entries(f.users ?? {})) if (!lastSeen.has(user) && Date.parse(at)) lastSeen.set(user, Date.parse(at))
+    },
+    (err: Error) => console.error('seen.json: cannot read it:', err.message),
+  )
+  function saveSeen() {
+    if (!seenDirty || Date.now() - seenSavedAt < 60_000) return
+    seenDirty = false
+    seenSavedAt = Date.now()
+    // Merged into the file, so users only on disk (not yet read, or edited by hand) stay.
+    void seenFile
+      .update((f) => {
+        f.users ??= {}
+        for (const [user, at] of lastSeen) f.users[user] = new Date(at).toISOString()
+      })
+      .catch((err: Error) => console.error('seen.json: cannot write it:', err.message))
+  }
+
+  /** Called by the request logger. `user` only once auth() has accepted the credentials. */
+  function record(method: string, path: string, status: number, ms: number, user?: string) {
+    const at = Date.now()
+    requests.push({ at, route: routeOf(method, path), status, ms, user })
+    if (user) {
+      lastSeen.set(user, at)
+      seenDirty = true
+    }
   }
 
   /** Round trip to Navidrome's ping. Without credentials it answers an error, which is enough to time it and read its version. */
@@ -117,6 +149,7 @@ export function createAdmin(opts: {
       rpm: perMinute(requests.values(), Date.now()),
     })
     loop.reset() // each sample covers its own 10 s
+    saveSeen()
   }
   void sample()
   setInterval(() => void sample(), 10_000).unref()
@@ -168,6 +201,7 @@ export function createAdmin(opts: {
         loopP99: ms(loop.percentile(99)),
       },
       requests: { perMinute: perMinute(hour, now), total: hour.length, routes: routeStats(hour) },
+      users: usersOnline(hour, now),
       host: { load: loadavg(), cpus: cpus().length, totalmem: totalmem(), freemem: freemem(), disk },
       navidrome,
       metrics,
@@ -175,6 +209,14 @@ export function createAdmin(opts: {
       storage: { images, files },
       lastfm: opts.lastfm(),
     }
+  }
+
+  /** This hour's users, busiest first, then everyone seen before with 0 requests, latest first. */
+  function usersOnline(hour: RequestRecord[], now: number) {
+    const active = userStats(hour, now)
+    const iso = (user: string, fallback: number) => new Date(lastSeen.get(user) ?? fallback).toISOString()
+    const earlier = [...lastSeen].filter(([user]) => !active.some((a) => a.user === user)).sort((a, b) => b[1] - a[1])
+    return [...active.map((a) => ({ user: a.user, requests: a.requests, lastSeen: iso(a.user, a.lastAt) })), ...earlier.map(([user, at]) => ({ user, requests: 0, lastSeen: iso(user, at) }))]
   }
 
   return { record, status, history: () => samples.values() }

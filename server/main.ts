@@ -322,16 +322,18 @@ function send(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body))
 }
 
-async function handle(req: IncomingMessage, res: ServerResponse): Promise<number> {
+/** `who.user` is set once the credentials are accepted, for the perf tab's users. */
+async function handle(req: IncomingMessage, res: ServerResponse, who: { user?: string }): Promise<number> {
   const url = new URL(req.url ?? '/', 'http://niche')
   const found = routes.map(([m, re, h]) => [m, url.pathname.match(re), h] as const).filter(([, match]) => match)
   if (!found.length) return send(res, 404, { error: 'not found' }), 404
   const route = found.find(([m]) => m === req.method)
   if (!route) return send(res, 405, { error: 'method not allowed' }), 405
 
-  const who = await auth(url.searchParams)
-  if (who === 'unavailable') return send(res, 503, { error: 'cannot reach Navidrome to check credentials' }), 503
-  if (who === 'denied') return send(res, 401, { error: 'unauthorised' }), 401
+  const checked = await auth(url.searchParams)
+  if (checked === 'unavailable') return send(res, 503, { error: 'cannot reach Navidrome to check credentials' }), 503
+  if (checked === 'denied') return send(res, 401, { error: 'unauthorised' }), 401
+  who.user = url.searchParams.get('u') ?? undefined
   if (needsAdmin(req.method ?? '', url.pathname)) {
     const role = await auth.admin(url.searchParams)
     if (role === 'unavailable') return send(res, 503, { error: 'cannot reach Navidrome to check credentials' }), 503
@@ -357,14 +359,15 @@ createServer(async (req, res) => {
   // Log method, path (never the query: it holds the credentials), status and duration.
   const path = (req.url ?? '').split('?')[0]
   let status = 500
+  const who: { user?: string } = {}
   try {
-    status = await handle(req, res)
+    status = await handle(req, res, who)
   } catch (err) {
     console.error(`${req.method} ${path} failed:`, err instanceof Error ? err.message : err)
     if (!res.headersSent) send(res, 500, { error: 'internal error' })
   }
   const ms = Math.round(performance.now() - start)
   // Unknown paths share one row, so junk requests can't flood the perf tab's route table.
-  admin.record(req.method ?? '', routes.some(([, re]) => re.test(path ?? '')) ? (path ?? '') : '(unknown path)', status, ms)
-  console.log(`${req.method} ${path} ${status} ${ms}ms`)
+  admin.record(req.method ?? '', routes.some(([, re]) => re.test(path ?? '')) ? (path ?? '') : '(unknown path)', status, ms, who.user)
+  console.log(`${req.method} ${path} ${status} ${ms}ms`) // never the user
 }).listen(PORT, () => console.log(`niche listening on :${PORT}`))

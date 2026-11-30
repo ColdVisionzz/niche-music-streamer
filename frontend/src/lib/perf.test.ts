@@ -40,4 +40,9 @@ describe('browserPerf and formatReport', () => {
     expect(text).toContain('covers: p50 40 ms, p95 80 ms (2; 1 cached, 1 network)')
     for (const bad of ['t=', 's=', '0123456789abcdef', 'salty', 'http']) expect(text).not.toContain(bad)
   })
+  it('lists the users when given', () => {
+    expect(formatReport(p, {})).not.toContain('users')
+    const text = formatReport(p, {}, [{ user: 'me', requests: 12, lastSeen: '2026-11-30T18:00:00.000Z' }])
+    expect(text).toContain('users (requests in the last hour, last online):\nme: 12, 2026-11-30T18:00:00.000Z')
+  })
 })

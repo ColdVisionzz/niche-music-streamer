@@ -2,6 +2,8 @@
 // so they are always on. See them in the DevTools Performance panel, or run nichePerf() in
 // the console for a table of every measure with its median.
 
+import type { AdminStatus } from '../api/niche'
+
 export function mark(name: string) {
   performance.mark(name)
 }
@@ -82,7 +84,7 @@ export function browserPerf(measures: Array<Pick<PerformanceEntry, 'name' | 'dur
 const msText = (v: number | null) => (v === null ? '–' : `${Math.round(v)} ms`)
 
 /** A plain-text report for bug reports. Numbers and labels only: no URLs, no credentials. */
-export function formatReport(p: BrowserPerf, info: Record<string, string>): string {
+export function formatReport(p: BrowserPerf, info: Record<string, string>, users: AdminStatus['users'] = []): string {
   const lines = [
     'niche music streamer · perf report',
     ...Object.entries(info).map(([k, v]) => `${k}: ${v}`),
@@ -92,6 +94,7 @@ export function formatReport(p: BrowserPerf, info: Record<string, string>): stri
     `covers: p50 ${msText(p.covers.p50)}, p95 ${msText(p.covers.p95)} (${p.covers.count}; ${p.covers.cached} cached, ${p.covers.network} network)`,
     `/rest: p50 ${msText(p.rest.p50)}, p95 ${msText(p.rest.p95)} (${p.rest.count})`,
     `/niche: p50 ${msText(p.niche.p50)}, p95 ${msText(p.niche.p95)} (${p.niche.count})`,
+    ...(users.length ? ['', 'users (requests in the last hour, last online):', ...users.map((u) => `${u.user}: ${u.requests}, ${u.lastSeen}`)] : []),
   ]
   // Belt and braces: drop anything that looks like a URL or a query string.
   return lines.map((l) => l.replace(/https?:\/\/\S+/g, '<url>').replace(/\?\S*=\S*/g, '')).join('\n')
