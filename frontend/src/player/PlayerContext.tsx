@@ -204,8 +204,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // not the whole track; the start effect's swap path then plays it with no new request.
   const warm = useCallback(
     (song: Song) => {
+      const active = slot.current === 0 ? el0 : el1
       const spare = slot.current === 0 ? el1 : el0
       if (latest.current.playing || !spare || (spare.dataset.songId === song.id && !spare.error)) return
+      // Paused on this very song: the active element has it, and the rewind path will reuse it.
+      if (active?.dataset.songId === song.id && !active.error) return
       spare.preload = 'metadata'
       spare.dataset.songId = song.id
       spare.src = client.streamUrl(song.id)
@@ -404,7 +407,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   function settle(el: HTMLAudioElement) {
     if (!started.current) return
     const remaining = (latest.current.current?.duration || el.duration) - el.currentTime
-    if (shouldPreload({ suspended: suspended.current, sincePlaying: (performance.now() - playingAt.current) / 1000, remaining }))
+    // NETWORK_IDLE too: a track swapped in from the standby is often fully buffered already, and fires no new `suspend`.
+    const idle = suspended.current || el.networkState === HTMLMediaElement.NETWORK_IDLE
+    if (shouldPreload({ suspended: idle, sincePlaying: (performance.now() - playingAt.current) / 1000, remaining }))
       setActiveSettled(true)
   }
 
