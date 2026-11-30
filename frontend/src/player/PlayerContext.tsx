@@ -9,7 +9,7 @@ import { coverPx, GRID_COVER, largePx } from '../components/Cover'
 import { setAudioLoading, useSongCover } from '../lib/library'
 import { connectAudio } from './analyser'
 import { moveInQueue } from './queue'
-import { nextIndex } from './schedule'
+import { nextIndex, shouldPreload } from './schedule'
 import { ScrobbleTracker } from './scrobble'
 
 export type Repeat = 'off' | 'all' | 'one'
@@ -92,6 +92,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const standby = activeSlot === 0 ? el1 : el0
   /** Song id of the active track once it has started playing; gates the preload. */
   const [startedId, setStartedId] = useState<string>()
+  /** The active track has buffered enough for the next one to start downloading (shouldPreload). */
+  const [activeSettled, setActiveSettled] = useState(false)
+  const suspended = useRef(false)
+  const playingAt = useRef(0)
   const [q, setQ] = useState<QueueState>({ queue: [], index: -1, original: null, loadId: 0 })
   const [playing, setPlaying] = useState(false)
   const [buffering, setBuffering] = useState(false)
@@ -132,6 +136,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     // A resume after a dropped stream is the same play, not a new one.
     const resuming = resumeAt.current !== null
     if (!resuming) started.current = false
+    suspended.current = false
+    setActiveSettled(false)
     timing.current = true
     mark('play:src')
     setAudioLoading(true)
@@ -172,20 +178,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [el0, el1, client, q.loadId])
 
-  // Once the current track is playing, buffer the one that follows it in the standby element.
-  // Waiting for `playing` keeps the preload from competing with the start of the current track.
+  // Once the current track is playing and has buffered enough (shouldPreload), buffer the one
+  // that follows it in the standby element, so the preload doesn't compete with the current track.
   const upcoming = nextIndex(q.queue.length, q.index, repeat, true)
   const upcomingId = upcoming === null ? undefined : q.queue[upcoming]?.id
   const upcomingCover = useSongCover(upcoming === null ? undefined : q.queue[upcoming])
   const currentCover = useSongCover(current)
   useEffect(() => {
-    if (!standby || !current || startedId !== current.id) return
+    if (!standby || !current || startedId !== current.id || !activeSettled) return
     // Nothing next, or repeat-one, which rewinds the active element instead.
     if (!upcomingId || upcomingId === current.id) return
     if (standby.dataset.songId === upcomingId && !standby.error) return
     standby.dataset.songId = upcomingId
     standby.src = client.streamUrl(upcomingId)
-  }, [client, standby, current, startedId, upcomingId])
+  }, [client, standby, current, startedId, activeSettled, upcomingId])
 
   // Fetch the next track's large cover at the same time, so Now Playing has it cached when the track starts.
   const isPlaying = !!current && startedId === current.id
@@ -375,6 +381,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [audio, toggle, previous, next, seek, seekBy])
 
+  function settle(el: HTMLAudioElement) {
+    if (!started.current) return
+    const remaining = (latest.current.current?.duration || el.duration) - el.currentTime
+    if (shouldPreload({ suspended: suspended.current, sincePlaying: (performance.now() - playingAt.current) / 1000, remaining }))
+      setActiveSettled(true)
+  }
+
   function updatePositionState(el: HTMLAudioElement) {
     if (!('mediaSession' in navigator) || !Number.isFinite(el.duration)) return
     try {
@@ -474,6 +487,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const song = latest.current.current
       if (!started.current && song) {
         started.current = true
+        playingAt.current = performance.now()
         tracker.start(song.id, song.duration)
         setStartedId(song.id)
       }
@@ -489,7 +503,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }),
     onTimeUpdate: active((el) => {
       tracker.progress(el.currentTime)
+      settle(el)
       updatePositionState(el)
+    }),
+    // The browser stopped fetching: enough is buffered. The standby's own suspend is ignored.
+    onSuspend: active((el) => {
+      suspended.current = true
+      settle(el)
     }),
     onSeeking: active(() => tracker.seeked()),
     onEnded: active(() => {

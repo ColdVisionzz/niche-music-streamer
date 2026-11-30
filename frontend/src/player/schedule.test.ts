@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextIndex } from './schedule'
+import { nextIndex, shouldPreload } from './schedule'
 
 describe('nextIndex', () => {
   it('moves to the next track', () => {
@@ -22,5 +22,32 @@ describe('nextIndex', () => {
   it('handles an empty queue and an index left past the end by a removal', () => {
     expect(nextIndex(0, -1, 'all', true)).toBeNull()
     expect(nextIndex(2, 2, 'all', true)).toBeNull()
+  })
+})
+
+describe('shouldPreload', () => {
+  const idle = { suspended: false, sincePlaying: 5, remaining: 200 }
+
+  it('waits while the current track is still downloading', () => {
+    expect(shouldPreload(idle)).toBe(false)
+    expect(shouldPreload({ ...idle, sincePlaying: 0 })).toBe(false)
+  })
+
+  it('starts once the browser stops fetching', () => {
+    expect(shouldPreload({ ...idle, suspended: true })).toBe(true)
+  })
+
+  it('starts 20 s after playing as a fallback', () => {
+    expect(shouldPreload({ ...idle, sincePlaying: 19.9 })).toBe(false)
+    expect(shouldPreload({ ...idle, sincePlaying: 20 })).toBe(true)
+  })
+
+  it('starts when under 30 s are left, so a short track preloads in time', () => {
+    expect(shouldPreload({ ...idle, sincePlaying: 1, remaining: 29 })).toBe(true)
+    expect(shouldPreload({ ...idle, sincePlaying: 0, remaining: 25 })).toBe(true) // a 25 s track
+  })
+
+  it('an unknown duration never triggers on its own', () => {
+    expect(shouldPreload({ ...idle, remaining: NaN })).toBe(false)
   })
 })

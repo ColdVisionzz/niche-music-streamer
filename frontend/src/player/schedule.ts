@@ -12,3 +12,14 @@ export function nextIndex(length: number, index: number, repeat: Repeat, auto: b
   if (repeat === 'all') return 0
   return null
 }
+
+/**
+ * Whether the standby element may start buffering the next track. Over Funnel a
+ * listener has ~0.6 MB/s in all, so the preload waits until the current track has enough: the
+ * browser paused its download (`suspend`), or 20 s of playing went by (Firefox may keep reading
+ * ahead in small steps), or under 30 s are left, so short tracks still preload in time.
+ * Times in seconds; NaN never triggers.
+ */
+export function shouldPreload({ suspended, sincePlaying, remaining }: { suspended: boolean; sincePlaying: number; remaining: number }): boolean {
+  return suspended || sincePlaying >= 20 || remaining < 30
+}
