@@ -53,7 +53,9 @@ check "stream is audio" '[[ $range == *"Content-Type: audio/"* ]]'
 check "Caddy does not compress /rest/stream" '[[ $(curl -s -r 0-99 -D - -o /dev/null -H "Accept-Encoding: gzip" "$BASE/rest/stream?$AUTH&id=$song&format=raw" | tr A-Z a-z) != *"content-encoding:"* ]]'
 nstream=$(curl -s -D - -o /dev/null -H 'Range: bytes=0-3' "$BASE/niche/stream?$AUTH&id=$song")
 check "/niche/stream honours Range (206, audio, no Content-Encoding)" '[[ $nstream == *" 206"* && ${nstream,,} == *"content-type: audio/"* && ${nstream,,} != *"content-encoding:"* ]]'
-check "/niche/stream starts with audio, not an ID3 tag" '[[ $(curl -s -r 0-2 "$BASE/niche/stream?$AUTH&id=$song") != ID3 ]]'
+# An MP3 (most carry a tag), so the next check means something.
+mp3=$(api search3 "query=&songCount=200&artistCount=0&albumCount=0" | python3 -c 'import json,sys; print(next((x["id"] for x in json.load(sys.stdin)["subsonic-response"]["searchResult3"].get("song",[]) if x.get("suffix")=="mp3"),""))')
+check "/niche/stream starts an MP3 with audio, not an ID3 tag ($mp3)" '[[ -n $mp3 && $(curl -s -r 0-2 "$BASE/niche/stream?$AUTH&id=$mp3") != ID3 ]]'
 
 # Scrobbling is opt-in: it adds a real play to Navidrome and, with Last.fm forwarding on, to Last.fm.
 if [[ " $* " == *" --scrobble "* ]]; then
