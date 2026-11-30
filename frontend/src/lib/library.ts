@@ -66,6 +66,13 @@ const WARMED = 'niche.warmedCovers'
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const idle = () => new Promise((r) => (window.requestIdleCallback ?? setTimeout)(r))
 
+// True from a track's new src until it plays (PlayerContext): the warm-up waits meanwhile, so
+// covers don't share Funnel's ~0.6 MB/s with the start of a track.
+let audioLoading = false
+export function setAudioLoading(v: boolean) {
+  audioLoading = v
+}
+
 // The grid's display order (warmFirst): the warm-up fetches those covers first.
 let warmOrder: string[] = []
 
@@ -111,6 +118,7 @@ async function warmCovers(client: Client, albums: Album[]) {
   async function worker() {
     for (let id = next(); id; id = next()) {
       await idle()
+      while (audioLoading) await sleep(250)
       if (loadedFor !== client) return
       try {
         const res = await fetch(client.coverArtUrl(id, px)!)

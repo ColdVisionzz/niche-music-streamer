@@ -6,7 +6,7 @@ import { lastMark, mark, measure } from '../lib/perf'
 import { shuffled } from '../lib/sort'
 import { addLocalScrobble } from '../lib/playcounts'
 import { coverPx, GRID_COVER, largePx } from '../components/Cover'
-import { useSongCover } from '../lib/library'
+import { setAudioLoading, useSongCover } from '../lib/library'
 import { connectAudio } from './analyser'
 import { moveInQueue } from './queue'
 import { nextIndex } from './schedule'
@@ -134,9 +134,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!resuming) started.current = false
     timing.current = true
     mark('play:src')
+    setAudioLoading(true)
     const play = (el: HTMLAudioElement) =>
-      el.play().catch(() => {
-        /* autoplay refused or load error; the error handler reports real failures */
+      el.play().catch((err: unknown) => {
+        // Autoplay refused: no `playing` or `pause` follows, so let the cover warm-up go on.
+        if (err instanceof DOMException && err.name === 'NotAllowedError') setAudioLoading(false)
+        /* a load error: the error handler reports real failures */
       })
     if (!resuming && spare.dataset.songId === song.id && !spare.error) {
       // Already buffered in the standby element: swap roles instead of a new request.
@@ -442,6 +445,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }),
     onPause: active(() => {
       setPlaying(false)
+      setAudioLoading(false) // paused before it started
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'
     }),
     onWaiting: active(() => setBuffering(true)),
@@ -457,6 +461,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }),
     onPlaying: active(() => {
       setBuffering(false)
+      setAudioLoading(false)
       if (timing.current) {
         timing.current = false
         // A preloaded track fires no load events of its own, so only measure a fresh load here.
@@ -493,6 +498,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }),
     onError: active((el) => {
       setBuffering(false)
+      setAudioLoading(false) // never leave the cover warm-up paused
       void handleError(el)
     }),
   }
