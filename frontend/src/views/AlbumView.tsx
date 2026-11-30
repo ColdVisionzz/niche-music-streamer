@@ -17,12 +17,17 @@ import s from '../components/Library.module.css'
 
 export function AlbumView({ id }: { id: string }) {
   const { client, openActions } = useApp()
-  const { playSongs } = usePlayer()
+  const { playSongs, warm } = usePlayer()
   const ratings = useRatings()
   // Only admins may change ratings (the sidecar enforces it); others see the text below.
   const isAdmin = useIsAdmin()
   const plays = useAlbumPlays(useLibrary().albums)
   const { data: album, error, loading, reload } = useAsync(() => client.getAlbum(id), [client, id])
+
+  // Opening an album most likely means playing it: fetch the start of its first track now.
+  useEffect(() => {
+    if (album?.song[0]) warm(album.song[0])
+  }, [album, warm])
 
   // Enter plays the album. A text field, an open dialog and a keyboard-focused control keep
   // Enter for themselves; a control that only has focus from a mouse click doesn't.

@@ -49,6 +49,8 @@ export interface Player {
   removeAt: (index: number) => void
   /** Moves a queue entry; the current track keeps playing. The standby element follows the new next track. */
   move: (from: number, to: number) => void
+  /** Fetches the start of a song into the standby element, so playing it starts at once. Nothing while music plays. */
+  warm: (song: Song) => void
 }
 
 const PlayerContext = createContext<Player | null>(null)
@@ -105,8 +107,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const current = q.queue[q.index]
   // Audio event handlers read the latest state through this ref.
-  const latest = useRef({ q, repeat, shuffle, current })
-  latest.current = { q, repeat, shuffle, current }
+  const latest = useRef({ q, repeat, shuffle, current, playing })
+  latest.current = { q, repeat, shuffle, current, playing }
 
   const started = useRef(false)
   const errorStreak = useRef(0)
@@ -141,6 +143,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     timing.current = true
     mark('play:src')
     setAudioLoading(true)
+    // A warmed spare (`warm`) loads metadata only; whatever plays or preloads now loads in full.
+    active.preload = spare.preload = 'auto'
     const play = (el: HTMLAudioElement) =>
       el.play().catch((err: unknown) => {
         // Autoplay refused: no `playing` or `pause` follows, so let the cover warm-up go on.
@@ -189,9 +193,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     // Nothing next, or repeat-one, which rewinds the active element instead.
     if (!upcomingId || upcomingId === current.id) return
     if (standby.dataset.songId === upcomingId && !standby.error) return
+    standby.preload = 'auto'
     standby.dataset.songId = upcomingId
     standby.src = client.streamUrl(upcomingId)
-  }, [client, standby, current, startedId, activeSettled, upcomingId])
+    // `playing`: a warm (below) may have taken the standby while paused; re-target on resume.
+  }, [client, standby, current, startedId, activeSettled, upcomingId, playing])
+
+  // Opening an album warms its first track in the spare element. Only while
+  // nothing plays, so it never competes with music. `metadata` fetches the start of the file,
+  // not the whole track; the start effect's swap path then plays it with no new request.
+  const warm = useCallback(
+    (song: Song) => {
+      const spare = slot.current === 0 ? el1 : el0
+      if (latest.current.playing || !spare || (spare.dataset.songId === song.id && !spare.error)) return
+      spare.preload = 'metadata'
+      spare.dataset.songId = song.id
+      spare.src = client.streamUrl(song.id)
+    },
+    [client, el0, el1],
+  )
 
   // Fetch the next track's large cover at the same time, so Now Playing has it cached when the track starts.
   const isPlaying = !!current && startedId === current.id
@@ -443,6 +463,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     playNext,
     removeAt,
     move,
+    warm,
   }
 
   // The standby element's events (its preload) are ignored; only the active one drives state.
