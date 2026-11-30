@@ -1,0 +1,68 @@
+// Every song, for the songs page's sorting. Loaded once, cached in IndexedDB and
+// refreshed in the background, like the album list (library.ts).
+import { useEffect, useSyncExternalStore } from 'react'
+import type { Client, Song } from '../api/subsonic'
+import { useApp } from '../AppContext'
+import { idbGet, idbSet } from './idb'
+
+interface SongsState {
+  songs?: Song[]
+  error?: Error
+}
+
+let state: SongsState = {}
+let loadedFor: Client | null = null
+const subscribers = new Set<() => void>()
+const subscribe = (cb: () => void) => (subscribers.add(cb), () => void subscribers.delete(cb))
+function set(next: SongsState) {
+  state = next
+  subscribers.forEach((cb) => cb())
+}
+
+const PAGE = 500
+
+// stops at an empty page, not a short one, so a server cap below PAGE can't cut the list; one extra request.
+async function fetchAll(client: Client) {
+  const all: Song[] = []
+  for (;;) {
+    const page = await client.getSongs(PAGE, all.length)
+    if (!page.length) return all
+    all.push(...page)
+  }
+}
+
+async function refresh(client: Client) {
+  loadedFor = client
+  const key = 'songs:' + client.credentials.username
+  if (!state.songs) {
+    const cached = await idbGet<Song[]>(key)
+    if (cached && loadedFor === client && !state.songs) set({ songs: cached })
+  }
+  if (state.error) set({ songs: state.songs })
+  try {
+    const songs = await fetchAll(client)
+    if (loadedFor !== client) return
+    if (JSON.stringify(songs) !== JSON.stringify(state.songs)) {
+      set({ songs })
+      void idbSet(key, songs)
+    }
+  } catch (error) {
+    if (loadedFor === client) set({ songs: state.songs, error: error as Error })
+  }
+}
+
+/** Every song in the library; `songs` is undefined until the cache or the server answers. */
+export function useAllSongs() {
+  const { client } = useApp()
+  useEffect(() => {
+    if (loadedFor !== client) void refresh(client)
+  }, [client])
+  const snapshot = useSyncExternalStore(subscribe, () => state)
+  return { ...snapshot, retry: () => void refresh(client) }
+}
+
+/** Forget the in-memory list, for sign-out. (session.ts clears the IndexedDB copy.) */
+export function resetSongs() {
+  loadedFor = null
+  set({})
+}

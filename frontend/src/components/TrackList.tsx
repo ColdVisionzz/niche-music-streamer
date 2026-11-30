@@ -2,19 +2,22 @@ import type { Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
-import { cx, formatPlays, formatTime } from '../lib/format'
+import { cx, formatListenedShort, formatPlays, formatTime } from '../lib/format'
 import { useTrackPlays } from '../lib/playcounts'
 import { Cover } from './Cover'
 import * as I from './Icons'
 import s from './Library.module.css'
 
-/** `numbered` shows track numbers and scrobble counts (album view); otherwise rows show art, artist and album. */
-export function TrackList({ songs, numbered }: { songs: Song[]; numbered?: boolean }) {
+/**
+ * `numbered` shows track numbers and scrobble counts (album view); otherwise rows show art, artist
+ * and album, and with `stats` also scrobbles and listened time (songs page).
+ */
+export function TrackList({ songs, numbered, stats }: { songs: Song[]; numbered?: boolean; stats?: boolean }) {
   const { openActions } = useApp()
   const p = usePlayer()
   const plays = useTrackPlays()
   return (
-    <ol className={cx(s.tracks, numbered && s.numbered)}>
+    <ol className={cx(s.tracks, numbered && s.numbered, !numbered && stats && s.withStats)}>
       {songs.map((song, i) => {
         const isCurrent = p.current?.id === song.id
         return (
@@ -35,6 +38,9 @@ export function TrackList({ songs, numbered }: { songs: Song[]; numbered?: boole
               </span>
             )}
             {numbered && <span className={s.trackPlays}>{formatPlays(plays?.(song))}</span>}
+            {!numbered && stats && (
+              <span className={s.trackPlays}>{[formatPlays(plays?.(song)), formatListenedShort((plays?.(song) ?? 0) * song.duration)].filter(Boolean).join(' · ')}</span>
+            )}
             <span className={s.trackTime}>{formatTime(song.duration)}</span>
             <button className="icon-button" aria-label={`More actions for ${song.title}`} onClick={() => openActions([song], song.title)}>
               <I.More />

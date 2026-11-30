@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Album } from '../api/subsonic'
-import { parseSort, releaseKey, sortAlbums } from './sort'
+import type { Album, Song } from '../api/subsonic'
+import { parseSongSort, parseSort, releaseKey, sortAlbums, sortSongs } from './sort'
 
 const al = (name: string, artist: string, extra: Partial<Album> = {}): Album => ({ id: `${artist}/${name}`, name, artist, artistId: artist, songCount: 2, duration: 1, ...extra })
 const names = (xs: Album[]) => xs.map((a) => a.name)
@@ -140,5 +140,47 @@ describe('parseSort', () => {
     expect(parseSort('newest')).toBe('newest')
     expect(parseSort('nonsense')).toBe('artist')
     expect(parseSort(null)).toBe('artist')
+  })
+})
+
+describe('sortSongs', () => {
+  const so = (title: string, artist: string, duration: number): Song => ({ id: `${artist}/${title}`, title, artist, duration }) as Song
+  const songs = [so('b', 'X', 100), so('A', 'Y', 300), so('c', 'X', 200), so('a', 'X', 60), so('d', 'Z', 50)]
+  const plays: Record<string, number> = { 'X/b': 6, 'Y/A': 2, 'X/c': 3, 'X/a': 10 } // d never played
+  const count = (s: Song) => plays[s.id] ?? 0
+  const ids = (xs: Song[]) => xs.map((s) => s.id)
+
+  it('title: A→Z ignoring case, then artist', () => {
+    expect(ids(sortSongs(songs, 'title', count))).toEqual(['X/a', 'Y/A', 'X/b', 'X/c', 'Z/d'])
+  })
+
+  it('listened: scrobbles × duration, largest first; ties by title', () => {
+    // The four played songs all come to 600 s: a tie, so title order; d (unplayed) last.
+    expect(ids(sortSongs(songs, 'listened', count))).toEqual(['X/a', 'Y/A', 'X/b', 'X/c', 'Z/d'])
+    const more: Record<string, number> = { ...plays, 'X/c': 4 } // c: 800 s, now the most
+    expect(ids(sortSongs(songs, 'listened', (s) => more[s.id] ?? 0))[0]).toBe('X/c')
+  })
+
+  it('scrobbles: largest first, unplayed last', () => {
+    expect(ids(sortSongs(songs, 'scrobbles', count))).toEqual(['X/a', 'X/b', 'X/c', 'Y/A', 'Z/d'])
+  })
+
+  it('length: longest first', () => {
+    expect(ids(sortSongs(songs, 'length', count))).toEqual(['Y/A', 'X/c', 'X/b', 'X/a', 'Z/d'])
+  })
+
+  it('does not change the input', () => {
+    const copy = [...songs]
+    sortSongs(songs, 'length', count)
+    expect(songs).toEqual(copy)
+  })
+})
+
+describe('parseSongSort', () => {
+  it('keeps known modes and falls back to title', () => {
+    expect(parseSongSort('listened')).toBe('listened')
+    expect(parseSongSort('length')).toBe('length')
+    expect(parseSongSort('rating')).toBe('title')
+    expect(parseSongSort(null)).toBe('title')
   })
 })

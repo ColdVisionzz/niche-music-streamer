@@ -272,6 +272,9 @@
 .numbered .track {
   grid-template-columns: minmax(0, 1fr) auto 52px 36px;
 }
+.withStats .track {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto 52px 36px;
+}
 .track:hover {
   background: var(--hover);
 }
@@ -843,7 +846,8 @@ button.recentRow:hover {
     width: min(72vw, 320px);
   }
   .track,
-  .numbered .track {
+  .numbered .track,
+  .withStats .track {
     grid-template-columns: minmax(0, 1fr) auto 36px;
   }
   .trackMeta,
