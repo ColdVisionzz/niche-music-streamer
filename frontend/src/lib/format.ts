@@ -20,6 +20,25 @@ export const formatRating = (rating: number) => `${rating || '–'}/5`
 /** "128 plays"; nothing for zero or unknown. */
 export const formatPlays = (n: number | undefined) => (n ? plural(n, 'play') : '')
 
+// Rounded minutes under an hour, else hours with one decimal (3.5, 12). Nothing under 30 s.
+function listenedAmount(seconds: number): [number, 'minute' | 'hour'] | null {
+  const min = Math.round(seconds / 60)
+  if (!(min > 0)) return null
+  return min < 60 ? [min, 'minute'] : [Math.round(seconds / 360) / 10, 'hour']
+}
+
+/** "listened for 45 minutes", "listened for 3.5 hours", "listened for 1 hour"; nothing for 0. */
+export function formatListened(seconds: number): string {
+  const a = listenedAmount(seconds)
+  return a ? `listened for ${plural(...a)}` : ''
+}
+
+/** The compact form for a list row: "45 min", "3.5 h"; nothing for 0. */
+export function formatListenedShort(seconds: number): string {
+  const a = listenedAmount(seconds)
+  return a ? `${a[0]} ${a[1] === 'minute' ? 'min' : 'h'}` : ''
+}
+
 /** "now playing", "just now", "3 min ago", "5 h ago", "yesterday", "4 days ago", then a date. */
 export function timeAgo(unixSeconds: number | undefined, now = Date.now()): string {
   if (unixSeconds === undefined) return 'now playing'

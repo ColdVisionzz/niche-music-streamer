@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Album } from '../api/subsonic'
-import { countsFromLastfm, trackCounter } from './playcounts'
+import { countsFromLastfm, listenedSeconds, trackCounter } from './playcounts'
 
 const al = (id: string, artist: string, name: string, extra: Partial<Album> = {}): Album => ({ id, artist, name, songCount: 1, duration: 1, ...extra })
 
@@ -18,6 +18,19 @@ describe('countsFromLastfm', () => {
     )
     expect(Object.fromEntries(counts)).toEqual({ crest: 786, fool: 729 })
     expect(unmatched.map((u) => u.name)).toEqual(['Fever'])
+  })
+})
+
+describe('listenedSeconds', () => {
+  it('adds up plays times duration over an album', () => {
+    const songs = [
+      { id: 'a', duration: 200 },
+      { id: 'b', duration: 100 },
+      { id: 'c', duration: 300 },
+    ]
+    const plays: Record<string, number> = { a: 3, b: 10 }
+    expect(listenedSeconds(songs, (s) => plays[s.id] ?? 0)).toBe(1600)
+    expect(listenedSeconds([], () => 5)).toBe(0)
   })
 })
 

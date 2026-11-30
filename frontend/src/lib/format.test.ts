@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatPlays, formatRating, plainBiography, timeAgo } from './format'
+import { formatListened, formatListenedShort, formatPlays, formatRating, plainBiography, timeAgo } from './format'
 
 describe('timeAgo', () => {
   const now = new Date(2026, 10, 28, 15, 0).getTime()
@@ -25,6 +25,24 @@ describe('formatRating and formatPlays', () => {
     expect(formatPlays(undefined)).toBe('')
     expect(formatPlays(1)).toBe('1 play')
     expect(formatPlays(312)).toBe('312 plays')
+  })
+})
+
+describe('formatListened', () => {
+  it('minutes under an hour, then hours with one decimal and no trailing .0', () => {
+    expect(formatListened(0)).toBe('')
+    expect(formatListened(59)).toBe('listened for 1 minute')
+    expect(formatListened(30 * 60)).toBe('listened for 30 minutes')
+    expect(formatListened(59.6 * 60)).toBe('listened for 1 hour') // rounds to 60 minutes: an hour
+    expect(formatListened(3600)).toBe('listened for 1 hour')
+    expect(formatListened(1.25 * 3600)).toBe('listened for 1.3 hours')
+    expect(formatListened(12 * 3600)).toBe('listened for 12 hours')
+  })
+
+  it('has a compact form for list rows', () => {
+    expect(formatListenedShort(0)).toBe('')
+    expect(formatListenedShort(45 * 60)).toBe('45 min')
+    expect(formatListenedShort(3.5 * 3600)).toBe('3.5 h')
   })
 })
 

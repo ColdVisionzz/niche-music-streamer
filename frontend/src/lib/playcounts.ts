@@ -109,6 +109,11 @@ export function resetLocalScrobbles() {
   localSubs.forEach((cb) => cb())
 }
 
+/** Total listening time in seconds: each song's scrobble count times its duration. */
+export function listenedSeconds<S extends Pick<Song, 'duration'>>(songs: S[], count: (s: S) => number): number {
+  return songs.reduce((sum, s) => sum + count(s) * (s.duration || 0), 0)
+}
+
 /** Album scrobble totals including this session's plays, or undefined while loading. */
 export function useAlbumPlays(albums: Album[] | undefined): ((id: string) => number) | undefined {
   const plays = usePlayCounts(albums, true)

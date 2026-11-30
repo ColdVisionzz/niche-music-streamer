@@ -3,9 +3,9 @@ import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useAsync } from '../lib/useAsync'
 import { href } from '../lib/router'
-import { formatDuration, formatPlays, formatRating, plural } from '../lib/format'
+import { formatDuration, formatListened, formatPlays, formatRating, plural } from '../lib/format'
 import { useLibrary } from '../lib/library'
-import { useAlbumPlays } from '../lib/playcounts'
+import { listenedSeconds, useAlbumPlays, useTrackPlays } from '../lib/playcounts'
 import { Cover } from '../components/Cover'
 import { TrackList } from '../components/TrackList'
 import { isRatable, useRatings } from '../lib/ratings'
@@ -22,6 +22,7 @@ export function AlbumView({ id }: { id: string }) {
   // Only admins may change ratings (the sidecar enforces it); others see the text below.
   const isAdmin = useIsAdmin()
   const plays = useAlbumPlays(useLibrary().albums)
+  const trackPlays = useTrackPlays()
   const { data: album, error, loading, reload } = useAsync(() => client.getAlbum(id), [client, id])
 
   // Opening an album most likely means playing it: fetch the start of its first track now.
@@ -66,7 +67,7 @@ export function AlbumView({ id }: { id: string }) {
           {ratings.albums && (
             <div className={s.heroRating}>
               {isRatable(album) && isAdmin && <Stars value={ratings.ratingOf(album.id)} onChange={(v) => ratings.rate(album, v)} label={`Rating for ${album.name}`} />}
-              <span>{[isRatable(album) && formatRating(ratings.ratingOf(album.id)), formatPlays(plays?.(album.id))].filter(Boolean).join(' · ')}</span>
+              <span>{[isRatable(album) && formatRating(ratings.ratingOf(album.id)), formatPlays(plays?.(album.id)), trackPlays && formatListened(listenedSeconds(album.song, trackPlays))].filter(Boolean).join(' · ')}</span>
             </div>
           )}
           <div className={s.heroActions}>
