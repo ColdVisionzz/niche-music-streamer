@@ -87,6 +87,15 @@
 		respond 404
 	}
 
+	# Audio through the sidecar, without the MP3's ID3 tag. Its own block, so
+	# the encode below never touches it; Caddy tries the longer path first. Bytes pass through
+	# as they arrive, like /rest/*.
+	handle /niche/stream* {
+		reverse_proxy niche:3000 {
+			flush_interval -1
+		}
+	}
+
 	# The sidecar (server/): storage and Last.fm reads.
 	handle /niche/* {
 		# JSON only: /niche/lastfm/tracks alone is ~750 KB raw. Not on /rest/*,

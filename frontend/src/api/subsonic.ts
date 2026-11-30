@@ -225,9 +225,6 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
     scrobble: (id: string, submission: boolean, time?: number) =>
       call<object>('scrobble', { id, submission, time }),
 
-    /** format=raw serves the original file, so the browser can seek with range requests. */
-    streamUrl: (id: string) => buildUrl(creds, 'stream', { id, format: 'raw' }),
-
     /**
      * `size` 0 is the original image, unresized. Resized ones ask for `square`: without it,
      * Navidrome passes an original that already fits through as is (PNGs of 300+ KB); with it,

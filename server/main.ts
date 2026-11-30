@@ -1,5 +1,6 @@
 // niche sidecar: storage and Last.fm reads for the app. Caddy proxies /niche/*
-// here. Nothing here talks to the library: matching happens in the browser.
+// here. Nothing here reads the library: matching happens in the browser. It also relays audio
+// through Navidrome's own stream endpoint, without the ID3 tag (stream.ts).
 import { copyFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { join } from 'node:path'
@@ -11,12 +12,14 @@ import { fetchRecentTracks, fetchTopAlbums, fetchTopTracks, type LastfmAlbum, ty
 import { parseSize } from './perf.ts'
 import { BATCH, coverIds, emptyPlaceholders, fetchPlaceholder, merge, PX, type PlaceholderFile } from './placeholders.ts'
 import { JsonFile } from './store.ts'
+import { createStreamRelay } from './stream.ts'
 
 const NAVIDROME = process.env.NAVIDROME_URL ?? 'http://navidrome:4533'
 const PORT = Number(process.env.PORT ?? 3000)
 const DATA = process.env.DATA_DIR ?? '/data'
 
 const auth = makeAuth(NAVIDROME)
+const streams = createStreamRelay(NAVIDROME)
 
 type Listened = Snapshot & { at: string }
 const listened = new JsonFile<AlbumFile<Listened>>(join(DATA, 'listened.json'), emptyAlbumFile)
@@ -134,11 +137,27 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   }
 }
 
-type Handler = (req: IncomingMessage, match: RegExpMatchArray) => Promise<[number, unknown]>
+// A handler returns [status, body] to send as JSON, or a status when it has answered itself.
+type Handler = (req: IncomingMessage, match: RegExpMatchArray, res: ServerResponse) => Promise<[number, unknown] | number>
 
 const ID = '([^/]+)'
 const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
   ['GET', /^\/niche\/health$/, async () => [200, { status: 'ok' }]],
+
+  // Audio without the leading ID3 tag (stream.ts). Resolves once the headers are sent, so the
+  // request log shows the time to first byte, not how long the listener took to download.
+  [
+    'GET',
+    /^\/niche\/stream$/,
+    async (req, _match, res) => {
+      try {
+        return await streams.serve(new URL(req.url ?? '/', 'http://niche').searchParams, req.headers.range, res)
+      } catch (err) {
+        if (res.headersSent) throw err
+        throw new HttpError(502, 'cannot stream from Navidrome')
+      }
+    },
+  ],
 
   ['GET', /^\/niche\/listened$/, async () => [200, await listened.read()]],
   [
@@ -321,7 +340,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<number
   }
 
   try {
-    const [status, body] = await route[2](req, route[1]!)
+    const out = await route[2](req, route[1]!, res)
+    if (typeof out === 'number') return out
+    const [status, body] = out
     send(res, status, body)
     return status
   } catch (err) {

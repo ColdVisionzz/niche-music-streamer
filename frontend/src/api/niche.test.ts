@@ -15,6 +15,13 @@ describe('niche client', () => {
     expect(url).toMatch(/^\/niche\/health\?u=u&t=[0-9a-f]{32}&s=s&v=1\.16\.1&c=niche$/)
   })
 
+  it('streams through the sidecar with the id and the credentials only', () => {
+    const q = new URL(createNicheClient(creds).streamUrl('a&b'), 'http://x')
+    expect(q.pathname).toBe('/niche/stream')
+    expect([...q.searchParams.keys()]).toEqual(['id', 'u', 't', 's', 'v', 'c'])
+    expect(q.searchParams.get('id')).toBe('a&b')
+  })
+
   it('maps 401 to an auth error and reports it', async () => {
     respond(401)
     const onAuth = vi.fn()

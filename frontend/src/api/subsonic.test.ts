@@ -39,11 +39,6 @@ describe('token auth', () => {
     const q = new URL(url, 'http://x').searchParams
     expect(q.getAll('id')).toEqual(['a', 'b'])
   })
-
-  it('requests the original file so the browser can seek', () => {
-    const client = createClient(makeCredentials('u', 'p', 's'))
-    expect(new URL(client.streamUrl('42'), 'http://x').searchParams.get('format')).toBe('raw')
-  })
 })
 
 describe('coverArtUrl', () => {

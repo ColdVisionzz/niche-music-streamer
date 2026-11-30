@@ -82,7 +82,7 @@ function storedVolume() {
 }
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
-  const { client, notify } = useApp()
+  const { client, niche, notify } = useApp()
   // Two elements: the active one plays, the standby one buffers the next track, and they
   // swap roles when it starts. `slot` is read by event handlers, which can
   // fire between a swap and the re-render that follows it.
@@ -164,7 +164,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         slot.current = 1 - slot.current
         setActiveSlot(slot.current)
         active.dataset.songId = song.id
-        active.src = client.streamUrl(song.id)
+        active.src = niche.streamUrl(song.id)
         void play(active)
       })
     } else if (!resuming && active.dataset.songId === song.id && !active.error) {
@@ -177,10 +177,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       spare.removeAttribute('src')
       spare.load()
       active.dataset.songId = song.id
-      active.src = client.streamUrl(song.id)
+      active.src = niche.streamUrl(song.id)
       void play(active)
     }
-  }, [el0, el1, client, q.loadId])
+  }, [el0, el1, niche, q.loadId])
 
   // Once the current track is playing and has buffered enough (shouldPreload), buffer the one
   // that follows it in the standby element, so the preload doesn't compete with the current track.
@@ -195,9 +195,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (standby.dataset.songId === upcomingId && !standby.error) return
     standby.preload = 'auto'
     standby.dataset.songId = upcomingId
-    standby.src = client.streamUrl(upcomingId)
+    standby.src = niche.streamUrl(upcomingId)
     // `playing`: a warm (below) may have taken the standby while paused; re-target on resume.
-  }, [client, standby, current, startedId, activeSettled, upcomingId, playing])
+  }, [niche, standby, current, startedId, activeSettled, upcomingId, playing])
 
   // Opening an album warms its first track in the spare element. Only while
   // nothing plays, so it never competes with music. `metadata` fetches the start of the file,
@@ -211,9 +211,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (active?.dataset.songId === song.id && !active.error) return
       spare.preload = 'metadata'
       spare.dataset.songId = song.id
-      spare.src = client.streamUrl(song.id)
+      spare.src = niche.streamUrl(song.id)
     },
-    [client, el0, el1],
+    [niche, el0, el1],
   )
 
   // Fetch the next track's large cover at the same time, so Now Playing has it cached when the track starts.

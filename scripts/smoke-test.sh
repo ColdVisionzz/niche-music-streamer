@@ -50,7 +50,10 @@ check "found a song to stream ($song)" '[[ -n $song ]]'
 range=$(curl -s -o /dev/null -D - -H 'Range: bytes=1000-1999' "$BASE/rest/stream?$AUTH&id=$song&format=raw")
 check "stream honours Range (206 + Content-Range)" '[[ $range == *" 206"* && $range == *"Content-Range: bytes 1000-1999/"* ]]'
 check "stream is audio" '[[ $range == *"Content-Type: audio/"* ]]'
-check "Caddy does not compress /rest/stream" '[[ $(curl -s -D - -o /dev/null -H "Accept-Encoding: gzip" "$BASE/rest/stream?$AUTH&id=$song&format=raw" | tr A-Z a-z) != *"content-encoding:"* ]]'
+check "Caddy does not compress /rest/stream" '[[ $(curl -s -r 0-99 -D - -o /dev/null -H "Accept-Encoding: gzip" "$BASE/rest/stream?$AUTH&id=$song&format=raw" | tr A-Z a-z) != *"content-encoding:"* ]]'
+nstream=$(curl -s -D - -o /dev/null -H 'Range: bytes=0-3' "$BASE/niche/stream?$AUTH&id=$song")
+check "/niche/stream honours Range (206, audio, no Content-Encoding)" '[[ $nstream == *" 206"* && ${nstream,,} == *"content-type: audio/"* && ${nstream,,} != *"content-encoding:"* ]]'
+check "/niche/stream starts with audio, not an ID3 tag" '[[ $(curl -s -r 0-2 "$BASE/niche/stream?$AUTH&id=$song") != ID3 ]]'
 
 # Scrobbling is opt-in: it adds a real play to Navidrome and, with Last.fm forwarding on, to Last.fm.
 if [[ " $* " == *" --scrobble "* ]]; then
@@ -64,6 +67,7 @@ fi
 
 echo "Sidecar (/niche)"
 code() { curl -s -o /dev/null -w '%{http_code}' "$1"; }
+check "/niche/stream without auth returns no audio ($(ctype "$BASE/niche/stream?id=$song"))" '[[ $(ctype "$BASE/niche/stream?id=$song") != audio/* && $(code "$BASE/niche/stream?id=$song") == 401 ]]'
 check "/niche/health without auth is 401" '[[ $(code "$BASE/niche/health") == 401 ]]'
 check "/niche/health with a wrong password is 401" '[[ $(code "$BASE/niche/health?u=$USER_NAME&t=00000000000000000000000000000000&s=abc&v=1.16.1&c=smoke") == 401 ]]'
 check "/niche/health with auth is ok" '[[ $(curl -s "$BASE/niche/health?$AUTH") == *"\"status\":\"ok\""* ]]'

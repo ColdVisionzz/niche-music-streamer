@@ -155,6 +155,8 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
   }
 
   return {
+    /** The original file without its ID3 tag, relayed from Navidrome; seeking works through ranges. */
+    streamUrl: (id: string) => `/niche/stream?${new URLSearchParams({ id })}&${authParams(creds)}`,
     health: () => call<{ status: string }>('GET', 'health'),
     listened: () => call<AlbumFile<ListenedEntry>>('GET', 'listened'),
     markListened: (albumId: string, snap: AlbumSnapshot) => call<ListenedEntry>('PUT', `listened/${encodeURIComponent(albumId)}`, snap),
