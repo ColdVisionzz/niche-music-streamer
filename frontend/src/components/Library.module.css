@@ -421,10 +421,20 @@
 }
 .indexList a {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
-  padding: 3px 0;
+  padding: 4px 0;
   font-size: 13px;
+}
+/* Square, like the artist page's image; 40 px like a track row's art. */
+.artistThumb {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+/* No picture: the plain cover background, not a disc (an artist isn't a record). */
+.artistThumb svg {
+  display: none;
 }
 .indexName {
   font-size: 18px;

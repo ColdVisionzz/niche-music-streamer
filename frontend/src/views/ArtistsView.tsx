@@ -3,6 +3,7 @@ import { useAsync } from '../lib/useAsync'
 import { href } from '../lib/router'
 import { plural } from '../lib/format'
 import { Status } from '../components/Status'
+import { Cover } from '../components/Cover'
 import s from '../components/Library.module.css'
 
 // An index like the back of a book: big letter, then names set in the display face.
@@ -31,6 +32,8 @@ export function ArtistsView() {
             {ix.artist.map((a) => (
               <li key={a.id}>
                 <a href={href('artist', a.id)}>
+                  {/* Navidrome's own artist image through getCoverArt (the CSP blocks third-party URLs). Decorative: the name is the link text. */}
+                  <Cover id={a.coverArt ?? `ar-${a.id}`} size={40} className={s.artistThumb} />
                   <span className={s.indexName}>{a.name}</span>
                   <span className={s.faint}>{plural(a.albumCount, 'album')}</span>
                 </a>
