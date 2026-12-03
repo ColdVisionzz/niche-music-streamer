@@ -49,8 +49,12 @@ export function playRow(body: unknown, now = Date.now()): Scrobble {
   return { uts, artist: text('artist', true), album: text('album', false), track: text('track', true) }
 }
 
-/** The authenticated username as a file name. Percent-encoded, so it never contains a "/". */
-export const fileFor = (user: string) => `${encodeURIComponent(user)}.ndjson`
+/**
+ * The authenticated username as a file name. Navidrome finds a user without regard to case, so
+ * "Owner" signs in as "owner": lowercased, so both write one log. Percent-encoded, so it never
+ * contains a "/".
+ */
+export const fileFor = (user: string) => `${encodeURIComponent(user.toLowerCase())}.ndjson`
 
 interface Log {
   path: string
@@ -97,6 +101,7 @@ export class Plays {
   }
 
   #log(user: string): Promise<Log> {
+    user = user.toLowerCase()
     let log = this.#logs.get(user)
     if (!log) {
       log = load(join(this.dir, fileFor(user)))
@@ -117,8 +122,13 @@ export class Plays {
       const log = await this.#log(user)
       const k = rowKey(row)
       if (log.keys.has(k)) return false
-      await mkdir(this.dir, { recursive: true })
-      await appendFile(log.path, (log.torn ? '\n' : '') + JSON.stringify(row) + '\n')
+      try {
+        await mkdir(this.dir, { recursive: true })
+        await appendFile(log.path, (log.torn ? '\n' : '') + JSON.stringify(row) + '\n')
+      } catch {
+        // Not the error itself: its message holds the path, and so the username.
+        throw new HttpError(500, 'cannot write the play log')
+      }
       log.torn = false
       log.keys.add(k)
       const i = log.rows.findIndex((r) => r.uts <= row.uts)

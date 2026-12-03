@@ -17,6 +17,14 @@ test('playRow accepts a play and rejects bad bodies', () => {
 test('fileFor never yields a path', () => {
   assert.equal(fileFor('owner'), 'owner.ndjson')
   assert.equal(fileFor('../x'), '..%2Fx.ndjson')
+  assert.equal(fileFor('Owner'), 'owner.ndjson')
+})
+
+test('a username in another case shares one log', async () => {
+  const plays = new Plays(await mkdtemp(join(tmpdir(), 'plays-')))
+  await plays.add('Me', row(1))
+  assert.equal(await plays.add('me', row(1)), false)
+  assert.equal((await plays.rows('ME')).length, 1)
 })
 
 test('Plays appends, dedupes retries, keeps newest first and survives a reload', async () => {

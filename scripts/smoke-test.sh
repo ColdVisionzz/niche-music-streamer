@@ -117,6 +117,8 @@ if [[ -n ${ML_NONADMIN_USER:-} ]]; then
   check "a non-admin can use the sidecar" '[[ $(code "$BASE/niche/health?$nauth") == 200 ]]'
   check "a non-admin gets 403 from /niche/admin/status" '[[ $(code "$BASE/niche/admin/status?$nauth") == 403 ]]'
   check "a non-admin gets 403 from /niche/admin/plays" '[[ $(code "$BASE/niche/admin/plays?user=$USER_NAME&$nauth") == 403 ]]'
+  # 400, not 403: a non-admin may report plays. The body can't be a play, so nothing is stored.
+  check "a non-admin may report a play (bad body is 400)" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "{\"uts\":1}" "$BASE/niche/plays?$nauth") == 400 ]]'
   check "a non-admin can read ratings" '[[ $(code "$BASE/niche/ratings?$nauth") == 200 ]]'
   check "a non-admin gets 403 when changing a rating" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X PUT -H "content-type: application/json" -d "{\"rating\":0,\"artist\":\"x\",\"name\":\"x\"}" "$BASE/niche/ratings/smoke0?$nauth") == 403 ]]'
 fi
