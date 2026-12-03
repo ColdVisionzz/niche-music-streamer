@@ -96,8 +96,8 @@ test('only admins change the shared files; anyone can read and sync', () => {
   for (const [method, path] of [
     ['GET', '/niche/ratings'],
     ['GET', '/niche/listened'],
-    ['GET', '/niche/lastfm/scrobbles'],
-    ['POST', '/niche/lastfm/sync'],
+    ['GET', '/niche/plays'],
+    ['POST', '/niche/plays'],
   ])
     assert.equal(needsAdmin(method!, path!), false, `${method} ${path}`)
 })

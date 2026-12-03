@@ -80,7 +80,6 @@ export function createAdmin(opts: {
   dataDir: string
   imageCacheDir: string
   imageCacheLimit: number | null
-  lastfm: () => unknown
   fetchFn?: typeof fetch
 }) {
   const fetchFn = opts.fetchFn ?? fetch
@@ -207,7 +206,6 @@ export function createAdmin(opts: {
       metrics,
       scan,
       storage: { images, files },
-      lastfm: opts.lastfm(),
     }
   }
 

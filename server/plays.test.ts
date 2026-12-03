@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { encodeSince, fileFor, playRow, Plays } from './plays.ts'
+
+const row = (uts: number, track = 't') => ({ uts, artist: 'Bladee', album: 'Cold Visions', track })
+
+test('playRow accepts a play and rejects bad bodies', () => {
+  const now = 2_000_000_000_000
+  assert.deepEqual(playRow({ uts: 100, artist: 'a', track: 'b' }, now), { uts: 100, artist: 'a', album: '', track: 'b' })
+  for (const bad of [null, {}, { uts: 1.5, artist: 'a', track: 'b' }, { uts: 100, artist: ' ', track: 'b' }, { uts: 100, artist: 'a', track: 'x'.repeat(1001) }, { uts: now / 1000 + 90000, artist: 'a', track: 'b' }, { uts: 100, artist: 'a', album: 3, track: 'b' }])
+    assert.throws(() => playRow(bad, now), /must be/)
+})
+
+test('fileFor never yields a path', () => {
+  assert.equal(fileFor('owner'), 'owner.ndjson')
+  assert.equal(fileFor('../x'), '..%2Fx.ndjson')
+})
+
+test('Plays appends, dedupes retries, keeps newest first and survives a reload', async () => {
+  const dir = join(await mkdtemp(join(tmpdir(), 'plays-')), 'plays')
+  const plays = new Plays(dir)
+  assert.deepEqual(await plays.rows('me'), [])
+  assert.equal(await plays.add('me', row(200)), true)
+  assert.equal(await plays.add('me', row(100)), true)
+  assert.equal(await plays.add('me', row(300)), true)
+  assert.equal(await plays.add('me', row(200)), false)
+  await plays.add('you', row(50))
+  assert.deepEqual((await plays.rows('me')).map((r) => r.uts), [300, 200, 100])
+  assert.equal((await readFile(join(dir, 'me.ndjson'), 'utf8')).trim().split('\n').length, 3)
+  const again = new Plays(dir)
+  assert.deepEqual((await again.rows('me')).map((r) => r.uts), [300, 200, 100])
+  assert.deepEqual(await again.users(), [
+    { user: 'me', plays: 3, lastUts: 300 },
+    { user: 'you', plays: 1, lastUts: 50 },
+  ])
+})
+
+test('a torn last line is skipped, and the next append starts on its own line', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'plays-'))
+  await writeFile(join(dir, 'me.ndjson'), JSON.stringify(row(1)) + '\n{"uts":2,"art')
+  const plays = new Plays(dir)
+  assert.equal((await plays.rows('me')).length, 1)
+  await plays.add('me', row(3))
+  assert.deepEqual((await new Plays(dir).rows('me')).map((r) => r.uts), [3, 1])
+})
+
+test('encodeSince dictionary-encodes only the newer rows', () => {
+  const enc = encodeSince([row(3, 'x'), row(2, 'y'), row(1, 'x')], 1)
+  assert.deepEqual(enc, { artists: ['Bladee'], albums: ['Cold Visions'], tracks: ['x', 'y'], rows: [[3, 0, 0, 0], [2, 0, 0, 1]] })
+})

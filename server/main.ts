@@ -1,17 +1,16 @@
-// niche sidecar: storage and Last.fm reads for the app. Caddy proxies /niche/*
-// here. Nothing here reads the library: matching happens in the browser. It also relays audio
+// niche sidecar: storage for the app, including every user's play history. Caddy
+// proxies /niche/* here. Nothing here reads the library: matching happens in the browser. It also relays audio
 // through Navidrome's own stream endpoint, without the ID3 tag (stream.ts).
 import { copyFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import { albumId, applyRating, emptyAlbumFile, HttpError, rating, ratingBatch, rekey, snapshot, type AlbumFile, type Snapshot } from './albums.ts'
-import { createAdmin, redact } from './admin.ts'
+import { createAdmin } from './admin.ts'
 import { makeAuth, needsAdmin } from './auth.ts'
-import { encodeSince, fetchRecentPage, History } from './history.ts'
-import { fetchRecentTracks, fetchTopAlbums, fetchTopTracks, type LastfmAlbum, type LastfmRecent, type LastfmTrack } from './lastfm.ts'
 import { parseSize } from './perf.ts'
 import { BATCH, coverIds, emptyPlaceholders, fetchPlaceholder, merge, PX, type PlaceholderFile } from './placeholders.ts'
 import { JsonFile } from './store.ts'
+import { encodeSince, playRow, Plays } from './plays.ts'
 import { createStreamRelay } from './stream.ts'
 
 const NAVIDROME = process.env.NAVIDROME_URL ?? 'http://navidrome:4533'
@@ -27,100 +26,25 @@ type Rating = Snapshot & { rating: number; at: string }
 const ratings = new JsonFile<AlbumFile<Rating>>(join(DATA, 'ratings.json'), emptyAlbumFile)
 const placeholders = new JsonFile<PlaceholderFile>(join(DATA, 'placeholders.json'), emptyPlaceholders)
 
-// Last.fm album and track play counts: refreshed at start, every 6 hours and on request; one
-// refresh at a time, and within it one request at a time.
-const LASTFM_KEY = process.env.LASTFM_APIKEY ?? ''
-const LASTFM_USER = process.env.LASTFM_USER ?? ''
-interface LastfmFile {
-  user: string
-  fetchedAt: string | null
-  albums: LastfmAlbum[]
-}
-interface LastfmTracksFile {
-  user: string
-  fetchedAt: string | null
-  tracks: LastfmTrack[]
-}
-const lastfm = new JsonFile<LastfmFile>(join(DATA, 'lastfm-albums.json'), () => ({ user: LASTFM_USER, fetchedAt: null, albums: [] }))
-const lastfmTracks = new JsonFile<LastfmTracksFile>(join(DATA, 'lastfm-tracks.json'), () => ({ user: LASTFM_USER, fetchedAt: null, tracks: [] }))
-let lastfmError: string | null = null
-let refreshing: Promise<void> | null = null
-const REFRESH_EVERY = 6 * 60 * 60_000
-const jobs = { refreshStartedAt: 0, nextRefreshAt: 0, nextHistoryAt: 0, recentAt: 0 }
+// Every user's plays, in plays/<user>.ndjson.
+const plays = new Plays(join(DATA, 'plays'))
 
-function refreshLastfm(): Promise<void> {
-  if (!LASTFM_KEY || !LASTFM_USER) return Promise.resolve()
-  refreshing ??= (async () => {
-    jobs.refreshStartedAt = Date.now()
-    const albums = await fetchTopAlbums(LASTFM_KEY, LASTFM_USER)
-    await lastfm.update(() => ({ user: LASTFM_USER, fetchedAt: new Date().toISOString(), albums }))
-    const tracks = await fetchTopTracks(LASTFM_KEY, LASTFM_USER)
-    await lastfmTracks.update(() => ({ user: LASTFM_USER, fetchedAt: new Date().toISOString(), tracks }))
-    lastfmError = null
-    console.log(`last.fm: ${albums.length} albums, ${tracks.length} tracks for ${LASTFM_USER}`)
-  })()
-    .catch((err: Error) => {
-      lastfmError = err.message
-      console.error('last.fm refresh failed:', err.message)
-    })
-    .finally(() => (refreshing = null))
-  return refreshing
-}
-void refreshLastfm()
-jobs.nextRefreshAt = Date.now() + REFRESH_EVERY
-setInterval(() => {
-  jobs.nextRefreshAt = Date.now() + REFRESH_EVERY
-  void refreshLastfm()
-}, REFRESH_EVERY).unref()
-
-// Recent scrobbles change all the time: kept in memory for a minute per limit, never on disk.
-const recentCache = new Map<number, { at: number; tracks: Promise<LastfmRecent[]> }>()
-async function recentTracks(limit: number): Promise<{ fetchedAt: string; tracks: LastfmRecent[] }> {
-  const hit = recentCache.get(limit)
-  if (hit && Date.now() - hit.at < 60_000) return { fetchedAt: new Date(hit.at).toISOString(), tracks: await hit.tracks }
-  const entry = { at: Date.now(), tracks: fetchRecentTracks(LASTFM_KEY, LASTFM_USER, limit) }
-  jobs.recentAt = entry.at
-  recentCache.set(limit, entry)
-  entry.tracks.catch(() => recentCache.get(limit) === entry && recentCache.delete(limit)) // never cache a failure
-  return { fetchedAt: new Date(entry.at).toISOString(), tracks: await entry.tracks }
-}
-
-// The full scrobble history: backfilled newest first at start until complete,
-// then updated every 5 minutes and when the Last.fm tab opens.
-const history = new History({
-  dataPath: join(DATA, 'scrobbles.ndjson'),
-  statePath: join(DATA, 'scrobbles-state.json'),
-  fetchPage: (range) => fetchRecentPage(LASTFM_KEY, LASTFM_USER, range),
-})
-if (LASTFM_KEY && LASTFM_USER)
-  void history.load().then(
-    () => {
-      void history.backfill().then(() => console.log(`last.fm history: ${history.rows.length} scrobbles${history.error ? `, ${history.error}` : ''}`))
-      jobs.nextHistoryAt = Date.now() + 5 * 60_000
-      setInterval(() => {
-        jobs.nextHistoryAt = Date.now() + 5 * 60_000
-        void history.update()
-      }, 5 * 60_000).unref()
-    },
-    (err: Error) => console.error('last.fm history: cannot read the stored files:', err.message),
-  )
-
-const iso = (ms: number) => (ms ? new Date(ms).toISOString() : null)
 const admin = createAdmin({
   navidrome: NAVIDROME,
   dataDir: DATA,
   imageCacheDir: process.env.IMAGE_CACHE_DIR ?? '/navcache/images',
   imageCacheLimit: parseSize(process.env.IMAGE_CACHE_SIZE ?? ''),
-  // Whether the key is set, never its value.
-  lastfm: () => ({
-    configured: { apiKey: !!LASTFM_KEY, user: !!LASTFM_USER },
-    counts: { startedAt: iso(jobs.refreshStartedAt), running: !!refreshing, nextAt: iso(jobs.nextRefreshAt), error: lastfmError && redact(lastfmError) },
-    recent: { fetchedAt: iso(jobs.recentAt) },
-    history: { ...history.status(), error: history.error && redact(history.error), nextAt: iso(jobs.nextHistoryAt) },
-  }),
 })
 
 const MAX_BODY = 1 << 20
+
+/** The authenticated caller: `handle` has checked the credentials before any route runs. */
+const user = (req: IncomingMessage) => new URL(req.url ?? '/', 'http://niche').searchParams.get('u')!
+
+async function playsPage(req: IncomingMessage, who: string) {
+  const since = Math.max(0, Math.trunc(Number(new URL(req.url ?? '/', 'http://niche').searchParams.get('since') ?? 0)) || 0)
+  return { user: who, ...encodeSince(await plays.rows(who), since) }
+}
 
 async function readJson(req: IncomingMessage): Promise<unknown> {
   let size = 0
@@ -210,73 +134,34 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
     },
   ],
 
-  // Raw rows; the client matches them. `configured: false` or an `error` means: fall back to
-  // Navidrome's own play counts. Stale rows are still returned with an error.
-  [
-    'GET',
-    /^\/niche\/lastfm\/albums$/,
-    async () => {
-      if (!LASTFM_KEY || !LASTFM_USER) return [200, { configured: false, fetchedAt: null, albums: [] }]
-      const file = await lastfm.read()
-      return [200, { configured: true, ...file, ...(lastfmError && { error: lastfmError }) }]
-    },
-  ],
-  [
-    'GET',
-    /^\/niche\/lastfm\/tracks$/,
-    async () => {
-      if (!LASTFM_KEY || !LASTFM_USER) return [200, { configured: false, fetchedAt: null, tracks: [] }]
-      const file = await lastfmTracks.read()
-      return [200, { configured: true, ...file, ...(lastfmError && { error: lastfmError }) }]
-    },
-  ],
-  // The latest scrobbles, ?limit=1..200 (default 50). Errors come back as `error`, not a status,
-  // so the app can say why the section is empty.
-  [
-    'GET',
-    /^\/niche\/lastfm\/recent$/,
-    async (req) => {
-      if (!LASTFM_KEY || !LASTFM_USER) return [200, { configured: false, fetchedAt: null, tracks: [] }]
-      const limit = Math.min(200, Math.max(1, Math.trunc(Number(new URL(req.url ?? '/', 'http://niche').searchParams.get('limit') ?? 50)) || 50))
-      try {
-        return [200, { configured: true, user: LASTFM_USER, ...(await recentTracks(limit)) }]
-      } catch (err) {
-        return [200, { configured: true, fetchedAt: null, tracks: [], error: (err as Error).message }]
-      }
-    },
-  ],
-  // Scrobbles newer than ?since=<uts>, dictionary-encoded (see history.ts). No aggregation here.
-  [
-    'GET',
-    /^\/niche\/lastfm\/scrobbles$/,
-    async (req) => {
-      if (!LASTFM_KEY || !LASTFM_USER) return [200, { configured: false, artists: [], albums: [], tracks: [], rows: [], state: history.status() }]
-      const since = Math.max(0, Math.trunc(Number(new URL(req.url ?? '/', 'http://niche').searchParams.get('since') ?? 0)) || 0)
-      return [200, { configured: true, user: LASTFM_USER, ...encodeSince(history.rows, since), state: history.status() }]
-    },
-  ],
-  // Fetch new scrobbles now. Waits up to 10 s; while the backfill runs it only queues the update.
+  // The caller's own plays newer than ?since=<uts>, dictionary-encoded (see plays.ts).
+  ['GET', /^\/niche\/plays$/, async (req) => [200, await playsPage(req, user(req))]],
+  // The app reports each play once it counts (half the track or 4 minutes). Always the caller's
+  // own log; a retry of the same play is not stored twice.
   [
     'POST',
-    /^\/niche\/lastfm\/sync$/,
-    async () => {
-      if (!LASTFM_KEY || !LASTFM_USER) return [200, { configured: false, state: history.status() }]
-      await Promise.race([history.update(), new Promise((r) => setTimeout(r, 10_000))])
-      return [200, { configured: true, state: history.status() }]
-    },
-  ],
-  [
-    'POST',
-    /^\/niche\/lastfm\/refresh$/,
-    async () => {
-      await refreshLastfm()
-      return [200, { fetchedAt: (await lastfm.read()).fetchedAt, error: lastfmError }]
+    /^\/niche\/plays$/,
+    async (req) => {
+      const row = playRow(await readJson(req))
+      return [200, { added: await plays.add(user(req), row) }]
     },
   ],
 
   // Admin only: `handle` checks adminRole before these run (see needsAdmin).
   ['GET', /^\/niche\/admin\/status$/, async (req) => [200, await admin.status(new URL(req.url ?? '/', 'http://niche').searchParams)]],
   ['GET', /^\/niche\/admin\/history$/, async () => [200, { samples: admin.history() }]],
+  // Everyone's play history. The user is a query parameter, never part of the
+  // path, so it stays out of the request log and the perf tab's route table.
+  ['GET', /^\/niche\/admin\/listeners$/, async () => [200, { users: await plays.users() }]],
+  [
+    'GET',
+    /^\/niche\/admin\/plays$/,
+    async (req) => {
+      const who = new URL(req.url ?? '/', 'http://niche').searchParams.get('user')
+      if (!who) throw new HttpError(400, 'user is required')
+      return [200, await playsPage(req, who)]
+    },
+  ],
 
   // Blurred stand-ins for covers (placeholders.ts). Anyone reads; a POST is admin-only (needsAdmin).
   ['GET', /^\/niche\/placeholders$/, async () => [200, await placeholders.read()]],

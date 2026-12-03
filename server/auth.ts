@@ -11,10 +11,10 @@ export type AuthResult = 'ok' | 'denied' | 'unavailable'
 /**
  * Whether a /niche request needs Navidrome's adminRole. The sidecar's files hold the owner's
  * data, shared by every account, so only admins may change them. Other users can read, and can
- * ask for a scrobble sync (the last.fm tab does on open; concurrent syncs share one run).
+ * report their own plays (each user has their own log).
  */
 export const needsAdmin = (method: string, path: string) =>
-  path.startsWith('/niche/admin/') || (method !== 'GET' && path !== '/niche/lastfm/sync')
+  path.startsWith('/niche/admin/') || (method !== 'GET' && path !== '/niche/plays')
 
 type Body = { 'subsonic-response'?: { status?: string; user?: { adminRole?: boolean } } }
 

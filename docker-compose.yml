@@ -64,8 +64,6 @@ services:
     restart: unless-stopped
     user: "${PUID:-1000}:${PGID:-1000}"
     environment:
-      LASTFM_APIKEY: ${LASTFM_APIKEY:-}
-      LASTFM_USER: ${LASTFM_USER:-}
       # The image cache limit, shown against the cache's size on the admin perf tab.
       IMAGE_CACHE_SIZE: *imagecache
     volumes:
