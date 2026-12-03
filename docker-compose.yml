@@ -56,7 +56,7 @@ services:
     volumes:
       - frontend_dist:/out
 
-  # Storage and Last.fm reads for the app (server/). No published port:
+  # Storage and play history for the app (server/). No published port:
   # Caddy proxies /niche/* to it. It checks every request's Subsonic credentials
   # against Navidrome and has none of its own.
   niche:

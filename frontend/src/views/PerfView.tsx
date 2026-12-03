@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import type { AdminSample, AdminStatus, Source } from '../api/niche'
+import type { AdminSample, AdminStatus, Listener, Source } from '../api/niche'
 import { useApp } from '../AppContext'
 import { useIsAdmin } from '../lib/admin'
 import { browserPerf, formatReport } from '../lib/perf'
-import { textBar } from '../lib/stats'
+import { fetchPlays } from '../lib/scrobbles'
+import { textBar, type Scrobble } from '../lib/stats'
 import { cx, timeAgo } from '../lib/format'
 import { Sparkline } from '../components/StackedChart'
 import { Status } from '../components/Status'
+import { Stats } from './StatsView'
 import lib from '../components/Library.module.css'
 import s from '../components/Perf.module.css'
 
@@ -106,6 +108,7 @@ function PerfPage() {
           <Jobs status={status} />
         </>
       )}
+      {status && <Listening />}
       <Browser users={status?.users} />
     </section>
   )
@@ -268,6 +271,79 @@ function Users({ status }: { status: AdminStatus }) {
         </table>
       ) : (
         <p className={s.muted}>nobody yet.</p>
+      )}
+    </section>
+  )
+}
+
+/** Every user's play history. Picking one shows their stats; fetched on demand, never cached. */
+function Listening() {
+  const { niche } = useApp()
+  const [users, setUsers] = useState<Listener[] | Error>()
+  const [pick, setPick] = useState<string>()
+  const [rows, setRows] = useState<Scrobble[] | Error>()
+
+  useEffect(() => {
+    niche.adminListeners().then(
+      (r) => setUsers(r.users),
+      (e: Error) => setUsers(e),
+    )
+  }, [niche])
+  useEffect(() => {
+    if (!pick) return
+    let live = true
+    setRows(undefined)
+    fetchPlays(niche, pick).then(
+      (r) => live && setRows(r),
+      (e: Error) => live && setRows(e),
+    )
+    return () => {
+      live = false
+    }
+  }, [niche, pick])
+
+  return (
+    <section aria-labelledby="listening-head">
+      <h2 className={lib.sectionLabel} id="listening-head">
+        listening history
+      </h2>
+      {!users ? (
+        <p className={s.muted}>Loading…</p>
+      ) : users instanceof Error ? (
+        <p className={s.muted}>unavailable ({users.message}).</p>
+      ) : !users.length ? (
+        <p className={s.muted}>nobody has played anything yet.</p>
+      ) : (
+        <table className={s.table}>
+          <thead>
+            <tr>
+              <th scope="col">user</th>
+              <th scope="col">plays</th>
+              <th scope="col">last played</th>
+              <td />
+            </tr>
+          </thead>
+          <tbody>
+            {users.map((u) => (
+              <tr key={u.user}>
+                <th scope="row">{u.user}</th>
+                <td>{u.plays.toLocaleString()}</td>
+                <td title={u.lastUts ? new Date(u.lastUts * 1000).toLocaleString() : undefined}>{u.lastUts ? timeAgo(u.lastUts) : '–'}</td>
+                <td>
+                  <button className="link-button" aria-pressed={pick === u.user} onClick={() => setPick(pick === u.user ? undefined : u.user)}>
+                    {pick === u.user ? '[ hide ]' : '[ show ]'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {pick && (
+        <section aria-label={`Stats for ${pick}`}>
+          <h3 className={lib.sectionLabel}>stats · {pick}</h3>
+          {!rows ? <p className={s.muted}>Loading…</p> : rows instanceof Error ? <p className={s.muted}>unavailable ({rows.message}).</p> : <Stats rows={rows} />}
+        </section>
       )}
     </section>
   )
