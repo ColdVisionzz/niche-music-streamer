@@ -1,11 +1,11 @@
-// The Last.fm scrobble history in the browser: cached in IndexedDB in the
-// sidecar's dictionary-encoded form, topped up with only the rows newer than the cache, and
-// decoded once for lib/stats.ts. Data and checkpoint are one IndexedDB value, so one put
-// writes both and the checkpoint can't get ahead of the data.
+// The signed-in user's play history in the browser (before that, the Last.fm
+// history): cached in IndexedDB per user in the sidecar's dictionary-encoded
+// form, topped up with only the newer rows, and decoded once for lib/stats.ts. Data and
+// checkpoint are one IndexedDB value, so one put writes both.
 import { useEffect, useSyncExternalStore } from 'react'
-import type { HistoryStatus, NicheClient, ScrobblePage } from '../api/niche'
+import type { NicheClient, Play, PlayPage } from '../api/niche'
 import { useApp } from '../AppContext'
-import { idbGet, idbSet } from './idb'
+import { idbDelete, idbGet, idbSet } from './idb'
 import type { Scrobble } from './stats'
 
 export interface HistoryCache {
@@ -14,7 +14,6 @@ export interface HistoryCache {
   albums: string[]
   tracks: string[]
   rows: Array<[number, number, number, number]>
-  state: HistoryStatus
 }
 
 /**
@@ -22,8 +21,8 @@ export interface HistoryCache {
  * cache's and dropping rows already there ([uts, artist, track]). A cache for another user is
  * replaced. Rows stay newest first.
  */
-export function mergeHistory(cache: HistoryCache | undefined, page: ScrobblePage, user: string): HistoryCache {
-  const base: HistoryCache = cache && cache.user === user ? cache : { user, artists: [], albums: [], tracks: [], rows: [], state: page.state }
+export function mergeHistory(cache: HistoryCache | undefined, page: Omit<PlayPage, 'user'>, user: string): HistoryCache {
+  const base: HistoryCache = cache && cache.user === user ? cache : { user, artists: [], albums: [], tracks: [], rows: [] }
   const dicts = { artists: [...base.artists], albums: [...base.albums], tracks: [...base.tracks] }
   const index = Object.fromEntries((['artists', 'albums', 'tracks'] as const).map((k) => [k, new Map(dicts[k].map((v, i) => [v, i]))])) as Record<keyof typeof dicts, Map<string, number>>
   const at = (k: keyof typeof dicts, v: string) => {
@@ -41,20 +40,30 @@ export function mergeHistory(cache: HistoryCache | undefined, page: ScrobblePage
     seen.add(k)
     added.push(row)
   }
+  if (!added.length && base.user === user && cache) return cache
   const rows = added.length ? [...base.rows, ...added].sort((x, y) => y[0] - x[0]) : base.rows
-  return { user, ...dicts, rows, state: page.state }
+  return { user, ...dicts, rows }
 }
 
 /** The rows as objects for lib/stats.ts. */
 export const decodeHistory = (c: HistoryCache): Scrobble[] =>
   c.rows.map(([uts, a, al, t]) => ({ uts, artist: c.artists[a] ?? '', album: c.albums[al] ?? '', track: c.tracks[t] ?? '' }))
 
+/** One play as a page of one row, for mergeHistory. */
+export const pageOf = (p: Play): Omit<PlayPage, 'user'> => ({ artists: [p.artist], albums: [p.album], tracks: [p.track], rows: [[p.uts, 0, 0, 0]] })
+
 /**
- * Where to fetch from. While the backfill is still running, older rows keep arriving below the
- * cached ones, so a cache that isn't complete is fetched again in full. Otherwise only the rows
- * newer than the newest cached one.
+ * Where to fetch from: the newest cached play, less an hour. A play is stored with its start
+ * time, so one reported a little later by another device can sit below the newest cached row;
+ * the overlap picks it up, and mergeHistory drops the rows already cached.
  */
-export const sinceFor = (c: HistoryCache | undefined) => (c?.state.complete && c.rows.length ? c.rows[0]![0] : 0)
+export const OVERLAP = 3600
+export const sinceFor = (c: HistoryCache | undefined) => (c?.rows.length ? Math.max(0, c.rows[0]![0] - OVERLAP) : 0)
+
+/** Anyone's full history, for the perf tab (admin only). Not cached. */
+export async function fetchPlays(niche: NicheClient, user: string): Promise<Scrobble[]> {
+  return decodeHistory(mergeHistory(undefined, await niche.adminPlays(user), user))
+}
 
 // --- the shared store ---
 
@@ -62,53 +71,55 @@ interface State {
   cache?: HistoryCache
   /** Decoded rows, newest first. */
   rows?: Scrobble[]
-  configured?: boolean
   error?: Error
   loading: boolean
 }
 
 let state: State = { loading: false }
 let loadedFor: NicheClient | null = null
-let timer: ReturnType<typeof setTimeout> | undefined
+// Whether this sign-in has fetched from the sidecar. Until then a new play is not added to
+// the cache: a stale cache's cursor would jump past the rows it lacks.
+let synced = false
 const subscribers = new Set<() => void>()
 const set = (next: Partial<State>) => {
   state = { ...state, ...next }
   subscribers.forEach((cb) => cb())
 }
-const KEY = 'lastfm.history'
+const keyFor = (user: string) => `plays.${user}`
 
-async function fetchNew(niche: NicheClient, user: string) {
-  const page = await niche.lastfmScrobbles(sinceFor(state.cache))
-  if (loadedFor !== niche) return
-  if (!page.configured) return set({ configured: false, loading: false })
-  const cache = mergeHistory(state.cache, page, page.user ?? user)
-  const grew = cache.rows !== state.cache?.rows || cache.user !== state.cache?.user
-  set({ cache, configured: true, error: undefined, loading: false, ...(grew && { rows: decodeHistory(cache) }) })
-  if (grew || cache.state !== state.cache?.state) void idbSet(KEY, cache)
-  // Poll while the backfill runs, so the progress line moves and the numbers fill in.
-  clearTimeout(timer)
-  if (!cache.state.complete) timer = setTimeout(() => void fetchNew(niche, user).catch(() => {}), 10_000)
+function store(cache: HistoryCache) {
+  const grew = cache !== state.cache
+  set({ cache, ...(grew && { rows: decodeHistory(cache) }) })
+  if (grew) void idbSet(keyFor(cache.user), cache)
 }
 
-/** Cache first, then a sync on the sidecar, then the new rows. */
+/** Cache first, then the rows newer than it. */
 async function load(niche: NicheClient, user: string) {
   loadedFor = niche
   set({ loading: true, error: undefined })
+  void idbDelete('lastfm.history') // the Last.fm-era cache, no longer used
   if (!state.cache) {
-    const cached = await idbGet<HistoryCache>(KEY)
-    if (cached && loadedFor === niche && !state.cache) set({ cache: cached, rows: decodeHistory(cached), configured: true })
+    const cached = await idbGet<HistoryCache>(keyFor(user))
+    if (cached && loadedFor === niche && !state.cache) set({ cache: cached, rows: decodeHistory(cached) })
   }
   try {
-    await fetchNew(niche, user) // the cache's state, at once
-    const synced = await niche.lastfmSync()
-    if (loadedFor === niche && synced.configured) await fetchNew(niche, user)
+    const page = await niche.plays(sinceFor(state.cache))
+    if (loadedFor !== niche) return
+    store(mergeHistory(state.cache, page, user))
+    synced = true
+    set({ loading: false })
   } catch (error) {
     if (loadedFor === niche) set({ error: error as Error, loading: false })
   }
 }
 
-/** The scrobble history. Loads once per sign-in; `sync()` asks Last.fm for new scrobbles. */
-export function useScrobbleHistory() {
+/** A play the sidecar just stored: shown at once, without a fetch. */
+export function addPlayToHistory(play: Play, user: string) {
+  if (synced && state.cache?.user === user) store(mergeHistory(state.cache, pageOf(play), user))
+}
+
+/** The signed-in user's play history. Loads once per sign-in. */
+export function usePlayHistory() {
   const { niche, client } = useApp()
   const user = client.credentials.username
   useEffect(() => {
@@ -121,12 +132,12 @@ export function useScrobbleHistory() {
     },
     () => state,
   )
-  return { ...snapshot, sync: () => void load(niche, user) }
+  return { ...snapshot, reload: () => void load(niche, user) }
 }
 
 /** Forget the in-memory copy, for sign-out. */
-export function resetScrobbleHistory() {
+export function resetPlayHistory() {
   loadedFor = null
-  clearTimeout(timer)
+  synced = false
   state = { loading: false }
 }

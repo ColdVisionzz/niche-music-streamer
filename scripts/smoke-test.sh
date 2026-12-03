@@ -84,17 +84,13 @@ check "unmarking removes it" '[[ $(curl -s "$BASE/niche/listened?$AUTH") != *"\"
 check "a bad album id is 400" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X PUT -d "{}" "$BASE/niche/listened/__proto__?$AUTH") == 400 ]]'
 check "a body without artist/name is 400" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X PUT -d "{}" "$BASE/niche/listened/$fake?$AUTH") == 400 ]]'
 check "listening state needs auth (401)" '[[ $(code "$BASE/niche/listened") == 401 ]]'
-check "Last.fm counts need auth (401)" '[[ $(code "$BASE/niche/lastfm/albums") == 401 ]]'
-check "Last.fm counts answer with auth" '[[ $(curl -s "$BASE/niche/lastfm/albums?$AUTH") == *"\"configured\":"* ]]'
-check "Last.fm track counts need auth (401)" '[[ $(code "$BASE/niche/lastfm/tracks") == 401 ]]'
-check "Last.fm track counts answer with auth" '[[ $(curl -s "$BASE/niche/lastfm/tracks?$AUTH") == *"\"tracks\":"* ]]'
-gz=$(curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip' "$BASE/niche/lastfm/tracks?$AUTH")
+check "play history needs auth (401)" '[[ $(code "$BASE/niche/plays") == 401 ]]'
+check "play history answers with auth" '[[ $(curl -s "$BASE/niche/plays?since=9999999999&$AUTH") == *"\"rows\":[]"* ]]'
+gz=$(curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip' "$BASE/niche/plays?$AUTH")
 check "/niche JSON is gzipped" '[[ ${gz,,} == *"content-encoding: gzip"* ]]'
-check "recent scrobbles need auth (401)" '[[ $(code "$BASE/niche/lastfm/recent") == 401 ]]'
-check "recent scrobbles answer with auth" '[[ $(curl -s "$BASE/niche/lastfm/recent?limit=5&$AUTH") == *"\"tracks\":"* ]]'
-check "scrobble history needs auth (401)" '[[ $(code "$BASE/niche/lastfm/scrobbles") == 401 ]]'
-check "scrobble history answers with auth" '[[ $(curl -s "$BASE/niche/lastfm/scrobbles?since=9999999999&$AUTH") == *"\"rows\":[]"* ]]'
-check "history sync needs auth (401)" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST "$BASE/niche/lastfm/sync") == 401 ]]'
+check "reporting a play needs auth (401)" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "{}" "$BASE/niche/plays") == 401 ]]'
+# A body that can't be a play, so the history is never touched.
+check "a play without artist and track is 400" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "{\"uts\":1}" "$BASE/niche/plays?$AUTH") == 400 ]]'
 put=$(curl -s -X PUT -d '{"rating":3.5,"artist":"smoke","name":"test"}' "$BASE/niche/ratings/$fake?$AUTH")
 check "a half-star rating is stored" '[[ $put == *"\"rating\":3.5"* && $(curl -s "$BASE/niche/ratings?$AUTH") == *"\"$fake\""* ]]'
 check "a rating off the half-star grid is 400" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X PUT -d "{\"rating\":3.3,\"artist\":\"a\",\"name\":\"b\"}" "$BASE/niche/ratings/$fake?$AUTH") == 400 ]]'
@@ -102,7 +98,7 @@ curl -s -o /dev/null -X PUT -d '{"rating":0,"artist":"smoke","name":"test"}' "$B
 check "rating 0 clears it" '[[ $(curl -s "$BASE/niche/ratings?$AUTH") != *"\"$fake\""* ]]'
 
 echo "Admin endpoints (perf tab)"
-for ep in admin/status admin/history; do
+for ep in admin/status admin/history admin/listeners admin/plays; do
   check "/niche/$ep without credentials is 401" '[[ $(code "$BASE/niche/$ep") == 401 ]]'
   check "/niche/$ep with a wrong password is 401" '[[ $(code "$BASE/niche/$ep?u=$USER_NAME&t=00000000000000000000000000000000&s=abc&v=1.16.1&c=smoke") == 401 ]]'
 done
@@ -111,12 +107,16 @@ check "admin status answers for $USER_NAME (an admin)" '[[ $status == *"\"sideca
 key=$(grep -s '^LASTFM_APIKEY=' "$(dirname "$0")/../.env" | cut -d= -f2-)
 check "admin status holds no token, salt, query string or API key" '[[ $status != *"$TOKEN"* && $status != *"$SALT"* && $status != *"t="* && $status != *"s="* && ( -z $key || $status != *"$key"* ) ]]'
 check "admin history answers" '[[ $(curl -s "$BASE/niche/admin/history?$AUTH") == *"\"samples\":"* ]]'
+check "admin listeners answers" '[[ $(curl -s "$BASE/niche/admin/listeners?$AUTH") == *"\"users\":"* ]]'
+check "admin plays without a user is 400" '[[ $(code "$BASE/niche/admin/plays?$AUTH") == 400 ]]'
+check "admin plays answers for $USER_NAME" '[[ $(curl -s "$BASE/niche/admin/plays?user=$USER_NAME&since=9999999999&$AUTH") == *"\"rows\":[]"* ]]'
 if [[ -n ${ML_NONADMIN_USER:-} ]]; then
   nsalt=$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')
   ntoken=$(printf '%s%s' "${ML_NONADMIN_PASS:?set ML_NONADMIN_PASS}" "$nsalt" | md5sum | cut -d' ' -f1)
   nauth="u=$ML_NONADMIN_USER&t=$ntoken&s=$nsalt&v=1.16.1&c=smoke"
   check "a non-admin can use the sidecar" '[[ $(code "$BASE/niche/health?$nauth") == 200 ]]'
   check "a non-admin gets 403 from /niche/admin/status" '[[ $(code "$BASE/niche/admin/status?$nauth") == 403 ]]'
+  check "a non-admin gets 403 from /niche/admin/plays" '[[ $(code "$BASE/niche/admin/plays?user=$USER_NAME&$nauth") == 403 ]]'
   check "a non-admin can read ratings" '[[ $(code "$BASE/niche/ratings?$nauth") == 200 ]]'
   check "a non-admin gets 403 when changing a rating" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X PUT -H "content-type: application/json" -d "{\"rating\":0,\"artist\":\"x\",\"name\":\"x\"}" "$BASE/niche/ratings/smoke0?$nauth") == 403 ]]'
 fi

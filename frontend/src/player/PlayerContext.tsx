@@ -4,7 +4,7 @@ import { useApp } from '../AppContext'
 import { applyTheme, themeFromCover } from '../lib/theme'
 import { lastMark, mark, measure } from '../lib/perf'
 import { shuffled } from '../lib/sort'
-import { addLocalScrobble } from '../lib/playcounts'
+import { addPlayToHistory } from '../lib/scrobbles'
 import { coverPx, GRID_COVER, largePx } from '../components/Cover'
 import { setAudioLoading, useSongCover } from '../lib/library'
 import { connectAudio } from './analyser'
@@ -118,15 +118,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const tracker = useMemo(
     () => new ScrobbleTracker((id, submission, startedAt) => {
       const song = latest.current.q.queue.find((x) => x.id === id)
-      client.scrobble(id, submission, submission ? startedAt : undefined).then(
-        // Count it here at once; the Last.fm counts refresh every 6 hours.
-        () => submission && song && addLocalScrobble(song),
-        () => {
-          /* a missed scrobble is not worth interrupting playback */
-        },
+      // Navidrome counts the play and forwards it to Last.fm; a missed scrobble is not worth
+      // interrupting playback.
+      client.scrobble(id, submission, submission ? startedAt : undefined).catch(() => {})
+      // Our own history, whether or not Navidrome took it.
+      if (!submission || !song) return
+      const play = { uts: Math.floor(startedAt / 1000), artist: song.artist, album: song.album, track: song.title }
+      niche.addPlay(play).then(
+        () => addPlayToHistory(play, client.credentials.username),
+        () => {},
       )
     }),
-    [client],
+    [client, niche],
   )
 
   // Start the current track whenever a (re)load is requested.

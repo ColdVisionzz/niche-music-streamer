@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useLibrary } from '../lib/library'
-import { useScrobbleHistory } from '../lib/scrobbles'
+import { usePlayHistory } from '../lib/scrobbles'
 import { albumFinder, artistFinder } from '../lib/normalise'
 import { href } from '../lib/router'
-import { cx, timeAgo } from '../lib/format'
+import { cx } from '../lib/format'
 import {
   between,
   buildBuckets,
@@ -31,7 +31,7 @@ import lib from '../components/Library.module.css'
 import s from '../components/Lastfm.module.css'
 
 const PERIODS = [7, 30, 90, 180, 365] as const
-const PERIOD_KEY = 'niche.lastfmPeriod'
+const PERIOD_KEY = 'niche.lastfmPeriod' // the old tab's name, so the saved choice survives
 const DIMS: Array<[Dimension, string]> = [
   ['artist', 'artists'],
   ['album', 'albums'],
@@ -39,7 +39,6 @@ const DIMS: Array<[Dimension, string]> = [
 ]
 const fmt = (n: number) => n.toLocaleString()
 const perDay = (n: number, days: number) => (n / days).toFixed(n / days >= 10 ? 0 : 1)
-const day = (uts: number) => new Date(uts * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 
 function savedPeriod(): number {
   try {
@@ -50,16 +49,25 @@ function savedPeriod(): number {
   }
 }
 
-/** The Last.fm tab: the owner's history for a period, from the sidecar's store. */
-export function LastfmView() {
-  const history = useScrobbleHistory()
+/** The stats tab: the signed-in user's own play history. */
+export function StatsView() {
+  const history = usePlayHistory()
+  const problem = history.error && `Can’t reach the server for new plays: ${history.error.message}${history.rows ? ' Showing the cached history.' : ''}`
+  return (
+    <section className={s.page}>
+      <header className={lib.pageHead}>
+        <h1 className={lib.pageTitle}>stats</h1>
+      </header>
+      {problem && <p className={s.problem}>{problem}</p>}
+      {history.rows ? <Stats rows={history.rows} /> : !problem && <p className={s.faint}>Loading…</p>}
+    </section>
+  )
+}
+
+/** Everything about one history: summary, top lists, clock, chart and the latest plays. */
+export function Stats({ rows }: { rows: Scrobble[] }) {
   const [days, setDays] = useState(savedPeriod)
-  const st = history.cache?.state
-  const user = history.cache?.user
-  const rows = history.rows
-  const stats = useMemo(() => rows && periodStats(rows, days, Date.now() / 1000), [rows, days])
-  // A window that starts before the oldest stored scrobble, while the backfill runs, is partial.
-  const partial = !!st && !st.complete && !!stats && st.oldestUts > stats.from
+  const stats = useMemo(() => periodStats(rows, days, Date.now() / 1000), [rows, days])
 
   function pick(n: number) {
     setDays(n)
@@ -70,44 +78,8 @@ export function LastfmView() {
     }
   }
 
-  const problem =
-    history.configured === false
-      ? 'Last.fm is not configured on the server (LASTFM_APIKEY, LASTFM_USER), so there is no history to show.'
-      : history.error
-        ? `Can’t reach the server for new scrobbles: ${history.error.message}${rows ? ' Showing the cached history.' : ''}`
-        : st?.error
-          ? `Last.fm is not reachable right now (${st.error}).${rows?.length ? ' Showing what is stored.' : ''}`
-          : undefined
-
   return (
-    <section className={s.page}>
-      <header className={lib.pageHead}>
-        <h1 className={lib.pageTitle}>
-          last.fm
-          {user && (
-            <>
-              <span className={s.faint}> · </span>
-              <a href={`https://www.last.fm/user/${encodeURIComponent(user)}`} target="_blank" rel="noreferrer" className={s.user}>
-                {user}
-              </a>
-            </>
-          )}
-        </h1>
-        <div className={s.headSide}>
-          {st?.syncedAt && <span className={s.faint}>synced {timeAgo(Date.parse(st.syncedAt) / 1000)}</span>}
-          <button className="link-button" onClick={history.sync} disabled={history.loading}>
-            {history.loading ? '[ syncing… ]' : '[ sync ]'}
-          </button>
-        </div>
-      </header>
-
-      {problem && <p className={s.problem}>{problem}</p>}
-      {st && !st.complete && (
-        <p className={s.progress} role="status">
-          backfilling… {fmt(st.total)} scrobbles{st.oldestUts ? `, back to ${day(st.oldestUts)}` : ''}
-        </p>
-      )}
-
+    <>
       <div className={lib.segmented} role="group" aria-label="Period">
         {PERIODS.map((n) => (
           <button key={n} aria-pressed={days === n} onClick={() => pick(n)}>
@@ -115,18 +87,12 @@ export function LastfmView() {
           </button>
         ))}
       </div>
-
-      {!rows && !problem && <p className={s.faint}>Loading…</p>}
-      {stats && (
-        <>
-          <Summary stats={stats} partial={partial} />
-          <TopLists stats={stats} />
-          <Clock rows={rows!} stats={stats} />
-          <OverTime rows={rows!} stats={stats} />
-        </>
-      )}
-      <RecentScrobbles />
-    </section>
+      <Summary stats={stats} />
+      <TopLists stats={stats} />
+      <Clock rows={rows} stats={stats} />
+      <OverTime rows={rows} stats={stats} />
+      <RecentScrobbles rows={rows} />
+    </>
   )
 }
 
@@ -138,14 +104,14 @@ const CELLS: Array<[keyof Totals, string]> = [
   ['tracks', 'tracks'],
 ]
 
-function Summary({ stats, partial }: { stats: PeriodStats; partial: boolean }) {
+function Summary({ stats }: { stats: PeriodStats }) {
   return (
     <dl className={s.summary}>
       {CELLS.map(([k, label]) => (
         <div key={k} className={s.cell}>
           <dt>{label}</dt>
           <dd className={s.big}>{k === 'perDay' ? perDay(stats.now.scrobbles, stats.days) : fmt(stats.now[k])}</dd>
-          <dd className={s.delta}>{partial ? 'partial' : formatChange(stats.delta[k]) && `${formatChange(stats.delta[k])} vs previous ${stats.days}d`}</dd>
+          <dd className={s.delta}>{formatChange(stats.delta[k]) && `${formatChange(stats.delta[k])} vs previous ${stats.days}d`}</dd>
         </div>
       ))}
     </dl>

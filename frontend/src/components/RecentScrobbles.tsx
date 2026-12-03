@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { LastfmRecent, LastfmRecentTracks } from '../api/niche'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useLibrary } from '../lib/library'
 import { albumFinder, trackKeys } from '../lib/normalise'
 import { cx, timeAgo } from '../lib/format'
+import type { Scrobble } from '../lib/stats'
 import { Cover } from './Cover'
 import s from './Library.module.css'
 
-/** Plays a track named by Last.fm: a search3 lookup, matched by the normalised artist and title. */
+/** Plays a track named by the history: a search3 lookup, matched by the normalised artist and title. */
 export function usePlayTrack() {
   const { client, notify } = useApp()
   const { playSongs } = usePlayer()
@@ -28,79 +28,49 @@ export function usePlayTrack() {
 }
 
 /**
- * The latest scrobbles from the owner's Last.fm profile. Covers come from the
- * library, since Last.fm images are blocked by the CSP; rows whose album isn't in the
- * library are faint and can't be played. Refreshes every minute while the page is visible.
+ * The latest plays from a play history. Covers come from the library;
+ * rows whose album isn't in the library are faint and can't be played.
  */
-export function RecentScrobbles() {
-  const { niche } = useApp()
+export function RecentScrobbles({ rows }: { rows: Scrobble[] }) {
   const playTrack = usePlayTrack()
   const { albums } = useLibrary()
   const [limit, setLimit] = useState(50)
-  const [data, setData] = useState<LastfmRecentTracks | Error>()
   const [, setTick] = useState(0) // re-renders the relative times
 
   useEffect(() => {
-    let live = true
-    const load = () => {
-      if (document.hidden) return
-      niche.lastfmRecent(limit).then(
-        (d) => live && setData(d),
-        (e: Error) => live && setData(e),
-      )
-      setTick((n) => n + 1)
-    }
-    load()
-    const timer = setInterval(load, 60_000)
-    document.addEventListener('visibilitychange', load)
-    return () => {
-      live = false
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange', load)
-    }
-  }, [niche, limit])
+    const timer = setInterval(() => !document.hidden && setTick((n) => n + 1), 60_000)
+    return () => clearInterval(timer)
+  }, [])
 
   const find = useMemo(() => albumFinder(albums ?? []), [albums])
-
-  const play = (row: LastfmRecent) => playTrack(row.artist, row.name)
-
-  const rows = data && !(data instanceof Error) ? data.tracks : []
-  const problem =
-    data instanceof Error
-      ? `Can’t load recent scrobbles: ${data.message}`
-      : data && !data.configured
-        ? 'Last.fm is not configured on the server (LASTFM_APIKEY, LASTFM_USER), so recent scrobbles can’t be shown.'
-        : data?.error
-          ? `Last.fm is not reachable right now (${data.error}).`
-          : undefined
+  const shown = rows.slice(0, limit)
 
   return (
     <section aria-labelledby="recent-head">
       <h2 className={s.sectionLabel} id="recent-head">
-        recently scrobbled
+        recently played
       </h2>
-      {problem && <p className={s.faint}>{problem}</p>}
-      {!data && <p className={s.faint}>Loading…</p>}
+      {!rows.length && <p className={s.faint}>Nothing played yet.</p>}
       <ol className={s.recent}>
-        {rows.map((row, i) => {
+        {shown.map((row, i) => {
           const album = find(row.artist, row.album)
           const body = (
             <>
               <Cover id={album?.coverArt} size={40} />
               <span className={s.recentText}>
-                <span className={s.recentTitle}>{row.name}</span>
+                <span className={s.recentTitle}>{row.track}</span>
                 <span className={s.recentSub}>
                   {row.artist}
                   {row.album && ` — ${row.album}`}
                 </span>
               </span>
-              <span className={cx(s.recentWhen, row.nowPlaying && s.recentNow)}>{timeAgo(row.date)}</span>
+              <span className={s.recentWhen}>{timeAgo(row.uts)}</span>
             </>
           )
           return (
-            <li key={`${row.date ?? 'now'}-${i}`} className={cx(!album && s.recentMissing)}>
+            <li key={`${row.uts}-${i}`} className={cx(!album && s.recentMissing)}>
               {album ? (
-                <button className={s.recentRow} onClick={() => play(row)} aria-label={`Play ${row.name} by ${row.artist}`}>
+                <button className={s.recentRow} onClick={() => playTrack(row.artist, row.track)} aria-label={`Play ${row.track} by ${row.artist}`}>
                   {body}
                 </button>
               ) : (
@@ -112,8 +82,8 @@ export function RecentScrobbles() {
           )
         })}
       </ol>
-      {rows.length >= limit && limit < 200 && (
-        <button className={cx('link-button', s.recentMore)} onClick={() => setLimit((n) => Math.min(200, n + 50))}>
+      {rows.length > limit && (
+        <button className={cx('link-button', s.recentMore)} onClick={() => setLimit((n) => n + 50)}>
           show more
         </button>
       )}

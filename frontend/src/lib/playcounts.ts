@@ -1,25 +1,47 @@
-// Album and track scrobble counts from the owner's Last.fm profile.
-// The sidecar returns Last.fm's raw rows; they are matched to the library here. Without
-// Last.fm (not configured, unreachable, nothing fetched yet), Navidrome's own playCount is used.
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+// Album and track play counts from the signed-in user's own play history (until
+// 2026-12-01 they came from the owner's Last.fm profile). The history
+// is added up per album and per track, then matched to the library here. While the history
+// can't be loaded, Navidrome's own playCount is used.
+import { useMemo } from 'react'
 import type { Album, Song } from '../api/subsonic'
-import type { LastfmAlbum, LastfmAlbums, LastfmTrack, LastfmTracks, NicheClient } from '../api/niche'
-import { useApp } from '../AppContext'
 import { matchLibrary } from './matchLibrary'
 import { creditedArtists, trackKeys } from './normalise'
+import { usePlayHistory } from './scrobbles'
+import type { Scrobble } from './stats'
+
+/** Plays of one album or one track (`name` is its title) by one artist. */
+export interface CountRow {
+  name: string
+  artist: string
+  mbid?: string
+  playcount: number
+}
 
 export interface PlayCounts {
-  source: 'lastfm' | 'navidrome'
-  /** album id -> scrobbles; editions that match one album are added up. */
+  source: 'history' | 'navidrome'
+  /** album id -> plays; editions that match one album are added up. */
   counts: Map<string, number>
-  /** Last.fm albums not found in the library (shown, not dropped silently). */
-  unmatched: LastfmAlbum[]
-  fetchedAt: string | null
-  /** Why Last.fm isn't used, or a refresh problem. */
+  /** Albums in the history not found in the library (shown, not dropped silently). */
+  unmatched: CountRow[]
+  /** Why the history isn't used. */
   note?: string
 }
 
-export function countsFromLastfm(rows: LastfmAlbum[], albums: Album[]): Pick<PlayCounts, 'counts' | 'unmatched'> {
+/** Plays added up per artist and album, or per artist and track. Rows without one are skipped. */
+export function aggregate(rows: Scrobble[], field: 'album' | 'track'): CountRow[] {
+  const out = new Map<string, CountRow>()
+  for (const r of rows) {
+    const name = r[field]
+    if (!name) continue
+    const k = JSON.stringify([r.artist, name])
+    const hit = out.get(k)
+    if (hit) hit.playcount++
+    else out.set(k, { artist: r.artist, name, playcount: 1 })
+  }
+  return [...out.values()]
+}
+
+export function countsFromRows(rows: CountRow[], albums: Album[]): Pick<PlayCounts, 'counts' | 'unmatched'> {
   const items = rows.map((r) => ({ artist: r.artist, title: r.name, mbid: r.mbid, r }))
   const { pairs, unmatched } = matchLibrary(items, albums, true)
   const counts = new Map<string, number>()
@@ -27,44 +49,30 @@ export function countsFromLastfm(rows: LastfmAlbum[], albums: Album[]): Pick<Pla
   return { counts, unmatched: unmatched.map((u) => u.r) }
 }
 
-let cache: { niche: NicheClient; data: Promise<LastfmAlbums | Error> } | null = null
-// Matching 1,000+ rows against the library is not free, and several views show the counts.
-let matched: { rows: LastfmAlbum[]; albums: Album[]; result: Pick<PlayCounts, 'counts' | 'unmatched'> } | null = null
-function countsFor(rows: LastfmAlbum[], albums: Album[]) {
-  if (matched?.rows !== rows || matched.albums !== albums) matched = { rows, albums, result: countsFromLastfm(rows, albums) }
+// Matching a few thousand rows against the library is not free, and several views show the counts.
+let matched: { rows: Scrobble[]; albums: Album[]; result: Pick<PlayCounts, 'counts' | 'unmatched'> } | null = null
+function countsFor(rows: Scrobble[], albums: Album[]) {
+  if (matched?.rows !== rows || matched.albums !== albums) matched = { rows, albums, result: countsFromRows(aggregate(rows, 'album'), albums) }
   return matched.result
 }
 
-/** Play counts for `albums`, or undefined while Last.fm is still loading. */
+/** Play counts for `albums`, or undefined while the history is still loading. */
 export function usePlayCounts(albums: Album[] | undefined, enabled: boolean): PlayCounts | undefined {
-  const { niche } = useApp()
-  const [data, setData] = useState<LastfmAlbums | Error>()
-  useEffect(() => {
-    if (!enabled) return
-    if (cache?.niche !== niche) cache = { niche, data: niche.lastfmAlbums().catch((e: Error) => e) }
-    let live = true
-    void cache.data.then((d) => live && setData(d))
-    return () => {
-      live = false
-    }
-  }, [niche, enabled])
-
+  const { rows, error } = usePlayHistory()
   return useMemo(() => {
-    if (!enabled || !albums || !data) return undefined
-    const fromServer = (note: string): PlayCounts => ({ source: 'navidrome', counts: new Map(albums.map((a) => [a.id, a.playCount ?? 0])), unmatched: [], fetchedAt: null, note })
-    if (data instanceof Error) return fromServer(`Last.fm counts unavailable (${data.message}); using this server's play counts.`)
-    if (!data.configured) return fromServer('Last.fm is not configured; using this server’s play counts.')
-    if (!data.albums.length) return fromServer(data.error ? `Last.fm unreachable (${data.error}); using this server’s play counts.` : 'Last.fm counts not fetched yet; using this server’s play counts.')
-    return { source: 'lastfm', ...countsFor(data.albums, albums), fetchedAt: data.fetchedAt, ...(data.error && { note: `Last refresh failed (${data.error}); showing older counts.` }) }
-  }, [albums, data, enabled])
+    if (!enabled || !albums) return undefined
+    if (rows) return { source: 'history', ...countsFor(rows, albums) }
+    if (!error) return undefined
+    return { source: 'navidrome', counts: new Map(albums.map((a) => [a.id, a.playCount ?? 0])), unmatched: [], note: `Your play history can’t be loaded (${error.message}); using this server’s play counts.` }
+  }, [albums, rows, error, enabled])
 }
 
 /**
- * Scrobble count lookup for songs. Last.fm rows are keyed by artist and title (see trackKeys).
+ * Play count lookup for songs. Rows are keyed by artist and title (see trackKeys).
  * A song tries its own artist, then its album artist, then each credited artist on either side
  * ("Bladee & Ecco2k" locally, "Bladee" on Last.fm, or the other way round). Rows of one key are added up.
  */
-export function trackCounter(rows: LastfmTrack[]): (song: Pick<Song, 'artist' | 'title' | 'displayAlbumArtist'>) => number {
+export function trackCounter(rows: CountRow[]): (song: Pick<Song, 'artist' | 'title' | 'displayAlbumArtist'>) => number {
   const exact = new Map<string, number>()
   const base = new Map<string, number>()
   const credited = new Map<string, number>()
@@ -93,55 +101,25 @@ export function trackCounter(rows: LastfmTrack[]): (song: Pick<Song, 'artist' | 
   }
 }
 
-// Scrobbles sent during this session, so counts move without waiting for the 6-hour refresh.
-let local = { songs: new Map<string, number>(), albums: new Map<string, number>() }
-const localSubs = new Set<() => void>()
-const subscribeLocal = (cb: () => void) => (localSubs.add(cb), () => void localSubs.delete(cb))
-export function addLocalScrobble(song: Pick<Song, 'id' | 'albumId'>) {
-  const bump = (m: Map<string, number>, k: string) => new Map(m).set(k, (m.get(k) ?? 0) + 1)
-  local = { songs: bump(local.songs, song.id), albums: bump(local.albums, song.albumId) }
-  localSubs.forEach((cb) => cb())
-}
-const useLocal = () => useSyncExternalStore(subscribeLocal, () => local)
-/** On sign-out. */
-export function resetLocalScrobbles() {
-  local = { songs: new Map(), albums: new Map() }
-  localSubs.forEach((cb) => cb())
-}
-
 /** Total listening time in seconds: each song's scrobble count times its duration. */
 export function listenedSeconds<S extends Pick<Song, 'duration'>>(songs: S[], count: (s: S) => number): number {
   return songs.reduce((sum, s) => sum + count(s) * (s.duration || 0), 0)
 }
 
-/** Album scrobble totals including this session's plays, or undefined while loading. */
+/** Album play totals, or undefined while loading. */
 export function useAlbumPlays(albums: Album[] | undefined): ((id: string) => number) | undefined {
   const plays = usePlayCounts(albums, true)
-  const extra = useLocal()
-  return useMemo(() => plays && ((id: string) => (plays.counts.get(id) ?? 0) + (extra.albums.get(id) ?? 0)), [plays, extra])
+  return useMemo(() => plays && ((id: string) => plays.counts.get(id) ?? 0), [plays])
 }
 
-let tracksCache: { niche: NicheClient; data: Promise<LastfmTracks | Error> } | null = null
-let counter: { rows: LastfmTrack[]; count: ReturnType<typeof trackCounter> } | null = null
+let counter: { rows: Scrobble[]; count: ReturnType<typeof trackCounter> } | null = null
 
-/** Per-song scrobble counts: Last.fm, or Navidrome's playCount when Last.fm is off. Undefined while loading. */
+/** Per-song play counts from the history, or Navidrome's playCount while it can't load. Undefined while loading. */
 export function useTrackPlays(): ((song: Song) => number) | undefined {
-  const { niche } = useApp()
-  const [data, setData] = useState<LastfmTracks | Error>()
-  const extra = useLocal()
-  useEffect(() => {
-    if (tracksCache?.niche !== niche) tracksCache = { niche, data: niche.lastfmTracks().catch((e: Error) => e) }
-    let live = true
-    void tracksCache.data.then((d) => live && setData(d))
-    return () => {
-      live = false
-    }
-  }, [niche])
+  const { rows, error } = usePlayHistory()
   return useMemo(() => {
-    if (!data) return undefined
-    const rows = data instanceof Error || !data.configured || !data.tracks.length ? null : data.tracks
-    if (rows && counter?.rows !== rows) counter = { rows, count: trackCounter(rows) }
-    const count = rows ? counter!.count : (song: Song) => song.playCount ?? 0
-    return (song: Song) => count(song) + (extra.songs.get(song.id) ?? 0)
-  }, [data, extra])
+    if (!rows) return error ? (song: Song) => song.playCount ?? 0 : undefined
+    if (counter?.rows !== rows) counter = { rows, count: trackCounter(aggregate(rows, 'track')) }
+    return counter.count
+  }, [rows, error])
 }

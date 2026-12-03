@@ -4,7 +4,7 @@ import type { NicheClient } from './api/niche'
 
 export interface AppContextValue {
   client: Client
-  /** The sidecar: listened state, ratings, Last.fm reads. */
+  /** The sidecar: listened state, ratings, play history. */
   niche: NicheClient
   signOut: (reason?: string) => void
   notify: (message: string, tone?: 'info' | 'error') => void

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Album } from '../api/subsonic'
-import { countsFromLastfm, listenedSeconds, trackCounter } from './playcounts'
+import { aggregate, countsFromRows, listenedSeconds, trackCounter } from './playcounts'
 
 const al = (id: string, artist: string, name: string, extra: Partial<Album> = {}): Album => ({ id, artist, name, songCount: 1, duration: 1, ...extra })
 
-describe('countsFromLastfm', () => {
+describe('countsFromRows', () => {
   it('adds up editions, uses MusicBrainz ids, and lists what is not in the library', () => {
     const lib = [al('crest', 'Bladee & Ecco2k', 'Crest', { artists: [{ id: '1', name: 'Bladee' }, { id: '2', name: 'Ecco2k' }] }), al('fool', 'Bladee', 'The Fool', { musicBrainzId: 'mb-fool' })]
-    const { counts, unmatched } = countsFromLastfm(
+    const { counts, unmatched } = countsFromRows(
       [
         { artist: 'Bladee & Ecco2k', name: 'Crest', playcount: 400 },
         { artist: 'Bladee', name: 'Crest', playcount: 386 },
@@ -67,5 +67,20 @@ describe('trackCounter', () => {
 
   it('zero when nothing matches', () => {
     expect(song('Bladee', 'Not a song')).toBe(0)
+  })
+})
+
+describe('aggregate', () => {
+  it('counts plays per artist and album or track, and skips rows without one', () => {
+    const rows = [
+      { uts: 3, artist: 'Bladee', album: 'Gluee', track: 'Gluee' },
+      { uts: 2, artist: 'Bladee', album: 'Gluee', track: 'Gluee' },
+      { uts: 1, artist: 'Ecco2k', album: '', track: 'Gluee' },
+    ]
+    expect(aggregate(rows, 'album')).toEqual([{ artist: 'Bladee', name: 'Gluee', playcount: 2 }])
+    expect(aggregate(rows, 'track')).toEqual([
+      { artist: 'Bladee', name: 'Gluee', playcount: 2 },
+      { artist: 'Ecco2k', name: 'Gluee', playcount: 1 },
+    ])
   })
 })

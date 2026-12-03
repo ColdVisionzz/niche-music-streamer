@@ -1,4 +1,4 @@
-// Aggregation of the Last.fm scrobble history, all in the browser.
+// Aggregation of a play history, all in the browser.
 // Ported from the LastFMVisualizer's buckets.ts, with two changes: a day granularity, and
 // buckets in local time instead of UTC, so "the last 7 days" means your days. Local days are
 // stepped with calendar arithmetic (new Date(y, m, d + 1)), never + 86400, so DST changes

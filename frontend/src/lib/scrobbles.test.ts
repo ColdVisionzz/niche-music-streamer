@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { HistoryStatus, ScrobblePage } from '../api/niche'
-import { decodeHistory, mergeHistory, sinceFor } from './scrobbles'
+import type { PlayPage } from '../api/niche'
+import { decodeHistory, mergeHistory, OVERLAP, pageOf, sinceFor } from './scrobbles'
 
-const state = (complete: boolean): HistoryStatus => ({ newestUts: 0, oldestUts: 0, complete, total: 0, syncedAt: null, error: null, running: null })
-const page = (rows: Array<[number, string, string, string]>, complete = true): ScrobblePage => {
+const page = (rows: Array<[number, string, string, string]>): PlayPage => {
   const artists = [...new Set(rows.map((r) => r[1]))]
   const albums = [...new Set(rows.map((r) => r[2]))]
   const tracks = [...new Set(rows.map((r) => r[3]))]
-  return { configured: true, artists, albums, tracks, rows: rows.map(([u, a, al, t]) => [u, artists.indexOf(a), albums.indexOf(al), tracks.indexOf(t)]), state: state(complete) }
+  return { user: 'me', artists, albums, tracks, rows: rows.map(([u, a, al, t]) => [u, artists.indexOf(a), albums.indexOf(al), tracks.indexOf(t)]) }
 }
 
 describe('mergeHistory', () => {
@@ -29,9 +28,18 @@ describe('mergeHistory', () => {
 })
 
 describe('sinceFor', () => {
-  it('fetches everything until the cache is complete, then only newer rows', () => {
+  it('fetches everything for an empty cache, then from an hour before the newest row', () => {
     expect(sinceFor(undefined)).toBe(0)
-    expect(sinceFor(mergeHistory(undefined, page([[5, 'a', 'b', 'c']], false), 'me'))).toBe(0)
-    expect(sinceFor(mergeHistory(undefined, page([[5, 'a', 'b', 'c'], [3, 'a', 'b', 'd']]), 'me'))).toBe(5)
+    expect(sinceFor(mergeHistory(undefined, page([]), 'me'))).toBe(0)
+    expect(sinceFor(mergeHistory(undefined, page([[OVERLAP + 5, 'a', 'b', 'c'], [3, 'a', 'b', 'd']]), 'me'))).toBe(5)
+  })
+})
+
+describe('pageOf', () => {
+  it('adds one play to a cache, once', () => {
+    const a = mergeHistory(undefined, page([[1, 'x', 'y', 'z']]), 'me')
+    const b = mergeHistory(a, pageOf({ uts: 2, artist: 'x', album: 'y', track: 'w' }), 'me')
+    expect(decodeHistory(b).map((r) => r.track)).toEqual(['w', 'z'])
+    expect(mergeHistory(b, pageOf({ uts: 2, artist: 'x', album: 'y', track: 'w' }), 'me')).toBe(b)
   })
 })

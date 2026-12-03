@@ -1,4 +1,4 @@
-// Client for the niche sidecar (server/): storage and Last.fm reads. It authenticates with the
+// Client for the niche sidecar (server/): storage and play history. It authenticates with the
 // same Subsonic parameters as /rest and reports failures as the same SubsonicError kinds, so
 // the UI handles both alike.
 import { authParams, SubsonicError, type Credentials } from './subsonic'
@@ -21,71 +21,28 @@ export interface RatingEntry extends AlbumSnapshot {
   at: string
 }
 
-export interface LastfmAlbum {
-  name: string
-  artist: string
-  mbid?: string
-  playcount: number
-}
-
-export interface LastfmAlbums {
-  /** false: no LASTFM_APIKEY or LASTFM_USER on the server. */
-  configured: boolean
-  user?: string
-  fetchedAt: string | null
-  albums: LastfmAlbum[]
-  /** The last refresh failed; `albums` may be stale. */
-  error?: string
-}
-
-/** Same shape as LastfmAlbum; `name` is the track title. */
-export type LastfmTrack = LastfmAlbum
-
-export interface LastfmTracks {
-  configured: boolean
-  user?: string
-  fetchedAt: string | null
-  tracks: LastfmTrack[]
-  error?: string
-}
-
-export interface LastfmRecent {
-  name: string
-  artist: string
-  album: string
-  mbid?: string
-  /** Unix seconds; missing while the track is still playing. */
-  date?: number
-  nowPlaying?: true
-}
-
-export interface LastfmRecentTracks {
-  configured: boolean
-  fetchedAt: string | null
-  tracks: LastfmRecent[]
-  error?: string
-}
-
-export interface HistoryStatus {
-  newestUts: number
-  oldestUts: number
-  /** The backfill reached the start of the history. */
-  complete: boolean
-  total: number
-  syncedAt: string | null
-  error: string | null
-  running: 'backfill' | 'update' | null
-}
-
-/** Scrobbles newer than `since`, dictionary-encoded: rows are [uts, artist, album, track] indexes. */
-export interface ScrobblePage {
-  configured: boolean
-  user?: string
+/** Plays newer than `since`, dictionary-encoded: rows are [uts, artist, album, track] indexes. */
+export interface PlayPage {
+  user: string
   artists: string[]
   albums: string[]
   tracks: string[]
   rows: Array<[number, number, number, number]>
-  state: HistoryStatus
+}
+
+/** One play as the app reports it: the track's start time in unix seconds. */
+export interface Play {
+  uts: number
+  artist: string
+  album: string
+  track: string
+}
+
+/** A user with a play log (admin only). `lastUts` is 0 when the log is empty. */
+export interface Listener {
+  user: string
+  plays: number
+  lastUts: number
 }
 
 /** A source the sidecar may fail to read; it then says why. */
@@ -111,12 +68,6 @@ export interface AdminStatus {
   metrics: Source<Record<string, number | string>>
   scan: Source<{ scanning: boolean; count: number; folderCount: number; lastScan: string | null }>
   storage: { images: Source<{ bytes: number; files: number; limit: number | null }>; files: Source<Record<string, number>> }
-  lastfm: {
-    configured: { apiKey: boolean; user: boolean }
-    counts: { startedAt: string | null; running: boolean; nextAt: string | null; error: string | null }
-    recent: { fetchedAt: string | null }
-    history: HistoryStatus & { nextAt: string | null }
-  }
 }
 
 export interface AdminSample {
@@ -163,13 +114,14 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     listened: () => call<AlbumFile<ListenedEntry>>('GET', 'listened'),
     markListened: (albumId: string, snap: AlbumSnapshot) => call<ListenedEntry>('PUT', `listened/${encodeURIComponent(albumId)}`, snap),
     unmarkListened: (albumId: string) => call<object>('DELETE', `listened/${encodeURIComponent(albumId)}`),
-    lastfmAlbums: () => call<LastfmAlbums>('GET', 'lastfm/albums'),
-    lastfmTracks: () => call<LastfmTracks>('GET', 'lastfm/tracks'),
-    lastfmRecent: (limit = 50) => call<LastfmRecentTracks>('GET', `lastfm/recent?limit=${limit}`),
-    lastfmScrobbles: (since = 0) => call<ScrobblePage>('GET', `lastfm/scrobbles?since=${since}`),
-    /** Ask the sidecar to fetch new scrobbles now (waits up to 10 s). */
-    lastfmSync: () => call<{ configured: boolean; state: HistoryStatus }>('POST', 'lastfm/sync'),
-    lastfmRefresh: () => call<{ fetchedAt: string | null; error: string | null }>('POST', 'lastfm/refresh'),
+    /** The signed-in user's plays newer than `since` (unix seconds). */
+    plays: (since = 0) => call<PlayPage>('GET', `plays?since=${since}`),
+    /** Record a play that counted, in the signed-in user's own log. */
+    addPlay: (play: Play) => call<{ added: boolean }>('POST', 'plays', play),
+    /** Admin only: every user with a play log. */
+    adminListeners: () => call<{ users: Listener[] }>('GET', 'admin/listeners'),
+    /** Admin only: one user's plays. */
+    adminPlays: (user: string, since = 0) => call<PlayPage>('GET', `admin/plays?${new URLSearchParams({ user, since: String(since) })}`),
     /** Admin only: one snapshot of the server's state. */
     adminStatus: () => call<AdminStatus>('GET', 'admin/status'),
     /** Admin only: one sample per 10 s for the last hour. */

@@ -93,7 +93,7 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
   }, [shown])
   return (
     <>
-      {plays && <PlaysNote plays={plays} />}
+      {plays && (plays.note || plays.unmatched.length > 0) && <PlaysNote plays={plays} />}
       {sorted && <AlbumGrid albums={sorted} />}
       <Status
         error={sorted ? undefined : error}
@@ -105,16 +105,14 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
   )
 }
 
-/** Where "Most played" counts come from, and which Last.fm albums matched nothing. */
+/** Where "Most played" counts come from, and which albums in the history matched nothing. */
 function PlaysNote({ plays }: { plays: PlayCounts }) {
-  const when = plays.fetchedAt && new Date(plays.fetchedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
   return (
     <div className={s.playsNote}>
-      {plays.source === 'lastfm' ? <p>scrobbles from Last.fm{when ? `, fetched ${when}` : ''}.</p> : null}
       {plays.note && <p>{plays.note}</p>}
       {plays.unmatched.length > 0 && (
         <details>
-          <summary>{plays.unmatched.length} Last.fm albums not found in the library</summary>
+          <summary>{plays.unmatched.length} albums you played are not in the library</summary>
           <ul className={s.importList}>
             {[...plays.unmatched]
               .sort((a, b) => b.playcount - a.playcount)

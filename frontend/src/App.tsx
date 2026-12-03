@@ -5,8 +5,7 @@ import { AppContext, type AppContextValue } from './AppContext'
 import { clearCaches, clearSession, loadSession, saveSession } from './session'
 import { resetLibrary } from './lib/library'
 import { resetSongs } from './lib/songs'
-import { resetLocalScrobbles } from './lib/playcounts'
-import { resetScrobbleHistory } from './lib/scrobbles'
+import { resetPlayHistory } from './lib/scrobbles'
 import { resetAdmin } from './lib/admin'
 import { listenedStore } from './lib/listened'
 import { ratingsStore } from './lib/ratings'
@@ -29,8 +28,7 @@ export function App() {
     resetSongs()
     listenedStore.reset()
     ratingsStore.reset()
-    resetLocalScrobbles()
-    resetScrobbleHistory()
+    resetPlayHistory()
     resetAdmin()
     resetRekey()
     resetPlaceholders()

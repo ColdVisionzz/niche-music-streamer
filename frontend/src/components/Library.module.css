@@ -560,9 +560,6 @@ button.recentRow:hover {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.recentNow {
-  color: var(--accent);
-}
 /* Not in the library: faint text (not opacity, which would break the contrast rule). */
 .recentMissing .recentTitle,
 .recentMissing .recentSub,

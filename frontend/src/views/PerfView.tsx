@@ -22,11 +22,6 @@ function uptime(sec: number) {
 }
 const ms = (v: number | null | undefined) => (v === null || v === undefined ? '–' : `${Math.round(v)} ms`)
 const when = (iso: string | null | undefined) => (iso ? timeAgo(Date.parse(iso) / 1000) : '–')
-const until = (iso: string | null | undefined) => {
-  if (!iso) return '–'
-  const min = Math.round((Date.parse(iso) - Date.now()) / 60_000)
-  return min <= 0 ? 'due' : min < 60 ? `in ${min} min` : `in ${Math.round(min / 60)} h`
-}
 
 /** Runs `fn` now and every `every` ms while the page is visible; stops when it is hidden. */
 function useVisibleInterval(fn: () => void, every: number, deps: unknown[]) {
@@ -127,14 +122,11 @@ function Indicator({ ok, name, detail }: { ok: boolean; name: string; detail: st
 }
 
 function StatusLine({ status, reachable }: { status: AdminStatus; reachable: boolean }) {
-  const lf = status.lastfm
-  const lfOk = lf.configured.apiKey && lf.configured.user && !lf.counts.error && !lf.history.error
   const scan = status.scan
   return (
     <ul className={s.statusLine} aria-label="Status">
       <Indicator ok={reachable} name="sidecar" detail={reachable ? 'answering' : 'not answering'} />
       <Indicator ok={status.navidrome.ok} name="navidrome" detail={status.navidrome.ok ? ms(status.navidrome.value.ms) : status.navidrome.reason} />
-      <Indicator ok={lfOk} name="last.fm" detail={!lf.configured.apiKey || !lf.configured.user ? 'not configured' : (lf.counts.error ?? lf.history.error ?? 'ok')} />
       <Indicator ok={scan.ok} name="library scan" detail={scan.ok ? (scan.value.scanning ? 'scanning…' : 'idle') : scan.reason} />
     </ul>
   )
@@ -319,9 +311,8 @@ function Storage({ status }: { status: AdminStatus }) {
 }
 
 function Jobs({ status }: { status: AdminStatus }) {
-  const { niche, client, notify } = useApp()
+  const { client, notify } = useApp()
   const [busy, setBusy] = useState<string>()
-  const lf = status.lastfm
   async function run(name: string, job: () => Promise<unknown>, done = `${name}: done`) {
     setBusy(name)
     try {
@@ -333,7 +324,6 @@ function Jobs({ status }: { status: AdminStatus }) {
       setBusy(undefined)
     }
   }
-  const h = lf.history
   const scan = status.scan
   return (
     <section aria-labelledby="jobs-head">
@@ -347,27 +337,6 @@ function Jobs({ status }: { status: AdminStatus }) {
           {scan.ok && ` · last ${when(scan.value.lastScan)}`}{' '}
           <button className="link-button" disabled={!!busy || (scan.ok && scan.value.scanning)} onClick={() => run('rescan', client.startScan, 'Rescan started. New albums show up once it finishes and the page reloads.')}>
             [ rescan ]
-          </button>
-        </dd>
-        <Row k="last.fm key" v={lf.configured.apiKey ? 'set' : 'not set'} />
-        <Row k="last.fm user" v={lf.configured.user ? 'set' : 'not set'} />
-        <dt>album and track counts</dt>
-        <dd>
-          last run {when(lf.counts.startedAt)}
-          {lf.counts.running ? ' (running)' : ''} · next {until(lf.counts.nextAt)}
-          {lf.counts.error && <span className={s.err}> · {lf.counts.error}</span>}{' '}
-          <button className="link-button" disabled={!!busy} onClick={() => run('counts', niche.lastfmRefresh)}>
-            [ run now ]
-          </button>
-        </dd>
-        <Row k="recent scrobbles" v={`fetched ${when(lf.recent.fetchedAt)} (cached 60 s)`} />
-        <dt>scrobble history</dt>
-        <dd>
-          {h.total.toLocaleString()} scrobbles · {h.complete ? 'complete' : 'backfilling…'}
-          {h.running ? ` (${h.running} running)` : ''} · synced {when(h.syncedAt)} · next {until(h.nextAt)}
-          {h.error && <span className={s.err}> · {h.error}</span>}{' '}
-          <button className="link-button" disabled={!!busy} onClick={() => run('history sync', niche.lastfmSync)}>
-            [ run now ]
           </button>
         </dd>
       </dl>
