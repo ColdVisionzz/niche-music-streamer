@@ -38,6 +38,11 @@
   --font: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   --t: 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Press feedback: a button squashes on hover and stretches when pressed. The easing
+     overshoots, so the stretch pops and settles. */
+  --squash: 0.97;
+  --stretch: 1.03;
+  --press-t: 160ms cubic-bezier(0.3, 1.6, 0.5, 1);
   --sidebar: 232px;
   --bar: 88px;
   --tabs: 0px;
@@ -153,7 +158,7 @@ kbd {
   font-size: 14px;
   text-transform: lowercase;
   white-space: nowrap;
-  transition: background-color var(--t), color var(--t);
+  transition: background-color var(--t), color var(--t), scale var(--press-t);
 }
 .btn::before {
   content: '[';
@@ -199,7 +204,7 @@ kbd {
   border: 0;
   background: transparent;
   color: var(--muted);
-  transition: color var(--t), background-color var(--t);
+  transition: color var(--t), background-color var(--t), scale var(--press-t);
 }
 .icon-button:hover {
   color: var(--text);
@@ -226,6 +231,7 @@ kbd {
   font-size: 13px;
   text-align: left;
   text-transform: lowercase;
+  transition: color var(--t), scale var(--press-t);
 }
 .link-button:hover {
   color: var(--text);
@@ -315,6 +321,24 @@ img.cover[data-placeholder] {
   from {
     opacity: 0;
     transform: translateY(6px);
+  }
+}
+
+/* Press feedback. Zero specificity, so a module opts a row out with `scale: none` and its own
+   transition list wins (those add `scale var(--press-t)`). `scale`, not `transform`, so it
+   composes with a button's own transform. Hover only where hover exists, or a tap leaves the
+   button squashed. A size change is motion, so none of it runs under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(button:enabled, a.btn, a.link-button) {
+    transition: scale var(--press-t);
+  }
+  @media (hover: hover) {
+    :where(button:enabled, a.btn, a.link-button):hover {
+      scale: var(--squash);
+    }
+  }
+  :where(button:enabled, a.btn, a.link-button):active {
+    scale: var(--stretch);
   }
 }
 

@@ -112,6 +112,7 @@
   color: inherit;
   font: inherit;
   text-align: left;
+  scale: none;
 }
 a.itemMain:hover,
 button.itemMain:hover {

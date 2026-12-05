@@ -37,7 +37,7 @@
   color: var(--muted);
   font-size: 13px;
   text-transform: lowercase;
-  transition: color var(--t);
+  transition: color var(--t), scale var(--press-t);
 }
 .segmented button::before {
   content: '[';
@@ -95,7 +95,7 @@
   color: var(--on-accent);
   opacity: 0;
   transform: translateY(4px);
-  transition: opacity var(--t), transform var(--t);
+  transition: opacity var(--t), transform var(--t), scale var(--press-t);
 }
 .card:hover .cardPlay,
 .cardPlay:focus-visible {
@@ -287,6 +287,7 @@
   border: 0;
   background: none;
   text-align: left;
+  scale: none;
 }
 .trackNo {
   width: 28px;
@@ -536,6 +537,7 @@
   color: inherit;
   font: inherit;
   text-align: left;
+  scale: none;
 }
 button.recentRow:hover {
   background: var(--hover);
