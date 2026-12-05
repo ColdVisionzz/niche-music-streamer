@@ -78,6 +78,8 @@
   /* body's colour is computed there; read the token here, so a card under the wash
      takes its album's text colour (set inline) along with the rest of its tokens. */
   color: var(--text);
+}
+.card[data-washed] {
   transition-property: --text, --muted, --faint, --accent, --on-accent;
   transition-duration: 400ms;
   transition-timing-function: ease;
@@ -85,9 +87,10 @@
 
 /* The wash: a solid, soft-edged core just around the card in the album's --bg (so the card's
    text keeps its 4.5:1), and three lobes fading to transparent that drift at rest and trail the
-   core when it glides to another card. Its reach stays under the 28px column gap and the 44px row
-   gap, so neighbouring titles stay on the page colour. Only translate, rotate, scale and opacity
-   move; --blob crossfades between albums. */
+   core when it glides to another card. Its reach stays under the 28px column gap and the 44px
+   row gap, so neighbouring titles stay on the page colour. Horizontal overhangs are fixed px,
+   not a share of the card, since the column gap doesn't grow with the columns. Only translate,
+   rotate, scale and opacity move; --blob crossfades between albums. */
 .wash {
   --glide: cubic-bezier(0.3, 1.25, 0.5, 1);
   position: absolute;
@@ -95,10 +98,11 @@
   z-index: -1;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 250ms ease, --blob 400ms ease;
+  transition: opacity 250ms ease;
 }
 .wash[data-on] {
   opacity: 1;
+  transition: opacity 250ms ease, --blob 400ms ease;
 }
 .wash i {
   position: absolute;
@@ -139,14 +143,14 @@
 .wash i:nth-child(3) {
   width: calc(var(--w) * 0.6);
   height: calc(var(--w) * 0.45);
-  translate: calc(var(--x) + var(--w) * 0.5) calc(var(--y) + var(--h) - var(--w) * 0.3);
+  translate: calc(var(--x) + var(--w) * 0.4 + 14px) calc(var(--y) + var(--h) - var(--w) * 0.3);
   animation-duration: 13s;
   animation-direction: alternate-reverse;
 }
 .wash i:nth-child(4) {
   width: calc(var(--w) * 0.4);
   height: calc(var(--w) * 0.6);
-  translate: calc(var(--x) + var(--w) * 0.75) calc(var(--y) + var(--h) * 0.3);
+  translate: calc(var(--x) + var(--w) * 0.6 + 14px) calc(var(--y) + var(--h) * 0.3);
 }
 .wash[data-on] i:nth-child(4) {
   transition-duration: 520ms;

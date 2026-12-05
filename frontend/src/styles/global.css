@@ -335,11 +335,11 @@ img.cover[data-placeholder] {
     transition: scale var(--press-t);
   }
   @media (hover: hover) {
-    :where(button:enabled, a.btn, a.link-button):hover {
+    :where(button:enabled:hover, a.btn:hover, a.link-button:hover) {
       scale: var(--squash);
     }
   }
-  :where(button:enabled, a.btn, a.link-button):active {
+  :where(button:enabled:active, a.btn:active, a.link-button:active) {
     scale: var(--stretch);
   }
 }

@@ -29,34 +29,47 @@ const DWELL = 60
 function useWash() {
   const { client } = useApp()
   const wash = useRef<HTMLDivElement>(null)
+  // The card under the pointer, and the card that holds the wash (and its theme's tokens).
   const card = useRef<HTMLLIElement | null>(null)
+  const washed = useRef<HTMLLIElement | null>(null)
   const timer = useRef<number>(undefined)
 
-  function release() {
-    clearTimeout(timer.current)
-    const li = card.current
-    card.current = null
-    li?.removeAttribute('style')
+  // The old card's text goes back to the page tokens as the wash leaves it, not before.
+  // data-washed keeps its token transitions on until that crossfade ends; other cards have
+  // none, so they follow a track change in step with the page.
+  function unwash() {
+    const li = washed.current
+    washed.current = null
+    if (!li) return
+    li.removeAttribute('style')
+    setTimeout(() => washed.current !== li && delete li.dataset.washed, 400)
   }
 
   function hide() {
-    release()
+    clearTimeout(timer.current)
+    card.current = null
+    unwash()
     if (wash.current) delete wash.current.dataset.on
   }
 
   function enter(e: SyntheticEvent) {
-    const li = (e.target as Element).closest<HTMLLIElement>('li[data-cover]')
+    // Null in the gaps between cards, which keeps the wash where it is.
+    const li = (e.target as Element).closest('li')
     if (!li || li === card.current || !matchMedia('(hover: hover)').matches) return
-    release()
+    clearTimeout(timer.current)
     card.current = li
-    const url = client.coverArtUrl(li.dataset.cover, coverPx(GRID_COVER))
-    if (!url) return
+    const url = li.dataset.cover && client.coverArtUrl(li.dataset.cover, coverPx(GRID_COVER))
+    if (!url) return hide()
     timer.current = window.setTimeout(() => {
       themeFromCover(url).then(
         (theme) => {
           const w = wash.current
           // Dropped if the pointer moved on while the cover was sampled.
-          if (!theme || !w || card.current !== li) return
+          if (card.current !== li) return
+          if (!theme || !w) return hide()
+          unwash()
+          washed.current = li
+          li.dataset.washed = ''
           for (const [name, value] of Object.entries(themeVars(theme))) li.style.setProperty(name, value)
           w.style.setProperty('--blob', theme.bg)
           w.style.setProperty('--x', `${li.offsetLeft}px`)
@@ -64,12 +77,13 @@ function useWash() {
           w.style.setProperty('--w', `${li.offsetWidth}px`)
           w.style.setProperty('--h', `${li.offsetHeight}px`)
           if (w.dataset.on === undefined) {
-            // Coming back from hidden: jump to the card instead of gliding from the last one.
+            // Coming back from hidden: jump to the card in its colour, instead of gliding and
+            // crossfading from the last one.
             void w.offsetWidth
             w.dataset.on = ''
           }
         },
-        () => {},
+        () => card.current === li && hide(),
       )
     }, DWELL)
   }
