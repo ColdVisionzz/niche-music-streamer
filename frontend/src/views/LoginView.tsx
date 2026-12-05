@@ -22,7 +22,7 @@ export function LoginView({ notice, onSignedIn }: { notice?: string; onSignedIn:
     } catch (err) {
       setError(
         err instanceof SubsonicError && err.kind === 'auth'
-          ? 'That username and password did not match.'
+          ? "You're not on the list. Check your username and password."
           : err instanceof SubsonicError && err.kind === 'rate-limit'
             ? 'Too many sign-in attempts. Wait a minute and try again.'
             : err instanceof Error
@@ -37,7 +37,7 @@ export function LoginView({ notice, onSignedIn }: { notice?: string; onSignedIn:
     <div className={s.page}>
       <div className={s.masthead}>
         <h1 className={`${s.wordmark} cursor`}>niche music streamer</h1>
-        <p className={s.tagline}>a private listening room for your own records.</p>
+        <p className={s.tagline}>invite only. you have to know the guy to get a seat.</p>
       </div>
       <form className={s.form} onSubmit={submit}>
         <label className={s.field}>
@@ -58,7 +58,7 @@ export function LoginView({ notice, onSignedIn }: { notice?: string; onSignedIn:
           </p>
         )}
         <button className="btn btn-primary" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
+          {busy ? 'Checking the list…' : 'Sign in'}
         </button>
       </form>
     </div>
