@@ -12,6 +12,7 @@ import { BATCH, coverIds, emptyPlaceholders, fetchPlaceholder, merge, PX, type P
 import { JsonFile } from './store.ts'
 import { encodeSince, playRow, Plays } from './plays.ts'
 import { createStreamRelay } from './stream.ts'
+import { addWish, emptyWishFile, resolve, view, vote, type WishFile } from './wishlist.ts'
 
 const NAVIDROME = process.env.NAVIDROME_URL ?? 'http://navidrome:4533'
 const PORT = Number(process.env.PORT ?? 3000)
@@ -28,6 +29,8 @@ const ratings = new JsonFile<AlbumFile<Rating>>(join(DATA, 'ratings.json'), empt
 type Picked = Snapshot & { at: string }
 const picks = new JsonFile<AlbumFile<Picked>>(join(DATA, 'picks.json'), emptyAlbumFile)
 const placeholders = new JsonFile<PlaceholderFile>(join(DATA, 'placeholders.json'), emptyPlaceholders)
+// Album requests: anyone posts and votes; resolving is admin-only (needsAdmin).
+const wishlist = new JsonFile<WishFile>(join(DATA, 'wishlist.json'), emptyWishFile)
 
 // Every user's plays, in plays/<user>.ndjson.
 const plays = new Plays(join(DATA, 'plays'))
@@ -43,6 +46,8 @@ const MAX_BODY = 1 << 20
 
 /** The authenticated caller: `handle` has checked the credentials before any route runs. */
 const user = (req: IncomingMessage) => new URL(req.url ?? '/', 'http://niche').searchParams.get('u')!
+
+const caller = (req: IncomingMessage) => user(req).toLowerCase()
 
 async function playsPage(req: IncomingMessage, who: string) {
   const since = Math.max(0, Math.trunc(Number(new URL(req.url ?? '/', 'http://niche').searchParams.get('since') ?? 0)) || 0)
@@ -168,6 +173,37 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
     async (req) => {
       const row = playRow(await readJson(req))
       return [200, { added: await plays.add(user(req), row) }]
+    },
+  ],
+
+  // Every wishlist route answers with the whole list as the caller sees it (wishlist.ts). Names
+  // are lowercased: Navidrome signs in "Ann" and "ann" as one user, who gets one vote.
+  ['GET', /^\/niche\/wishlist$/, async (req) => [200, { wishes: view(await wishlist.read(), caller(req)) }]],
+  [
+    'POST',
+    /^\/niche\/wishlist$/,
+    async (req) => {
+      const body = await readJson(req)
+      const file = await wishlist.update((f) => void addWish(f, body, caller(req), new Date().toISOString()))
+      return [200, { wishes: view(file, caller(req)) }]
+    },
+  ],
+  [
+    'PUT',
+    new RegExp(`^/niche/wishlist/${ID}/vote$`),
+    async (req, [, id]) => {
+      const body = await readJson(req)
+      const file = await wishlist.update((f) => vote(f, id!, caller(req), body))
+      return [200, { wishes: view(file, caller(req)) }]
+    },
+  ],
+  [
+    'PUT',
+    new RegExp(`^/niche/admin/wishlist/${ID}$`),
+    async (req, [, id]) => {
+      const body = await readJson(req)
+      const file = await wishlist.update((f) => resolve(f, id!, caller(req), body, new Date().toISOString()))
+      return [200, { wishes: view(file, caller(req)) }]
     },
   ],
 

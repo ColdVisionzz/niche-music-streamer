@@ -15,6 +15,7 @@ import { StatsView } from '../views/StatsView'
 import { PerfView } from '../views/PerfView'
 import { NowPlayingView } from '../views/NowPlayingView'
 import { ImportView } from '../views/ImportView'
+import { WishlistView } from '../views/WishlistView'
 import { ThemeDebugView } from '../views/ThemeDebugView'
 import s from './Shell.module.css'
 
@@ -23,6 +24,7 @@ const NAV = [
   { key: 'artists', label: 'Artists' },
   { key: 'songs', label: 'Songs' },
   { key: 'stats', label: 'stats' },
+  { key: 'wishlist', label: 'wishlist' },
 ]
 
 const subscribeOnline = (cb: () => void) => {
@@ -133,6 +135,8 @@ function RouteView({ route }: { route: string[] }) {
       return <NowPlayingView />
     case 'import':
       return <ImportView />
+    case 'wishlist':
+      return <WishlistView />
     case 'debug':
       // Dev builds only; production drops the branch and the view with it.
       if (import.meta.env.DEV && id === 'theme') return <ThemeDebugView />

@@ -121,7 +121,7 @@ button.tab {
     inset: auto 0 0 0;
     z-index: 45;
     display: grid;
-    /* One column per tab: 5, or 6 with the admin perf tab. */
+    /* One column per tab: 6, or 7 with the admin perf tab. */
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
     height: var(--tabs);
@@ -132,7 +132,8 @@ button.tab {
   .tab {
     display: grid;
     place-items: center;
-    font-size: 12px;
+    /* Seven tabs on a 375 px phone leave about 53 px each; "wishlist" fits below 12 px. */
+    font-size: min(12px, 2.8vw);
     color: var(--muted);
     text-transform: lowercase;
     position: relative;

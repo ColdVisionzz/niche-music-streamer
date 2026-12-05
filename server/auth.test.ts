@@ -91,6 +91,10 @@ test('only admins change the shared files; anyone can read and sync', () => {
     ['POST', '/niche/lastfm/refresh'],
     ['GET', '/niche/admin/status'],
     ['GET', '/niche/admin/history'],
+    ['PUT', '/niche/admin/wishlist/abc'],
+    ['DELETE', '/niche/wishlist/abc'],
+    ['PUT', '/niche/wishlist/abc'],
+    ['PUT', '/niche/wishlist/abc/vote/x'],
   ])
     assert.equal(needsAdmin(method!, path!), true, `${method} ${path}`)
   for (const [method, path] of [
@@ -98,6 +102,9 @@ test('only admins change the shared files; anyone can read and sync', () => {
     ['GET', '/niche/listened'],
     ['GET', '/niche/plays'],
     ['POST', '/niche/plays'],
+    ['GET', '/niche/wishlist'],
+    ['POST', '/niche/wishlist'],
+    ['PUT', '/niche/wishlist/abc/vote'],
   ])
     assert.equal(needsAdmin(method!, path!), false, `${method} ${path}`)
 })

@@ -14,7 +14,14 @@ export type AuthResult = 'ok' | 'denied' | 'unavailable'
  * report their own plays (each user has their own log).
  */
 export const needsAdmin = (method: string, path: string) =>
-  path.startsWith('/niche/admin/') || (method !== 'GET' && path !== '/niche/plays')
+  path.startsWith('/niche/admin/') || (method !== 'GET' && !OPEN_WRITES.some(([m, re]) => m === method && re.test(path)))
+
+// Writes any signed-in user may make: their own plays, and album requests and votes.
+const OPEN_WRITES: Array<[string, RegExp]> = [
+  ['POST', /^\/niche\/plays$/],
+  ['POST', /^\/niche\/wishlist$/],
+  ['PUT', /^\/niche\/wishlist\/[^/]+\/vote$/],
+]
 
 type Body = { 'subsonic-response'?: { status?: string; user?: { adminRole?: boolean } } }
 

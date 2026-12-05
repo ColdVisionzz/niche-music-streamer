@@ -99,6 +99,19 @@ export interface AdminSample {
   temp: number | null
 }
 
+/** An album request on the wishlist, as the caller sees it: vote counts and their own vote only. */
+export interface Wish extends AlbumSnapshot {
+  id: string
+  note?: string
+  /** Who asked, and when (ISO). */
+  by: string
+  at: string
+  up: number
+  down: number
+  mine: 1 | -1 | 0
+  resolved?: { outcome: 'added' | 'declined'; by: string; at: string }
+}
+
 export interface AlbumFile<E> {
   version: 1
   albums: Record<string, E>
@@ -122,6 +135,11 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
       throw err
     }
     if (res.status === 403) throw new SubsonicError('Admins only.', 'server', 403)
+    // A refused write (a duplicate album request, a bad field) says why.
+    if (res.status === 400 || res.status === 409) {
+      const body = (await res.json().catch(() => null)) as { error?: unknown } | null
+      throw new SubsonicError(typeof body?.error === 'string' ? body.error : `Server error (HTTP ${res.status})`, 'server', res.status)
+    }
     if (res.status === 429) throw new SubsonicError('Too many requests right now. Wait a minute and try again.', 'rate-limit')
     if (!res.ok) throw new SubsonicError(`Server error (HTTP ${res.status})`, res.status >= 502 ? 'network' : 'server')
     return (await res.json()) as T
@@ -161,6 +179,13 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     placeholders: () => call<{ covers: Record<string, string> }>('GET', 'placeholders'),
     /** Admin only: send every cover id the library has; the sidecar adds a batch of missing placeholders. */
     buildPlaceholders: (ids: string[]) => call<{ covers: Record<string, string>; remaining: number }>('POST', 'placeholders', { ids }),
+    /** Every wishlist call answers with the whole list. */
+    wishlist: () => call<{ wishes: Wish[] }>('GET', 'wishlist'),
+    addWish: (wish: AlbumSnapshot & { note?: string }) => call<{ wishes: Wish[] }>('POST', 'wishlist', wish),
+    /** 1 up, -1 down, 0 clears. */
+    voteWish: (id: string, vote: 1 | -1 | 0) => call<{ wishes: Wish[] }>('PUT', `wishlist/${encodeURIComponent(id)}/vote`, { vote }),
+    /** Admin only; null reopens. */
+    resolveWish: (id: string, outcome: 'added' | 'declined' | null) => call<{ wishes: Wish[] }>('PUT', `admin/wishlist/${encodeURIComponent(id)}`, { outcome }),
     /** Move stored entries from album ids that no longer exist to their new ids. */
     rekey: (moves: Array<{ from: string; to: string }>) => call<{ moved: number }>('POST', 'rekey', moves),
   }
