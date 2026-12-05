@@ -31,6 +31,7 @@ test('percentile by nearest rank', () => {
 test('routes drop their ids; stats per route with errors', () => {
   assert.equal(routeOf('PUT', '/niche/ratings/71K3ypbJ2ySf9zpPKUd2OB'), 'PUT /niche/ratings/:id')
   assert.equal(routeOf('GET', '/niche/ratings'), 'GET /niche/ratings')
+  assert.equal(routeOf('DELETE', '/niche/picks/71K3ypbJ2ySf9zpPKUd2OB'), 'DELETE /niche/picks/:id')
   const recs = [
     { at: 1, route: 'GET /a', status: 200, ms: 10 },
     { at: 2, route: 'GET /a', status: 404, ms: 30 },

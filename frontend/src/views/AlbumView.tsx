@@ -11,6 +11,7 @@ import { TrackList } from '../components/TrackList'
 import { isRatable, useRatings } from '../lib/ratings'
 import { Stars } from '../components/Stars'
 import { useIsAdmin } from '../lib/admin'
+import { usePicks } from '../lib/picks'
 import { Status } from '../components/Status'
 import * as I from '../components/Icons'
 import s from '../components/Library.module.css'
@@ -21,6 +22,7 @@ export function AlbumView({ id }: { id: string }) {
   const ratings = useRatings()
   // Only admins may change ratings (the sidecar enforces it); others see the text below.
   const isAdmin = useIsAdmin()
+  const picks = usePicks()
   const plays = useAlbumPlays(useLibrary().albums)
   const trackPlays = useTrackPlays()
   const { data: album, error, loading, reload } = useAsync(() => client.getAlbum(id), [client, id])
@@ -56,7 +58,7 @@ export function AlbumView({ id }: { id: string }) {
       <header className={s.hero}>
         <Cover id={album.coverArt} size={320} className={s.heroArt} alt={`Cover of ${album.name}`} />
         <div className={s.heroText}>
-          <p className="label">Album{album.year ? ` · ${album.year}` : ''}{album.genre ? ` · ${album.genre}` : ''}</p>
+          <p className="label">Album{album.year ? ` · ${album.year}` : ''}{album.genre ? ` · ${album.genre}` : ''}{picks.isPicked(album.id) ? ' · staff pick' : ''}</p>
           <h1 className={s.heroTitle}>{album.name}</h1>
           <p className={s.heroBy}>
             {album.artistId ? <a href={href('artist', album.artistId)}>{album.artist}</a> : album.artist}
@@ -77,6 +79,11 @@ export function AlbumView({ id }: { id: string }) {
             <button className="icon-button" aria-label="More actions for this album" onClick={() => openActions(album.song, album.name)}>
               <I.More />
             </button>
+            {isAdmin && picks.albums && (
+              <button className="btn" aria-pressed={picks.isPicked(album.id)} onClick={() => picks.toggle(album)}>
+                {picks.isPicked(album.id) ? 'Remove from staff picks' : 'Add to staff picks'}
+              </button>
+            )}
           </div>
         </div>
       </header>

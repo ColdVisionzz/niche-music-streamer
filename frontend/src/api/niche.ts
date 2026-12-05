@@ -15,6 +15,12 @@ export interface ListenedEntry extends AlbumSnapshot {
   at: string
 }
 
+/** An album an admin chose as a staff pick. */
+export interface PickEntry extends AlbumSnapshot {
+  /** ISO time it was picked. */
+  at: string
+}
+
 export interface RatingEntry extends AlbumSnapshot {
   /** 0.5 to 5 in half steps. */
   rating: number
@@ -126,6 +132,11 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     adminStatus: () => call<AdminStatus>('GET', 'admin/status'),
     /** Admin only: one sample per 10 s for the last hour. */
     adminHistory: () => call<{ samples: AdminSample[] }>('GET', 'admin/history'),
+    picks: () => call<AlbumFile<PickEntry>>('GET', 'picks'),
+    /** Admin only. */
+    addPick: (albumId: string, snap: AlbumSnapshot) => call<PickEntry>('PUT', `picks/${encodeURIComponent(albumId)}`, snap),
+    /** Admin only. */
+    removePick: (albumId: string) => call<object>('DELETE', `picks/${encodeURIComponent(albumId)}`),
     ratings: () => call<AlbumFile<RatingEntry>>('GET', 'ratings'),
     /** A rating of 0 clears it. */
     setRating: (albumId: string, rating: number, snap: AlbumSnapshot) =>

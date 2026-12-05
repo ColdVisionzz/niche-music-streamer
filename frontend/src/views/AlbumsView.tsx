@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLibrary } from '../lib/library'
 import { listenedStore } from '../lib/listened'
+import { picksStore } from '../lib/picks'
 import { ratingsStore } from '../lib/ratings'
 import { usePlayCounts, type PlayCounts } from '../lib/playcounts'
 import { rekeyAll } from '../lib/albumState'
@@ -14,6 +15,7 @@ import { buildPlaceholders } from '../lib/placeholders'
 import s from '../components/Library.module.css'
 
 const LABELS: Record<AlbumSort, string> = {
+  picks: 'staff picks',
   artist: 'album artist',
   played: 'most played',
   rating: 'rating',
@@ -58,26 +60,29 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
   // Loaded so stored listened entries still follow a retag, though nothing shows them now.
   const listened = listenedStore.use()
   const ratings = ratingsStore.use()
+  const picks = picksStore.use()
   const byRating = sort === 'rating' || sort === 'unlistened'
   const plays = usePlayCounts(library.albums, sort === 'played')
   useEffect(() => {
     // Rekey writes the shared files, which only admins may change.
-    if (isAdmin && library.albums && listened.albums && ratings.albums) void rekeyAll(niche, library.albums, [listenedStore, ratingsStore])
+    if (isAdmin && library.albums && listened.albums && ratings.albums && picks.albums) void rekeyAll(niche, library.albums, [listenedStore, ratingsStore, picksStore])
     if (isAdmin && library.albums) void buildPlaceholders(niche, library.albums.flatMap((a) => (a.coverArt ? [a.coverArt] : [])))
-  }, [isAdmin, niche, library.albums, listened.albums, ratings.albums])
+  }, [isAdmin, niche, library.albums, listened.albums, ratings.albums, picks.albums])
   // Ratings are a dependency only for the modes that use them, so rating an album elsewhere
   // doesn't reshuffle Random. Rating an album drops it from Unlistened at once.
   const ratingsDep = byRating ? ratings.albums : undefined
+  const picksDep = sort === 'picks' ? picks.albums : undefined
   const sorted = useMemo(() => {
     if (!library.albums) return undefined
     if (sort === 'played') return plays && sortAlbums(library.albums, sort, plays.counts)
+    if (sort === 'picks') return picksDep && sortAlbums(library.albums, sort, undefined, undefined, new Map(Object.entries(picksDep).map(([id, e]) => [id, e.at])))
     if (!byRating) return sortAlbums(library.albums, sort)
     if (!ratingsDep) return undefined
     const stars = new Map(Object.entries(ratingsDep).map(([id, e]) => [id, e.rating]))
     return sortAlbums(library.albums, sort, undefined, stars)
-  }, [library.albums, sort, byRating, ratingsDep, plays])
-  const error = library.error ?? (byRating ? ratings.error : undefined)
-  const retry = () => (library.error ? library.retry() : ratings.retry())
+  }, [library.albums, sort, byRating, ratingsDep, picksDep, plays])
+  const error = library.error ?? (byRating ? ratings.error : sort === 'picks' ? picks.error : undefined)
+  const retry = () => (library.error ? library.retry() : sort === 'picks' ? picks.retry() : ratings.retry())
   const shown = !!sorted?.length
   useEffect(() => {
     if (!shown) return
@@ -100,7 +105,7 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
         error={sorted ? undefined : error}
         onRetry={retry}
         loading={!sorted && !error}
-        empty={sorted && !sorted.length ? (sort === 'unlistened' ? 'Nothing left: every album with 2 or more tracks has a rating.' : 'No albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.') : undefined}
+        empty={sorted && !sorted.length ? (sort === 'unlistened' ? 'Nothing left: every album with 2 or more tracks has a rating.' : sort === 'picks' ? 'No staff picks yet. An admin can add one from any album page.' : 'No albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.') : undefined}
       />
     </>
   )

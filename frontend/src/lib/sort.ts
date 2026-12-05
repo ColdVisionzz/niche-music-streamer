@@ -2,7 +2,7 @@ import type { Album, Song } from '../api/subsonic'
 import { isRatable } from './ratings'
 
 /** The album sort modes, in the order the sort control shows them. */
-export const ALBUM_SORTS = ['artist', 'played', 'rating', 'unlistened', 'random', 'year', 'newest', 'title'] as const
+export const ALBUM_SORTS = ['picks', 'artist', 'played', 'rating', 'unlistened', 'random', 'year', 'newest', 'title'] as const
 export type AlbumSort = (typeof ALBUM_SORTS)[number]
 
 // Values saved by earlier versions, which used the Subsonic list types as keys.
@@ -49,12 +49,14 @@ const byArtist = (a: Album, b: Album) => collator.compare(artistName(a), artistN
  * a missing or 0 rating is unrated. `unlistened` keeps only the unrated albums, in album-artist order.
  * Singles can't be rated (isRatable): `rating` puts them last, after the unrated albums, and
  * `unlistened` leaves them out, since they could never leave it. `year` is release date, latest
- * first; undated albums go last.
+ * first; undated albums go last. `picks` keeps only the albums in `picked` (album id -> ISO time
+ * picked), latest pick first.
  */
-export function sortAlbums(albums: Album[], sort: AlbumSort, plays?: Map<string, number>, ratings?: Map<string, number>): Album[] {
+export function sortAlbums(albums: Album[], sort: AlbumSort, plays?: Map<string, number>, ratings?: Map<string, number>, picked?: Map<string, string>): Album[] {
   const count = (a: Album) => (plays ? (plays.get(a.id) ?? 0) : (a.playCount ?? 0))
   const stars = (a: Album) => (isRatable(a) ? (ratings?.get(a.id) ?? 0) : -1)
   if (sort === 'random') return shuffled(albums)
+  if (sort === 'picks') return albums.filter((a) => picked?.has(a.id)).sort((a, b) => picked!.get(b.id)!.localeCompare(picked!.get(a.id)!) || byArtist(a, b))
   if (sort === 'unlistened') return albums.filter((a) => stars(a) === 0).sort(byArtist)
   const compare = {
     artist: byArtist,

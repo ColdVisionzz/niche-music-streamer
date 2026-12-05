@@ -78,6 +78,12 @@ describe('sortAlbums', () => {
     ])
   })
 
+  it('picks: only the picked albums, latest pick first', () => {
+    const picked = new Map([['Björk/Debut', '2026-12-01T10:00:00Z'], ['Hi-C/High the Lonestarr Mixtape', '2026-12-03T10:00:00Z']])
+    expect(names(sortAlbums(lib, 'picks', undefined, undefined, picked))).toEqual(['High the Lonestarr Mixtape', 'Debut'])
+    expect(sortAlbums(lib, 'picks')).toEqual([])
+  })
+
   it('recently added first', () => {
     expect(names(sortAlbums(lib, 'newest')).slice(0, 3)).toEqual(['Debut', 'WLFGRL', 'MG Ultra'])
   })
@@ -154,6 +160,7 @@ describe('parseSort', () => {
     expect(parseSort('alphabeticalByName')).toBe('title')
     expect(parseSort('newest')).toBe('newest')
     expect(parseSort('year')).toBe('year')
+    expect(parseSort('picks')).toBe('picks')
     expect(parseSort('nonsense')).toBe('artist')
     expect(parseSort(null)).toBe('artist')
   })

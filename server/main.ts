@@ -24,6 +24,9 @@ type Listened = Snapshot & { at: string }
 const listened = new JsonFile<AlbumFile<Listened>>(join(DATA, 'listened.json'), emptyAlbumFile)
 type Rating = Snapshot & { rating: number; at: string }
 const ratings = new JsonFile<AlbumFile<Rating>>(join(DATA, 'ratings.json'), emptyAlbumFile)
+// Staff picks: albums admins chose to show off on the albums page. Anyone reads; changes are admin-only (needsAdmin).
+type Picked = Snapshot & { at: string }
+const picks = new JsonFile<AlbumFile<Picked>>(join(DATA, 'picks.json'), emptyAlbumFile)
 const placeholders = new JsonFile<PlaceholderFile>(join(DATA, 'placeholders.json'), emptyPlaceholders)
 
 // Every user's plays, in plays/<user>.ndjson.
@@ -100,6 +103,27 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
     async (_req, [, raw]) => {
       const id = albumId(raw!)
       await listened.update((f) => void delete f.albums[id])
+      return [200, {}]
+    },
+  ],
+
+  ['GET', /^\/niche\/picks$/, async () => [200, await picks.read()]],
+  [
+    'PUT',
+    new RegExp(`^/niche/picks/${ID}$`),
+    async (req, [, raw]) => {
+      const id = albumId(raw!)
+      const entry: Picked = { at: new Date().toISOString(), ...snapshot(await readJson(req)) }
+      await picks.update((f) => void (f.albums[id] = entry))
+      return [200, entry]
+    },
+  ],
+  [
+    'DELETE',
+    new RegExp(`^/niche/picks/${ID}$`),
+    async (_req, [, raw]) => {
+      const id = albumId(raw!)
+      await picks.update((f) => void delete f.albums[id])
       return [200, {}]
     },
   ],
@@ -196,7 +220,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
     async (req) => {
       const moves = await readJson(req)
       let moved = 0
-      for (const file of [listened, ratings]) await file.update((f) => void (moved += rekey(f, moves)))
+      for (const file of [listened, ratings, picks]) await file.update((f) => void (moved += rekey(f, moves)))
       return [200, { moved }]
     },
   ],
