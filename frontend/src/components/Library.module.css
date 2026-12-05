@@ -81,86 +81,31 @@
 }
 .card[data-washed] {
   transition-property: --text, --muted, --faint, --accent, --on-accent;
-  transition-duration: 400ms;
+  transition-duration: 200ms;
   transition-timing-function: ease;
 }
 
-/* The wash: a solid, soft-edged core just around the card in the album's --bg (so the card's
-   text keeps its 4.5:1), and three lobes fading to transparent that drift at rest and trail the
-   core when it glides to another card. Its reach stays under the 28px column gap and the 44px
-   row gap, so neighbouring titles stay on the page colour. Horizontal overhangs are fixed px,
-   not a share of the card, since the column gap doesn't grow with the columns. Only translate,
-   rotate, scale and opacity move; --blob crossfades between albums. */
+/* The wash (useWash.ts draws it): a liquid blob in the album's --bg around the hovered card.
+   Its outline (lib/blob.ts) always covers the card, so the card's text keeps its 4.5:1, and
+   stays inside the grid gaps beside neighbouring text. */
 .wash {
-  --glide: cubic-bezier(0.3, 1.25, 0.5, 1);
   position: absolute;
   inset: 0;
   z-index: -1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 250ms ease;
+  fill: var(--blob);
+}
+/* A soft edge, so it melts into the page colour. On the path, not the svg: the svg spans the
+   whole grid, and a filter there would redraw all of it each frame. */
+.wash path {
+  filter: blur(3px);
 }
 .wash[data-on] {
-  opacity: 1;
-  transition: opacity 250ms ease, --blob 400ms ease;
-}
-.wash i {
-  position: absolute;
-  top: 0;
-  left: 0;
-  background: radial-gradient(closest-side in oklab, var(--blob) 45%, transparent);
-  animation: drift 11s ease-in-out infinite alternate;
-}
-.wash:not([data-on]) i {
-  animation-play-state: paused;
-}
-.wash[data-on] i {
-  transition: translate 460ms var(--glide) 60ms;
-}
-.wash i:nth-child(1) {
-  width: calc(var(--w) + 20px);
-  height: calc(var(--h) + 20px);
-  translate: calc(var(--x) - 10px) calc(var(--y) - 10px);
-  background: var(--blob);
-  border-radius: 12px;
-  box-shadow: 0 0 14px 4px var(--blob);
-  animation: none;
-}
-.wash[data-on] i:nth-child(1) {
-  transition-duration: 340ms;
-  transition-delay: 0ms;
-}
-.wash i:nth-child(2) {
-  width: calc(var(--w) * 0.7);
-  height: calc(var(--w) * 0.5);
-  translate: calc(var(--x) - 22px) calc(var(--y) - 26px);
-  animation-duration: 9s;
-}
-.wash[data-on] i:nth-child(2) {
-  transition-duration: 400ms;
-  transition-delay: 30ms;
-}
-.wash i:nth-child(3) {
-  width: calc(var(--w) * 0.6);
-  height: calc(var(--w) * 0.45);
-  translate: calc(var(--x) + var(--w) * 0.4 + 14px) calc(var(--y) + var(--h) - var(--w) * 0.3);
-  animation-duration: 13s;
-  animation-direction: alternate-reverse;
-}
-.wash i:nth-child(4) {
-  width: calc(var(--w) * 0.4);
-  height: calc(var(--w) * 0.6);
-  translate: calc(var(--x) + var(--w) * 0.6 + 14px) calc(var(--y) + var(--h) * 0.3);
-}
-.wash[data-on] i:nth-child(4) {
-  transition-duration: 520ms;
-  transition-delay: 90ms;
-}
-@keyframes drift {
-  to {
-    rotate: 14deg;
-    scale: 1.08;
-  }
+  transition: --blob 200ms ease;
 }
 @media (hover: none) {
   .wash {
