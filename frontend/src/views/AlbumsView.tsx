@@ -19,6 +19,7 @@ const LABELS: Record<AlbumSort, string> = {
   rating: 'rating',
   unlistened: 'unlistened',
   random: 'random',
+  year: 'year',
   newest: 'recently added',
   title: 'a–z',
 }

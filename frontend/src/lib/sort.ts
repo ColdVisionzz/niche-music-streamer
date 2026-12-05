@@ -2,7 +2,7 @@ import type { Album, Song } from '../api/subsonic'
 import { isRatable } from './ratings'
 
 /** The album sort modes, in the order the sort control shows them. */
-export const ALBUM_SORTS = ['artist', 'played', 'rating', 'unlistened', 'random', 'newest', 'title'] as const
+export const ALBUM_SORTS = ['artist', 'played', 'rating', 'unlistened', 'random', 'year', 'newest', 'title'] as const
 export type AlbumSort = (typeof ALBUM_SORTS)[number]
 
 // Values saved by earlier versions, which used the Subsonic list types as keys.
@@ -48,7 +48,8 @@ const byArtist = (a: Album, b: Album) => collator.compare(artistName(a), artistN
  * when given, else Navidrome's playCount. `rating` and `unlistened` use `ratings` (album id -> stars);
  * a missing or 0 rating is unrated. `unlistened` keeps only the unrated albums, in album-artist order.
  * Singles can't be rated (isRatable): `rating` puts them last, after the unrated albums, and
- * `unlistened` leaves them out, since they could never leave it.
+ * `unlistened` leaves them out, since they could never leave it. `year` is release date, latest
+ * first; undated albums go last.
  */
 export function sortAlbums(albums: Album[], sort: AlbumSort, plays?: Map<string, number>, ratings?: Map<string, number>): Album[] {
   const count = (a: Album) => (plays ? (plays.get(a.id) ?? 0) : (a.playCount ?? 0))
@@ -59,6 +60,7 @@ export function sortAlbums(albums: Album[], sort: AlbumSort, plays?: Map<string,
     artist: byArtist,
     played: (a: Album, b: Album) => count(b) - count(a) || byArtist(a, b),
     rating: (a: Album, b: Album) => stars(b) - stars(a) || byArtist(a, b),
+    year: (a: Album, b: Album) => releaseKey(b).localeCompare(releaseKey(a)) || byArtist(a, b), // '' sorts last
     newest: (a: Album, b: Album) => (b.created ?? '').localeCompare(a.created ?? ''),
     title: (a: Album, b: Album) => byTitle(a, b) || byArtist(a, b),
   }[sort]

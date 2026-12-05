@@ -63,6 +63,21 @@ describe('sortAlbums', () => {
     expect(names(sortAlbums(lib, 'played', plays)).slice(0, 2)).toEqual(['WLFGRL', 'Debut'])
   })
 
+  it('year: latest release first, undated last', () => {
+    expect(names(sortAlbums(lib, 'year'))).toEqual([
+      'MG Ultra', // 2024
+      'High the Lonestarr Mixtape', // 2020
+      'MRK90 MIX VOL 1', // 2018-03-27
+      'The Ugly Art', // 2018-01-01
+      'gemini',
+      'WLFGRL',
+      'Homogenic',
+      'Debut',
+      'Pet Sounds', // 1966
+      'Undated',
+    ])
+  })
+
   it('recently added first', () => {
     expect(names(sortAlbums(lib, 'newest')).slice(0, 3)).toEqual(['Debut', 'WLFGRL', 'MG Ultra'])
   })
@@ -138,6 +153,7 @@ describe('parseSort', () => {
     expect(parseSort('frequent')).toBe('played')
     expect(parseSort('alphabeticalByName')).toBe('title')
     expect(parseSort('newest')).toBe('newest')
+    expect(parseSort('year')).toBe('year')
     expect(parseSort('nonsense')).toBe('artist')
     expect(parseSort(null)).toBe('artist')
   })
