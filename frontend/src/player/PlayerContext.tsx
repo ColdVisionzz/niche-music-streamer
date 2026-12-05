@@ -9,7 +9,7 @@ import { coverPx, GRID_COVER, largePx } from '../components/Cover'
 import { setAudioLoading, useSongCover } from '../lib/library'
 import { connectAudio } from './analyser'
 import { moveInQueue } from './queue'
-import { nextIndex, shouldPreload } from './schedule'
+import { nextIndex, prevIndex, shouldPreload } from './schedule'
 import { ScrobbleTracker } from './scrobble'
 
 export type Repeat = 'off' | 'all' | 'one'
@@ -102,7 +102,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [playing, setPlaying] = useState(false)
   const [buffering, setBuffering] = useState(false)
   const [shuffle, setShuffle] = useState(false)
-  const [repeat, setRepeat] = useState<Repeat>('off')
+  const [repeat, setRepeat] = useState<Repeat>('all')
   const [volume, setVolumeState] = useState(storedVolume)
 
   const current = q.queue[q.index]
@@ -271,10 +271,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   )
 
   const previous = useCallback(() => {
-    const { q } = latest.current
+    const { q, repeat } = latest.current
     mark('play:request')
-    if ((audio?.currentTime ?? 0) > 3 || q.index <= 0) seek(0)
-    else playAt(q.index - 1)
+    const i = prevIndex(q.queue.length, q.index, repeat)
+    if ((audio?.currentTime ?? 0) > 3 || i === null) seek(0)
+    else playAt(i)
   }, [audio, seek, playAt])
 
   const toggle = useCallback(() => {

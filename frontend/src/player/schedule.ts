@@ -9,7 +9,15 @@ export function nextIndex(length: number, index: number, repeat: Repeat, auto: b
   if (index < 0 || index >= length) return null
   if (auto && repeat === 'one') return index
   if (index < length - 1) return index + 1
-  if (repeat === 'all') return 0
+  if (repeat !== 'off') return 0
+  return null
+}
+
+/** The queue index that a press of Previous plays, or null to rewind the current track. Repeat wraps to the last track. */
+export function prevIndex(length: number, index: number, repeat: Repeat): number | null {
+  if (index < 0 || index >= length) return null
+  if (index > 0) return index - 1
+  if (repeat !== 'off' && length > 1) return length - 1
   return null
 }
 

@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { nextIndex, shouldPreload } from './schedule'
+import { nextIndex, prevIndex, shouldPreload } from './schedule'
+
+describe('prevIndex', () => {
+  it('moves back, wrapping to the last track only under repeat', () => {
+    expect(prevIndex(3, 2, 'off')).toBe(1)
+    expect(prevIndex(3, 0, 'off')).toBeNull()
+    expect(prevIndex(3, 0, 'all')).toBe(2)
+    expect(prevIndex(3, 0, 'one')).toBe(2)
+    expect(prevIndex(1, 0, 'all')).toBeNull()
+    expect(prevIndex(0, -1, 'all')).toBeNull()
+  })
+})
 
 describe('nextIndex', () => {
   it('moves to the next track', () => {
@@ -13,10 +24,10 @@ describe('nextIndex', () => {
     expect(nextIndex(1, 0, 'all', true)).toBe(0)
   })
 
-  it('repeat-one replays only when the track ends on its own', () => {
+  it('repeat-one replays only when the track ends on its own; a skip wraps', () => {
     expect(nextIndex(3, 1, 'one', true)).toBe(1)
     expect(nextIndex(3, 1, 'one', false)).toBe(2)
-    expect(nextIndex(3, 2, 'one', false)).toBeNull()
+    expect(nextIndex(3, 2, 'one', false)).toBe(0)
   })
 
   it('handles an empty queue and an index left past the end by a removal', () => {
