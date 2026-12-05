@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backgroundFit, checkTheme, contrast, lchOf, palette, parseHex, seriesColors, themeFromPixels, type Theme } from './theme'
+import { backgroundFit, checkTheme, contrast, lchOf, palette, parseHex, seriesColors, themeFromPixels, themeVars, type Theme } from './theme'
 
 type RGB = [number, number, number]
 const SIZE = 32 * 32
@@ -208,5 +208,16 @@ describe('seriesColors', () => {
   it('keeps the accent hue while one hue suffices', () => {
     const colors = seriesColors('#7fd88f', '#0b0b0a', 3)
     for (const c of colors) expect(Math.abs(lchOf(c).h - lchOf('#7fd88f').h)).toBeLessThan(12)
+  })
+})
+
+describe('themeVars', () => {
+  it('maps every theme key to its custom property', () => {
+    const theme = themeFromPixels(image([[[40, 60, 160], 1]]))!
+    const vars = themeVars(theme)
+    expect(Object.keys(vars)).toHaveLength(Object.keys(theme).length)
+    expect(vars['--bg']).toBe(theme.bg)
+    expect(vars['--surface-2']).toBe(theme.surface2)
+    expect(vars['--on-accent']).toBe(theme.onAccent)
   })
 })

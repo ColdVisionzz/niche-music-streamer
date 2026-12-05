@@ -392,7 +392,8 @@ The brief is a monospace, terminal-like interface that stays album-art-forward. 
     - In a dev build, `#/debug/theme` shows every library cover with its theme and the tuning stats.
     - All colour tokens are registered custom properties (`@property`), so the page crossfades when the track changes.
 - **Rules instead of boxes.**
-  - Hairline 1px rules separate content. There are no cards, shadows or gradients (apart from the slider's hard-edged fill).
+  - Hairline 1px rules separate content. There are no cards, shadows or gradients (apart from the slider's hard-edged fill), and the album grids' hover wash).
+  - The hover wash previews an album's theme before it plays: the card under the pointer takes the theme that playing the album would apply, and a soft wash of its background grows around it, fading into the page, which keeps the now-playing theme. It glides between cards with trailing lobes. Its solid core keeps the card's text at 4.5:1, and it stays inside the grid gaps, so neighbouring titles stay on the page colour. Hover devices only.
   - Track lists read like a printed tracklist.
 - **Art first.**
   - Album grids are mostly cover art with two quiet lines of text.

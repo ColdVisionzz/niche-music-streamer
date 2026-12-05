@@ -11,6 +11,8 @@
 @property --accent-surface { syntax: '<color>'; inherits: true; initial-value: #172017; }
 @property --on-accent { syntax: '<color>'; inherits: true; initial-value: #0b0b0a; }
 @property --danger { syntax: '<color>'; inherits: true; initial-value: #f08a75; }
+/* The album grid's hover wash: the hovered album's background, crossfading between albums. */
+@property --blob { syntax: '<color>'; inherits: true; initial-value: transparent; }
 
 :root {
   color-scheme: dark;

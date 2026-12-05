@@ -376,13 +376,16 @@ const VARS: Record<keyof Theme, string> = {
   danger: '--danger',
 }
 
+/** A theme as custom properties, `{'--bg': '#…', …}`: for :root, or inline on one element. */
+export function themeVars(theme: Theme): Record<string, string> {
+  return Object.fromEntries((Object.keys(VARS) as Array<keyof Theme>).map((key) => [VARS[key], theme[key]]))
+}
+
 /** Apply a theme as custom properties on :root; null restores the stylesheet's default theme. */
 export function applyTheme(theme: Theme | null) {
   const root = document.documentElement.style
-  for (const [key, name] of Object.entries(VARS) as Array<[keyof Theme, string]>) {
-    if (theme) root.setProperty(name, theme[key])
-    else root.removeProperty(name)
-  }
+  if (theme) for (const [name, value] of Object.entries(themeVars(theme))) root.setProperty(name, value)
+  else for (const name of Object.values(VARS)) root.removeProperty(name)
   // Collapsed tiers: muted and faint are the text colour, so CSS carries the hierarchy by size.
   if (theme && theme.muted === theme.text) document.documentElement.dataset.tiers = 'collapsed'
   else delete document.documentElement.dataset.tiers
