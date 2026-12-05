@@ -81,6 +81,25 @@ export function browserPerf(measures: Array<Pick<PerformanceEntry, 'name' | 'dur
   }
 }
 
+/**
+ * What looks wrong with the host, worst first; empty when healthy. Thresholds are the usual
+ * rules of thumb for a small VPS: steal means the provider oversells the CPU, iowait a slow disk.
+ */
+export function hostProblems(host: AdminStatus['host']): string[] {
+  const out: string[] = []
+  const { memory: m, cpu, disk } = host
+  const pct = (x: number) => `${Math.round(x)}%`
+  if (disk.ok && disk.value.free / disk.value.total < 0.1) out.push(`disk ${pct(100 - (100 * disk.value.free) / disk.value.total)} full`)
+  if (m.total && 1 - m.available / m.total >= 0.9) out.push(`memory ${pct(100 * (1 - m.available / m.total))} used`)
+  if (m.swapTotal && 1 - m.swapFree / m.swapTotal >= 0.5) out.push(`swap ${pct(100 * (1 - m.swapFree / m.swapTotal))} used`)
+  const hottest = Math.max(-Infinity, ...host.temps.map((t) => t.celsius))
+  if (hottest >= 85) out.push(`${Math.round(hottest)} °C`)
+  if (cpu && cpu.steal >= 10) out.push(`CPU steal ${pct(cpu.steal)}`)
+  if (cpu && cpu.iowait >= 20) out.push(`iowait ${pct(cpu.iowait)}`)
+  if (host.load[0]! > 2 * host.cpus) out.push(`load ${host.load[0]!.toFixed(1)} on ${host.cpus} CPUs`)
+  return out
+}
+
 const msText = (v: number | null) => (v === null ? '–' : `${Math.round(v)} ms`)
 
 /** A plain-text report for bug reports. Numbers and labels only: no URLs, no credentials. */

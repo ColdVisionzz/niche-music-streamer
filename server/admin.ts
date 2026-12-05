@@ -3,10 +3,11 @@
 // already times, Navidrome's ping and Prometheus endpoint on the internal network, its scan
 // status, and file sizes. No Docker socket: it would make the sidecar root-equivalent.
 // Every source has a 2 s timeout; a failed one shows as unavailable with a reason.
-import { cpus, freemem, loadavg, totalmem } from 'node:os'
+import { cpus, freemem, loadavg, totalmem, uptime } from 'node:os'
 import { readdir, stat, statfs } from 'node:fs/promises'
 import { join } from 'node:path'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
+import { createHostMeter, type HostReading } from './host.ts'
 import { perMinute, Ring, routeOf, routeStats, userStats, type RequestRecord } from './perf.ts'
 import { JsonFile } from './store.ts'
 
@@ -73,6 +74,12 @@ export interface Sample {
   load1: number
   pingMs: number | null
   rpm: number
+  /** Host CPU busy %, null on the first sample. */
+  cpu: number | null
+  /** Host memory in use (total minus available), bytes. */
+  memUsed: number | null
+  /** Hottest sensor, °C; null when the host reports none (most VPSes). */
+  temp: number | null
 }
 
 export function createAdmin(opts: {
@@ -88,6 +95,8 @@ export function createAdmin(opts: {
   loop.enable()
   const requests = new Ring<RequestRecord>(5000)
   const samples = new Ring<Sample>(360) // one hour at one sample per 10 s
+  const measureHost = createHostMeter()
+  let host: HostReading = { at: 0, cpu: null, io: null, memory: null, temps: [] }
   let imageCache: { at: number; value: Awaited<ReturnType<typeof dirSize>> } | undefined
 
   // When each user was last online: user -> unix ms. Updated in memory on every
@@ -138,7 +147,8 @@ export function createAdmin(opts: {
   const ms = (ns: number) => Math.max(0, Math.round((ns / 1e6 - RESOLUTION) * 100) / 100)
 
   async function sample() {
-    const p = await within(2000, ping)
+    const [p, h] = await Promise.all([within(2000, ping), within(2000, measureHost)])
+    if (h.ok) host = h.value
     samples.push({
       at: Date.now(),
       rss: process.memoryUsage.rss(),
@@ -146,6 +156,9 @@ export function createAdmin(opts: {
       load1: loadavg()[0]!,
       pingMs: p.ok ? p.value.ms : null,
       rpm: perMinute(requests.values(), Date.now()),
+      cpu: h.ok ? (h.value.cpu?.busy ?? null) : null,
+      memUsed: h.ok && h.value.memory ? h.value.memory.total - h.value.memory.available : null,
+      temp: h.ok && h.value.temps.length ? Math.max(...h.value.temps.map((t) => t.celsius)) : null,
     })
     loop.reset() // each sample covers its own 10 s
     saveSeen()
@@ -201,7 +214,17 @@ export function createAdmin(opts: {
       },
       requests: { perMinute: perMinute(hour, now), total: hour.length, routes: routeStats(hour) },
       users: usersOnline(hour, now),
-      host: { load: loadavg(), cpus: cpus().length, totalmem: totalmem(), freemem: freemem(), disk },
+      // cpu and io are rates over the sampler's last 10 s; memory falls back to `os` without /proc/meminfo.
+      host: {
+        load: loadavg(),
+        cpus: cpus().length,
+        uptime: uptime(),
+        cpu: host.cpu,
+        io: host.io,
+        memory: host.memory ?? { total: totalmem(), available: freemem(), swapTotal: 0, swapFree: 0 },
+        temps: host.temps,
+        disk,
+      },
       navidrome,
       metrics,
       scan,

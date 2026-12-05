@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import type { AdminSample, AdminStatus, Listener, Source } from '../api/niche'
 import { useApp } from '../AppContext'
 import { useIsAdmin } from '../lib/admin'
-import { browserPerf, formatReport } from '../lib/perf'
+import { browserPerf, formatReport, hostProblems } from '../lib/perf'
 import { fetchPlays } from '../lib/scrobbles'
 import { textBar, type Scrobble } from '../lib/stats'
-import { cx, timeAgo } from '../lib/format'
+import { cx, plural, timeAgo } from '../lib/format'
 import { Sparkline } from '../components/StackedChart'
 import { Status } from '../components/Status'
 import { Stats } from './StatsView'
@@ -100,6 +100,7 @@ function PerfPage() {
         <>
           <StatusLine status={status} reachable={!error} />
           {error && <p className={s.muted}>The sidecar stopped answering ({error.message}); showing the last snapshot.</p>}
+          <Host status={status} />
           <Versions status={status} />
           <Live samples={samples} status={status} />
           <Requests status={status} />
@@ -126,11 +127,13 @@ function Indicator({ ok, name, detail }: { ok: boolean; name: string; detail: st
 
 function StatusLine({ status, reachable }: { status: AdminStatus; reachable: boolean }) {
   const scan = status.scan
+  const problems = hostProblems(status.host)
   return (
     <ul className={s.statusLine} aria-label="Status">
       <Indicator ok={reachable} name="sidecar" detail={reachable ? 'answering' : 'not answering'} />
       <Indicator ok={status.navidrome.ok} name="navidrome" detail={status.navidrome.ok ? ms(status.navidrome.value.ms) : status.navidrome.reason} />
       <Indicator ok={scan.ok} name="library scan" detail={scan.ok ? (scan.value.scanning ? 'scanning…' : 'idle') : scan.reason} />
+      <Indicator ok={!problems.length} name="host" detail={problems.join(' · ') || 'healthy'} />
     </ul>
   )
 }
@@ -162,7 +165,6 @@ function Versions({ status }: { status: AdminStatus }) {
         <Row k="node" v={status.sidecar.node} />
         <Row k="navidrome" v={value(status.navidrome, (n) => n.version ?? '–')} />
         <Row k="app build" v={`${__GIT_COMMIT__} · ${new Date(__BUILD_TIME__).toLocaleString()}`} />
-        <Row k="host" v={`${status.host.cpus} CPUs · load ${status.host.load.map((l) => l.toFixed(2)).join(' ')} · ${size(status.host.freemem)} free of ${size(status.host.totalmem)}`} />
         {m.ok && (
           <Row
             k="navidrome internals"
@@ -183,8 +185,59 @@ function Versions({ status }: { status: AdminStatus }) {
   )
 }
 
+const pct = (part: number, whole: number) => `${Math.round((100 * part) / whole)}%`
+
+/** The whole machine (the sidecar reads the host's /proc and /sys): what to watch on a VPS. */
+function Host({ status }: { status: AdminStatus }) {
+  const { cpu, io, memory: m, temps, load, cpus } = status.host
+  const used = m.total - m.available
+  const swapUsed = m.swapTotal - m.swapFree
+  const hottest = [...temps].sort((a, b) => b.celsius - a.celsius)
+  return (
+    <section aria-labelledby="host-head">
+      <h2 className={lib.sectionLabel} id="host-head">
+        host
+      </h2>
+      <dl className={s.pairs}>
+        <Row k="cpu" v={cpu ? `${cpu.busy}% busy · ${cpu.iowait}% iowait · ${cpu.steal}% steal · ${cpus} CPUs` : `${cpus} CPUs · measuring…`} />
+        <Row k="load" v={`${load.map((l) => l.toFixed(2)).join(' ')} (1, 5, 15 min)`} />
+        <dt>memory</dt>
+        <dd>
+          <span className={s.bar} aria-hidden>
+            {textBar(used, m.total, 10).padEnd(10, '░')}
+          </span>{' '}
+          {size(used)} / {size(m.total)} ({pct(used, m.total)}) · {size(m.available)} available
+        </dd>
+        <Row k="swap" v={m.swapTotal ? `${size(swapUsed)} / ${size(m.swapTotal)} (${pct(swapUsed, m.swapTotal)})` : 'none'} />
+        <dt>temperature</dt>
+        <dd>
+          {hottest.length ? (
+            <details>
+              <summary>
+                {Math.round(hottest[0]!.celsius)} °C hottest ({hottest[0]!.name}) · {plural(hottest.length, 'sensor')}
+              </summary>
+              {hottest.map((t) => (
+                <div key={t.name}>
+                  {t.name}: {t.celsius.toFixed(1)} °C
+                </div>
+              ))}
+            </details>
+          ) : (
+            'no sensors (usual on a VPS)'
+          )}
+        </dd>
+        <Row k="disk i/o" v={io ? `${size(io.read)}/s read · ${size(io.write)}/s written` : 'measuring…'} />
+        <Row k="uptime" v={uptime(status.host.uptime)} />
+      </dl>
+    </section>
+  )
+}
+
 function Live({ samples, status }: { samples: AdminSample[]; status: AdminStatus }) {
   const charts: Array<[string, Array<number | null>, string]> = [
+    ['host cpu', samples.map((x) => x.cpu), status.host.cpu ? `${status.host.cpu.busy}%` : '–'],
+    ['host memory', samples.map((x) => x.memUsed), size(status.host.memory.total - status.host.memory.available)],
+    ...(status.host.temps.length ? [['hottest sensor', samples.map((x) => x.temp), `${Math.round(Math.max(...status.host.temps.map((t) => t.celsius)))} °C`] as [string, Array<number | null>, string]] : []),
     ['sidecar memory', samples.map((x) => x.rss), MB(status.sidecar.rss)],
     ['event-loop delay p99', samples.map((x) => x.loopP99), `${status.sidecar.loopP99} ms (p50 ${status.sidecar.loopP50} ms)`],
     ['host load (1 min)', samples.map((x) => x.load1), status.host.load[0]!.toFixed(2)],

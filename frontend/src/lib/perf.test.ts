@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { browserPerf, formatReport, percentile } from './perf'
+import type { AdminStatus } from '../api/niche'
+import { browserPerf, formatReport, hostProblems, percentile } from './perf'
 
 describe('percentile', () => {
   it('nearest rank', () => {
@@ -44,5 +45,36 @@ describe('browserPerf and formatReport', () => {
     expect(formatReport(p, {})).not.toContain('users')
     const text = formatReport(p, {}, [{ user: 'me', requests: 12, lastSeen: '2026-11-30T18:00:00.000Z' }])
     expect(text).toContain('users (requests in the last hour, last online):\nme: 12, 2026-11-30T18:00:00.000Z')
+  })
+})
+
+describe('hostProblems', () => {
+  const GB = 1e9
+  const healthy: AdminStatus['host'] = {
+    load: [0.5, 0.4, 0.3],
+    cpus: 2,
+    uptime: 1000,
+    cpu: { busy: 20, iowait: 1, steal: 0 },
+    io: { read: 0, write: 0 },
+    memory: { total: 2 * GB, available: 1 * GB, swapTotal: 1 * GB, swapFree: 1 * GB },
+    temps: [],
+    disk: { ok: true, value: { free: 20 * GB, total: 40 * GB } },
+  }
+
+  it('is empty for a healthy host, including one with no sensors or no swap', () => {
+    expect(hostProblems(healthy)).toEqual([])
+    expect(hostProblems({ ...healthy, memory: { ...healthy.memory, swapTotal: 0, swapFree: 0 }, cpu: null })).toEqual([])
+  })
+
+  it('names each problem', () => {
+    const sick: AdminStatus['host'] = {
+      ...healthy,
+      load: [5, 1, 1],
+      cpu: { busy: 90, iowait: 25, steal: 12 },
+      memory: { total: 2 * GB, available: 0.1 * GB, swapTotal: 1 * GB, swapFree: 0.2 * GB },
+      temps: [{ name: 'cpu', celsius: 91 }],
+      disk: { ok: true, value: { free: 2 * GB, total: 40 * GB } },
+    }
+    expect(hostProblems(sick)).toEqual(['disk 95% full', 'memory 95% used', 'swap 80% used', '91 °C', 'CPU steal 12%', 'iowait 25%', 'load 5.0 on 2 CPUs'])
   })
 })
