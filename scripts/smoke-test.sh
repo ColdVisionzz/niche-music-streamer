@@ -48,8 +48,9 @@ check "cover art is an image" '[[ $(ctype "$BASE/rest/getCoverArt?$AUTH&id=$cove
 song=$(api search3 "query=&songCount=1&artistCount=0&albumCount=0" | grep -o '"song":\[{"id":"[^"]*"' | cut -d'"' -f6)
 check "found a song to stream ($song)" '[[ -n $song ]]'
 range=$(curl -s -o /dev/null -D - -H 'Range: bytes=1000-1999' "$BASE/rest/stream?$AUTH&id=$song&format=raw")
-check "stream honours Range (206 + Content-Range)" '[[ $range == *" 206"* && $range == *"Content-Range: bytes 1000-1999/"* ]]'
-check "stream is audio" '[[ $range == *"Content-Type: audio/"* ]]'
+# Lowercased: over HTTPS curl speaks HTTP/2, whose header names are lowercase.
+check "stream honours Range (206 + Content-Range)" '[[ $range == *" 206"* && ${range,,} == *"content-range: bytes 1000-1999/"* ]]'
+check "stream is audio" '[[ ${range,,} == *"content-type: audio/"* ]]'
 check "Caddy does not compress /rest/stream" '[[ $(curl -s -r 0-99 -D - -o /dev/null -H "Accept-Encoding: gzip" "$BASE/rest/stream?$AUTH&id=$song&format=raw" | tr A-Z a-z) != *"content-encoding:"* ]]'
 nstream=$(curl -s -D - -o /dev/null -H 'Range: bytes=0-3' "$BASE/niche/stream?$AUTH&id=$song")
 check "/niche/stream honours Range (206, audio, no Content-Encoding)" '[[ $nstream == *" 206"* && ${nstream,,} == *"content-type: audio/"* && ${nstream,,} != *"content-encoding:"* ]]'
