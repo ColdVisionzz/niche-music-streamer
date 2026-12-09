@@ -111,6 +111,7 @@ check "admin history answers" '[[ $(curl -s "$BASE/niche/admin/history?$AUTH") =
 check "admin listeners answers" '[[ $(curl -s "$BASE/niche/admin/listeners?$AUTH") == *"\"users\":"* ]]'
 check "admin plays without a user is 400" '[[ $(code "$BASE/niche/admin/plays?$AUTH") == 400 ]]'
 check "admin plays answers for $USER_NAME" '[[ $(curl -s "$BASE/niche/admin/plays?user=$USER_NAME&since=9999999999&$AUTH") == *"\"rows\":[]"* ]]'
+check "creating an account without credentials is 401" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "{}" "$BASE/niche/admin/users") == 401 ]]'
 if [[ -n ${ML_NONADMIN_USER:-} ]]; then
   nsalt=$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')
   ntoken=$(printf '%s%s' "${ML_NONADMIN_PASS:?set ML_NONADMIN_PASS}" "$nsalt" | md5sum | cut -d' ' -f1)
@@ -118,6 +119,8 @@ if [[ -n ${ML_NONADMIN_USER:-} ]]; then
   check "a non-admin can use the sidecar" '[[ $(code "$BASE/niche/health?$nauth") == 200 ]]'
   check "a non-admin gets 403 from /niche/admin/status" '[[ $(code "$BASE/niche/admin/status?$nauth") == 403 ]]'
   check "a non-admin gets 403 from /niche/admin/plays" '[[ $(code "$BASE/niche/admin/plays?user=$USER_NAME&$nauth") == 403 ]]'
+  check "a non-admin gets 403 when creating an account" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d "{}" "$BASE/niche/admin/users?$nauth") == 403 ]]'
+  check "a non-admin gets 403 when removing an account" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X DELETE -H "content-type: application/json" -d "{}" "$BASE/niche/admin/users?$nauth") == 403 ]]'
   # 400, not 403: a non-admin may report plays. The body can't be a play, so nothing is stored.
   check "a non-admin may report a play (bad body is 400)" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "{\"uts\":1}" "$BASE/niche/plays?$nauth") == 400 ]]'
   check "a non-admin can read ratings" '[[ $(code "$BASE/niche/ratings?$nauth") == 200 ]]'

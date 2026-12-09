@@ -243,7 +243,8 @@ export function createAdmin(opts: {
 
   /** This hour's users, busiest first, then everyone seen before with 0 requests, latest first. */
   function usersOnline(hour: RequestRecord[], now: number) {
-    const active = userStats(hour, now)
+    // Requests stay in the ring for an hour; a removed account (forget) is gone from lastSeen at once.
+    const active = userStats(hour, now).filter((a) => lastSeen.has(a.user))
     const iso = (user: string, fallback: number) => new Date(lastSeen.get(user) ?? fallback).toISOString()
     const earlier = [...lastSeen].filter(([user]) => !active.some((a) => a.user === user)).sort((a, b) => b[1] - a[1])
     return [...active.map((a) => ({ user: a.user, requests: a.requests, lastSeen: iso(a.user, a.lastAt) })), ...earlier.map(([user, at]) => ({ user, requests: 0, lastSeen: iso(user, at) }))]
