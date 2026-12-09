@@ -59,7 +59,6 @@
 .main {
   margin-left: var(--sidebar);
   padding: 48px var(--gutter) calc(var(--bar) + 80px);
-  max-width: calc(var(--sidebar) + 1480px);
   animation: fade-up 220ms ease both;
 }
 

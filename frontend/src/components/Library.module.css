@@ -70,7 +70,9 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  /* Tiles grow past 176 px on wide monitors (9vw is 176 px at about 1950 px) instead of only
+     adding more columns of small covers. */
+  grid-template-columns: repeat(auto-fill, minmax(clamp(176px, 9vw, 240px), 1fr));
   gap: 44px 28px;
 }
 .card {
