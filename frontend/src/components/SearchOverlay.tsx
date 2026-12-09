@@ -40,11 +40,12 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   const [server, setServer] = useState<{ q: string; r: SearchResult } | null>(null)
   const [active, setActive] = useState(0)
   const listId = useId()
+  const opener = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null
+    opener.current = document.activeElement as HTMLElement | null
     ref.current?.showModal()
-    return () => opener?.focus?.({ preventScroll: true })
+    return () => opener.current?.focus?.({ preventScroll: true })
   }, [])
 
   const q = query.trim()
@@ -76,6 +77,12 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     if (h.kind === 'song') queue ? enqueue([h.song]) : playSongs([h.song])
     else navigate(`/${h.kind}/${h.id}`)
     ref.current?.close()
+    // On a new page the opener (a sidebar link, the search button) is the wrong target. close() just
+    // refocused it, and Enter would follow it instead of playing the album: drop focus.
+    if (h.kind !== 'song') {
+      opener.current = null
+      ;(document.activeElement as HTMLElement | null)?.blur()
+    }
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
