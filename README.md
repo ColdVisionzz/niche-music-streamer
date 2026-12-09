@@ -190,6 +190,7 @@ Use this if you have a domain, or a free dynamic-DNS name such as DuckDNS, and c
    SITE_ADDRESS=music.example.com
    HTTP_PORT=80
    HTTPS_PORT=443
+   BIND_ADDRESS=0.0.0.0
    ```
 4. Run `./up.sh /path/to/music` again. Caddy gets a Let's Encrypt certificate on the first request and renews it automatically. Plain HTTP redirects to HTTPS.
 
@@ -227,6 +228,19 @@ Navidrome identifies tracks by their path relative to the music folder, so play 
 - Change the code or the Navidrome version: run `./up.sh /path/to/your/music` again (`up.cmd` on Windows). It rebuilds whatever changed.
 - Navidrome is pinned to a specific version in `docker-compose.yml`. Read its release notes before you change the tag.
 - Before an upgrade, back up with `docker compose exec navidrome /app/navidrome backup create`. You can also copy `./data/navidrome` while the stack is stopped.
+
+## Deploying to the VPS
+
+The public instance runs on a VPS from a checkout in `/srv/niche`, with the music in `/srv/music`. It is reached through the SSH alias `vps`. From your machine, run:
+
+```
+./scripts/deploy.sh          # deploy HEAD
+./scripts/deploy.sh <sha>    # deploy (or roll back to) any other commit
+```
+
+The script refuses to run with uncommitted changes. It pushes the commit to the `vps` git remote, which updates the server's working tree directly (`receive.denyCurrentBranch updateInstead`), so the server needs no GitHub access. Over SSH it then saves `navidrome-<timestamp>.db` (a `sqlite3 .backup` copy) and `niche-<timestamp>.tgz` to `/srv/backups`, and runs `./up.sh /srv/music`. Old backups are not pruned.
+
+To restore a backup: stop `navidrome` and `niche`, copy the `.db` over `data/navidrome/navidrome.db` after removing the old `navidrome.db-wal` and `-shm`, untar the niche archive into `data/`, then run `./up.sh /srv/music`.
 
 ## Keyboard shortcuts
 
