@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { moveInQueue } from './queue'
+import { moveInQueue, playNextTarget } from './queue'
 
 const q = (index: number, original: string[] | null = null) => ({ queue: ['a', 'b', 'c', 'd', 'e'], index, original, loadId: 7 })
 const at = (s: { queue: string[]; index: number }) => s.queue[s.index]
@@ -50,5 +50,15 @@ describe('moveInQueue', () => {
     expect(s.loadId).toBe(7)
     expect(s.queue).toEqual(['a', 'e', 'b', 'c', 'd'])
     expect(at(s)).toBe('c')
+  })
+})
+
+describe('playNextTarget', () => {
+  it('puts a played or upcoming track right after the current one', () => {
+    for (const from of [0, 4]) {
+      const s = moveInQueue(q(2), from, playNextTarget(from, 2))
+      expect(s.queue[s.index + 1]).toBe(q(2).queue[from])
+      expect(at(s)).toBe('c')
+    }
   })
 })

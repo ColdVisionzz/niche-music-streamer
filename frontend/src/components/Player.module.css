@@ -199,10 +199,25 @@
 }
 .queueHead {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   margin-bottom: 8px;
 }
 .queueHead > span {
   margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+/* How far through the whole queue playback is. */
+.queueBar {
+  height: 2px;
+  margin-bottom: 8px;
+  background: var(--line);
+}
+.queueBar > div {
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 250ms linear;
 }
 .queueList {
   /* Its own scroll box, so opening Now Playing can scroll played tracks out of view without moving the page. */
@@ -219,14 +234,22 @@
   align-items: center;
   border-bottom: 1px solid var(--line);
 }
+.queueList:not(.queueDragging) .queueItem:hover {
+  background: var(--hover);
+}
+.queueItem.queueCurrent {
+  background: var(--accent-surface);
+  box-shadow: inset 2px 0 var(--accent);
+}
 .queueHandle {
   flex: none;
   align-self: stretch;
-  width: 28px;
+  display: grid;
+  place-items: center;
+  width: 32px;
   border: 0;
   background: none;
   color: var(--muted);
-  letter-spacing: -0.3em;
   cursor: grab;
   scale: none;
   /* Only the handle takes over touch: the rest of the row still scrolls the list. */
@@ -260,14 +283,10 @@
   background: var(--accent);
   pointer-events: none;
 }
-.queueMove {
-  display: flex;
-}
-.queueMove .icon-button {
-  width: 28px;
-}
-.queueMove .icon-button:disabled {
-  visibility: hidden;
+.queueMenu {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
 }
 .queueMain {
   flex: 1;

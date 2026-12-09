@@ -58,6 +58,11 @@ export const More = () => (
     <circle cx="18.5" cy="12" r="1.2" fill="currentColor" />
   </Svg>
 )
+export const Grip = () => (
+  <Svg>
+    {[9, 15].flatMap((x) => [6, 12, 18].map((y) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.2" fill="currentColor" stroke="none" />))}
+  </Svg>
+)
 export const Search = () => (
   <Svg>
     <circle cx="11" cy="11" r="6.5" />

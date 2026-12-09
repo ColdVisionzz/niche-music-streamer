@@ -14,3 +14,6 @@ export function moveInQueue<S extends { queue: unknown[]; index: number }>(state
   else if (from > index && to <= index) index++
   return { ...state, queue, index }
 }
+
+/** Where `moveInQueue` must put the entry at `from` so it plays right after the current track. */
+export const playNextTarget = (from: number, index: number) => (from < index ? index : index + 1)

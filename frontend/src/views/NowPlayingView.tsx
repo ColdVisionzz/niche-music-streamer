@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
-import { usePlayer } from '../player/PlayerContext'
+import { usePlaybackTime, usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
-import { cx, formatPlays } from '../lib/format'
+import { cx, formatPlays, formatTime } from '../lib/format'
 import { useTrackPlays } from '../lib/playcounts'
 import { Cover } from '../components/Cover'
 import { Progress, Transport } from '../components/PlayerBar'
@@ -53,15 +53,32 @@ export function NowPlayingView() {
         <Visualizer />
       </div>
       <section className={s.queue} aria-label="Queue">
-        <h2 className={cx('label', s.queueHead)}>
-          Queue
-          <span className={s.faint}>
-            {p.index > 0 && `played ${p.index} · `}up next {upNext}
-          </span>
-        </h2>
+        <QueueProgress />
         {upNext === 0 && <p className={s.faint}>The queue ends after this track.</p>}
         <QueueList listRef={list} />
       </section>
     </div>
+  )
+}
+
+/** Track N of M, time through the whole queue, and a bar for it. Its own component: it re-renders on every timeupdate. */
+function QueueProgress() {
+  const { queue, index } = usePlayer()
+  const { position } = usePlaybackTime()
+  const sum = (songs: typeof queue) => songs.reduce((t, x) => t + (x.duration || 0), 0)
+  const total = sum(queue)
+  const elapsed = Math.min(total, sum(queue.slice(0, index)) + position)
+  return (
+    <>
+      <h2 className={cx('label', s.queueHead)}>
+        Queue
+        <span className={s.faint}>
+          track {index + 1} of {queue.length} · {formatTime(elapsed)} / {formatTime(total)} · {formatTime(total - elapsed)} left
+        </span>
+      </h2>
+      <div className={s.queueBar} aria-hidden>
+        <div style={{ transform: `scaleX(${total ? elapsed / total : 0})` }} />
+      </div>
+    </>
   )
 }
