@@ -7,7 +7,7 @@ const env = (globalThis as unknown as { process: { env: Record<string, string | 
 // In dev, proxy the Subsonic API to the running Caddy so the origin matches production.
 export default defineConfig({
   plugins: [react()],
-  // Shown on the admin perf tab. GIT_COMMIT comes from the Dockerfile's build arg.
+  // Shown on the admin tab. GIT_COMMIT comes from the Dockerfile's build arg.
   define: {
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
     __GIT_COMMIT__: JSON.stringify(env.GIT_COMMIT || 'unknown'),

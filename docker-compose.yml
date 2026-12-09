@@ -22,7 +22,7 @@ services:
       # Public shares serve media without auth; keep them off.
       ND_ENABLESHARING: "false"
       ND_ENABLEINSIGHTSCOLLECTOR: "false"
-      # Metrics at http://navidrome:4533/metrics for the admin perf tab. Internal
+      # Metrics at http://navidrome:4533/metrics for the admin tab. Internal
       # network only: Caddy proxies /rest/* and /niche/* and nothing else, and the smoke test
       # checks that /metrics is not reachable through it.
       ND_PROMETHEUS_ENABLED: "true"
@@ -50,7 +50,7 @@ services:
   frontend:
     build:
       context: ./frontend
-      # Set by up.sh / up.cmd from `git rev-parse --short HEAD`; the admin perf tab shows it.
+      # Set by up.sh / up.cmd from `git rev-parse --short HEAD`; the admin tab shows it.
       args:
         GIT_COMMIT: ${GIT_COMMIT:-unknown}
     volumes:
@@ -64,11 +64,11 @@ services:
     restart: unless-stopped
     user: "${PUID:-1000}:${PGID:-1000}"
     environment:
-      # The image cache limit, shown against the cache's size on the admin perf tab.
+      # The image cache limit, shown against the cache's size on the admin tab.
       IMAGE_CACHE_SIZE: *imagecache
     volumes:
       - ./data/niche:/data
-      # Read-only, so the admin perf tab can show the cover cache's size.
+      # Read-only, so the admin tab can show the cover cache's size.
       - ./data/navidrome/cache/images:/navcache/images:ro
 
   caddy:

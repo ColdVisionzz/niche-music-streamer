@@ -5,6 +5,7 @@ import { copyFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import { albumId, applyRating, emptyAlbumFile, HttpError, rating, ratingBatch, rekey, snapshot, type AlbumFile, type Snapshot } from './albums.ts'
+import { createAccounts } from './accounts.ts'
 import { createAdmin } from './admin.ts'
 import { makeAuth, needsAdmin } from './auth.ts'
 import { parseSize } from './perf.ts'
@@ -20,6 +21,7 @@ const DATA = process.env.DATA_DIR ?? '/data'
 
 const auth = makeAuth(NAVIDROME)
 const streams = createStreamRelay(NAVIDROME)
+const accounts = createAccounts(NAVIDROME)
 
 type Listened = Snapshot & { at: string }
 const listened = new JsonFile<AlbumFile<Listened>>(join(DATA, 'listened.json'), emptyAlbumFile)
@@ -211,7 +213,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
   ['GET', /^\/niche\/admin\/status$/, async (req) => [200, await admin.status(new URL(req.url ?? '/', 'http://niche').searchParams)]],
   ['GET', /^\/niche\/admin\/history$/, async () => [200, { samples: admin.history() }]],
   // Everyone's play history. The user is a query parameter, never part of the
-  // path, so it stays out of the request log and the perf tab's route table.
+  // path, so it stays out of the request log and the admin tab's route table.
   ['GET', /^\/niche\/admin\/listeners$/, async () => [200, { users: await plays.users() }]],
   [
     'GET',
@@ -220,6 +222,30 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
       const who = new URL(req.url ?? '/', 'http://niche').searchParams.get('user')
       if (!who) throw new HttpError(400, 'user is required')
       return [200, await playsPage(req, who)]
+    },
+  ],
+  // Accounts (accounts.ts). Each body carries the acting admin's own password as `adminPassword`;
+  // the username stays out of the path, like the plays route above.
+  [
+    'POST',
+    /^\/niche\/admin\/users$/,
+    async (req) => {
+      const body = (await readJson(req)) as { adminPassword?: unknown }
+      const made = await accounts.create(user(req), body?.adminPassword, body)
+      // The account exists now; a failed log only means it is listed after its first play.
+      await plays.open(made.user).catch(() => console.error('cannot open a play log for a new account'))
+      return [200, made]
+    },
+  ],
+  [
+    'DELETE',
+    /^\/niche\/admin\/users$/,
+    async (req) => {
+      const body = (await readJson(req)) as { adminPassword?: unknown; user?: unknown }
+      const gone = await accounts.remove(user(req), body?.adminPassword, body?.user)
+      // the auth cache keeps the removed account's /niche requests valid for up to 5 minutes; Navidrome refuses /rest at once.
+      await Promise.all([plays.retire(gone.user), admin.forget(gone.user)]).catch(() => console.error('removed an account, but cannot retire its play log or last-seen entry'))
+      return [200, gone]
     },
   ],
 
@@ -267,7 +293,7 @@ function send(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body))
 }
 
-/** `who.user` is set once the credentials are accepted, for the perf tab's users. */
+/** `who.user` is set once the credentials are accepted, for the admin tab's users. */
 async function handle(req: IncomingMessage, res: ServerResponse, who: { user?: string }): Promise<number> {
   const url = new URL(req.url ?? '/', 'http://niche')
   const found = routes.map(([m, re, h]) => [m, url.pathname.match(re), h] as const).filter(([, match]) => match)
@@ -312,7 +338,7 @@ createServer(async (req, res) => {
     if (!res.headersSent) send(res, 500, { error: 'internal error' })
   }
   const ms = Math.round(performance.now() - start)
-  // Unknown paths share one row, so junk requests can't flood the perf tab's route table.
+  // Unknown paths share one row, so junk requests can't flood the admin tab's route table.
   admin.record(req.method ?? '', routes.some(([, re]) => re.test(path ?? '')) ? (path ?? '') : '(unknown path)', status, ms, who.user)
   console.log(`${req.method} ${path} ${status} ${ms}ms`) // never the user
 }).listen(PORT, () => console.log(`niche listening on :${PORT}`))

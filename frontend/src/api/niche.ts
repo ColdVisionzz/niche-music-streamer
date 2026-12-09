@@ -160,6 +160,10 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     adminListeners: () => call<{ users: Listener[] }>('GET', 'admin/listeners'),
     /** Admin only: one user's plays. */
     adminPlays: (user: string, since = 0) => call<PlayPage>('GET', `admin/plays?${new URLSearchParams({ user, since: String(since) })}`),
+    /** Admin only: a new regular account. `adminPassword` is the caller's own; the sidecar signs in to Navidrome with it. */
+    adminCreateUser: (adminPassword: string, user: string, password: string) => call<{ user: string }>('POST', 'admin/users', { adminPassword, user, password }),
+    /** Admin only: removes an account (never the caller's own). Its play log is kept on disk. */
+    adminRemoveUser: (adminPassword: string, user: string) => call<{ user: string }>('DELETE', 'admin/users', { adminPassword, user }),
     /** Admin only: one snapshot of the server's state. */
     adminStatus: () => call<AdminStatus>('GET', 'admin/status'),
     /** Admin only: one sample per 10 s for the last hour. */

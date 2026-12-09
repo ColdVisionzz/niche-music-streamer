@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -58,4 +58,18 @@ test('a torn last line is skipped, and the next append starts on its own line', 
 test('encodeSince dictionary-encodes only the newer rows', () => {
   const enc = encodeSince([row(3, 'x'), row(2, 'y'), row(1, 'x')], 1)
   assert.deepEqual(enc, { artists: ['Bladee'], albums: ['Cold Visions'], tracks: ['x', 'y'], rows: [[3, 0, 0, 0], [2, 0, 0, 1]] })
+})
+
+test('open lists a new account with no plays; retire takes it off the list and keeps the file', async () => {
+  const dir = join(await mkdtemp(join(tmpdir(), 'plays-')), 'plays')
+  const plays = new Plays(dir)
+  await plays.open('Bob')
+  assert.deepEqual(await plays.users(), [{ user: 'bob', plays: 0, lastUts: 0 }])
+  await plays.add('bob', row(5))
+  await plays.retire('BOB')
+  assert.deepEqual(await plays.users(), [])
+  assert.deepEqual(await plays.rows('bob'), [])
+  const kept = (await readdir(dir)).find((n) => n.startsWith('bob.ndjson.removed-'))
+  assert.ok(kept)
+  assert.match(await readFile(join(dir, kept), 'utf8'), /"uts":5/)
 })

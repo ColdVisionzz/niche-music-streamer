@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end checks against a running stack.
 # Usage: ML_USER=me ML_PASS=secret ./scripts/smoke-test.sh [base-url] [--rate-limit] [--scrobble]
-# ML_USER should be an admin (the perf tab's endpoints). Set ML_NONADMIN_USER and ML_NONADMIN_PASS
+# ML_USER should be an admin (the admin tab's endpoints). Set ML_NONADMIN_USER and ML_NONADMIN_PASS
 # to a throwaway non-admin account to also check that those endpoints, and writes, refuse it with 403.
 # --scrobble also submits a real scrobble (counts as a play in Navidrome, and on Last.fm when forwarding is on).
 # --rate-limit also hammers /rest/ping until Caddy returns 429 (locks you out of login for ~1 min).
@@ -98,7 +98,7 @@ check "a rating off the half-star grid is 400" '[[ $(curl -s -o /dev/null -w "%{
 curl -s -o /dev/null -X PUT -d '{"rating":0,"artist":"smoke","name":"test"}' "$BASE/niche/ratings/$fake?$AUTH"
 check "rating 0 clears it" '[[ $(curl -s "$BASE/niche/ratings?$AUTH") != *"\"$fake\""* ]]'
 
-echo "Admin endpoints (perf tab)"
+echo "Admin endpoints (admin tab)"
 for ep in admin/status admin/history admin/listeners admin/plays; do
   check "/niche/$ep without credentials is 401" '[[ $(code "$BASE/niche/$ep") == 401 ]]'
   check "/niche/$ep with a wrong password is 401" '[[ $(code "$BASE/niche/$ep?u=$USER_NAME&t=00000000000000000000000000000000&s=abc&v=1.16.1&c=smoke") == 401 ]]'

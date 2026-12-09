@@ -28,7 +28,7 @@ function report() {
 }
 if (typeof window !== 'undefined') {
   ;(window as unknown as { nichePerf: () => void }).nichePerf = report
-  // The default buffer of 250 resource entries fills with covers in seconds; the perf tab reads them.
+  // The default buffer of 250 resource entries fills with covers in seconds; the admin tab reads them.
   performance.setResourceTimingBufferSize?.(3000)
 }
 

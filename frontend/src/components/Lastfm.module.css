@@ -456,7 +456,7 @@ button.itemMain:hover {
   }
 }
 
-/* Sparklines (the perf tab) */
+/* Sparklines (the admin tab) */
 .spark {
   display: block;
   max-width: 100%;

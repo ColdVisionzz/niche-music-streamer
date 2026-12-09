@@ -60,7 +60,7 @@ export const pageOf = (p: Play): Omit<PlayPage, 'user'> => ({ artists: [p.artist
 export const OVERLAP = 3600
 export const sinceFor = (c: HistoryCache | undefined) => (c?.rows.length ? Math.max(0, c.rows[0]![0] - OVERLAP) : 0)
 
-/** Anyone's full history, for the perf tab (admin only). Not cached. */
+/** Anyone's full history, for the admin tab. Not cached. */
 export async function fetchPlays(niche: NicheClient, user: string): Promise<Scrobble[]> {
   return decodeHistory(mergeHistory(undefined, await niche.adminPlays(user), user))
 }

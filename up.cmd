@@ -20,7 +20,7 @@ goto collect
 :run
 cd /d "%~dp0"
 findstr /r /c:"^ND_PASSWORDENCRYPTIONKEY=.." .env >nul 2>&1 || goto nokey
-rem Shown on the admin perf tab. The frontend's build context has no .git, so it comes in as a build arg.
+rem Shown on the admin tab. The frontend's build context has no .git, so it comes in as a build arg.
 set "GIT_COMMIT=unknown"
 for /f %%c in ('git rev-parse --short HEAD 2^>nul') do set "GIT_COMMIT=%%c"
 docker compose up -d --build%EXTRA%

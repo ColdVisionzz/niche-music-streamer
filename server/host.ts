@@ -1,4 +1,4 @@
-// Host numbers for the admin perf tab, read from /proc and /sys. A container shares the host's
+// Host numbers for the admin tab, read from /proc and /sys. A container shares the host's
 // kernel, so /proc/stat, /proc/meminfo, /proc/diskstats and /sys/class/{thermal,hwmon} describe
 // the whole machine without extra mounts. Network counters are not here: /proc/net/dev is per
 // container. Rates (CPU %, disk I/O) need two readings, so the sampler calls `measure` every 10 s.

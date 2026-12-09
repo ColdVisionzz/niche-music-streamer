@@ -3,7 +3,7 @@
 // API reads without Pro on 2026-12-01 (error 33), so this is the history the app shows. The
 // sidecar only stores and serves rows; the browser aggregates and matches them.
 // Navidrome still forwards scrobbles to Last.fm on its own (A2); nothing here submits them.
-import { appendFile, mkdir, readdir, readFile } from 'node:fs/promises'
+import { appendFile, mkdir, readdir, readFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { HttpError } from './albums.ts'
 
@@ -134,6 +134,32 @@ export class Plays {
       const i = log.rows.findIndex((r) => r.uts <= row.uts)
       log.rows.splice(i < 0 ? log.rows.length : i, 0, row)
       return true
+    })
+    this.#queue = run.catch(() => {})
+    return run
+  }
+
+  /** An empty log for a new account, so the admin tab lists it before its first play. */
+  open(user: string): Promise<void> {
+    const run = this.#queue.then(async () => {
+      await mkdir(this.dir, { recursive: true })
+      await appendFile(join(this.dir, fileFor(user)), '')
+    })
+    this.#queue = run.catch(() => {})
+    return run
+  }
+
+  /**
+   * A removed account's log is renamed to <user>.ndjson.removed-<time>: off the admin tab, kept on
+   * disk. A new account with the same name starts an empty log.
+   */
+  retire(user: string): Promise<void> {
+    const run = this.#queue.then(async () => {
+      const path = join(this.dir, fileFor(user))
+      await rename(path, `${path}.removed-${new Date().toISOString().replace(/[:.]/g, '-')}`).catch((err: NodeJS.ErrnoException) => {
+        if (err.code !== 'ENOENT') throw err
+      })
+      this.#logs.delete(user.toLowerCase())
     })
     this.#queue = run.catch(() => {})
     return run

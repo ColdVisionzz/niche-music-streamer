@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import type { AdminSample, AdminStatus, Listener, Source } from '../api/niche'
 import { useApp } from '../AppContext'
 import { useIsAdmin } from '../lib/admin'
@@ -44,22 +44,22 @@ function useVisibleInterval(fn: () => void, every: number, deps: unknown[]) {
   }, deps)
 }
 
-/** The admin perf tab. Hiding the tab is a convenience; the sidecar refuses non-admins. */
-export function PerfView() {
+/** The admin tab (once "perf"). Hiding the tab is a convenience; the sidecar refuses non-admins. */
+export function AdminView() {
   const isAdmin = useIsAdmin()
   if (isAdmin === false)
     return (
       <section>
         <header className={lib.pageHead}>
-          <h1 className={lib.pageTitle}>perf</h1>
+          <h1 className={lib.pageTitle}>admin</h1>
         </header>
         <p>admins only.</p>
       </section>
     )
-  return <PerfPage />
+  return <AdminPage />
 }
 
-function PerfPage() {
+function AdminPage() {
   const { niche } = useApp()
   const [status, setStatus] = useState<AdminStatus>()
   const [samples, setSamples] = useState<AdminSample[]>([])
@@ -83,7 +83,7 @@ function PerfPage() {
     return (
       <section>
         <header className={lib.pageHead}>
-          <h1 className={lib.pageTitle}>perf</h1>
+          <h1 className={lib.pageTitle}>admin</h1>
         </header>
         <p>admins only.</p>
       </section>
@@ -91,7 +91,7 @@ function PerfPage() {
   return (
     <section className={s.page}>
       <header className={lib.pageHead}>
-        <h1 className={lib.pageTitle}>perf</h1>
+        <h1 className={lib.pageTitle}>admin</h1>
         <span className={s.muted}>{status ? `updated ${new Date(status.at).toLocaleTimeString()} · every 5 s` : ''}</span>
       </header>
       {!status ? (
@@ -104,12 +104,11 @@ function PerfPage() {
           <Versions status={status} />
           <Live samples={samples} status={status} />
           <Requests status={status} />
-          <Users status={status} />
           <Storage status={status} />
           <Jobs status={status} />
         </>
       )}
-      {status && <Listening />}
+      {status && <Accounts seen={status.users} />}
       <Browser users={status?.users} />
     </section>
   )
@@ -296,52 +295,36 @@ function Requests({ status }: { status: AdminStatus }) {
   )
 }
 
-// Who used the app: the sidecar's own requests (app loads and, since F19, every track start).
-function Users({ status }: { status: AdminStatus }) {
-  return (
-    <section aria-labelledby="users-head">
-      <h2 className={lib.sectionLabel} id="users-head">
-        users
-      </h2>
-      {status.users.length ? (
-        <table className={s.table}>
-          <thead>
-            <tr>
-              <th scope="col">user</th>
-              <th scope="col">requests (last hour)</th>
-              <th scope="col">last online</th>
-            </tr>
-          </thead>
-          <tbody>
-            {status.users.map((u) => (
-              <tr key={u.user}>
-                <th scope="row">{u.user}</th>
-                <td>{u.requests}</td>
-                <td title={new Date(u.lastSeen).toLocaleString()}>{when(u.lastSeen)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <p className={s.muted}>nobody yet.</p>
-      )}
-    </section>
-  )
+type Account = { user: string; plays: number; lastUts: number; lastSeen?: string }
+
+/**
+ * One row per account the sidecar knows: a play log (a new account starts an empty
+ * one) or a request seen from the app. Names are lowercased, as Navidrome treats them. Picking one
+ * shows when they were last online, their plays and the stats tab's view of their history.
+ */
+function accountList(listeners: Listener[], seen: AdminStatus['users']): Account[] {
+  const by = new Map<string, Account>(listeners.map((l) => [l.user.toLowerCase(), { ...l, user: l.user.toLowerCase() }]))
+  for (const u of seen) {
+    const k = u.user.toLowerCase()
+    const a = by.get(k) ?? { user: k, plays: 0, lastUts: 0 }
+    if (!a.lastSeen || u.lastSeen > a.lastSeen) a.lastSeen = u.lastSeen
+    by.set(k, a)
+  }
+  return [...by.values()].sort((a, b) => a.user.localeCompare(b.user))
 }
 
-/** Every user's play history. Picking one shows their stats; fetched on demand, never cached. */
-function Listening() {
-  const { niche } = useApp()
-  const [users, setUsers] = useState<Listener[] | Error>()
-  const [pick, setPick] = useState<string>()
+function Accounts({ seen }: { seen: AdminStatus['users'] }) {
+  const { niche, client, notify } = useApp()
+  const [listeners, setListeners] = useState<Listener[] | Error>()
+  const [pick, setPick] = useState('')
   const [rows, setRows] = useState<Scrobble[] | Error>()
-
-  useEffect(() => {
+  const reload = () =>
     niche.adminListeners().then(
-      (r) => setUsers(r.users),
-      (e: Error) => setUsers(e),
+      (r) => setListeners(r.users),
+      (e: Error) => setListeners(e),
     )
-  }, [niche])
+
+  useEffect(() => void reload(), [niche])
   useEffect(() => {
     if (!pick) return
     let live = true
@@ -355,50 +338,141 @@ function Listening() {
     }
   }, [niche, pick])
 
+  const accounts = listeners instanceof Array ? accountList(listeners, seen) : []
+  const picked = accounts.find((a) => a.user === pick)
+  const me = client.credentials.username.toLowerCase()
+
+  async function act(job: () => Promise<{ user: string }>, done: (user: string) => string, next: (user: string) => string) {
+    try {
+      const { user } = await job()
+      notify(done(user))
+      await reload()
+      setPick(next(user.toLowerCase()))
+      return true
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'That did not work.', 'error')
+      return false
+    }
+  }
+
   return (
-    <section aria-labelledby="listening-head">
-      <h2 className={lib.sectionLabel} id="listening-head">
-        listening history
+    <section aria-labelledby="accounts-head">
+      <h2 className={lib.sectionLabel} id="accounts-head">
+        users
       </h2>
-      {!users ? (
+      {!listeners ? (
         <p className={s.muted}>Loading…</p>
-      ) : users instanceof Error ? (
-        <p className={s.muted}>unavailable ({users.message}).</p>
-      ) : !users.length ? (
-        <p className={s.muted}>nobody has played anything yet.</p>
+      ) : listeners instanceof Error ? (
+        <p className={s.muted}>unavailable ({listeners.message}).</p>
       ) : (
-        <table className={s.table}>
-          <thead>
-            <tr>
-              <th scope="col">user</th>
-              <th scope="col">plays</th>
-              <th scope="col">last played</th>
-              <td />
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.user}>
-                <th scope="row">{u.user}</th>
-                <td>{u.plays.toLocaleString()}</td>
-                <td title={u.lastUts ? new Date(u.lastUts * 1000).toLocaleString() : undefined}>{u.lastUts ? timeAgo(u.lastUts) : '–'}</td>
-                <td>
-                  <button className="link-button" aria-pressed={pick === u.user} onClick={() => setPick(pick === u.user ? undefined : u.user)}>
-                    {pick === u.user ? '[ hide ]' : '[ show ]'}
-                  </button>
-                </td>
-              </tr>
+        <label className={s.field}>
+          <span className="label">user</span>
+          <select className={s.select} value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">pick one ({accounts.length})</option>
+            {accounts.map((a) => (
+              <option key={a.user} value={a.user}>
+                {a.user} · {plural(a.plays, 'play')}
+              </option>
             ))}
-          </tbody>
-        </table>
+          </select>
+        </label>
       )}
-      {pick && (
-        <section aria-label={`Stats for ${pick}`}>
-          <h3 className={lib.sectionLabel}>stats · {pick}</h3>
+      {picked && (
+        <section aria-label={picked.user}>
+          <dl className={s.pairs}>
+            <dt>last online</dt>
+            <dd title={picked.lastSeen && new Date(picked.lastSeen).toLocaleString()}>{picked.lastSeen ? when(picked.lastSeen) : 'not since the sidecar started counting'}</dd>
+            <Row k="plays" v={picked.plays.toLocaleString()} />
+            <dt>last played</dt>
+            <dd title={picked.lastUts ? new Date(picked.lastUts * 1000).toLocaleString() : undefined}>{picked.lastUts ? timeAgo(picked.lastUts) : '–'}</dd>
+          </dl>
+          {picked.user !== me && (
+            <Confirm
+              key={picked.user}
+              label={`remove ${picked.user}`}
+              warning={`Removes ${picked.user}'s account: they can no longer sign in, and Navidrome drops their playlists and play counts. Their play history here is kept on disk.`}
+              onConfirm={(pw) => act(() => niche.adminRemoveUser(pw, picked.user), (u) => `Removed ${u}`, () => '')}
+            />
+          )}
+          <h3 className={lib.sectionLabel}>stats · {picked.user}</h3>
           {!rows ? <p className={s.muted}>Loading…</p> : rows instanceof Error ? <p className={s.muted}>unavailable ({rows.message}).</p> : <Stats rows={rows} />}
         </section>
       )}
+      <NewAccount onCreate={(pw, user, password) => act(() => niche.adminCreateUser(pw, user, password), (u) => `Created ${u}. They sign in with that username and password.`, (u) => u)} />
     </section>
+  )
+}
+
+/** A destructive action: it asks for your own password, which also proves it is you at the keyboard. */
+function Confirm({ label, warning, onConfirm }: { label: string; warning: string; onConfirm: (password: string) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false)
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  if (!open)
+    return (
+      <button className="link-button" onClick={() => setOpen(true)}>
+        [ {label} ]
+      </button>
+    )
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    if (!(await onConfirm(password))) setBusy(false)
+  }
+  return (
+    <form className={s.form} onSubmit={submit}>
+      <p className={s.warn}>{warning}</p>
+      <label className={s.field}>
+        <span className="label">your password</span>
+        <input type="password" autoComplete="current-password" required autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+      </label>
+      <div>
+        <button className="btn" disabled={busy || !password}>
+          {busy ? 'working…' : label}
+        </button>{' '}
+        <button type="button" className="link-button" onClick={() => setOpen(false)}>
+          [ cancel ]
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** A regular (non-admin) account, signed in to with this username and password. */
+function NewAccount({ onCreate }: { onCreate: (adminPassword: string, user: string, password: string) => Promise<boolean> }) {
+  const [user, setUser] = useState('')
+  const [password, setPassword] = useState('')
+  const [mine, setMine] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    if (await onCreate(mine, user.trim(), password)) [setUser, setPassword, setMine].forEach((set) => set(''))
+    setBusy(false)
+  }
+  return (
+    <form className={s.form} onSubmit={submit} aria-labelledby="new-head">
+      <h3 className={lib.sectionLabel} id="new-head">
+        new user
+      </h3>
+      <label className={s.field}>
+        <span className="label">username</span>
+        <input required maxLength={64} pattern="[\w.\-]+" title="letters, digits, dots, dashes or underscores" autoComplete="off" value={user} onChange={(e) => setUser(e.target.value)} />
+      </label>
+      <label className={s.field}>
+        <span className="label">their password (8 or more characters)</span>
+        <input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      </label>
+      <label className={s.field}>
+        <span className="label">your password</span>
+        <input type="password" required autoComplete="current-password" value={mine} onChange={(e) => setMine(e.target.value)} />
+      </label>
+      <div>
+        <button className="btn btn-primary" disabled={busy || !user.trim() || password.length < 8 || !mine}>
+          {busy ? 'creating…' : 'create user'}
+        </button>
+      </div>
+    </form>
   )
 }
 

@@ -135,6 +135,15 @@ export function createAdmin(opts: {
     }
   }
 
+  /** A removed account drops out of last-online, in memory and in seen.json (any case). */
+  async function forget(user: string) {
+    const same = (u: string) => u.toLowerCase() === user.toLowerCase()
+    for (const u of [...lastSeen.keys()]) if (same(u)) lastSeen.delete(u)
+    await seenFile.update((f) => {
+      for (const u of Object.keys(f.users ?? {})) if (same(u)) delete f.users[u]
+    })
+  }
+
   /** Round trip to Navidrome's ping. Without credentials it answers an error, which is enough to time it and read its version. */
   async function ping() {
     const start = performance.now()
@@ -240,5 +249,5 @@ export function createAdmin(opts: {
     return [...active.map((a) => ({ user: a.user, requests: a.requests, lastSeen: iso(a.user, a.lastAt) })), ...earlier.map(([user, at]) => ({ user, requests: 0, lastSeen: iso(user, at) }))]
   }
 
-  return { record, status, history: () => samples.values() }
+  return { record, status, forget, history: () => samples.values() }
 }

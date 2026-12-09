@@ -12,7 +12,7 @@ import { ArtistsView } from '../views/ArtistsView'
 import { ArtistView } from '../views/ArtistView'
 import { SongsView } from '../views/SongsView'
 import { StatsView } from '../views/StatsView'
-import { PerfView } from '../views/PerfView'
+import { AdminView } from '../views/AdminView'
 import { NowPlayingView } from '../views/NowPlayingView'
 import { ImportView } from '../views/ImportView'
 import { WishlistView } from '../views/WishlistView'
@@ -44,9 +44,9 @@ export function Shell() {
   // The search overlay's starting text, or null when it is closed.
   const [search, setSearch] = useState<string | null>(null)
   useKeyboardShortcuts(search === null ? setSearch : undefined)
-  // The perf tab is appended for admins only; the sidecar enforces it anyway.
+  // The admin tab is appended for admins only; the sidecar enforces it anyway.
   const isAdmin = useIsAdmin()
-  const nav = isAdmin ? [...NAV, { key: 'perf', label: 'perf' }] : NAV
+  const nav = isAdmin ? [...NAV, { key: 'admin', label: 'admin' }] : NAV
 
   // #/search still works as a link: it opens the overlay over the albums.
   useEffect(() => {
@@ -57,9 +57,10 @@ export function Shell() {
   }, [section])
 
   // Playlists were removed and the Last.fm tab became stats: old
-  // links land on the stats tab.
+  // links land on the stats tab. The perf tab became admin.
   useEffect(() => {
     if (section === 'playlists' || section === 'playlist' || section === 'lastfm') location.replace('#/stats')
+    if (section === 'perf') location.replace('#/admin')
   }, [section])
 
   useEffect(() => restoreScroll(), [route.join('/')])
@@ -129,8 +130,8 @@ function RouteView({ route }: { route: string[] }) {
       return <SongsView />
     case 'stats':
       return <StatsView />
-    case 'perf':
-      return <PerfView />
+    case 'admin':
+      return <AdminView />
     case 'now':
       return <NowPlayingView />
     case 'import':
