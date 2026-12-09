@@ -235,7 +235,7 @@ function QueueMenu({ song, i, say, onClose }: { song: Song; i: number; say: (s: 
               Play next
             </button>
           )}
-          {i !== n - 1 && (
+          {!current && i !== n - 1 && (
             <button className="btn" onClick={moveTo(n - 1, `Moved ${song.title} to the end of the queue`)}>
               Move to end
             </button>
