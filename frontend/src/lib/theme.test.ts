@@ -160,6 +160,7 @@ describe('text tiers', () => {
 })
 
 describe('themeFromPixels: 500 random palettes', () => {
+  // About 4 s on a fast laptop and over 6 s on a small VPS, past Vitest's 5 s default.
   it('every rule holds for every theme, it always returns one, and the accent is a hue from the cover', () => {
     const r = seeded(42)
     let none = 0
@@ -180,7 +181,7 @@ describe('themeFromPixels: 500 random palettes', () => {
       if (a.C >= 0.06) expect(hues.some((x) => hueNear(a.h, x.h, 20)), `accent ${t.accent} from ${JSON.stringify(parts)}`).toBe(true)
     }
     expect(none).toBe(0)
-  })
+  }, 30_000)
 })
 
 describe('seriesColors', () => {
