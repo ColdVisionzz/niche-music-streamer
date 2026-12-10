@@ -17,6 +17,10 @@ import {
   windowOf,
   yearBounds,
   between,
+  calendarDays,
+  dayText,
+  formatMinutes,
+  streaks,
 } from './stats'
 
 // Local time is the point of these tests: run them in a zone with DST.
@@ -170,5 +174,54 @@ describe('small helpers', () => {
     const rows = [row(local(2026, 1, 1, 0, 10), 'A'), row(local(2025, 12, 31, 23, 30), 'B')]
     expect(between(rows, ...yearBounds(2026)).map((r) => r.artist)).toEqual(['A'])
     expect(between(rows, ...yearBounds(2025)).map((r) => r.artist)).toEqual(['B'])
+  })
+})
+
+describe('a year of listening', () => {
+  const now = local(2026, 12, 11, 15) // a Friday
+  const cal = (rows: ReturnType<typeof row>[], secs = () => 180) => calendarDays(rows, now, secs)
+  const dayOf = (c: ReturnType<typeof cal>, date: string) => c.days.find((d) => d.date === date)!
+
+  it('53 Monday-first weeks ending with today; nothing after today', () => {
+    const c = cal([])
+    expect(c.weeks).toHaveLength(53)
+    expect(c.weeks.every((w) => w.length === 7)).toBe(true)
+    expect(c.weeks[0]![0]).toMatchObject({ date: '2025-12-08', weekday: 0 })
+    expect(c.weeks[52]![4]!.date).toBe('2026-12-11')
+    expect(c.weeks[52]!.slice(5)).toEqual([null, null])
+    expect(c.days).toHaveLength(52 * 7 + 5)
+  })
+  it('local dates across both DST changes: one cell per date, late plays stay on their day', () => {
+    const c = cal([row(local(2026, 10, 25, 23, 30), 'A'), row(local(2026, 10, 26, 0, 30), 'A'), row(local(2026, 3, 29, 23, 59), 'A')])
+    expect(new Set(c.days.map((d) => d.date)).size).toBe(c.days.length)
+    expect(c.days.filter((d) => d.date.startsWith('2026-10-2')).map((d) => d.date)).toEqual(['2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24', '2026-10-25', '2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29'])
+    expect([dayOf(c, '2026-10-25').plays, dayOf(c, '2026-10-26').plays, dayOf(c, '2026-03-29').plays]).toEqual([1, 1, 1])
+  })
+  it('sums minutes from each play, ignores plays outside the year, and words the day', () => {
+    const t = local(2026, 3, 14, 20)
+    const c = calendarDays([row(t, 'A', '', 'x'), row(t + 600, 'A', '', 'y'), row(local(2025, 12, 7, 12), 'A'), row(now + 60, 'A')], now, (s) => (s.track === 'x' ? 6000 : 2640))
+    expect(dayOf(c, '2026-03-14')).toMatchObject({ plays: 2, minutes: 144 })
+    expect(c.days.reduce((n, d) => n + d.plays, 0)).toBe(2)
+    expect(dayText(dayOf(c, '2026-03-14'))).toBe('Sat 2026-03-14 · 2.4 h · 2 plays')
+    expect(dayText(dayOf(c, '2026-03-15'))).toBe('Sun 2026-03-15 · no plays')
+    expect(formatMinutes(45)).toBe('45 min')
+  })
+  it('shades played days by quartile of their minutes; equal days all take the first shade', () => {
+    const rows = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => Array.from({ length: n }, () => row(local(2026, 6, n, 12), 'A')))
+    const c = cal(rows, () => 60)
+    expect(c.thresholds).toEqual([2, 4, 6])
+    expect([1, 2, 3, 4, 5, 6, 7, 8].map((n) => dayOf(c, `2026-06-0${n}`).level)).toEqual([1, 1, 2, 2, 3, 3, 4, 4])
+    expect(dayOf(c, '2026-06-09').level).toBe(0)
+    const flat = cal([row(local(2026, 6, 1, 12), 'A'), row(local(2026, 6, 3, 12), 'A')])
+    expect([dayOf(flat, '2026-06-01').level, dayOf(flat, '2026-06-03').level]).toEqual([1, 1])
+  })
+  it('streaks: current counts today or yesterday, and runs over New Year', () => {
+    const p = (...xs: number[]) => xs.map((plays) => ({ plays }))
+    expect(streaks(p(1, 1, 0, 1, 1, 1, 0, 1, 1))).toEqual({ current: 2, longest: 3 })
+    expect(streaks(p(1, 1, 1, 1, 0))).toEqual({ current: 4, longest: 4 }) // nothing yet today
+    expect(streaks(p(1, 1, 0, 0))).toEqual({ current: 0, longest: 2 })
+    expect(streaks([])).toEqual({ current: 0, longest: 0 })
+    const c = cal([local(2025, 12, 30, 22), local(2025, 12, 31, 23, 30), local(2026, 1, 1, 0, 10), local(2026, 1, 2, 9)].map((t) => row(t, 'A')))
+    expect(streaks(c.days)).toEqual({ current: 0, longest: 4 })
   })
 })

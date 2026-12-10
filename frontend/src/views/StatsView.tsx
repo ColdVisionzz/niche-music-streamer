@@ -1,28 +1,35 @@
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useLibrary } from '../lib/library'
 import { usePlayHistory } from '../lib/scrobbles'
-import { albumFinder, artistFinder } from '../lib/normalise'
+import { useAllSongs } from '../lib/songs'
+import { albumFinder, artistFinder, trackKeys } from '../lib/normalise'
 import { href } from '../lib/router'
 import { cx } from '../lib/format'
 import {
   between,
   buildBuckets,
+  calendarDays,
+  dayText,
   formatChange,
+  formatMinutes,
   granularityFor,
   listeningClock,
   periodStats,
+  streaks,
   textBar,
   toSeries,
   topItems,
   yearBounds,
+  type CalendarDay,
   type Dimension,
   type PeriodStats,
   type Scrobble,
   type TopItem,
   type Totals,
 } from '../lib/stats'
+import type { Song } from '../api/subsonic'
 import { Cover } from '../components/Cover'
 import { RecentScrobbles, usePlayTrack } from '../components/RecentScrobbles'
 import { StackedChart } from '../components/StackedChart'
@@ -85,9 +92,9 @@ export function StatsView() {
 }
 
 /**
- * Everything about one history: summary, top lists, clock, chart and the latest plays (one gap
- * between sections; each is a label, a controls row and a body). The stats page puts the period in
- * its header; without one (the admin tab) it leads the sections.
+ * Everything about one history: summary, top lists, clock, the year's calendar, chart and the latest
+ * plays (one gap between sections; each is a label, a controls row and a body). The stats page
+ * puts the period in its header; without one (the admin tab) it leads the sections.
  */
 export function Stats({ rows, period }: { rows: Scrobble[]; period?: Period }) {
   const own = usePeriod()
@@ -104,6 +111,7 @@ export function Stats({ rows, period }: { rows: Scrobble[]; period?: Period }) {
       <Summary stats={stats} />
       <TopLists stats={stats} />
       <Clock rows={rows} stats={stats} />
+      <Year rows={rows} />
       <OverTime rows={rows} stats={stats} />
       <RecentScrobbles rows={rows} />
     </div>
@@ -509,5 +517,176 @@ function Dial({ hours, peak, label, onAt }: { hours: number[]; peak: number; lab
         </table>
       </div>
     </div>
+  )
+}
+
+const CELL = 11
+const STEP = CELL + 2
+const LEFT = 30
+const TOP = 18
+// a play not matched to the library counts as a typical song; the play count stays exact.
+const TYPICAL = 210
+
+/** Seconds per play: the song's length in the library, matched like the play counts. */
+function songSeconds(songs: Song[]): (s: Scrobble) => number {
+  const exact = new Map<string, number>()
+  const base = new Map<string, number>()
+  for (const song of songs) {
+    const k = trackKeys(song.artist, song.title)
+    exact.set(k.exact, song.duration)
+    if (!base.has(k.base)) base.set(k.base, song.duration)
+  }
+  const seen = new Map<string, number>()
+  return (s) => {
+    const id = `${s.artist}\0${s.track}`
+    let n = seen.get(id)
+    if (n === undefined) {
+      const k = trackKeys(s.artist, s.track)
+      seen.set(id, (n = exact.get(k.exact) || base.get(k.base) || TYPICAL))
+    }
+    return n
+  }
+}
+
+const dayCount = (n: number) => `${fmt(n)} ${n === 1 ? 'day' : 'days'}`
+
+/**
+ * A year of listening: the last 53 weeks, one cell per day, shaded by the
+ * quartiles of your own played days' minutes. Always the last 53 weeks, whatever the period.
+ * On phones it scrolls sideways inside its box, starting at today.
+ */
+function Year({ rows }: { rows: Scrobble[] }) {
+  const { songs } = useAllSongs()
+  const secondsOf = useMemo(() => songSeconds(songs ?? []), [songs])
+  const cal = useMemo(() => calendarDays(rows, Date.now() / 1000, secondsOf), [rows, secondsOf])
+  const streak = useMemo(() => streaks(cal.days), [cal])
+  const [at, setAt] = useState<number>()
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (box.current) box.current.scrollLeft = box.current.scrollWidth
+  }, [])
+
+  const day = at === undefined ? undefined : cal.days[at]
+  const played = cal.days.filter((d) => d.plays)
+  const months: Array<{ week: number; month: number }> = []
+  for (const [w, week] of cal.weeks.entries()) {
+    const month = Number(week[0]!.date.slice(5, 7)) - 1
+    // A label needs two columns: the last week can't start one, and a partial first month would collide.
+    if (months.at(-1)?.month !== month && w < 52) months.push({ week: w, month })
+  }
+  if (months[1] && months[1].week - months[0]!.week < 3) months.shift()
+  const byMonth = new Map<string, CalendarDay[]>()
+  for (const d of cal.days) byMonth.set(d.date.slice(0, 7), [...(byMonth.get(d.date.slice(0, 7)) ?? []), d])
+
+  // The SVG is drawn at 1:1, so the pointer maps straight to a cell; the gaps belong to a cell too.
+  function point(e: PointerEvent<SVGSVGElement>) {
+    const r = e.currentTarget.getBoundingClientRect()
+    const x = e.clientX - r.left - LEFT + 1
+    const y = e.clientY - r.top - TOP + 1
+    const i = Math.floor(x / STEP) * 7 + Math.floor(y / STEP)
+    if (x >= 0 && y >= 0 && y < 7 * STEP && cal.days[i]) setAt(i)
+  }
+  function key(e: KeyboardEvent) {
+    const by = ({ ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 } as Record<string, number>)[e.key]
+    const last = cal.days.length - 1
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? last : by === undefined ? undefined : Math.min(last, Math.max(0, (at ?? last) + by))
+    if (next === undefined) return
+    e.preventDefault()
+    setAt(next)
+  }
+
+  return (
+    <section aria-labelledby="year-head">
+      <h2 className={lib.sectionLabel} id="year-head">
+        a year of listening · last 53 weeks, any period
+      </h2>
+      <div className={s.year}>
+        <dl className={s.facts}>
+          <div>
+            <dt>current streak</dt>
+            <dd>{dayCount(streak.current)}</dd>
+          </div>
+          <div>
+            <dt>longest streak</dt>
+            <dd>{dayCount(streak.longest)}</dd>
+          </div>
+          <div>
+            <dt>days played</dt>
+            <dd>
+              {fmt(played.length)} <span className={s.faint}>/ {fmt(cal.days.length)}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>listened</dt>
+            <dd>{formatMinutes(sum(played.map((d) => d.minutes)))}</dd>
+          </div>
+        </dl>
+        <p className={s.readout} aria-live="polite">
+          {day ? dayText(day) : 'hover or tap a day'}
+        </p>
+        <div className={s.yearBox} ref={box}>
+            <svg
+              width={LEFT + 53 * STEP - 2}
+              height={TOP + 7 * STEP - 2}
+              className={s.yearSvg}
+              tabIndex={0}
+              role="group"
+              aria-label="Minutes listened per day, last 53 weeks. Arrow keys move between days."
+              onPointerMove={point}
+              onPointerDown={point}
+              onPointerLeave={(e) => e.pointerType === 'mouse' && setAt(undefined)}
+              onFocus={() => at === undefined && setAt(cal.days.length - 1)}
+              onKeyDown={key}
+            >
+              {months.map(({ week, month }) => (
+                <text key={week} x={LEFT + week * STEP} y={10} className={s.tick}>
+                  {MONTHS[month]}
+                </text>
+              ))}
+              {[0, 2, 4].map((d) => (
+                <text key={d} x={0} y={TOP + d * STEP + CELL - 2} className={s.tick}>
+                  {DAYS[d]}
+                </text>
+              ))}
+              {cal.days.map((d, i) => (
+                <rect key={d.date} x={LEFT + Math.floor(i / 7) * STEP} y={TOP + d.weekday * STEP} width={CELL} height={CELL} rx={2} data-level={d.level}>
+                  <title>{dayText(d)}</title>
+                </rect>
+              ))}
+              {at !== undefined && <rect x={LEFT + Math.floor(at / 7) * STEP - 1} y={TOP + (at % 7) * STEP - 1} width={CELL + 2} height={CELL + 2} rx={3} className={s.yearAt} />}
+            </svg>
+          </div>
+          <p className={s.yearLegend} aria-hidden>
+            less
+            {[0, 1, 2, 3, 4].map((l) => (
+              <i key={l} data-level={l} />
+            ))}
+            more
+          </p>
+      </div>
+      <div className="sr-only">
+        <table>
+          <caption>Listening per month, last 53 weeks</caption>
+          <thead>
+            <tr>
+              <th scope="col">month</th>
+              <th scope="col">days played</th>
+              <th scope="col">listened</th>
+              <th scope="col">plays</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...byMonth].map(([month, ds]) => (
+              <tr key={month}>
+                <th scope="row">{month}</th>
+                <td>{ds.filter((d) => d.plays).length}</td>
+                <td>{formatMinutes(sum(ds.map((d) => d.minutes)))}</td>
+                <td>{sum(ds.map((d) => d.plays))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   )
 }

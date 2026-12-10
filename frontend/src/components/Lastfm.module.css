@@ -443,6 +443,68 @@ button.itemMain:hover {
   font-weight: 700;
 }
 
+/* A year of listening: five steps from the page toward the accent, so each theme keeps its
+   order of light; unplayed days are the line colour. The readout and the table carry the values. */
+.year {
+  min-width: 0;
+}
+.yearBox {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.yearSvg {
+  display: block;
+  cursor: crosshair;
+}
+.yearSvg:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px; /* inside, or the scroll box clips it */
+}
+.year [data-level='0'] {
+  --c: var(--line);
+}
+.year [data-level='1'] {
+  --c: color-mix(in oklab, var(--accent) 30%, var(--bg));
+}
+.year [data-level='2'] {
+  --c: color-mix(in oklab, var(--accent) 55%, var(--bg));
+}
+.year [data-level='3'] {
+  --c: color-mix(in oklab, var(--accent) 78%, var(--bg));
+}
+.year [data-level='4'] {
+  --c: var(--accent);
+}
+.yearSvg rect {
+  fill: var(--c);
+}
+.yearSvg .yearAt {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.yearLegend {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.yearLegend i {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--c);
+}
+.yearLegend i:first-of-type {
+  margin-left: 4px;
+}
+.yearLegend i:last-of-type {
+  margin-right: 4px;
+}
+
 @media (max-width: 860px) {
   /* Two columns: three cut "vs previous" short on a phone. */
   .summary {

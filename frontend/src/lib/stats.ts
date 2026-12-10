@@ -233,3 +233,80 @@ export function listeningClock(rows: Pick<Scrobble, 'uts'>[]): { week: number[][
 
 /** Local New Year of `year` and of the year after, for `between`. */
 export const yearBounds = (year: number): [number, number] => [secs(new Date(year, 0, 1)), secs(new Date(year + 1, 0, 1))]
+
+// --- a year of listening ---
+
+export interface CalendarDay {
+  /** Local date, "2026-03-14". */
+  date: string
+  /** Local midnight. */
+  start: number
+  /** Monday = 0. */
+  weekday: number
+  minutes: number
+  plays: number
+  /** 0 is no plays; 1–4 are the quartiles of the played days' minutes. */
+  level: number
+}
+export interface Calendar {
+  /** 53 Monday-first weeks, oldest first; the last holds today. Days after today are null. */
+  weeks: Array<Array<CalendarDay | null>>
+  /** Every day up to today, oldest first. */
+  days: CalendarDay[]
+  /** The minutes at the 25th, 50th and 75th percentile of the played days. */
+  thresholds: number[]
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+const isoDate = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+
+/**
+ * The last 53 weeks in local time, day by day, like a contribution graph. A row has no duration,
+ * so `secondsOf` says how long a play was (the song's length from the library). Days are stepped
+ * as calendar dates and keyed by local date, so a DST day stays one cell.
+ */
+export function calendarDays(rows: Scrobble[], now: number, secondsOf: (s: Scrobble) => number): Calendar {
+  const first = at(weekStart(now))
+  const today = isoDate(at(now))
+  const days: CalendarDay[] = []
+  for (let i = 0; i < 53 * 7; i++) {
+    const d = new Date(first.getFullYear(), first.getMonth(), first.getDate() - 52 * 7 + i)
+    days.push({ date: isoDate(d), start: secs(d), weekday: i % 7, minutes: 0, plays: 0, level: 0 })
+    if (days.at(-1)!.date === today) break
+  }
+  const index = new Map(days.map((d) => [d.date, d]))
+  for (const s of rows) {
+    if (s.uts < days[0]!.start || s.uts > now) continue
+    const day = index.get(isoDate(at(s.uts)))!
+    day.plays++
+    day.minutes += secondsOf(s) / 60
+  }
+  const played = days
+    .filter((d) => d.plays)
+    .map((d) => d.minutes)
+    .sort((a, b) => a - b)
+  const thresholds = [0.25, 0.5, 0.75].map((q) => played[Math.floor(q * (played.length - 1))] ?? 0)
+  for (const d of days) if (d.plays) d.level = 1 + thresholds.filter((t) => d.minutes > t).length
+  const weeks = Array.from({ length: 53 }, (_, w) => Array.from({ length: 7 }, (_, i) => days[w * 7 + i] ?? null))
+  return { weeks, days, thresholds }
+}
+
+/** Runs of days with a play, oldest first. `current` ends today, or yesterday while today has none yet. */
+export function streaks(days: Array<Pick<CalendarDay, 'plays'>>): { current: number; longest: number } {
+  let run = 0
+  let longest = 0
+  for (const d of days) {
+    run = d.plays ? run + 1 : 0
+    longest = Math.max(longest, run)
+  }
+  let current = run
+  if (!current) for (let i = days.length - 2; i >= 0 && days[i]!.plays; i--) current++
+  return { current, longest }
+}
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+/** Listening time: "45 min", "2.4 h". */
+export const formatMinutes = (m: number) => (m < 59.5 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`)
+/** "Tue 2026-03-14 · 2.4 h · 31 plays", or "· no plays". */
+export const dayText = (d: CalendarDay) =>
+  `${WEEKDAYS[d.weekday]} ${d.date} · ${d.plays ? `${formatMinutes(d.minutes)} · ${d.plays} play${d.plays === 1 ? '' : 's'}` : 'no plays'}`
