@@ -356,7 +356,7 @@
     bottom: var(--tabs);
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 12px;
-    padding: 0 8px 0 12px;
+    padding: 0 max(8px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
   }
   .barArt {
     width: 44px;
@@ -396,5 +396,23 @@
   }
   .npText .transport {
     justify-content: space-between;
+  }
+}
+
+/* A phone on its side: cover beside the text, sized by the height left over. */
+@media (max-width: 860px) and (orientation: landscape) {
+  .np {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 24px;
+  }
+  .np .npArt {
+    width: calc(100dvh - var(--bar) - var(--tabs) - 56px);
+    min-width: 120px;
+  }
+  .npTitle {
+    font-size: 24px;
+  }
+  .npProgress {
+    margin: 16px 0 8px;
   }
 }
