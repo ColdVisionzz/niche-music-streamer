@@ -237,6 +237,25 @@
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
+/* "radio · seed" over the queue while a station is on. */
+.radio {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  min-width: 0;
+  margin: -8px 0 4px;
+  font-size: 12px;
+}
+.radioLabel {
+  color: var(--accent);
+}
+.radioName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
 /* How far through the whole queue playback is. */
 .queueBar {
   height: 2px;

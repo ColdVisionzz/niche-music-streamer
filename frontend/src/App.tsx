@@ -17,6 +17,7 @@ import { LoginView } from './views/LoginView'
 import { Shell } from './components/Shell'
 import { Toasts, type Toast } from './components/Toasts'
 import { TrackActions } from './components/TrackActions'
+import { RadioKeeper } from './components/Radio'
 
 export function App() {
   const [creds, setCreds] = useState(loadSession)
@@ -78,6 +79,7 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
     <AppContext.Provider value={value}>
       <PlayerProvider>
         <Shell />
+        <RadioKeeper />
         {actions && <TrackActions {...actions} onClose={() => setActions(null)} />}
       </PlayerProvider>
       <Toasts toasts={toasts} />

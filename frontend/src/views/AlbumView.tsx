@@ -13,6 +13,7 @@ import { Stars } from '../components/Stars'
 import { useIsAdmin } from '../lib/admin'
 import { usePicks } from '../lib/picks'
 import { Status } from '../components/Status'
+import { startRadio } from '../components/Radio'
 import * as I from '../components/Icons'
 import s from '../components/Library.module.css'
 
@@ -76,6 +77,11 @@ export function AlbumView({ id }: { id: string }) {
             <button className="btn btn-primary" onClick={() => playSongs(album.song)}>
               <I.Play /> Play
             </button>
+            {album.song[0] && (
+              <button className="btn" onClick={() => startRadio({ name: album.name, songs: [album.song[0]!], albumIds: [album.id] })}>
+                <I.Radio /> Radio
+              </button>
+            )}
             <button className="icon-button" aria-label="More actions for this album" onClick={() => openActions(album.song, album.name)}>
               <I.More />
             </button>

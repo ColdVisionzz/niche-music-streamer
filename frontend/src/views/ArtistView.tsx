@@ -12,6 +12,7 @@ import { Cover, GRID_COVER } from '../components/Cover'
 import { AlbumGrid } from '../components/AlbumGrid'
 import { TrackList } from '../components/TrackList'
 import { Status } from '../components/Status'
+import { startRadio } from '../components/Radio'
 import * as I from '../components/Icons'
 import s from '../components/Library.module.css'
 
@@ -71,6 +72,16 @@ export function ArtistView({ id }: { id: string }) {
     }
   }
 
+  // Starts from your most played song of theirs, or the first song of their newest album.
+  async function radio() {
+    try {
+      const first = mostPlayed[0] ?? (await client.getAlbum(albums[0]!.id)).song[0]
+      if (first) startRadio({ name: name!, songs: [first], albumIds: albums.map((a) => a.id) })
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not load albums', 'error')
+    }
+  }
+
   return (
     <section>
       <header className={s.artistHead}>
@@ -87,6 +98,9 @@ export function ArtistView({ id }: { id: string }) {
           </button>
           <button className="btn" onClick={() => play(true)} disabled={!albums.length}>
             <I.Shuffle /> Shuffle
+          </button>
+          <button className="btn" onClick={radio} disabled={!albums.length}>
+            <I.Radio /> Radio
           </button>
         </div>
       </header>

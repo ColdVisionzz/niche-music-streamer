@@ -4,6 +4,7 @@ import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { plural } from '../lib/format'
 import { href, useBackCloses } from '../lib/router'
+import { startRadio } from './Radio'
 import s from './Library.module.css'
 
 // Native <dialog> as an action sheet: focus trapping, Escape and backdrop come for free.
@@ -45,6 +46,9 @@ export function TrackActions({ songs, title, onClose }: { songs: Song[]; title: 
           </button>
           {song && (
             <>
+              <button className="btn" onClick={() => (startRadio({ name: song.title, songs: [song] }), onClose())}>
+                Start radio
+              </button>
               <a className="btn" href={href('album', song.albumId)} onClick={go(`/album/${song.albumId}`)}>
                 Go to album
               </a>

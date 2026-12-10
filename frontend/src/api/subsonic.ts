@@ -185,6 +185,13 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
     getArtistInfo: async (id: string) =>
       (await call<{ artistInfo2: { biography?: string; lastFmUrl?: string } }>('getArtistInfo2', { id })).artistInfo2 ?? {},
 
+    /** Songs like an artist's, from Navidrome's agents (Last.fm). Empty when it has none or can't ask. */
+    getSimilarSongs2: (artistId: string, count = 50) =>
+      call<{ similarSongs2?: { song?: Song[] } }>('getSimilarSongs2', { id: artistId, count }).then(
+        (r) => r.similarSongs2?.song ?? [],
+        () => [] as Song[],
+      ),
+
     getAlbum: async (id: string) => {
       const { album } = await call<{ album: AlbumWithSongs }>('getAlbum', { id })
       return { ...album, song: album.song ?? [] }

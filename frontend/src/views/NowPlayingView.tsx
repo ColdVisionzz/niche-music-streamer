@@ -7,6 +7,7 @@ import { Cover } from '../components/Cover'
 import { Progress, Transport } from '../components/PlayerBar'
 import { QueueList } from '../components/QueueList'
 import { Visualizer } from '../components/Visualizer'
+import { RadioTag } from '../components/Radio'
 import s from '../components/Player.module.css'
 
 export function NowPlayingView() {
@@ -53,6 +54,7 @@ export function NowPlayingView() {
         <Visualizer />
       </div>
       <section className={s.queue} aria-label="Queue">
+        <RadioTag />
         <QueueProgress />
         {upNext === 0 && <p className={s.faint}>The queue ends after this track.</p>}
         <QueueList listRef={list} />
