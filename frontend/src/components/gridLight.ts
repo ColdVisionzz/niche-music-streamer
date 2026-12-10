@@ -3,7 +3,7 @@ import { clamp, settled, spring, step } from '../lib/spring'
 import { parseHex, themeVars, type Theme } from '../lib/theme'
 
 // Tuned on a screenshot harness of the grid, dark and light pages, 1x and 2x screens.
-const R = 170 // light radius, CSS px
+const R = 102 // light radius, CSS px
 const FEATHER = 0.22 // the fill is solid out to 78% of the radius, then fades out
 const PITCH = 9 // lattice pitch, CSS px (quantized to the grid, see latticeOf)
 const DOT = 1.25 // dot edge, CSS px, snapped to device px
