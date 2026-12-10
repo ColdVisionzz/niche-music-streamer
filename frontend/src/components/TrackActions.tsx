@@ -3,6 +3,7 @@ import type { Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { plural } from '../lib/format'
+import { useBackCloses } from '../lib/router'
 import s from './Library.module.css'
 
 // Native <dialog> as an action sheet: focus trapping, Escape and backdrop come for free.
@@ -10,6 +11,7 @@ export function TrackActions({ songs, title, onClose }: { songs: Song[]; title: 
   const { notify } = useApp()
   const { playNext, enqueue } = usePlayer()
   const ref = useRef<HTMLDialogElement>(null)
+  useBackCloses(() => ref.current?.close())
   const what = songs.length === 1 ? `“${title}”` : plural(songs.length, 'track')
 
   useEffect(() => {

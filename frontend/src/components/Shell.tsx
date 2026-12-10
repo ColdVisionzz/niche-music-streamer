@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
-import { href, restoreScroll, useRoute } from '../lib/router'
+import { href, restoreScroll, useBackCloses, useRoute } from '../lib/router'
 import { cx } from '../lib/format'
 import { useIsAdmin } from '../lib/admin'
 import { PlayerBar } from './PlayerBar'
@@ -133,6 +133,7 @@ export function Shell() {
 function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: boolean; onClose: () => void }) {
   const { client, signOut } = useApp()
   const ref = useRef<HTMLDialogElement>(null)
+  const leave = useBackCloses(() => ref.current?.close())
   useEffect(() => {
     ref.current?.showModal()
   }, [])
@@ -142,7 +143,17 @@ function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: b
       <div className={lib.sheetBody}>
         <nav className={s.moreNav} aria-label="More">
           {links.map((n) => (
-            <a key={n.key} href={href(n.key)} className={cx(s.moreLink, section === n.key && s.active)} aria-current={section === n.key ? 'page' : undefined} onClick={() => ref.current?.close()}>
+            <a
+              key={n.key}
+              href={href(n.key)}
+              className={cx(s.moreLink, section === n.key && s.active)}
+              aria-current={section === n.key ? 'page' : undefined}
+              onClick={(e) => {
+                e.preventDefault()
+                leave('/' + n.key)
+                ref.current?.close()
+              }}
+            >
               {n.label}
             </a>
           ))}

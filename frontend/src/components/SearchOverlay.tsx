@@ -4,7 +4,7 @@ import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useLibrary } from '../lib/library'
 import { fuzzy, mergeHits, searchLocal, searchMove, type Hit } from '../lib/fuzzy'
-import { navigate } from '../lib/router'
+import { useBackCloses } from '../lib/router'
 import { cx, formatTime } from '../lib/format'
 import { Cover } from './Cover'
 import s from './Library.module.css'
@@ -41,6 +41,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   const [active, setActive] = useState(0)
   const listId = useId()
   const opener = useRef<HTMLElement | null>(null)
+  const leave = useBackCloses(() => ref.current?.close())
 
   useEffect(() => {
     opener.current = document.activeElement as HTMLElement | null
@@ -75,7 +76,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
 
   function choose(h: Hit, queue = false) {
     if (h.kind === 'song') queue ? enqueue([h.song]) : playSongs([h.song])
-    else navigate(`/${h.kind}/${h.id}`)
+    else leave(`/${h.kind}/${h.id}`)
     ref.current?.close()
     // On a new page the opener (a sidebar link, the search button) is the wrong target. close() just
     // refocused it, and Enter would follow it instead of playing the album: drop focus.

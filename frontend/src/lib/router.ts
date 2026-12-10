@@ -1,5 +1,5 @@
 // Hash routing: #/album/123. No server config needed and no dependency.
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 function subscribe(cb: () => void) {
   window.addEventListener('hashchange', cb)
@@ -72,4 +72,35 @@ export function toggleNowPlaying(onNow: boolean) {
   if (!onNow) navigate('/now')
   else if ((history.state as Entry | null)?.back) history.back()
   else navigate('/albums')
+}
+
+let nextOverlay = 1
+
+/**
+ * Back closes an open overlay instead of leaving the page under it. While it is
+ * open, an entry with the same URL sits on top of history; Back pops it and calls `close`.
+ * Closing it any other way goes back over that entry. No hash changes, so the router above
+ * never sees it. Returns `leave`, for a link inside the overlay: it replaces the overlay's
+ * entry, so Back from the new page returns to the page the overlay was opened over.
+ */
+export function useBackCloses(close: () => void) {
+  const id = useRef(0)
+  const live = useRef(false)
+  const onClose = useRef(close)
+  onClose.current = close
+  useEffect(() => {
+    live.current = true
+    // StrictMode mounts twice: the second mount finds its entry already there.
+    if (!id.current) id.current = nextOverlay++
+    if ((history.state as { overlay?: number } | null)?.overlay !== id.current) history.pushState({ ...history.state, overlay: id.current }, '')
+    const onPop = () => (history.state as { overlay?: number } | null)?.overlay !== id.current && onClose.current()
+    addEventListener('popstate', onPop)
+    return () => {
+      live.current = false
+      removeEventListener('popstate', onPop)
+      // Deferred, so a StrictMode remount can claim the entry first.
+      setTimeout(() => !live.current && (history.state as { overlay?: number } | null)?.overlay === id.current && history.back())
+    }
+  }, [])
+  return (path: string) => location.replace('#' + path)
 }
