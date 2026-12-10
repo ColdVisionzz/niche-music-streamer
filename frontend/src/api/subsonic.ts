@@ -44,6 +44,8 @@ export interface Album {
   duration: number
   year?: number
   genre?: string
+  /** OpenSubsonic: every genre, where `genre` holds only the first. */
+  genres?: Array<{ name: string }>
   /** ISO date the album was added to the library. */
   created?: string
   /** MusicBrainz release id, when tagged. */

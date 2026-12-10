@@ -1153,3 +1153,66 @@ button.recentRow:hover {
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+/* Albums filter: the songs page's field (.songsHead, .songsFilter), then a genre and a
+   decade row of chips. The labels share a width so the field and the chips line up. */
+.albumFilters {
+  margin-bottom: 40px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--accent-line);
+}
+.albumFilters :global(.label) {
+  flex: none;
+  min-width: 8ch;
+}
+.filterRow {
+  display: flex;
+  align-items: baseline;
+  gap: 2ch;
+}
+.filterRow .songsFilter {
+  flex: 1;
+  min-width: 0;
+}
+.filterCount {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.filterClear {
+  align-self: center;
+  font-size: 16px;
+}
+.filterClear:hover {
+  color: var(--accent);
+}
+.chipRow {
+  display: flex;
+  align-items: baseline;
+  gap: 1ch;
+  padding: 4px 0;
+}
+.chipRow .segmented {
+  min-width: 0;
+}
+.chipCount {
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.segmented button[aria-pressed='true'] .chipCount {
+  color: inherit;
+  opacity: 0.7;
+}
+/* Phones: each row is one line that scrolls sideways, like the artists' letters. */
+@media (max-width: 860px) {
+  .chipRow .segmented {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .chipRow .segmented button {
+    flex: none;
+    white-space: nowrap;
+  }
+}

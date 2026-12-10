@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLibrary } from '../lib/library'
 import { listenedStore } from '../lib/listened'
 import { picksStore } from '../lib/picks'
@@ -7,6 +7,9 @@ import { usePlayCounts, type PlayCounts } from '../lib/playcounts'
 import { rekeyAll } from '../lib/albumState'
 import { useApp } from '../AppContext'
 import { ALBUM_SORTS, parseSort, sortAlbums, type AlbumSort } from '../lib/sort'
+import { facetAlbums, parseAlbumFilter, type AlbumFilter, type Facet } from '../lib/facets'
+import { setQuery, useQuery } from '../lib/router'
+import { cx } from '../lib/format'
 import { mark, measure } from '../lib/perf'
 import { AlbumGrid } from '../components/AlbumGrid'
 import { Status } from '../components/Status'
@@ -30,7 +33,7 @@ export function AlbumsView() {
   const [sort, setSort] = useState(() => parseSort(localStorage.getItem('niche.albumSort')))
   return (
     <section>
-      <header className={s.pageHead}>
+      <header className={cx(s.pageHead, s.songsHead)}>
         <h1 className={s.pageTitle}>albums</h1>
         <div className={s.segmented} role="group" aria-label="Sort albums">
           {ALBUM_SORTS.map((key) => (
@@ -83,6 +86,12 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
   }, [library.albums, sort, byRating, ratingsDep, picksDep, plays])
   const error = library.error ?? (byRating ? ratings.error : sort === 'picks' ? picks.error : undefined)
   const retry = () => (library.error ? library.retry() : sort === 'picks' ? picks.retry() : ratings.retry())
+  // The filter lives in the URL, so Back and a shared link keep it. Typing is deferred:
+  // 500 cards re-render on each keystroke.
+  const filter = parseAlbumFilter(useQuery())
+  const q = useDeferredValue(filter.q)
+  const faceted = useMemo(() => sorted && facetAlbums(sorted, { q, genre: filter.genre, decade: filter.decade }), [sorted, q, filter.genre, filter.decade])
+  const filtering = !!(filter.q.trim() || filter.genre || filter.decade !== undefined)
   const shown = !!sorted?.length
   useEffect(() => {
     if (!shown) return
@@ -100,7 +109,18 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
   return (
     <>
       {plays && (plays.note || plays.unmatched.length > 0) && <PlaysNote plays={plays} />}
-      {sorted && <AlbumGrid albums={sorted} />}
+      <AlbumFilters filter={filter} faceted={faceted} total={sorted?.length} />
+      {faceted && faceted.albums.length > 0 && <AlbumGrid albums={faceted.albums} />}
+      {faceted && !faceted.albums.length && sorted?.length && filtering ? (
+        <div className={s.status}>
+          <p>
+            no albums match.{' '}
+            <button className="btn" onClick={() => setQuery(new URLSearchParams(), true)}>
+              clear filters
+            </button>
+          </p>
+        </div>
+      ) : null}
       <Status
         error={sorted ? undefined : error}
         onRetry={retry}
@@ -108,6 +128,65 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
         empty={sorted && !sorted.length ? (sort === 'unlistened' ? 'Nothing left: every album with 2 or more tracks has a rating.' : sort === 'picks' ? 'No staff picks yet. An admin can add one from any album page.' : 'No albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.') : undefined}
       />
     </>
+  )
+}
+
+const TOP_GENRES = 12
+
+/** The filter field and the genre and decade chips; each chip is a history entry, typing is not. */
+function AlbumFilters({ filter, faceted, total }: { filter: AlbumFilter; faceted?: ReturnType<typeof facetAlbums>; total?: number }) {
+  const params = useQuery()
+  const [more, setMore] = useState(false)
+  const set = (key: string, value: string, push: boolean) => {
+    const next = new URLSearchParams(params)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setQuery(next, push)
+  }
+  const active = !!(filter.q || filter.genre || filter.decade !== undefined)
+  const genres = faceted?.genres ?? []
+  // A chosen genre past the top ones still shows, so a shared link doesn't look unfiltered.
+  const shownGenres = more ? genres : genres.filter((g, i) => i < TOP_GENRES || g.key === filter.genre)
+  const chips = <K extends string | number>(name: string, facets: Facet<K>[], chosen: K | undefined, extra?: ReactNode) =>
+    facets.length > 0 && (
+      <div className={s.chipRow}>
+        <span className="label">{name}</span>
+        <div className={s.segmented} role="group" aria-label={`Filter by ${name}`}>
+          {facets.map((f) => (
+            <button key={f.key} aria-pressed={f.key === chosen} onClick={() => set(name, f.key === chosen ? '' : String(f.key), true)}>
+              {f.label} <span className={s.chipCount}>{f.count}</span>
+            </button>
+          ))}
+          {extra}
+        </div>
+      </div>
+    )
+  return (
+    <div className={s.albumFilters}>
+      <div className={s.filterRow}>
+        <label className={s.songsFilter}>
+          <span className="label">filter</span>
+          <input type="search" value={filter.q} onChange={(e) => set('q', e.target.value, false)} placeholder="album, artist or genre" autoComplete="off" spellCheck={false} />
+        </label>
+        <span className={s.filterCount}>{faceted && total !== undefined ? `${active ? `${faceted.albums.length.toLocaleString()} of ` : ''}${total.toLocaleString()} albums` : '\u00a0'}</span>
+        {active && (
+          <button className={cx('icon-button', s.filterClear)} aria-label="Clear filters" title="clear filters" onClick={() => setQuery(new URLSearchParams(), true)}>
+            ×
+          </button>
+        )}
+      </div>
+      {chips(
+        'genre',
+        shownGenres,
+        filter.genre || undefined,
+        (more || genres.length > shownGenres.length) && (
+          <button aria-expanded={more} onClick={() => setMore(!more)}>
+            {more ? 'fewer' : `+${genres.length - shownGenres.length} more`}
+          </button>
+        ),
+      )}
+      {chips('decade', faceted?.decades ?? [], filter.decade)}
+    </div>
   )
 }
 

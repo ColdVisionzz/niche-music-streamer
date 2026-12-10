@@ -1,5 +1,5 @@
 // Hash routing: #/album/123. No server config needed and no dependency.
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 
 function subscribe(cb: () => void) {
   window.addEventListener('hashchange', cb)
@@ -9,6 +9,28 @@ function subscribe(cb: () => void) {
 export function useRoute(): string[] {
   const hash = useSyncExternalStore(subscribe, () => location.hash)
   return (hash.replace(/^#\/?/, '').split('?')[0] ?? '').split('/').filter(Boolean).map(decodeURIComponent)
+}
+
+/** The current page's `?query`, kept in the hash: `#/albums?genre=shoegaze`. */
+export function useQuery(): URLSearchParams {
+  const hash = useSyncExternalStore(subscribe, () => location.hash)
+  return useMemo(() => new URLSearchParams(hash.split('?')[1] ?? ''), [hash])
+}
+
+/**
+ * Change the current page's query. `push` makes a history entry, so Back undoes it (a chip);
+ * otherwise the entry is replaced, so typing leaves no entry per keystroke. Either way the
+ * path stays, so restoreScroll doesn't run.
+ */
+export function setQuery(params: URLSearchParams, push: boolean) {
+  const q = params.toString()
+  const next = location.hash.split('?')[0] + (q ? '?' + q : '')
+  if (next === location.hash) return
+  if (push) location.hash = next
+  else {
+    history.replaceState(history.state, '', next)
+    dispatchEvent(new HashChangeEvent('hashchange'))
+  }
 }
 
 export const href = (...parts: string[]) => '#/' + parts.map(encodeURIComponent).join('/')

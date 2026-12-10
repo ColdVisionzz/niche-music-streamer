@@ -4,6 +4,7 @@
 // has them. Pure, so the keeper (components/Radio.tsx) and the tests share it.
 import type { Album, Song } from '../api/subsonic'
 import { trackKeys } from './normalise'
+import { splitGenres } from './facets'
 import type { Scrobble } from './stats'
 
 export interface RadioSeed {
@@ -43,7 +44,7 @@ const DISCOVERY = 0.3
 
 export const artistKey = (name: string) => name.trim().toLowerCase()
 const songKey = (s: Song) => trackKeys(s.artist, s.title).base
-const genresOf = (genre?: string) => (genre ? genre.split(/\s*[;,/]\s*/).filter(Boolean).map(artistKey) : [])
+const genresOf = (genre?: string) => splitGenres(genre).map(artistKey)
 
 /** A seeded random source in [0, 1) (mulberry32), so a station can be replayed in a test. */
 export function seededRng(seed: number): () => number {
