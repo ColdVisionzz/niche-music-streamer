@@ -66,6 +66,14 @@ describe('pickRadio', () => {
     expect(picks.filter((s) => s.artist === 'F').length).toBeGreaterThanOrEqual(picks.filter((s) => s.artist === 'H').length)
   })
 
+  it('follows every seed artist, as a mix seeds it', () => {
+    // G shares sessions with B only; the seed is A and B.
+    const rows = [0, 1, 2, 3].flatMap((i) => [play(NOW - 9 * 86400 - i * 9000, 'B'), play(NOW - 9 * 86400 - i * 9000 - 300, 'G')])
+    const seed = [library[0]!, library[10]!]
+    const picks = pickRadio(input({ seed: { name: 'mix 1', songs: seed }, queue: seed, rows, rng: () => 0.5 }))
+    expect(picks.slice(0, 4).map((s) => s.artist)).toContain('G')
+  })
+
   it('keeps every artist to two in any ten, counting the queue, and never repeats an artist back to back', () => {
     const queue = [library[0]!]
     const picks = pickRadio(input({ queue, count: 30 }))

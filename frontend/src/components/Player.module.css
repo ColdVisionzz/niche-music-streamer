@@ -519,7 +519,8 @@
     transition: transform 250ms linear;
   }
   .np {
-    grid-template-columns: 1fr;
+    /* minmax: a long radio name (RadioTag) ellipsises instead of widening the page. */
+    grid-template-columns: minmax(0, 1fr);
   }
   /* Capped by the height, so the transport is on screen at load on a short phone; 400 px
      is the text and controls, with two lines of facts. */

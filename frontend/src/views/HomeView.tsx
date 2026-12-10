@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
@@ -13,6 +13,9 @@ import { useHearts } from '../lib/hearts'
 import { shuffled } from '../lib/sort'
 import { LIKED } from './SongsView'
 import { greeting, homeRows, lastWeek, resolvePlays } from '../lib/home'
+import { affinityOf, artistKey } from '../lib/radio'
+import { dayNumber, mixes } from '../lib/mixes'
+import { MixStrip } from '../components/MixCard'
 import { AlbumStrip } from '../components/AlbumStrip'
 import * as I from '../components/Icons'
 import { Status } from '../components/Status'
@@ -43,6 +46,16 @@ export function HomeView() {
     return { rows: homeRows(plays, albums, (isAdmin && ratings.albums) || {}, picks.albums ?? {}, now), week: lastWeek(plays, new Map(albums.map((a) => [a.id, a])), now) }
   }, [ready, history.rows, library.albums, isAdmin, ratings.albums, picks.albums, now])
 
+  const day = dayNumber(new Date(now * 1000))
+  const mixRow = useMemo(() => {
+    if (!history.rows || !library.albums) return []
+    const have = new Set(library.albums.map((a) => artistKey(a.artist)))
+    return mixes(history.rows, affinityOf(history.rows), (k) => have.has(k), now, day)
+  }, [history.rows, library.albums, now, day])
+  // After "jump back in", or first when that row is empty.
+  const mixesAt = rows?.[0]?.key === 'recent' ? 0 : -1
+  const mixStrip = mixRow.length > 0 && <MixStrip mixes={mixRow} day={day} />
+
   const summary = week?.plays ? `${formatListenedShort(week.seconds) || plural(week.plays, 'play')} in the last 7 days · ${plural(week.albums, 'album')}` : ''
 
   return (
@@ -57,8 +70,12 @@ export function HomeView() {
         </div>
       </header>
       <ListeningNow variant="home" />
-      {rows?.map((row) => (
-        <AlbumStrip key={row.key} id={`home-${row.key}`} label={row.label} items={row.items} eager={EAGER} />
+      {mixesAt < 0 && mixStrip}
+      {rows?.map((row, i) => (
+        <Fragment key={row.key}>
+          <AlbumStrip id={`home-${row.key}`} label={row.label} items={row.items} eager={EAGER} />
+          {i === mixesAt && mixStrip}
+        </Fragment>
       ))}
       {rows && !rows.length && (
         <div className={lib.status}>

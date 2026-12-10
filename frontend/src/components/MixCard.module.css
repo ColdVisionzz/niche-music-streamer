@@ -1,0 +1,85 @@
+/* Home's mixes: the album rows' strip and cards (AlbumStrip.module.css), each
+   card one button with a 2×2 collage of its artists' covers. */
+.row h2 {
+  margin-top: 40px;
+}
+.row:first-of-type h2 {
+  margin-top: 0;
+}
+
+.strip {
+  list-style: none;
+  margin: 0 -16px;
+  padding: 0 8px 8px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(152px, 12vw, 196px);
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+@media (max-width: 860px) {
+  .strip {
+    grid-auto-columns: 40vw;
+  }
+}
+
+.card {
+  display: block;
+  padding: 8px;
+  scroll-snap-align: start;
+  transition: background-color var(--t);
+}
+.card:is(:hover, :focus-within) {
+  background: var(--surface);
+}
+
+.mix {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  scale: none;
+}
+.mix:focus-visible {
+  outline-offset: 10px;
+}
+
+.collage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.collage[data-one] {
+  grid-template-columns: 1fr;
+}
+
+.mix:focus-visible .play {
+  opacity: 1;
+  transform: none;
+}
+/* The artists may take two lines: they are what tells the mixes apart. */
+.sub {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.mix:hover .title {
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}

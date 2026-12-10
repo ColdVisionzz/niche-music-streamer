@@ -1,0 +1,110 @@
+// Mixes on home: your most played artists of the last 90 days, grouped by how
+// often you play them in the same sessions, each an endless radio seeded by the whole group.
+// Pure, so the home row and the tests share it; `day` (dayNumber) makes it stable through a day.
+import type { Album, Song } from '../api/subsonic'
+import { artistKey, seededRng } from './radio'
+import { trackKeys } from './normalise'
+import type { Scrobble } from './stats'
+
+export interface Mix {
+  name: string
+  /** Display names, the most played first. */
+  artists: string[]
+}
+
+const DAY = 86400
+const WINDOW = 90 * DAY
+/** Fewer plays in the window: no mixes. */
+const MIN_PLAYS = 30
+const TOP = 20
+const MAX = 4
+const NEIGHBOURS = 5
+/** Least co-play affinity (coPlayAffinity, 0 to 1) to pull an artist into a mix. */
+const NEAR = 0.1
+/** An artist nobody shares sessions with makes a mix of its own only with this share of the window, and this many plays. */
+const SOLO_SHARE = 0.25
+
+/** The local date as one number (20261211), the seed that changes the mixes once a day. */
+export const dayNumber = (d: Date) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()
+
+/**
+ * Up to four mixes: take the most played artist left, pull in its five closest neighbours (with
+ * a little of the day's jitter in the ranking, so the mixes shift from day to day), repeat.
+ * `rows` is the history, newest first; `affinity` takes artistKeys (affinityOf on the whole
+ * history, shared with the radio); `inLibrary` keeps out artists the library doesn't have.
+ */
+export function mixes(rows: Scrobble[], affinity: (a: string, b: string) => number, inLibrary: (key: string) => boolean, now: number, day: number): Mix[] {
+  const since = now - WINDOW
+  const plays = new Map<string, { name: string; n: number }>()
+  let total = 0
+  for (const r of rows) {
+    if (r.uts < since) break
+    total++
+    const k = artistKey(r.artist)
+    const p = plays.get(k)
+    if (p) p.n++
+    else plays.set(k, { name: r.artist, n: 1 })
+  }
+  if (total < MIN_PLAYS) return []
+  const rng = seededRng(day)
+  const left = [...plays].filter(([k]) => inLibrary(k)).sort(([a, x], [b, y]) => y.n - x.n || (a < b ? -1 : 1)).slice(0, TOP)
+  const out: Mix[] = []
+  while (left.length && out.length < MAX) {
+    const [lead, { name, n }] = left.shift()!
+    const near = left
+      .map((e) => ({ e, aff: affinity(lead, e[0]) }))
+      .filter((c) => c.aff >= NEAR)
+      .map((c) => ({ ...c, score: c.aff * (0.75 + rng() / 2) }))
+      .sort((x, y) => y.score - x.score)
+      .slice(0, NEIGHBOURS)
+    if (!near.length && (n < MIN_PLAYS || n < total * SOLO_SHARE)) continue
+    for (const { e } of near) left.splice(left.indexOf(e), 1)
+    out.push({ name: `mix ${out.length + 1}`, artists: [name, ...near.map((c) => c.e[1].name)] })
+  }
+  return out
+}
+
+/** "A", "A and B", "A, B and more". */
+export const mixLine = ({ artists: [a, b, ...more] }: Mix) => (more.length ? `${a}, ${b} and more` : b ? `${a} and ${b}` : a!)
+
+/** The radio's name: "mix 1 · A, B". */
+export const mixStation = (mix: Mix) => `${mix.name} · ${mix.artists.slice(0, 2).join(', ')}`
+
+const newest = (x: Album, y: Album) => (y.year ?? 0) - (x.year ?? 0) || (y.created ?? '').localeCompare(x.created ?? '')
+
+/** The 2×2 collage: each artist's newest album, then their next newest, up to four. */
+export function mixCovers(mix: Mix, albums: Album[]): Album[] {
+  const by = mix.artists.map((a) => albums.filter((al) => artistKey(al.artist) === artistKey(a)).sort(newest))
+  const out: Album[] = []
+  for (let i = 0; out.length < 4 && by.some((l) => l[i]); i++) for (const l of by) if (l[i] && out.length < 4) out.push(l[i]!)
+  return out
+}
+
+/**
+ * The songs the mix opens with: one per artist in turn, then a second round, at most six,
+ * each drawn from that artist's three most played (the day picks which), one copy of each title.
+ */
+export function mixSongs(mix: Mix, songs: Song[], playsOf: (s: Song) => number, day: number): Song[] {
+  const rng = seededRng(day)
+  const keys = mix.artists.map(artistKey)
+  const by = keys.map(() => [] as Song[])
+  for (const s of songs) {
+    const i = keys.indexOf(artistKey(s.artist))
+    if (i >= 0) by[i]!.push(s)
+  }
+  const tops = by.map((l) => {
+    const titles = new Set<string>()
+    return l
+      .map((s) => ({ s, n: playsOf(s) }))
+      .sort((x, y) => y.n - x.n || (x.s.id < y.s.id ? -1 : 1))
+      .filter(({ s }) => !titles.has(trackKeys(s.artist, s.title).base) && !!titles.add(trackKeys(s.artist, s.title).base))
+      .slice(0, 3)
+      .map((x) => x.s)
+  })
+  const out: Song[] = []
+  for (let round = 0; round < 2; round++)
+    for (const l of tops) {
+      if (l.length && out.length < 6) out.push(l.splice(Math.floor(rng() * l.length), 1)[0]!)
+    }
+  return out
+}
