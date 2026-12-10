@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../AppContext'
-import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
 import { cx, formatListenedShort, plural } from '../lib/format'
 import { useLibrary } from '../lib/library'
@@ -9,11 +8,9 @@ import { countsFor } from '../lib/playcounts'
 import { ratingsStore } from '../lib/ratings'
 import { picksStore } from '../lib/picks'
 import { useIsAdmin } from '../lib/admin'
-import { greeting, homeRows, lastWeek, resolvePlays, type HomeItem } from '../lib/home'
-import { themeFromCover, themeVars } from '../lib/theme'
-import { Cover, coverPx, GRID_COVER } from '../components/Cover'
+import { greeting, homeRows, lastWeek, resolvePlays } from '../lib/home'
+import { AlbumStrip } from '../components/AlbumStrip'
 import { Status } from '../components/Status'
-import * as I from '../components/Icons'
 import lib from '../components/Library.module.css'
 import s from './Home.module.css'
 
@@ -53,16 +50,7 @@ export function HomeView() {
         </div>
       </header>
       {rows?.map((row) => (
-        <section key={row.key} className={s.row} aria-labelledby={`home-${row.key}`}>
-          <h2 id={`home-${row.key}`} className={lib.sectionLabel}>
-            {row.label}
-          </h2>
-          <ul className={s.strip}>
-            {row.items.map((item, i) => (
-              <HomeCard key={item.album.id} item={item} eager={i < EAGER} />
-            ))}
-          </ul>
-        </section>
+        <AlbumStrip key={row.key} id={`home-${row.key}`} label={row.label} items={row.items} eager={EAGER} />
       ))}
       {rows && !rows.length && (
         <div className={lib.status}>
@@ -74,44 +62,5 @@ export function HomeView() {
       )}
       <Status error={ready ? undefined : library.error} onRetry={library.retry} loading={!ready && !library.error} />
     </section>
-  )
-}
-
-function HomeCard({ item: { album, note }, eager }: { item: HomeItem; eager: boolean }) {
-  const { client, notify } = useApp()
-  const { playSongs } = usePlayer()
-  // The album's own palette, fetched on first hover or focus; CSS shows it while hovered or focused.
-  const [vars, setVars] = useState<Record<string, string>>()
-  function light() {
-    const url = vars || !album.coverArt ? undefined : client.coverArtUrl(album.coverArt, coverPx(GRID_COVER))
-    if (url)
-      void themeFromCover(url).then(
-        (t) => t && setVars(Object.fromEntries(Object.entries(themeVars(t)).map(([k, v]) => [k.replace('--', '--c-'), v]))),
-        () => {},
-      )
-  }
-  async function play() {
-    try {
-      playSongs((await client.getAlbum(album.id)).song)
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not load album', 'error')
-    }
-  }
-  return (
-    <li className={cx(lib.card, s.card)} data-lit={vars ? '' : undefined} style={vars} onPointerEnter={light} onFocus={light}>
-      <div className={lib.cardArt}>
-        <a href={href('album', album.id)} tabIndex={-1} aria-hidden="true">
-          <Cover id={album.coverArt} size={GRID_COVER} eager={eager} />
-        </a>
-        <button className={lib.cardPlay} aria-label={`Play ${album.name}`} onClick={play}>
-          <I.Play />
-        </button>
-      </div>
-      <a className={lib.cardTitle} href={href('album', album.id)}>
-        {album.name}
-      </a>
-      <span className={lib.cardSub}>{album.artist}</span>
-      {note && <span className={lib.cardStats}>{note}</span>}
-    </li>
   )
 }

@@ -96,6 +96,55 @@ function historyOf(rows: Scrobble[]) {
   return memo
 }
 
+/** The co-play affinity of a history, built once per history and shared with the radio. */
+export const affinityOf = (rows: Scrobble[]) => historyOf(rows).affinity
+
+const SIMILAR = 8
+const PER_ARTIST = 2
+
+/**
+ * Albums by other artists to play after `seed`, best first: the artists you play
+ * in the same sessions, then a shared genre, then a close year, with a nudge for the ones you
+ * play and rate. Only albums that share sessions or a genre count; at most two per artist, one
+ * copy of each title. Deterministic: ties go by id.
+ */
+export function similarAlbums(
+  seed: Album,
+  albums: Album[],
+  affinity: (a: string, b: string) => number,
+  { playsOf = () => 0, ratingOf = () => 0, count = SIMILAR }: { playsOf?: (id: string) => number; ratingOf?: (id: string) => number; count?: number } = {},
+): Album[] {
+  const me = artistKey(seed.artist)
+  const genres = new Set(genresOf(seed.genre))
+  const scored = albums
+    .filter((a) => artistKey(a.artist) !== me && !(seed.artistId && a.artistId === seed.artistId))
+    .map((a) => {
+      const aff = affinity(me, artistKey(a.artist))
+      const genre = genresOf(a.genre).some((g) => genres.has(g))
+      const plays = playsOf(a.id)
+      const rating = ratingOf(a.id)
+      let score = 4 * aff + (genre ? 1.5 : 0)
+      if (seed.year && a.year) score += 1.5 * Math.max(0, 1 - Math.abs(a.year - seed.year) / 15)
+      if (plays) score += Math.min(0.5, Math.log2(1 + plays) / 8)
+      if (rating) score += ((rating - 2.5) / 2.5) * 0.5
+      return { a, score, related: aff > 0 || genre }
+    })
+    .filter((c) => c.related)
+    .sort((x, y) => y.score - x.score || (x.a.id < y.a.id ? -1 : x.a.id > y.a.id ? 1 : 0))
+  const out: Album[] = []
+  const titles = new Set<string>()
+  const perArtist = new Map<string, number>()
+  for (const { a } of scored) {
+    const artist = artistKey(a.artist)
+    const title = `${artist}\0${artistKey(a.name)}`
+    if (titles.has(title) || (perArtist.get(artist) ?? 0) >= PER_ARTIST) continue
+    titles.add(title)
+    perArtist.set(artist, (perArtist.get(artist) ?? 0) + 1)
+    if (out.push(a) >= count) break
+  }
+  return out
+}
+
 /** The next `count` songs for the station, best first, within the artist and album caps. */
 export function pickRadio(input: RadioInput): Song[] {
   const { seed, albums, playsOf, ratingOf, queue, now, rng } = input

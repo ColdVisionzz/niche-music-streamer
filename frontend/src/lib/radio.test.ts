@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Song } from '../api/subsonic'
-import { artistKey, coPlayAffinity, pickRadio, seededRng, type RadioInput } from './radio'
+import type { Album, Song } from '../api/subsonic'
+import { artistKey, coPlayAffinity, pickRadio, seededRng, similarAlbums, type RadioInput } from './radio'
 import type { Scrobble } from './stats'
 
 const NOW = 1_800_000_000
@@ -100,5 +100,30 @@ describe('pickRadio', () => {
     const all = [library[0]!, ...pickRadio(input({ songs: solo, count: 6 }))]
     expect(all).toHaveLength(7)
     for (let i = 1; i < all.length; i++) expect(all[i]!.albumId).not.toBe(all[i - 1]!.albumId)
+  })
+})
+
+describe('similarAlbums', () => {
+  const album = (id: string, artist: string, genre?: string, year?: number): Album => ({ id, name: id, artist, artistId: `ar-${artist}`, songCount: 10, duration: 2400, genre, year })
+  const seed = album('seed', 'A', 'Rock', 1990)
+  const none = () => 0
+  const ids = (albums: Album[]) => albums.map((a) => a.id)
+
+  it('leaves out the seed artist and albums that share no sessions and no genre', () => {
+    const albums = [seed, album('a2', 'A', 'Rock', 1990), album('jazz', 'B', 'Jazz', 1990), album('rock', 'C', 'rock / Pop', 1970)]
+    expect(ids(similarAlbums(seed, albums, none))).toEqual(['rock'])
+    expect(similarAlbums(album('x', 'Z'), albums, none)).toEqual([])
+  })
+
+  it('ranks shared sessions over genre, genre over year, and nudges played and rated albums', () => {
+    const aff = coPlayAffinity([play(NOW, 'A'), play(NOW - 300, 'D')])
+    const albums = [album('far', 'B', 'Rock', 1960), album('near', 'C', 'Rock', 1991), album('cosession', 'D', 'Jazz'), album('liked', 'E', 'Rock', 1960)]
+    expect(ids(similarAlbums(seed, albums, aff, { ratingOf: (id) => (id === 'liked' ? 5 : 0) }))).toEqual(['cosession', 'near', 'liked', 'far'])
+  })
+
+  it('keeps two albums per artist and one copy of a title, ties by id, up to the count', () => {
+    const albums = [album('b3', 'B', 'Rock'), album('b1', 'B', 'Rock'), album('b2', 'B', 'Rock'), { ...album('c1', 'C', 'Rock'), name: 'Same' }, { ...album('c2', 'C', 'Rock'), name: 'same' }]
+    expect(ids(similarAlbums(seed, albums, none))).toEqual(['b1', 'b2', 'c1'])
+    expect(similarAlbums(seed, albums, none, { count: 2 })).toHaveLength(2)
   })
 })

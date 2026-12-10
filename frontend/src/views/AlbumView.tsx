@@ -1,10 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
+import type { Album } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useAsync } from '../lib/useAsync'
 import { href } from '../lib/router'
 import { formatDuration, formatListened, formatPlays, formatRating, plural } from '../lib/format'
-import { useLibrary } from '../lib/library'
+import { useArtistIndex, useLibrary } from '../lib/library'
 import { listenedSeconds, useAlbumPlays, useTrackPlays } from '../lib/playcounts'
 import { Cover } from '../components/Cover'
 import { TrackList } from '../components/TrackList'
@@ -14,6 +15,10 @@ import { useIsAdmin } from '../lib/admin'
 import { usePicks } from '../lib/picks'
 import { Status } from '../components/Status'
 import { startRadio } from '../components/Radio'
+import { affinityOf, similarAlbums } from '../lib/radio'
+import { usePlayHistory } from '../lib/scrobbles'
+import { AlbumStrip } from '../components/AlbumStrip'
+import strip from '../components/AlbumStrip.module.css'
 import * as I from '../components/Icons'
 import s from '../components/Library.module.css'
 
@@ -24,9 +29,22 @@ export function AlbumView({ id }: { id: string }) {
   // Only admins may change ratings (the sidecar enforces it); others see the text below.
   const isAdmin = useIsAdmin()
   const picks = usePicks()
-  const plays = useAlbumPlays(useLibrary().albums)
+  const { albums } = useLibrary()
+  const plays = useAlbumPlays(albums)
   const trackPlays = useTrackPlays()
   const { data: album, error, loading, reload } = useAsync(() => client.getAlbum(id), [client, id])
+  const { index } = useArtistIndex()
+  const history = usePlayHistory()
+
+  // Where to go next, from the cached library and play history: nothing fetched but covers.
+  const next = useMemo(() => {
+    if (!album || !albums) return { more: [], like: [] }
+    const year = (a: Album) => ({ album: a, note: a.year ? String(a.year) : '' })
+    const more = album.artistId ? (index?.get(album.artistId)?.albums ?? []).filter((a) => a.id !== album.id) : []
+    // Until the history answers (usually at once, from IndexedDB), no suggestions rather than ones that jump.
+    const like = history.rows || history.error ? similarAlbums(album, albums, affinityOf(history.rows ?? []), { playsOf: plays, ratingOf: (id) => ratings.albums?.[id]?.rating ?? 0 }) : []
+    return { more: more.map(year), like: like.map(year) }
+  }, [album, albums, index, history.rows, history.error, plays, ratings.albums])
 
   // Opening an album most likely means playing it: fetch the start of its first track now.
   useEffect(() => {
@@ -102,6 +120,12 @@ export function AlbumView({ id }: { id: string }) {
         ))
       ) : (
         <TrackList songs={album.song} numbered />
+      )}
+      {next.more.length + next.like.length > 0 && (
+        <div className={strip.after}>
+          {next.more.length > 0 && <AlbumStrip id="album-more" label={`more by ${album.artist}`} items={next.more} />}
+          {next.like.length > 0 && <AlbumStrip id="album-like" label="if you like this" items={next.like} />}
+        </div>
       )}
     </article>
   )
