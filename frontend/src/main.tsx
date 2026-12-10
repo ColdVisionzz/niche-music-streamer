@@ -4,6 +4,7 @@ import '@fontsource/jetbrains-mono/400.css'
 import '@fontsource/jetbrains-mono/700.css'
 import './styles/global.css'
 import { App } from './App'
+import { paintIdle } from './lib/theme'
 import { migrateLegacyKeys } from './session'
 
 for (const store of [localStorage, sessionStorage]) {
@@ -13,6 +14,9 @@ for (const store of [localStorage, sessionStorage]) {
     /* storage unavailable */
   }
 }
+
+// The palette chosen on this device, before the first render.
+paintIdle()
 
 // Keeps covers across sign-ins. Only exists in secure contexts (HTTPS or localhost).
 navigator.serviceWorker?.register('/sw.js').catch(() => {})

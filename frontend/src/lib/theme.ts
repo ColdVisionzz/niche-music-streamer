@@ -194,9 +194,22 @@ export function themeFromPixels(rgba: ArrayLike<number>): Theme | null {
   const swatches = palette(rgba)
   if (!swatches.length) return null
   const main = swatches[0]!
+  // Accent: the most vivid other colour, by chroma and (more gently) area. Never a hue that isn't in the cover.
+  const score = (s: Swatch) => s.lch.C * Math.sqrt(s.share)
+  const pick = swatches
+    .slice(1)
+    .filter((s) => s.share >= 0.01 && s.lch.C >= NEUTRAL && dist(toLab(s.lch), toLab(main.lch)) >= 0.1)
+    .sort((x, y) => score(y) - score(x))[0]?.lch
+  return themeFromColors(main.lch, pick)
+}
 
+/**
+ * A theme from a background and an accent colour, each moved only as far as the contrast rules
+ * need. Without an accent, the background's own hue at high chroma; a neutral one gets the text colour.
+ */
+export function themeFromColors(main: LCH, pick?: LCH): Theme | null {
   // Background: the largest area at its own lightness and chroma (gamut-mapped by lchToRgb).
-  const b = { ...main.lch, C: Math.min(main.lch.C, MAX_BG_CHROMA) }
+  const b = { ...main, C: Math.min(main.C, MAX_BG_CHROMA) }
   const bg = lchToRgb(b)
 
   // Light or dark text, whichever contrasts more with the background. Either reaches 4.58:1.
@@ -222,14 +235,6 @@ export function themeFromPixels(rgba: ArrayLike<number>): Theme | null {
   const faint = (muted === text ? null : tier(0.08, 4.6)) ?? text
   const lineStrong = reach({ ...tint, L: b.L }, [bg], 3, dir) ?? text
 
-  // Accent: the most vivid other colour, by chroma and (more gently) area. With none, the
-  // background's own hue at high chroma; a neutral cover gets the text colour. Never a hue
-  // that isn't in the cover.
-  const score = (s: Swatch) => s.lch.C * Math.sqrt(s.share)
-  const pick = swatches
-    .slice(1)
-    .filter((s) => s.share >= 0.01 && s.lch.C >= NEUTRAL && dist(toLab(s.lch), toLab(main.lch)) >= 0.1)
-    .sort((x, y) => score(y) - score(x))[0]?.lch
   const accentBase = pick ?? (b.C >= NEUTRAL ? { L: b.L, C: 0.25, h: b.h } : null)
   // Used as text too (current track, titles), so 4.5:1. lchToRgb keeps as much chroma as the
   // gamut allows at each lightness. Lighter or darker, whichever keeps more of it: on a mid
@@ -381,15 +386,92 @@ export function themeVars(theme: Theme): Record<string, string> {
   return Object.fromEntries((Object.keys(VARS) as Array<keyof Theme>).map((key) => [VARS[key], theme[key]]))
 }
 
-/** Apply a theme as custom properties on :root; null restores the stylesheet's default theme. */
+// --- terminal palettes ---
+
+const fromHex = (bg: string, accent: string) => themeFromColors(lchOf(bg), lchOf(accent))!
+
+/**
+ * The idle themes, for when nothing plays (or always, with follow-cover off). Phosphor is the
+ * stylesheet's default as is; the others go through the cover builder, so they meet the same rules.
+ */
+export const PALETTES = {
+  phosphor: {
+    bg: '#0b0b0a',
+    surface: '#141413',
+    surface2: '#1b1b19',
+    text: '#e8e6df',
+    muted: '#a3a097',
+    faint: '#8a877e',
+    lineStrong: '#64625c',
+    accent: '#7fd88f',
+    accentLine: '#45724d',
+    accentSurface: '#172017',
+    onAccent: '#0b0b0a',
+    danger: '#f08a75',
+  },
+  amber: fromHex('#0d0a05', '#ffb000'),
+  ice: fromHex('#070b11', '#7fd4ff'),
+  paper: fromHex('#f3efe4', '#b4471c'),
+  mono: fromHex('#0b0b0b', '#ffffff'),
+} satisfies Record<string, Theme>
+export type PaletteName = keyof typeof PALETTES
+
+function store(key: string, value?: string): string | null {
+  try {
+    if (value === undefined) return localStorage.getItem(key)
+    localStorage.setItem(key, value)
+  } catch {
+    /* storage unavailable */
+  }
+  return null
+}
+
+export interface PaletteState {
+  palette: PaletteName
+  /** Off pins the palette while a track plays too. */
+  followCover: boolean
+}
+const saved = store('niche.palette')
+// Replaced, never mutated: it doubles as the useSyncExternalStore snapshot.
+let idle: PaletteState = { palette: saved && Object.hasOwn(PALETTES, saved) ? (saved as PaletteName) : 'phosphor', followCover: store('niche.pinPalette') !== '1' }
+/** The playing cover's theme, kept while the palette is pinned so unpinning brings it straight back. */
+let cover: Theme | null = null
+const listeners = new Set<() => void>()
+export const paletteState = () => idle
+export const subscribePalette = (cb: () => void) => (listeners.add(cb), () => void listeners.delete(cb))
+
+/** Picks the idle palette or pins it; remembered on this device. */
+export function setPalette(next: Partial<PaletteState>) {
+  idle = { ...idle, ...next }
+  store('niche.palette', idle.palette)
+  store('niche.pinPalette', idle.followCover ? '0' : '1')
+  listeners.forEach((cb) => cb())
+  render()
+}
+
+/** The player's theme for the playing cover; null when nothing plays, and the idle palette shows. */
 export function applyTheme(theme: Theme | null) {
+  cover = theme
+  render()
+}
+
+/** The first paint: the stored palette, without a crossfade from the stylesheet's default. */
+export function paintIdle() {
+  const html = document.documentElement
+  html.style.transition = 'none'
+  render()
+  void getComputedStyle(html).getPropertyValue('--bg') // commit the colours before the transition returns
+  html.style.removeProperty('transition')
+}
+
+function render() {
+  const theme = (idle.followCover && cover) || PALETTES[idle.palette]
   const root = document.documentElement.style
-  if (theme) for (const [name, value] of Object.entries(themeVars(theme))) root.setProperty(name, value)
-  else for (const name of Object.values(VARS)) root.removeProperty(name)
+  for (const [name, value] of Object.entries(themeVars(theme))) root.setProperty(name, value)
   // Collapsed tiers: muted and faint are the text colour, so CSS carries the hierarchy by size.
-  if (theme && theme.muted === theme.text) document.documentElement.dataset.tiers = 'collapsed'
+  if (theme.muted === theme.text) document.documentElement.dataset.tiers = 'collapsed'
   else delete document.documentElement.dataset.tiers
   // Native scrollbars and form controls follow a light page too.
-  if (theme && lchOf(theme.bg).L > 0.6) root.setProperty('color-scheme', 'light')
+  if (lchOf(theme.bg).L > 0.6) root.setProperty('color-scheme', 'light')
   else root.removeProperty('color-scheme')
 }

@@ -907,6 +907,22 @@ button.recentRow:hover {
 .keysSheet .sheetBody {
   position: relative;
 }
+/* Palette picker: each palette as its background with a block cursor in its accent. */
+.swatch {
+  display: inline-block;
+  width: 1.4em;
+  height: 1em;
+  margin-right: 0.8ch;
+  vertical-align: -0.15em;
+  border: 1px solid var(--line-strong);
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0.45em 0.7em;
+  background-position: 0.25em center;
+  background-repeat: no-repeat;
+}
+.followCover {
+  margin-top: 4px;
+}
 /* Command mode in the search overlay: the typed `>` is the prompt. */
 .overlayHead.overlayCommand::before {
   content: none;

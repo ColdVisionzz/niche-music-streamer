@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backgroundFit, checkTheme, contrast, lchOf, palette, parseHex, seriesColors, themeFromPixels, themeVars, type Theme } from './theme'
+import { backgroundFit, checkTheme, contrast, lchOf, palette, PALETTES, parseHex, seriesColors, themeFromPixels, themeVars, type Theme } from './theme'
 
 type RGB = [number, number, number]
 const SIZE = 32 * 32
@@ -220,5 +220,17 @@ describe('themeVars', () => {
     expect(vars['--bg']).toBe(theme.bg)
     expect(vars['--surface-2']).toBe(theme.surface2)
     expect(vars['--on-accent']).toBe(theme.onAccent)
+  })
+})
+
+describe('terminal palettes', () => {
+  for (const [name, t] of Object.entries(PALETTES)) it(`${name} passes the cover themes' contrast rules`, () => expectValid(t))
+  it('paper is a light page; the rest are dark', () => {
+    expect(lchOf(PALETTES.paper.bg).L).toBeGreaterThan(0.9)
+    for (const name of ['phosphor', 'amber', 'ice', 'mono'] as const) expect(lchOf(PALETTES[name].bg).L).toBeLessThan(0.25)
+  })
+  it('amber and ice keep their hue in the accent', () => {
+    expect(hueNear(lchOf(PALETTES.amber.accent).h, lchOf('#ffb000').h, 10)).toBe(true)
+    expect(hueNear(lchOf(PALETTES.ice.accent).h, lchOf('#7fd4ff').h, 10)).toBe(true)
   })
 })

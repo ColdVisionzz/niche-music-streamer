@@ -7,7 +7,7 @@ import { useIsAdmin } from '../lib/admin'
 import { PlayerBar } from './PlayerBar'
 import { SidePanel, toggleQueue } from './SidePanel'
 import { SearchOverlay } from './SearchOverlay'
-import { openShortcuts, Shortcuts, shortcutsOpen } from './Shortcuts'
+import { openShortcuts, PalettePicker, Shortcuts, shortcutsOpen } from './Shortcuts'
 import { ListeningNow } from './ListeningNow'
 import { HomeView } from '../views/HomeView'
 import { AlbumsView } from '../views/AlbumsView'
@@ -172,6 +172,7 @@ function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: b
             </a>
           ))}
         </nav>
+        <PalettePicker />
         <p className={s.moreAccount}>
           <span>signed in as {client.credentials.username}</span>
           <button className="btn" onClick={() => signOut()}>

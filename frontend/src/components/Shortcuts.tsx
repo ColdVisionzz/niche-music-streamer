@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useBackCloses } from '../lib/router'
 import { cx } from '../lib/format'
+import { PALETTES, paletteState, setPalette, subscribePalette, type PaletteName } from '../lib/theme'
 import s from './Library.module.css'
 
 // Whether the sheet is open: `?`, the `shortcuts` command and the sidebar button all open it.
@@ -98,7 +99,34 @@ function Sheet() {
         {list('in search', SEARCH)}
         {list('elsewhere', ELSEWHERE)}
         <p className={s.hint}>Keys are ignored while you type in a field.</p>
+        <PalettePicker />
       </div>
     </dialog>
+  )
+}
+
+/** The idle palette and whether the playing cover replaces it; also `>theme`. */
+export function PalettePicker() {
+  const { palette, followCover } = useSyncExternalStore(subscribePalette, paletteState)
+  return (
+    <section>
+      <h3 className="label">theme · when nothing plays</h3>
+      <div className={s.segmented} role="group" aria-label="Palette when nothing plays">
+        {(Object.keys(PALETTES) as PaletteName[]).map((name) => (
+          <button key={name} aria-pressed={palette === name} onClick={() => setPalette({ palette: name })}>
+            <i className={s.swatch} style={{ backgroundColor: PALETTES[name].bg, color: PALETTES[name].accent }} aria-hidden="true" />
+            {name}
+          </button>
+        ))}
+      </div>
+      <div className={cx(s.segmented, s.followCover)} role="group" aria-label="While a track plays">
+        <button aria-pressed={followCover} onClick={() => setPalette({ followCover: true })}>
+          follow the cover
+        </button>
+        <button aria-pressed={!followCover} onClick={() => setPalette({ followCover: false })}>
+          keep the palette
+        </button>
+      </div>
+    </section>
   )
 }

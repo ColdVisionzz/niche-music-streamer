@@ -3,6 +3,7 @@
 import type { Player } from '../player/PlayerContext'
 import { fuzzy } from './fuzzy'
 import { cancelSleep, parseSleep, startSleep } from './sleep'
+import { PALETTES, setPalette, type PaletteName } from './theme'
 
 export interface CommandContext {
   player: Player
@@ -83,6 +84,20 @@ export const commands: Command[] = [
       const m = /^(\d+)%?$/.exec(arg.trim())
       if (!m) return 'volume takes a number from 0 to 100'
       p.setVolume(Math.min(100, +m[1]!) / 100)
+    },
+  },
+  {
+    id: 'theme',
+    title: 'theme',
+    args: '<phosphor|amber|ice|paper|mono|pin|follow>',
+    keywords: ['palette', 'colours', 'colors'],
+    run: (_, arg) => {
+      const a = arg.trim().toLowerCase()
+      if (Object.hasOwn(PALETTES, a)) return setPalette({ palette: a as PaletteName })
+      // `pin` keeps the palette while a track plays; `follow` lets the playing cover replace it again.
+      if (/^(pin|follow( cover)? off)$/.test(a)) return setPalette({ followCover: false })
+      if (/^(follow( cover)?( on)?|unpin)$/.test(a)) return setPalette({ followCover: true })
+      return `theme takes ${Object.keys(PALETTES).join(', ')}, pin or follow`
     },
   },
   { id: 'mute', title: 'mute', keywords: ['unmute'], run: ({ player: p }) => toggleMute(p) },
