@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href, restoreScroll, useRoute } from '../lib/router'
@@ -18,6 +18,7 @@ import { ImportView } from '../views/ImportView'
 import { WishlistView } from '../views/WishlistView'
 import { ThemeDebugView } from '../views/ThemeDebugView'
 import s from './Shell.module.css'
+import lib from './Library.module.css'
 
 const NAV = [
   { key: 'albums', label: 'Albums' },
@@ -26,6 +27,10 @@ const NAV = [
   { key: 'stats', label: 'stats' },
   { key: 'wishlist', label: 'wishlist' },
 ]
+
+// The phone tab bar's links; search and "more" follow them. "more" holds the sections below.
+const TABS = ['albums', 'artists', 'songs', 'stats']
+const MORE = ['wishlist', 'admin', 'import']
 
 const subscribeOnline = (cb: () => void) => {
   window.addEventListener('online', cb)
@@ -47,6 +52,9 @@ export function Shell() {
   // The admin tab is appended for admins only; the sidecar enforces it anyway.
   const isAdmin = useIsAdmin()
   const nav = isAdmin ? [...NAV, { key: 'admin', label: 'admin' }] : NAV
+  // Phones: the tab bar keeps the main sections; the rest of the sidebar sits behind "more".
+  const [more, setMore] = useState(false)
+  const inMore = MORE.includes(section)
 
   // #/search still works as a link: it opens the overlay over the albums.
   useEffect(() => {
@@ -103,17 +111,50 @@ export function Shell() {
       <PlayerBar />
 
       <nav className={s.tabs} aria-label="Library">
-        {nav.map((n) => (
-          <a key={n.key} href={href(n.key)} className={cx(s.tab, section === n.key && s.active)} aria-current={section === n.key ? 'page' : undefined}>
-            {n.label}
+        {TABS.map((key) => (
+          <a key={key} href={href(key)} className={cx(s.tab, section === key && s.active)} aria-current={section === key ? 'page' : undefined}>
+            {key}
           </a>
         ))}
         <button className={s.tab} onClick={() => setSearch('')}>
           search
         </button>
+        <button className={cx(s.tab, inMore && s.active)} aria-haspopup="dialog" onClick={() => setMore(true)}>
+          more
+        </button>
       </nav>
       {search !== null && <SearchOverlay initial={search} onClose={() => setSearch(null)} />}
+      {more && <MoreSheet section={section} isAdmin={isAdmin} onClose={() => setMore(false)} />}
     </div>
+  )
+}
+
+/** The phone's "more" sheet: the sidebar's other sections and the account. */
+function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: boolean; onClose: () => void }) {
+  const { client, signOut } = useApp()
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    ref.current?.showModal()
+  }, [])
+  const links = [{ key: 'wishlist', label: 'wishlist' }, ...(isAdmin ? [{ key: 'admin', label: 'admin' }, { key: 'import', label: 'import ratings' }] : [])]
+  return (
+    <dialog ref={ref} className={lib.sheet} aria-label="More" onClose={onClose} onClick={(e) => e.target === ref.current && ref.current.close()}>
+      <div className={lib.sheetBody}>
+        <nav className={s.moreNav} aria-label="More">
+          {links.map((n) => (
+            <a key={n.key} href={href(n.key)} className={cx(s.moreLink, section === n.key && s.active)} aria-current={section === n.key ? 'page' : undefined} onClick={() => ref.current?.close()}>
+              {n.label}
+            </a>
+          ))}
+        </nav>
+        <p className={s.moreAccount}>
+          <span>signed in as {client.credentials.username}</span>
+          <button className="btn" onClick={() => signOut()}>
+            sign out
+          </button>
+        </p>
+      </div>
+    </dialog>
   )
 }
 

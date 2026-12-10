@@ -77,8 +77,37 @@
 button.tab {
   border: 0;
   background: none;
-  font: inherit;
-  font-size: 12px;
+  scale: none;
+}
+
+/* The phone's "more" sheet. */
+.moreNav {
+  display: grid;
+}
+.moreLink {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+  font-size: 16px;
+  text-transform: lowercase;
+}
+.moreLink.active,
+.moreLink:hover {
+  color: var(--accent);
+}
+.moreLink.active::before {
+  content: '> ';
+  white-space: pre;
+}
+.moreAccount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--faint);
 }
 
 .toasts {
@@ -131,8 +160,8 @@ button.tab {
   .tab {
     display: grid;
     place-items: center;
-    /* Seven tabs on a 375 px phone leave about 53 px each; "wishlist" fits below 12 px. */
-    font-size: min(12px, 2.8vw);
+    /* Six tabs leave 60 px each at 360 px; "artists" fits at 13 px, and at 12 px on a 320 px phone. */
+    font-size: clamp(12px, 3.6vw, 14px);
     color: var(--muted);
     text-transform: lowercase;
     position: relative;

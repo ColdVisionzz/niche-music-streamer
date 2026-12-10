@@ -259,7 +259,7 @@ To restore a backup: stop `navidrome` and `niche`, copy the `.db` over `data/nav
 | Enter (on an album page) | Play the album |
 | Space / Enter, ↑ / ↓, Esc (on a queue row's `⋮⋮` handle) | Lift the row, move it, drop it or put it back. Seek and volume stay off while a row is lifted |
 
-Shortcuts are ignored while you type in a field. On a phone, the `search` button in the tab bar opens search. A button or slider focused by keyboard keeps its native Space and arrow behaviour.
+Shortcuts are ignored while you type in a field. On a phone, the `search` tab opens search. A button or slider focused by keyboard keeps its native Space and arrow behaviour.
 
 ---
 
@@ -418,7 +418,7 @@ The brief is a monospace, terminal-like interface that stays album-art-forward. 
   - Now Playing sizes the cover to the viewport height, so the art, title and controls all fit above the fold. The page keeps the plain `--bg`, the same colour as the album grid (no accent wash). On desktop, a block-character spectrum of the real audio sits under the controls.
 - **Motion** is 150–250 ms. It covers colour and opacity changes, a 4px rise when content appears, and the play button on album covers. Compact buttons squash to 0.97 on hover and stretch to 1.03 when pressed, with a small overshoot; full-width rows don't scale. It is disabled under `prefers-reduced-motion`, and the cursor stops blinking.
 - **Phones.**
-  - The sidebar becomes a bottom tab bar.
+  - The sidebar becomes a bottom tab bar: albums, artists, songs, stats, search and more. "more" opens a sheet with the wishlist, the admin pages and sign out.
   - The player shrinks to a mini bar with a 2px progress line. Tap it for the full Now Playing view.
   - The action menu becomes a bottom sheet.
 
