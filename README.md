@@ -431,6 +431,7 @@ The brief is a monospace, terminal-like interface that stays album-art-forward. 
 - **Phones.**
   - The sidebar becomes a bottom tab bar: home, albums, artists, songs, search and more. "more" opens a sheet with stats, the wishlist, the admin pages and sign out.
   - The player shrinks to a mini bar with a 2px progress line. Tap it for the full Now Playing view, which scrolls as one page with its queue.
+  - Swipe the mini bar, or Now Playing's cover, left for the next track and right for the previous one; the title or cover follows the finger and springs back short of a third of the way (a quick flick is enough). Swipe down on the cover from the top of the page to close Now Playing. Up and down elsewhere always scroll; under reduced motion nothing slides, but the swipes still work.
   - Back (button or swipe) closes search and the sheets instead of leaving the page under them.
   - The action menu becomes a bottom sheet. For a single track it also links to the album and the artist.
   - Track rows show the artist and album under the title.

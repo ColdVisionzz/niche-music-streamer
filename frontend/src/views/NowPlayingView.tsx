@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { usePlaybackTime, usePlayer } from '../player/PlayerContext'
-import { href } from '../lib/router'
+import { href, toggleNowPlaying } from '../lib/router'
+import { useSwipe } from '../lib/useSwipe'
 import { cx, formatPlays, formatTime } from '../lib/format'
 import { useTrackStats, type TrackStat } from '../lib/playcounts'
 import type { Song } from '../api/subsonic'
 import { Cover } from '../components/Cover'
-import { Progress, Transport } from '../components/PlayerBar'
+import { Progress, Transport, skipSwipe } from '../components/PlayerBar'
 import { Lyrics, useLyrics } from '../components/Lyrics'
 import { QueueList } from '../components/QueueList'
 import { HeartButton } from '../components/TrackList'
@@ -22,6 +23,13 @@ export function NowPlayingView() {
   const lyrics = useLyrics(song, p.queue[p.index + 1])
   const [tab, setTab] = useState(() => localStorage.getItem('niche.npTab') ?? 'lyrics')
   const showLyrics = !!lyrics && tab === 'lyrics'
+  // On a phone the cover swipes sideways to skip and down to close.
+  const view = useRef<HTMLDivElement>(null)
+  const slide = useRef<HTMLDivElement>(null) // not Cover's own element: it fades itself in on load
+  const swipe = useSwipe({
+    x: { el: () => slide.current, ...skipSwipe(p) },
+    down: { el: () => view.current, go: () => toggleNowPlaying(true) },
+  })
   // On open, and on going back from the lyrics, scroll the queue (not the page) so the current
   // track is at the top and "up next" is what you see first. Played tracks sit above it.
   useLayoutEffect(() => {
@@ -41,8 +49,12 @@ export function NowPlayingView() {
 
   const upNext = p.queue.length - p.index - 1
   return (
-    <div className={s.np}>
-      <Cover id={song.coverArt} albumId={song.albumId} size={560} className={s.npArt} alt={`Cover of ${song.album}`} />
+    <div className={s.np} ref={view}>
+      <div className={s.npArt} ref={swipe}>
+        <div ref={slide}>
+          <Cover id={song.coverArt} albumId={song.albumId} size={560} alt={`Cover of ${song.album}`} />
+        </div>
+      </div>
       <div className={s.npSide}>
         <div className={s.npText}>
           <p className="label">Now playing</p>

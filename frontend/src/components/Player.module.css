@@ -34,6 +34,12 @@
 .barText {
   display: grid;
   min-width: 0;
+  /* The frame the title slides through on a swipe. */
+  overflow: hidden;
+}
+.barSlide {
+  display: grid;
+  min-width: 0;
 }
 .barTitle,
 .barArtist {
@@ -152,6 +158,11 @@
     position: absolute;
     inset: -14px -8px 0;
   }
+  /* Swipes: sideways is ours, up and down stay the page's scroll. */
+  .bar,
+  .npArt {
+    touch-action: pan-y;
+  }
 }
 
 /* Now playing */
@@ -161,9 +172,11 @@
   gap: clamp(32px, 5vw, 80px);
   align-items: start;
 }
-/* Art is sized to the viewport height so title and controls stay above the fold. */
+/* Art is sized to the viewport height so title and controls stay above the fold. The cover
+   slides inside it on a swipe. */
 .npArt {
   width: min(calc(100dvh - var(--bar) - 96px), 46vw, 680px);
+  overflow: hidden;
 }
 .npSide {
   display: grid;

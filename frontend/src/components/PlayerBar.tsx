@@ -1,10 +1,12 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import type { Song } from '../api/subsonic'
-import { usePlaybackTime, usePlayer } from '../player/PlayerContext'
+import { usePlaybackTime, usePlayer, type Player } from '../player/PlayerContext'
+import { nextIndex } from '../player/schedule'
 import { href, toggleNowPlaying, useRoute } from '../lib/router'
 import { cx, formatTime, tabTitle } from '../lib/format'
 import { toggleMute } from '../lib/commands'
 import { cancelSleep, useSleep, useSleepTimer } from '../lib/sleep'
+import { useSwipe, type Dir } from '../lib/useSwipe'
 import { Cover } from './Cover'
 import { HeartButton } from './TrackList'
 import * as I from './Icons'
@@ -15,13 +17,16 @@ export function PlayerBar() {
   const route = useRoute()
   const onNow = route[0] === 'now'
   useTabTitle(p.current, p.playing)
+  const text = useRef<HTMLSpanElement>(null)
+  const swipe = useSwipe({ x: { el: () => text.current, ...skipSwipe(p) } })
   if (!p.current) return null
   const song = p.current
 
   // The whole bar opens (or closes) Now Playing; its own controls keep their clicks. The
-  // cover-and-title link is the keyboard way in.
+  // cover-and-title link is the keyboard way in. On a phone a swipe skips.
   return (
     <div
+      ref={swipe}
       className={s.bar}
       onClick={(e) => {
         if (!(e.target as Element).closest('a, button, input')) toggleNowPlaying(onNow)
@@ -40,8 +45,10 @@ export function PlayerBar() {
         >
           <Cover id={song.coverArt} albumId={song.albumId} size={48} className={s.barArt} />
           <span className={s.barText}>
-            <span className={s.barTitle}>{song.title}</span>
-            <span className={s.barArtist}>{song.artist}</span>
+            <span className={s.barSlide} ref={text}>
+              <span className={s.barTitle}>{song.title}</span>
+              <span className={s.barArtist}>{song.artist}</span>
+            </span>
           </span>
         </a>
         <HeartButton song={song} />
@@ -68,6 +75,12 @@ export function PlayerBar() {
     </div>
   )
 }
+
+/** A swipe left is Next, right is Previous; left rubber-bands at the end of the queue. */
+export const skipSwipe = (p: Player) => ({
+  can: (dir: Dir) => dir > 0 || nextIndex(p.queue.length, p.index, p.repeat, false) !== null,
+  go: (dir: Dir) => (dir < 0 ? p.next() : p.previous()),
+})
 
 const APP_NAME = document.title
 /** The tab names the track, and goes back to the app's name with nothing loaded or on sign-out. */
