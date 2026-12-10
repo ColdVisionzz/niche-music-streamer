@@ -3,7 +3,7 @@ import type { Album } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { cx } from '../lib/format'
 import { useLibrary } from '../lib/library'
-import { useAllSongs } from '../lib/songs'
+import { loadSongs } from '../lib/songs'
 import { useTrackPlays } from '../lib/playcounts'
 import { mixCovers, mixLine, mixSongs, mixStation, type Mix } from '../lib/mixes'
 import { startRadio } from './Radio'
@@ -15,12 +15,13 @@ import s from './MixCard.module.css'
 /** Home's "your mixes" row: a card per mix, each starts a radio seeded by its artists. */
 export function MixStrip({ mixes, day }: { mixes: Mix[]; /** dayNumber, so the opening songs are the day's too. */ day: number }) {
   const { albums } = useLibrary()
-  // Loaded with the row, so a click starts at once; the station needs them anyway.
-  const { songs } = useAllSongs()
   const playsOf = useTrackPlays()
-  const { notify } = useApp()
+  const { client, notify } = useApp()
+  // Every song is a big download, so home doesn't load it: pointing at or focusing the row starts it.
+  const warm = () => void loadSongs(client)
   const covers = useMemo(() => mixes.map((m) => mixCovers(m, albums ?? [])), [mixes, albums])
-  function play(mix: Mix, art: Album[]) {
+  async function play(mix: Mix, art: Album[]) {
+    const songs = await loadSongs(client)
     if (!songs || !playsOf) return notify('the library is still loading')
     const seed = mixSongs(mix, songs, playsOf, day)
     if (!seed.length) return notify('no songs found for this mix', 'error')
@@ -31,10 +32,10 @@ export function MixStrip({ mixes, day }: { mixes: Mix[]; /** dayNumber, so the o
       <h2 id="home-mixes" className={lib.sectionLabel}>
         your mixes
       </h2>
-      <ul className={s.strip}>
+      <ul className={s.strip} onPointerEnter={warm} onFocus={warm}>
         {mixes.map((mix, i) => (
           <li key={mix.name} className={cx(lib.card, s.card)}>
-            <button className={s.mix} aria-label={`Play ${mix.name}: ${mixLine(mix)}`} onClick={() => play(mix, covers[i]!)}>
+            <button className={s.mix} aria-label={`Play ${mix.name}: ${mixLine(mix)}`} onClick={() => void play(mix, covers[i]!)}>
               <span className={cx(lib.cardArt, s.collage)} data-one={covers[i]!.length < 4 || undefined}>
                 {covers[i]!.slice(0, covers[i]!.length < 4 ? 1 : 4).map((a) => (
                   <Cover key={a.id} id={a.coverArt} size={GRID_COVER} eager />

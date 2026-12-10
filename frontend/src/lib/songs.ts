@@ -12,6 +12,7 @@ interface SongsState {
 
 let state: SongsState = {}
 let loadedFor: Client | null = null
+let pending: Promise<void> = Promise.resolve()
 const subscribers = new Set<() => void>()
 const subscribe = (cb: () => void) => (subscribers.add(cb), () => void subscribers.delete(cb))
 function set(next: SongsState) {
@@ -55,10 +56,16 @@ async function refresh(client: Client) {
 export function useAllSongs() {
   const { client } = useApp()
   useEffect(() => {
-    if (loadedFor !== client) void refresh(client)
+    if (loadedFor !== client) pending = refresh(client)
   }, [client])
   const snapshot = useSyncExternalStore(subscribe, () => state)
   return { ...snapshot, retry: () => void refresh(client) }
+}
+
+/** Every song, for code that needs them once (a click) without keeping a page subscribed. */
+export function loadSongs(client: Client): Promise<Song[] | undefined> {
+  if (loadedFor !== client) pending = refresh(client)
+  return state.songs ? Promise.resolve(state.songs) : pending.then(() => state.songs)
 }
 
 /** Forget the in-memory list, for sign-out. (session.ts clears the IndexedDB copy.) */
