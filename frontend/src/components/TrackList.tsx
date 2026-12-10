@@ -28,7 +28,17 @@ export function TrackList({ songs, numbered, stats }: { songs: Song[]; numbered?
               ) : (
                 <Cover id={song.coverArt} albumId={song.albumId} size={40} className={s.trackArt} />
               )}
-              <span className={s.trackTitle}>{song.title}</span>
+              {numbered ? (
+                <span className={s.trackTitle}>{song.title}</span>
+              ) : (
+                <span className={s.trackText}>
+                  <span className={s.trackTitle}>{song.title}</span>
+                  {/* Phones only, where the linked meta column is hidden; the sheet links instead. */}
+                  <span className={s.trackSub}>
+                    {song.artist} · {song.album}
+                  </span>
+                </span>
+              )}
             </button>
             {!numbered && (
               <span className={s.trackMeta}>
@@ -39,7 +49,13 @@ export function TrackList({ songs, numbered, stats }: { songs: Song[]; numbered?
             )}
             {numbered && <span className={s.trackPlays}>{formatPlays(plays?.(song))}</span>}
             {!numbered && stats && (
-              <span className={s.trackPlays}>{[formatPlays(plays?.(song)), formatListenedShort((plays?.(song) ?? 0) * song.duration)].filter(Boolean).join(' · ')}</span>
+              <span className={cx(s.trackPlays, s.trackStats)}>
+                {[formatPlays(plays?.(song)), formatListenedShort((plays?.(song) ?? 0) * song.duration)]
+                  .filter(Boolean)
+                  .map((x, k) => (
+                    <span key={k}>{x}</span>
+                  ))}
+              </span>
             )}
             <span className={s.trackTime}>{formatTime(song.duration)}</span>
             <button className="icon-button" aria-label={`More actions for ${song.title}`} onClick={() => openActions([song], song.title)}>

@@ -421,7 +421,8 @@ The brief is a monospace, terminal-like interface that stays album-art-forward. 
   - The sidebar becomes a bottom tab bar: albums, artists, songs, stats, search and more. "more" opens a sheet with the wishlist, the admin pages and sign out.
   - The player shrinks to a mini bar with a 2px progress line. Tap it for the full Now Playing view, which scrolls as one page with its queue.
   - Back (button or swipe) closes search and the sheets instead of leaving the page under them.
-  - The action menu becomes a bottom sheet.
+  - The action menu becomes a bottom sheet. For a single track it also links to the album and the artist.
+  - Track rows show the artist and album under the title.
 
 ## Known limitations / next steps
 

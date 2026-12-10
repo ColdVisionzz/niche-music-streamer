@@ -3,7 +3,7 @@ import type { Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { plural } from '../lib/format'
-import { useBackCloses } from '../lib/router'
+import { href, useBackCloses } from '../lib/router'
 import s from './Library.module.css'
 
 // Native <dialog> as an action sheet: focus trapping, Escape and backdrop come for free.
@@ -11,12 +11,20 @@ export function TrackActions({ songs, title, onClose }: { songs: Song[]; title: 
   const { notify } = useApp()
   const { playNext, enqueue } = usePlayer()
   const ref = useRef<HTMLDialogElement>(null)
-  useBackCloses(() => ref.current?.close())
+  const leave = useBackCloses(() => ref.current?.close())
   const what = songs.length === 1 ? `“${title}”` : plural(songs.length, 'track')
 
   useEffect(() => {
     ref.current?.showModal()
   }, [])
+
+  const song = songs.length === 1 ? songs[0] : undefined
+  // A link in the sheet replaces its history entry, so Back returns to this page.
+  const go = (path: string) => (e: { preventDefault(): void }) => {
+    e.preventDefault()
+    leave(path)
+    onClose()
+  }
 
   function done(message: string) {
     notify(message)
@@ -35,6 +43,18 @@ export function TrackActions({ songs, title, onClose }: { songs: Song[]; title: 
           <button className="btn" onClick={() => (enqueue(songs), done(`Added ${what} to the queue`))}>
             Add to queue
           </button>
+          {song && (
+            <>
+              <a className="btn" href={href('album', song.albumId)} onClick={go(`/album/${song.albumId}`)}>
+                Go to album
+              </a>
+              {song.artistId && (
+                <a className="btn" href={href('artist', song.artistId)} onClick={go(`/artist/${song.artistId}`)}>
+                  Go to artist
+                </a>
+              )}
+            </>
+          )}
         </div>
       </div>
     </dialog>
