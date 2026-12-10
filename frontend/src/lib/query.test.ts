@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Album, Song } from '../api/subsonic'
 import type { Hit } from './fuzzy'
-import { filterHits, parseQuery, parseYears, partialKeys, pushRecent, readRecent, removeFilter, searchFiltered, withKey, type Recent } from './query'
+import { filterHits, parseQuery, parseYears, partialKeys, pushRecent, readRecent, removeFilter, searchFiltered, wishFromSearch, withKey, type Recent } from './query'
 
 const al = (id: string, name: string, artist: string, extra: Partial<Album> = {}): Album => ({ id, name, artist, artistId: artist, songCount: 2, duration: 1, ...extra })
 const lib = [
@@ -92,5 +92,14 @@ describe('recent picks', () => {
   it('reads stored picks, dropping anything malformed', () => {
     expect(readRecent('not json')).toEqual([])
     expect(readRecent(JSON.stringify([r('a'), { kind: 'song', id: 's', title: 's' }, { kind: 'x', id: 'y', title: 'z' }]))).toEqual([r('a')])
+  })
+})
+
+describe('wishFromSearch', () => {
+  it('splits "artist - album" on a spaced dash, else takes it all as the album', () => {
+    expect(wishFromSearch('Slowdive - Pygmalion')).toEqual({ artist: 'Slowdive', album: 'Pygmalion' })
+    expect(wishFromSearch(' Cocteau Twins – Treasure ')).toEqual({ artist: 'Cocteau Twins', album: 'Treasure' })
+    expect(wishFromSearch('A-ha - Hunting High and Low')).toEqual({ artist: 'A-ha', album: 'Hunting High and Low' })
+    expect(wishFromSearch('zzz unknown')).toEqual({ artist: '', album: 'zzz unknown' })
   })
 })

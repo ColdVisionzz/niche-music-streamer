@@ -919,6 +919,16 @@ button.recentRow:hover {
 .commandArgs {
   color: var(--faint);
 }
+/* Search to wishlist: under the results, which scroll above it. */
+.overlayWish {
+  flex: none;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.overlayWish span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 @media (pointer: coarse) {
   .overlay_command .overlayItem {
     min-height: 44px;

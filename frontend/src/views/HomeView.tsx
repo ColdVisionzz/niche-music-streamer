@@ -20,6 +20,7 @@ import { AlbumStrip } from '../components/AlbumStrip'
 import * as I from '../components/Icons'
 import { Status } from '../components/Status'
 import { ListeningNow } from '../components/ListeningNow'
+import { Tip } from '../components/Tip'
 import lib from '../components/Library.module.css'
 import s from './Home.module.css'
 
@@ -67,6 +68,7 @@ export function HomeView() {
           </h1>
           {summary && <p className={s.summary}>{summary}</p>}
           <Liked />
+          <Tip />
         </div>
       </header>
       <ListeningNow variant="home" />

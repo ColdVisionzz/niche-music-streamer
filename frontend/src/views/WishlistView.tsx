@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useApp } from '../AppContext'
 import type { Wish } from '../api/niche'
 import { useIsAdmin } from '../lib/admin'
 import { useLibrary } from '../lib/library'
 import { matchLibrary } from '../lib/matchLibrary'
-import { href } from '../lib/router'
+import { href, setQuery, useQuery } from '../lib/router'
 import { cx, plural } from '../lib/format'
 import { Status } from '../components/Status'
 import l from '../components/Library.module.css'
@@ -214,6 +214,23 @@ function Reply({ onPost }: { onPost: (wish: { artist: string; name: string; year
   const [year, setYear] = useState('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const form = useRef<HTMLFormElement>(null)
+  const query = useQuery()
+
+  // A search that found nothing arrives as `?artist=…&album=…`: fill the box in, bring it
+  // into view on its first empty field, and drop the query so a reload starts empty.
+  useEffect(() => {
+    const a = query.get('artist')
+    const b = query.get('album')
+    if (a === null && b === null) return
+    setArtist(a ?? '')
+    setName(b ?? '')
+    setQuery(new URLSearchParams(), false)
+    const el = form.current!
+    const first = ([['artist', a], ['album', b], ['year', year], ['note', note]] as const).find(([, v]) => !v)?.[0] ?? 'note'
+    ;(el.elements.namedItem(first) as HTMLElement).focus({ preventScroll: true })
+    el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }, [query])
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -227,24 +244,24 @@ function Reply({ onPost }: { onPost: (wish: { artist: string; name: string; year
   const hint = missing.length ? `${missing.join(' and ')} required` : ''
 
   return (
-    <form className={s.reply} onSubmit={submit}>
+    <form ref={form} className={s.reply} onSubmit={submit}>
       <div className={s.postBar}>post a request</div>
       <div className={s.fields}>
         <label className={s.field}>
           <span className="label">artist</span>
-          <input required maxLength={1000} value={artist} onChange={(e) => setArtist(e.target.value)} />
+          <input name="artist" required maxLength={1000} value={artist} onChange={(e) => setArtist(e.target.value)} />
         </label>
         <label className={s.field}>
           <span className="label">album</span>
-          <input required maxLength={1000} value={name} onChange={(e) => setName(e.target.value)} />
+          <input name="album" required maxLength={1000} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <label className={s.field}>
           <span className="label">year</span>
-          <input type="number" min={1900} max={2100} step={1} value={year} onChange={(e) => setYear(e.target.value)} />
+          <input name="year" type="number" min={1900} max={2100} step={1} value={year} onChange={(e) => setYear(e.target.value)} />
         </label>
         <label className={cx(s.field, s.wide)}>
           <span className="label">message (optional)</span>
-          <textarea rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Which edition, why it belongs here…" />
+          <textarea name="note" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Which edition, why it belongs here…" />
         </label>
         <div className={s.send}>
           <button className={cx('btn btn-primary', s.submit)} disabled={busy || !!hint} aria-describedby="wish-hint">

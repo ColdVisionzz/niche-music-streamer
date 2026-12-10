@@ -138,3 +138,9 @@ export function readRecent(raw: string | null): Recent[] {
     return []
   }
 }
+
+/** A search that found no album, as a wishlist request: "artist - album", else all of it is the album. */
+export function wishFromSearch(text: string): { artist: string; album: string } {
+  const m = text.trim().match(/^(.+?)\s+[-–—]\s+(.+)$/)
+  return m ? { artist: m[1]!, album: m[2]! } : { artist: '', album: text.trim() }
+}

@@ -5,7 +5,7 @@ import { usePlayer } from '../player/PlayerContext'
 import { FIELDS } from '../player/persist'
 import { useLibrary } from '../lib/library'
 import { fuzzy, mergeHits, searchMove, type Hit } from '../lib/fuzzy'
-import { filterHits, parseQuery, partialKeys, pushRecent, readRecent, removeFilter, searchFiltered, withKey, type Filter, type Recent } from '../lib/query'
+import { filterHits, parseQuery, partialKeys, pushRecent, readRecent, removeFilter, searchFiltered, wishFromSearch, withKey, type Filter, type Recent } from '../lib/query'
 import { matchCommands, type CommandMatch } from '../lib/commands'
 import { useBackCloses } from '../lib/router'
 import { cx, formatTime } from '../lib/format'
@@ -114,6 +114,8 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   }, [albums, parsed, text, server])
   /** An empty search lists the recent picks instead. */
   const showRecent = !command && !q
+  /** No album for the text, once the server has said so: a last row offers to request it. Its index is hits.length. */
+  const wish = !command && text.length >= 3 && server?.q === text && !hits.some((h) => h.kind === 'album')
   useEffect(() => {
     setActive(0)
     setAdded(undefined)
@@ -168,6 +170,15 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     }
   }
 
+  /** The wishlist, its reply box filled in from the text. */
+  function request() {
+    const { artist, album } = wishFromSearch(text)
+    leave(`/wishlist?${new URLSearchParams({ artist, album })}`)
+    opener.current = null
+    ref.current?.close()
+    ;(document.activeElement as HTMLElement | null)?.blur()
+  }
+
   function run({ command: c, arg }: CommandMatch) {
     // Enter on a command that needs an argument fills it in, to type the argument.
     if (c.args && !arg) return setQuery(`>${c.title} `)
@@ -214,13 +225,17 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     const list = showRecent ? recent : hits
     const next = searchMove(
       // Recent picks are one list, newest first, whatever their kind.
-      showRecent ? recent.map(() => 'song') : hits.map((h) => h.kind),
+      // The request row moves like one more song: after the song list, or a section of its own.
+      showRecent ? recent.map(() => 'song') : [...hits.map((h) => h.kind), ...(wish ? (['song'] as const) : [])],
       active,
       e.key,
     )
     if (next !== undefined) {
       e.preventDefault()
       setActive(next)
+    } else if (e.key === 'Enter' && wish && active === hits.length) {
+      e.preventDefault()
+      request()
     } else if (e.key === 'Enter' && list[active]) {
       e.preventDefault()
       choose(list[active]!, e.shiftKey)
@@ -239,6 +254,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   }, [albums])
 
   const options = command ? commands : showRecent ? recent : hits
+  const count = options.length + (wish ? 1 : 0)
   const sections = (['artist', 'album', 'song'] as const)
     .map((kind) => ({ kind, items: hits.flatMap((h, i) => (h.kind === kind ? [{ h, i }] : [])) }))
     .filter((x) => x.items.length)
@@ -266,9 +282,15 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
           type="text"
           enterKeyHint="search"
           role="combobox"
-          aria-expanded={options.length > 0}
-          aria-controls={command ? `${listId}-list-command` : showRecent ? `${listId}-list-recent` : sections.map((x) => `${listId}-list-${x.kind}`).join(' ') || undefined}
-          aria-activedescendant={options.length ? `${listId}-${active}` : undefined}
+          aria-expanded={count > 0}
+          aria-controls={
+            command
+              ? `${listId}-list-command`
+              : showRecent
+                ? `${listId}-list-recent`
+                : [...sections.map((x) => `${listId}-list-${x.kind}`), ...(wish ? [`${listId}-list-wish`] : [])].join(' ') || undefined
+          }
+          aria-activedescendant={count ? `${listId}-${active}` : undefined}
           aria-autocomplete="list"
           aria-label={command ? 'Run a command' : 'Search your library'}
           placeholder="search your library"
@@ -432,6 +454,22 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
         ))}
       </div>
       {q && !hits.length && (text ? server?.q === text : parsed.filters.length > 0) && <p className={s.overlayEmpty}>Nothing matches “{q}”.</p>}
+      {wish && (
+        <ul id={`${listId}-list-wish`} role="listbox" aria-label="Not in the library" className={cx(s.overlay_command, s.overlayWish)}>
+          <li
+            id={`${listId}-${hits.length}`}
+            role="option"
+            aria-selected={active === hits.length}
+            onPointerMove={() => setActive(hits.length)}
+            onClick={request}
+            className={cx(s.overlayItem, active === hits.length && s.overlayActive)}
+          >
+            <span>
+              [ + request “<mark>{text}</mark>” on the wishlist ]
+            </span>
+          </li>
+        </ul>
+      )}
       {command && !commands.length && <p className={s.overlayEmpty}>No command matches “{query.slice(1).trim()}”.</p>}
     </dialog>
   )
