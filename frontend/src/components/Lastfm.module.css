@@ -244,6 +244,14 @@ button.itemMain:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+@media (pointer: coarse) {
+  .legend {
+    row-gap: 0;
+  }
+  .legend button {
+    padding-block: 12px;
+  }
+}
 .legend button[aria-pressed='true'] {
   color: var(--accent);
   text-decoration: underline;

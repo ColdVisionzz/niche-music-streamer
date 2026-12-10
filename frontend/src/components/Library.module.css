@@ -324,7 +324,7 @@
 }
 .track {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 52px 36px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 52px auto;
   align-items: center;
   gap: 16px;
   min-height: 56px;
@@ -332,10 +332,10 @@
   transition: background-color var(--t);
 }
 .numbered .track {
-  grid-template-columns: minmax(0, 1fr) auto 52px 36px;
+  grid-template-columns: minmax(0, 1fr) auto 52px auto;
 }
 .withStats .track {
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto 52px 36px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto 52px auto;
 }
 .track:hover {
   background: var(--hover);
@@ -343,6 +343,8 @@
 .trackMain {
   display: flex;
   align-items: center;
+  /* The whole row's height plays, not just the text's. */
+  align-self: stretch;
   gap: 16px;
   min-width: 0;
   padding: 8px 0;
@@ -468,6 +470,20 @@
 }
 .letters a:hover {
   color: var(--accent);
+}
+@media (pointer: coarse) {
+  .segmented {
+    row-gap: 0;
+  }
+  .segmented button {
+    padding-block: 11px;
+  }
+  .letters {
+    gap: 0 4px;
+  }
+  .letters a {
+    padding: 11px 8px;
+  }
 }
 .indexGroup {
   display: grid;
@@ -920,7 +936,7 @@ button.recentRow:hover {
   .track,
   .numbered .track,
   .withStats .track {
-    grid-template-columns: minmax(0, 1fr) auto 36px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
   }
   .trackMeta,
   .trackTime {

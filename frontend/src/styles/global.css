@@ -317,6 +317,29 @@ img.cover[data-placeholder] {
   height: 38%;
 }
 
+/* Touch screens: what a finger presses is at least 44 px. A link-button keeps its look
+   and line, and gets the height as an invisible hit area. */
+@media (pointer: coarse) {
+  .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+  .btn {
+    height: 44px;
+  }
+  .slider {
+    height: 32px;
+  }
+  .link-button {
+    position: relative;
+  }
+  .link-button::after {
+    content: '';
+    position: absolute;
+    inset: -12px 0;
+  }
+}
+
 @keyframes fade-up {
   from {
     opacity: 0;
