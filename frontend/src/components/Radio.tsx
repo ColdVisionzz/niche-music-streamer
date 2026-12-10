@@ -47,6 +47,12 @@ commands.push(
   },
   { id: 'radio-stop', title: 'radio stop', keywords: ['station'], run: () => stopRadio() },
 )
+// Clearing the queue ends the station; else the keeper would fill it straight back up.
+const clear = commands.find((c) => c.id === 'clear-queue')
+if (clear) {
+  const run = clear.run
+  clear.run = (ctx, arg) => (stopRadio(), run(ctx, arg))
+}
 /** The station playing now, if any. */
 export const useRadio = () => useSyncExternalStore((cb) => (subscribers.add(cb), () => void subscribers.delete(cb)), () => station)
 
@@ -68,6 +74,8 @@ function Station({ seed }: { seed: RadioSeed }) {
   const [similar, setSimilar] = useState<Song[]>()
   /** The first song of the start, and whether playSongs has landed it in the queue. */
   const head = useRef<Song>(undefined)
+  /** The track that was playing when the station started from it: the station's, while it plays. */
+  const kept = useRef<Song>(undefined)
   const live = useRef(false)
   const filled = useRef(false)
   const toppedAt = useRef(-1)
@@ -87,21 +95,34 @@ function Station({ seed }: { seed: RadioSeed }) {
   // Start. While the library or the history is still loading, the seed plays alone and the
   // first top-up brings the picks.
   // with shuffle on, playSongs reshuffles the picks and so loosens the artist cap; top-ups stay in order.
+  // A station from the song playing lets it play on: the tracks after it make way for the station.
   useEffect(() => {
-    const first = seed.songs.map(own)
-    head.current = first[0]
+    const keep = p.current?.id === seed.songs[0]!.id ? p.current : undefined
+    const first = keep ? [keep, ...seed.songs.slice(1).map(own)] : seed.songs.map(own)
     const picks = pick(first, FIRST)
     filled.current = picks.length > 0
-    p.playSongs([...first, ...picks])
+    if (keep) {
+      const rest = [...first.slice(1), ...picks]
+      kept.current = keep
+      head.current = rest[0] ?? keep
+      // one removeAt per track, each filtering the whole queue: O(n²) after a long list (a
+      // whole songs page). A player call that drops everything after the current track fixes it.
+      for (let i = p.queue.length - 1; i > p.index; i--) p.removeAt(i)
+      p.enqueue(rest)
+    } else {
+      head.current = first[0]
+      p.playSongs([...first, ...picks])
+    }
   }, [])
 
   useEffect(() => {
     if (!live.current) live.current = p.queue.includes(head.current!)
-    else if (!p.queue.some((x) => mine.has(x))) return void stopRadio()
+    // The kept track is no copy (it may be in a list the listener plays next), so it counts only while it plays.
+    else if (!p.queue.some((x) => mine.has(x)) && p.current !== kept.current) return void stopRadio()
     if (!live.current || !ready || p.queue.length - p.index > LEFT || toppedAt.current === p.queue.length) return
-    toppedAt.current = p.queue.length
     const more = pick(p.queue, filled.current ? MORE : FIRST)
     if (!more.length) return
+    toppedAt.current = p.queue.length
     filled.current = true
     p.enqueue(more)
   }, [p.queue, p.index, ready])

@@ -43,6 +43,13 @@ describe('coPlayAffinity', () => {
     expect(aff('a', 'b')).toBe(1)
     expect(aff('a', 'c')).toBe(0)
   })
+
+  it('reads one artist under any spelling of the name, and never pairs an artist with itself', () => {
+    const aff = coPlayAffinity([play(NOW, 'A'), play(NOW - 60, 'a '), play(NOW - 120, 'B'), play(NOW - 9000, 'A'), play(NOW - 9060, 'C')])
+    expect(aff('a', 'b')).toBeCloseTo(1 / Math.sqrt(2))
+    expect(aff('a', 'a')).toBe(0)
+    expect(aff('a', 'zz')).toBe(0)
+  })
 })
 
 describe('pickRadio', () => {
