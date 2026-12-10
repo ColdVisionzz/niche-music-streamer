@@ -688,3 +688,61 @@
     margin: 16px 0 8px;
   }
 }
+
+/* The mini player's window: the cover fills it, the track and controls sit on a scrim at
+   the bottom, and a line along the bottom edge is the progress. */
+.pip {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-content: end;
+  overflow: hidden;
+  user-select: none;
+}
+.pipArt {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.pipBody {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 48px 12px 14px 16px;
+  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--bg) 82%, transparent) 45%, var(--bg));
+}
+.pipHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pipText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.pipTitle,
+.pipArtist {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pipTitle {
+  font-weight: 700;
+  font-size: 15px;
+}
+.pipArtist {
+  color: var(--muted);
+  font-size: 13px;
+}
+.pipTransport {
+  justify-content: center;
+}
+.pipProgress {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 250ms linear;
+}

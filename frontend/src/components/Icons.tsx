@@ -62,6 +62,13 @@ export const Queue = () => (
     <path d="M4 6h16M4 11h16M4 16h9M17 15v5l4-2.5z" />
   </Svg>
 )
+/** A window with a smaller one in its corner: the mini player. */
+export const Mini = () => (
+  <Svg>
+    <path d="M20 11V6a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h5" />
+    <rect x="13" y="14" width="8" height="6" rx="1" fill="currentColor" stroke="none" />
+  </Svg>
+)
 export const More = () => (
   <Svg>
     <circle cx="5.5" cy="12" r="1.2" fill="currentColor" />

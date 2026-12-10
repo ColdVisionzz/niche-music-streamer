@@ -10,6 +10,7 @@ import { useSwipe, type Dir } from '../lib/useSwipe'
 import { Cover } from './Cover'
 import { toggleQueue, usePanelOpen, useWide } from './SidePanel'
 import { HeartButton } from './TrackList'
+import { canMini, MiniPlayer, toggleMini, useMiniOpen } from './MiniPlayer'
 import * as I from './Icons'
 import s from './Player.module.css'
 
@@ -20,6 +21,7 @@ export function PlayerBar() {
   // On a wide screen the queue button opens the side panel instead.
   const side = useWide() && !onNow
   const panel = usePanelOpen()
+  const mini = useMiniOpen()
   useTabTitle(p.current, p.playing)
   const text = useRef<HTMLSpanElement>(null)
   const swipe = useSwipe({ x: { el: () => text.current, ...skipSwipe(p) } })
@@ -74,9 +76,15 @@ export function PlayerBar() {
         >
           <I.Queue />
         </button>
+        {canMini && (
+          <button className={cx('icon-button', mini && 'is-on')} aria-label="Mini player" aria-pressed={mini} onClick={() => void toggleMini()}>
+            <I.Mini />
+          </button>
+        )}
       </div>
       <MiniProgress />
       <SleepTimer />
+      <MiniPlayer />
     </div>
   )
 }
