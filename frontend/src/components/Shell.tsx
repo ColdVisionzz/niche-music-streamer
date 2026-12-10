@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href, restoreScroll, useBackCloses, useRoute } from '../lib/router'
@@ -14,13 +14,15 @@ import { AlbumView } from '../views/AlbumView'
 import { ArtistsView } from '../views/ArtistsView'
 import { ArtistView } from '../views/ArtistView'
 import { SongsView } from '../views/SongsView'
-import { StatsView } from '../views/StatsView'
-import { AdminView } from '../views/AdminView'
 import { NowPlayingView } from '../views/NowPlayingView'
-import { ImportView } from '../views/ImportView'
-import { WishlistView } from '../views/WishlistView'
-import { ThemeDebugView } from '../views/ThemeDebugView'
 import s from './Shell.module.css'
+
+// Sections most visits never open load on demand, so the first screen downloads less.
+const StatsView = lazy(() => import('../views/StatsView').then((m) => ({ default: m.StatsView })))
+const AdminView = lazy(() => import('../views/AdminView').then((m) => ({ default: m.AdminView })))
+const ImportView = lazy(() => import('../views/ImportView').then((m) => ({ default: m.ImportView })))
+const WishlistView = lazy(() => import('../views/WishlistView').then((m) => ({ default: m.WishlistView })))
+const ThemeDebugView = lazy(() => import('../views/ThemeDebugView').then((m) => ({ default: m.ThemeDebugView })))
 import lib from './Library.module.css'
 
 const NAV = [
@@ -112,7 +114,9 @@ export function Shell() {
 
       <main className={s.main}>
         {!online && <div className={s.offline}>You are offline. Browsing and playback resume when the connection returns.</div>}
-        <RouteView route={route} />
+        <Suspense fallback={null}>
+          <RouteView route={route} />
+        </Suspense>
       </main>
 
       <PlayerBar />
