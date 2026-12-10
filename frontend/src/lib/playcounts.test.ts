@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Album } from '../api/subsonic'
-import { aggregate, countsFromRows, listenedSeconds, trackCounter } from './playcounts'
+import { aggregate, countsFromRows, listenedSeconds, trackStats } from './playcounts'
 
 const al = (id: string, artist: string, name: string, extra: Partial<Album> = {}): Album => ({ id, artist, name, songCount: 1, duration: 1, ...extra })
 
@@ -34,7 +34,7 @@ describe('listenedSeconds', () => {
   })
 })
 
-describe('trackCounter', () => {
+describe('trackStats', () => {
   const rows = [
     { artist: 'Bladee', name: 'FUN FACT (feat. Yung Lean)', playcount: 54 },
     { artist: 'Yung Lean & Bladee', name: 'FUN FACT (feat. Yung Lean)', playcount: 9 },
@@ -45,8 +45,8 @@ describe('trackCounter', () => {
     { artist: 'Kero One', name: 'Give Thanks (feat. Niamaj)', playcount: 80 },
     { artist: 'Kero One', name: 'give thanks', playcount: 3 },
   ]
-  const count = trackCounter(rows)
-  const song = (artist: string, title: string, displayAlbumArtist?: string) => count({ artist, title, displayAlbumArtist })
+  const stat = trackStats(rows)
+  const song = (artist: string, title: string, displayAlbumArtist?: string) => stat({ artist, title, displayAlbumArtist })?.plays ?? 0
 
   it('matches on artist and title, ignoring guest credits; one key adds up', () => {
     expect(song('Bladee', 'FUN FACT')).toBe(54)
@@ -65,22 +65,32 @@ describe('trackCounter', () => {
     expect(song('Bladee & Ecco2k', 'Desire is a Trap')).toBe(87)
   })
 
-  it('zero when nothing matches', () => {
-    expect(song('Bladee', 'Not a song')).toBe(0)
+  it('nothing when nothing matches', () => {
+    expect(stat({ artist: 'Bladee', title: 'Not a song' })).toBeUndefined()
+  })
+
+  it('keeps the earliest first play of the rows it adds up', () => {
+    const first = trackStats([
+      { artist: 'A', name: 'Song', playcount: 2, first: 500 },
+      { artist: 'A', name: 'song', playcount: 1, first: 200 },
+      { artist: 'A', name: 'Other', playcount: 1 },
+    ])
+    expect(first({ artist: 'A', title: 'Song' })).toEqual({ plays: 3, first: 200 })
+    expect(first({ artist: 'A', title: 'Other' })).toEqual({ plays: 1, first: undefined })
   })
 })
 
 describe('aggregate', () => {
-  it('counts plays per artist and album or track, and skips rows without one', () => {
+  it('counts plays and the first one per artist and album or track, and skips rows without one', () => {
     const rows = [
       { uts: 3, artist: 'Bladee', album: 'Gluee', track: 'Gluee' },
       { uts: 2, artist: 'Bladee', album: 'Gluee', track: 'Gluee' },
       { uts: 1, artist: 'Ecco2k', album: '', track: 'Gluee' },
     ]
-    expect(aggregate(rows, 'album')).toEqual([{ artist: 'Bladee', name: 'Gluee', playcount: 2 }])
+    expect(aggregate(rows, 'album')).toEqual([{ artist: 'Bladee', name: 'Gluee', playcount: 2, first: 2 }])
     expect(aggregate(rows, 'track')).toEqual([
-      { artist: 'Bladee', name: 'Gluee', playcount: 2 },
-      { artist: 'Ecco2k', name: 'Gluee', playcount: 1 },
+      { artist: 'Bladee', name: 'Gluee', playcount: 2, first: 2 },
+      { artist: 'Ecco2k', name: 'Gluee', playcount: 1, first: 1 },
     ])
   })
 })

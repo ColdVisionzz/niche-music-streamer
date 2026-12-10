@@ -15,6 +15,8 @@ export interface CountRow {
   artist: string
   mbid?: string
   playcount: number
+  /** Earliest play, unix seconds. */
+  first?: number
 }
 
 export interface PlayCounts {
@@ -35,8 +37,10 @@ export function aggregate(rows: Scrobble[], field: 'album' | 'track'): CountRow[
     if (!name) continue
     const k = JSON.stringify([r.artist, name])
     const hit = out.get(k)
-    if (hit) hit.playcount++
-    else out.set(k, { artist: r.artist, name, playcount: 1 })
+    if (hit) {
+      hit.playcount++
+      hit.first = Math.min(hit.first!, r.uts)
+    } else out.set(k, { artist: r.artist, name, playcount: 1, first: r.uts })
   }
   return [...out.values()]
 }
@@ -78,21 +82,31 @@ export function usePlayCounts(albums: Album[] | undefined, enabled: boolean): Pl
   }, [albums, rows, error, enabled])
 }
 
+/** One track's plays and its first play (unix seconds; absent for counts that aren't from the history). */
+export interface TrackStat {
+  plays: number
+  first?: number
+}
+
 /**
- * Play count lookup for songs. Rows are keyed by artist and title (see trackKeys).
+ * Play lookup for songs. Rows are keyed by artist and title (see trackKeys).
  * A song tries its own artist, then its album artist, then each credited artist on either side
  * ("Bladee & Ecco2k" locally, "Bladee" on Last.fm, or the other way round). Rows of one key are added up.
  */
-export function trackCounter(rows: CountRow[]): (song: Pick<Song, 'artist' | 'title' | 'displayAlbumArtist'>) => number {
-  const exact = new Map<string, number>()
-  const base = new Map<string, number>()
-  const credited = new Map<string, number>()
-  const add = (m: Map<string, number>, k: string, n: number) => m.set(k, (m.get(k) ?? 0) + n)
+export function trackStats(rows: CountRow[]): (song: Pick<Song, 'artist' | 'title' | 'displayAlbumArtist'>) => TrackStat | undefined {
+  const exact = new Map<string, TrackStat>()
+  const base = new Map<string, TrackStat>()
+  const credited = new Map<string, TrackStat>()
+  const add = (m: Map<string, TrackStat>, k: string, r: CountRow) => {
+    const hit = m.get(k)
+    const first = hit?.first === undefined ? r.first : r.first === undefined ? hit.first : Math.min(hit.first, r.first)
+    m.set(k, { plays: (hit?.plays ?? 0) + r.playcount, first })
+  }
   for (const r of rows) {
     const k = trackKeys(r.artist, r.name)
-    add(exact, k.exact, r.playcount)
-    if (k.base !== k.exact) add(base, k.base, r.playcount)
-    for (const part of creditedArtists(r.artist).slice(1)) add(credited, trackKeys(part, r.name).base, r.playcount)
+    add(exact, k.exact, r)
+    if (k.base !== k.exact) add(base, k.base, r)
+    for (const part of creditedArtists(r.artist).slice(1)) add(credited, trackKeys(part, r.name).base, r)
   }
   const find = (artist: string, title: string, loose: boolean) => {
     const k = trackKeys(artist, title)
@@ -108,8 +122,14 @@ export function trackCounter(rows: CountRow[]): (song: Pick<Song, 'artist' | 'ti
       const n = find(a, song.title, true)
       if (n !== undefined) return n
     }
-    return 0
+    return undefined
   }
+}
+
+/** Play count per song; zero when nothing matches. */
+export function trackCounter(rows: CountRow[]): (song: Pick<Song, 'artist' | 'title' | 'displayAlbumArtist'>) => number {
+  const stat = trackStats(rows)
+  return (song) => stat(song)?.plays ?? 0
 }
 
 /** Total listening time in seconds: each song's scrobble count times its duration. */
@@ -123,14 +143,24 @@ export function useAlbumPlays(albums: Album[] | undefined): ((id: string) => num
   return useMemo(() => plays && ((id: string) => plays.counts.get(id) ?? 0), [plays])
 }
 
-let counter: { rows: Scrobble[]; count: ReturnType<typeof trackCounter> } | null = null
+let stats: { rows: Scrobble[]; stat: ReturnType<typeof trackStats> } | null = null
+function statsFor(rows: Scrobble[]) {
+  if (stats?.rows !== rows) stats = { rows, stat: trackStats(aggregate(rows, 'track')) }
+  return stats.stat
+}
 
 /** Per-song play counts from the history, or Navidrome's playCount while it can't load. Undefined while loading. */
 export function useTrackPlays(): ((song: Song) => number) | undefined {
+  const stat = useTrackStats()
+  return useMemo(() => stat && ((song: Song) => stat(song).plays), [stat])
+}
+
+/** Per-song plays and first play; `first` only when the history loaded. Undefined while loading. */
+export function useTrackStats(): ((song: Song) => TrackStat) | undefined {
   const { rows, error } = usePlayHistory()
   return useMemo(() => {
-    if (!rows) return error ? (song: Song) => song.playCount ?? 0 : undefined
-    if (counter?.rows !== rows) counter = { rows, count: trackCounter(aggregate(rows, 'track')) }
-    return counter.count
+    if (!rows) return error ? (song: Song) => ({ plays: song.playCount ?? 0 }) : undefined
+    const stat = statsFor(rows)
+    return (song: Song) => stat(song) ?? { plays: 0 }
   }, [rows, error])
 }

@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState } from 'react'
+import { SubsonicError, type Client, type Song } from '../api/subsonic'
+import { useApp } from '../AppContext'
+import { usePlayer } from '../player/PlayerContext'
+import { activeLine, GAP, pickLyrics, type Lyrics as LyricsData } from '../lib/lrc'
+import { cx } from '../lib/format'
+import s from './Player.module.css'
+
+// Per song id, for the session. Most songs have none, so "none" is kept too.
+const cache = new Map<string, Promise<LyricsData | undefined>>()
+
+function load(client: Client, id: string) {
+  let p = cache.get(id)
+  if (!p) {
+    p = client.getLyrics(id).then(
+      (list) => pickLyrics(list, navigator.language.slice(0, 2)),
+      (e) => {
+        // A server without the call means none; a network or rate-limit failure is worth a retry.
+        if (!(e instanceof SubsonicError && e.kind === 'server')) cache.delete(id)
+        return undefined
+      },
+    )
+    cache.set(id, p)
+  }
+  return p
+}
+
+/** The current song's lyrics, or undefined (none, or not loaded yet). Fetches the next song's too. */
+export function useLyrics(song: Song | undefined, next: Song | undefined): LyricsData | undefined {
+  const { client } = useApp()
+  const [got, setGot] = useState<{ id: string; lyrics?: LyricsData }>()
+  useEffect(() => {
+    if (!song) return
+    let live = true
+    void load(client, song.id).then((lyrics) => {
+      if (live) setGot({ id: song.id, lyrics })
+      if (next) void load(client, next.id)
+    })
+    return () => {
+      live = false
+    }
+  }, [client, song?.id, next?.id])
+  return got && got.id === song?.id ? got.lyrics : undefined
+}
+
+const PAUSE_MS = 4000 // after the listener scrolls the box, it's left alone this long
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * Lyrics in their own scroll box. Synced lines follow the song: the line playing is
+ * in the accent colour and kept a third of the way down; clicking a line seeks to it.
+ */
+export function Lyrics({ lyrics }: { lyrics: LyricsData }) {
+  const { audio, playing, seek } = usePlayer()
+  const box = useRef<HTMLOListElement>(null)
+  const [active, setActive] = useState(-1)
+  const pausedUntil = useRef(0)
+  const scrolled = useRef(false)
+
+  // timeupdate comes about four times a second, too coarse for a line; while playing, read the
+  // element every frame (the state only changes when the line does). Seeks while paused still show.
+  useEffect(() => {
+    if (!audio || !lyrics.synced) return
+    let raf = 0
+    const update = () => setActive(activeLine(lyrics.lines, audio.currentTime * 1000))
+    const tick = () => {
+      update()
+      raf = requestAnimationFrame(tick)
+    }
+    if (playing) tick()
+    else update()
+    const events = ['timeupdate', 'seeking', 'emptied']
+    events.forEach((e) => audio.addEventListener(e, update))
+    return () => {
+      cancelAnimationFrame(raf)
+      events.forEach((e) => audio.removeEventListener(e, update))
+    }
+  }, [audio, lyrics, playing])
+
+  // Scrolls the box, never the page. Instantly the first time, so opening doesn't glide.
+  useEffect(() => {
+    const el = box.current
+    if (!el || !lyrics.synced || performance.now() < pausedUntil.current) return
+    const row = el.children[Math.max(0, active)] as HTMLElement | undefined
+    if (!row) return
+    const top = active < 0 ? 0 : row.offsetTop + row.offsetHeight / 2 - el.clientHeight / 3
+    el.scrollTo({ top, behavior: scrolled.current && !reducedMotion() ? 'smooth' : 'auto' })
+    scrolled.current = true
+  }, [active, lyrics])
+
+  // Only the listener's own scrolling pauses it; scrollTo fires scroll events too, so those can't.
+  const pause = () => (pausedUntil.current = performance.now() + PAUSE_MS)
+  return (
+    <ol
+      ref={box}
+      className={s.lyrics}
+      aria-label="Lyrics"
+      tabIndex={lyrics.synced ? undefined : 0}
+      onWheel={pause}
+      onTouchMove={pause}
+      onPointerDown={(e) => e.target === e.currentTarget && pause()}
+      onKeyDown={(e) => ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key) && pause()}
+    >
+      {lyrics.lines.map((line, i) => (
+        <li key={i} className={cx(line.text === GAP && s.lyricGap, i === active && s.lyricNow, i < active && s.lyricPast)} aria-current={i === active || undefined}>
+          {line.start === undefined ? line.text : <button onClick={() => seek(line.start! / 1000)}>{line.text}</button>}
+        </li>
+      ))}
+    </ol>
+  )
+}

@@ -186,10 +186,16 @@
   color: var(--text);
 }
 .npPlays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1ch;
   margin: 8px 0 0;
   font-size: 13px;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
+}
+.npPlays > span {
+  white-space: nowrap;
 }
 .npProgress {
   margin: 32px 0 18px;
@@ -230,10 +236,11 @@
 .queueHead {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 4px 12px;
   margin-bottom: 8px;
 }
-.queueHead > span {
+.queueHead > span:last-child {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
@@ -394,6 +401,61 @@
   color: var(--faint);
 }
 
+/* Lyrics: their own scroll box, the same height as the queue's. */
+.lyrics {
+  position: relative;
+  max-height: min(60dvh, 600px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  margin: 0;
+  padding: 8px 0;
+  font-size: 18px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.lyrics li {
+  position: relative;
+  padding-left: 2ch;
+  transition: color var(--t);
+}
+.lyrics li:empty {
+  min-height: 1.5em;
+}
+/* Full width, so no press squash: it would shift the words. */
+.lyrics button {
+  scale: none;
+  display: block;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.lyrics button:hover {
+  color: var(--accent);
+}
+/* Past lines faint, like played queue rows. */
+.lyricPast {
+  color: var(--faint);
+}
+.lyricGap {
+  color: var(--faint);
+}
+/* Bold too, for when the theme's tiers collapse; JetBrains Mono keeps its width in bold. */
+.lyricNow {
+  color: var(--accent);
+  font-weight: 700;
+}
+.lyricNow::before {
+  content: '>';
+  position: absolute;
+  left: 0;
+  top: 4px;
+}
+
 @media (max-width: 1100px) {
   .volume input {
     display: none;
@@ -433,15 +495,21 @@
   .np {
     grid-template-columns: 1fr;
   }
-  /* Capped by the height, so the transport is on screen at load on a short phone. */
+  /* Capped by the height, so the transport is on screen at load on a short phone; 400 px
+     is the text and controls, with two lines of facts. */
   .npArt {
-    width: min(100%, calc(100dvh - var(--bar) - var(--tabs) - 380px));
+    width: min(100%, calc(100dvh - var(--bar) - var(--tabs) - 400px));
     min-width: min(100%, 200px);
   }
-  /* One scroll on a phone: the queue scrolls with the page, not inside it. */
+  /* One scroll on a phone: the queue scrolls with the page, not inside it. Lyrics keep their
+     box, so following the song never moves the page. */
   .queueList {
     max-height: none;
     overflow: visible;
+  }
+  .lyrics {
+    max-height: 50dvh;
+    font-size: 16px;
   }
   .npText .transport {
     justify-content: space-between;

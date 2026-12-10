@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { authParams, buildUrl, createClient, makeCredentials, randomSalt } from './subsonic'
 
 describe('token auth', () => {
@@ -49,5 +49,26 @@ describe('coverArtUrl', () => {
     const original = new URLSearchParams(client.coverArtUrl('al-1_0123456789abcdef', 0)!.split('?')[1])
     expect([original.get('size'), original.get('square')]).toEqual(['0', null])
     expect(client.coverArtUrl(undefined, 512)).toBeUndefined()
+  })
+})
+
+describe('getLyrics', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const client = createClient(makeCredentials('u', 'p', 's'))
+  const reply = (o: object) => vi.stubGlobal('fetch', vi.fn(async () => Response.json({ 'subsonic-response': { status: 'ok', ...o } })))
+
+  it('asks by song id and returns the structured lyrics', async () => {
+    const lyrics = [{ lang: 'eng', synced: true, line: [{ start: 0, value: 'hi' }] }]
+    reply({ lyricsList: { structuredLyrics: lyrics } })
+    expect(await client.getLyrics('s1')).toEqual(lyrics)
+    const url = new URL(vi.mocked(fetch).mock.calls[0]![0] as string, 'http://x')
+    expect([url.pathname, url.searchParams.get('id')]).toEqual(['/rest/getLyricsBySongId', 's1'])
+  })
+
+  it('an empty list when a song has none', async () => {
+    reply({ lyricsList: {} })
+    expect(await client.getLyrics('s1')).toEqual([])
+    reply({})
+    expect(await client.getLyrics('s1')).toEqual([])
   })
 })

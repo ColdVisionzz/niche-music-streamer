@@ -24,6 +24,8 @@ export interface Song {
   duration: number
   coverArt?: string
   suffix?: string
+  /** kbps. */
+  bitRate?: number
   /** Navidrome's own play count. */
   playCount?: number
   /** ISO date the song was added to the library. */
@@ -80,6 +82,18 @@ export interface SearchResult {
   artist: Artist[]
   album: Album[]
   song: Song[]
+}
+
+/** OpenSubsonic songLyrics: one set of lyrics, from a `.lrc` file or the file's tags. */
+export interface StructuredLyrics {
+  lang: string
+  synced: boolean
+  /** ms; positive shows every line sooner. */
+  offset?: number
+  displayArtist?: string
+  displayTitle?: string
+  /** `start` (ms) is set when synced. */
+  line?: Array<{ start?: number; value: string }>
 }
 
 export type AlbumListType = 'newest' | 'recent' | 'frequent' | 'random' | 'alphabeticalByName' | 'alphabeticalByArtist'
@@ -221,6 +235,12 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
         songOffset: offset,
       })).searchResult3.song ?? [],
 
+    /**
+     * Every set of lyrics Navidrome has for a song (OpenSubsonic; synced `.lrc` files and embedded
+     * tags alike, so the older artist-and-title getLyrics adds nothing). None is an empty list.
+     */
+    getLyrics: async (id: string) =>
+      (await call<{ lyricsList?: { structuredLyrics?: StructuredLyrics[] } }>('getLyricsBySongId', { id })).lyricsList?.structuredLyrics ?? [],
 
     /** submission=false marks "now playing"; submission=true records a play. */
     scrobble: (id: string, submission: boolean, time?: number) =>
