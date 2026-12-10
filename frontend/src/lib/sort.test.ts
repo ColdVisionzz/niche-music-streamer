@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Album, Song } from '../api/subsonic'
-import { parseSongSort, parseSort, releaseKey, sortAlbums, sortSongs } from './sort'
+import { parseSongSort, parseSort, releaseKey, shuffled, sortAlbums, sortSongs } from './sort'
 
 const al = (name: string, artist: string, extra: Partial<Album> = {}): Album => ({ id: `${artist}/${name}`, name, artist, artistId: artist, songCount: 2, duration: 1, ...extra })
 const names = (xs: Album[]) => xs.map((a) => a.name)
@@ -211,5 +211,77 @@ describe('parseSongSort', () => {
     expect(parseSongSort('added')).toBe('added')
     expect(parseSongSort('rating')).toBe('title')
     expect(parseSongSort(null)).toBe('title')
+  })
+})
+
+describe('shuffled', () => {
+  // mulberry32: a tiny seeded RNG, so every run of the suite shuffles the same way.
+  const seeded = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  type Track = { id: string; artist: string; albumId: string }
+  const tracks = (artist: string, count: number, album = `${artist} lp`): Track[] =>
+    Array.from({ length: count }, (_, i) => ({ id: `${album}/${i}`, artist, albumId: album }))
+  const maxRun = (list: Track[], key: (x: Track) => string = (x) => x.artist) => {
+    let best = 0
+    let run = 0
+    list.forEach((x, i) => {
+      run = i && key(list[i - 1]!) === key(x) ? run + 1 : 1
+      best = Math.max(best, run)
+    })
+    return best
+  }
+  const ids = (list: Track[]) => list.map((x) => x.id).sort()
+
+  it('keeps every item exactly once and leaves the input alone', () => {
+    const lib = [...tracks('a', 7), ...tracks('b', 3), ...tracks('c', 12), ...tracks('d', 1)]
+    const copy = [...lib]
+    expect(ids(shuffled(lib, seeded(1)))).toEqual(ids(lib))
+    expect(lib).toEqual(copy)
+  })
+
+  it('never puts one artist twice in a row for 3 albums of 10 by 3 artists', () => {
+    const lib = [...tracks('a', 10), ...tracks('b', 10), ...tracks('c', 10)]
+    for (let seed = 0; seed < 50; seed++) {
+      const out = shuffled(lib, seeded(seed))
+      expect(ids(out)).toEqual(ids(lib))
+      expect(maxRun(out)).toBe(1)
+    }
+  })
+
+  it('spreads a dominant artist (20 of 30) into runs of at most 2', () => {
+    const lib = [...tracks('a', 20), ...Array.from({ length: 10 }, (_, i) => tracks(`x${i}`, 1)).flat()]
+    for (let seed = 0; seed < 50; seed++) expect(maxRun(shuffled(lib, seeded(seed)))).toBeLessThanOrEqual(2)
+  })
+
+  it('avoids three in a row from one album, even a compilation', () => {
+    const various = Array.from({ length: 8 }, (_, i) => ({ id: `va/${i}`, artist: `v${i}`, albumId: 'va' }))
+    const lib = [...various, ...tracks('b', 3), ...tracks('c', 3), ...tracks('d', 3)]
+    for (let seed = 0; seed < 50; seed++) expect(maxRun(shuffled(lib, seeded(seed)), (x) => x.albumId)).toBeLessThanOrEqual(2)
+  })
+
+  it('spreads one artist\'s albums (the artist page)', () => {
+    const even = [...tracks('a', 10, 'a1'), ...tracks('a', 10, 'a2'), ...tracks('a', 10, 'a3')]
+    const lopsided = [...tracks('a', 20, 'big'), ...tracks('a', 5, 'small')]
+    for (let seed = 0; seed < 50; seed++) {
+      expect(maxRun(shuffled(even, seeded(seed)), (x) => x.albumId)).toBeLessThanOrEqual(2)
+      expect(maxRun(shuffled(lopsided, seeded(seed)), (x) => x.albumId)).toBeLessThanOrEqual(4) // ceil(20 / 6)
+    }
+  })
+
+  it('is deterministic with a seeded RNG', () => {
+    const lib = [...tracks('a', 10), ...tracks('b', 10), ...tracks('c', 10)]
+    expect(shuffled(lib, seeded(7))).toEqual(shuffled(lib, seeded(7)))
+    expect(shuffled(lib, seeded(7))).not.toEqual(shuffled(lib, seeded(8)))
+  })
+
+  it('handles tiny inputs and items without an artist', () => {
+    expect(shuffled([])).toEqual([])
+    expect(shuffled([1])).toEqual([1])
+    expect(ids(shuffled(tracks('a', 2), seeded(3)))).toEqual(ids(tracks('a', 2)))
+    expect(shuffled([3, 1, 2, 5, 4], seeded(3)).sort()).toEqual([1, 2, 3, 4, 5])
   })
 })

@@ -97,11 +97,106 @@ export function sortSongs(songs: Song[], sort: SongSort, count: (s: Song) => num
   return [...songs].sort((a, b) => keys.get(b)! - keys.get(a)! || bySongTitle(a, b))
 }
 
-export function shuffled<T>(items: T[]): T[] {
-  const a = [...items]
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[a[i], a[j]] = [a[j]!, a[i]!]
+const artistOfItem = (x: unknown) => (x as { artist?: string } | null)?.artist
+const albumOfItem = (x: unknown) => (x as { albumId?: string } | null)?.albumId
+
+/**
+ * Spotify's 2014 shuffle: group by the first key, order each group the same way by the next keys
+ * (plain Fisher-Yates after the last), spread each group over [0, 1) at even gaps from a random
+ * phase with a little jitter, and merge by position. Items without a key are a group of one.
+ */
+function spread<T>(items: T[], keys: ((x: T) => unknown)[], random: () => number): T[] {
+  const [key, ...rest] = keys
+  if (!key) {
+    const a = [...items]
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[a[i], a[j]] = [a[j]!, a[i]!]
+    }
+    return a
   }
-  return a
+  const groups = new Map<unknown, T[]>()
+  for (const x of items) {
+    const k = key(x) ?? Symbol()
+    const g = groups.get(k)
+    if (g) g.push(x)
+    else groups.set(k, [x])
+  }
+  const placed: { x: T; p: number }[] = []
+  for (const g of groups.values()) {
+    const phase = random()
+    // Jitter stays under half a gap, so a group keeps its own order.
+    spread(g, rest, random).forEach((x, k) => placed.push({ x, p: (k + phase + (random() - 0.5) / 5) / g.length }))
+  }
+  return placed.sort((a, b) => a.p - b.p).map((e) => e.x)
+}
+
+/**
+ * A shuffled copy of `items` that feels random to a person: one artist's tracks, and within
+ * them one album's, come back at roughly even gaps, not in clumps (`spread`). A greedy pass then
+ * walks that order, stepping past an item that would put one artist twice in a row or one album
+ * three times. Where that can't be helped (an artist with more than half the items, an album with
+ * more than two thirds) runs are kept to the shortest that fits, ceil(c / (n - c + 1)): the pass
+ * counts what is left and takes the biggest group's next item whenever the others would run out.
+ * Items without an artist shuffle plainly. `random` is injectable for tests. O(n log n).
+ */
+export function shuffled<T>(items: T[], random: () => number = Math.random, artistOf: (x: T) => unknown = artistOfItem): T[] {
+  type Group = { left: number; cap: number; items: Entry[]; next: number }
+  type Entry = { x: T; gs: Group[]; used: boolean }
+  const n = items.length
+  const keys = [artistOf, albumOfItem]
+  // Per key: the longest run allowed when it can be helped (artist 1, album 2), its groups, and its run.
+  const levels = [1, 2].map((base) => ({ base, groups: new Map<unknown, Group>(), byLeft: [] as (Set<Group> | undefined)[], top: n, run: 0 }))
+  const order = spread(items, keys, random).map((x) => {
+    const e: Entry = { x, gs: [], used: false }
+    levels.forEach((l, d) => {
+      const k = keys[d]!(x) ?? Symbol()
+      let g = l.groups.get(k)
+      if (!g) l.groups.set(k, (g = { left: 0, cap: 0, items: [], next: 0 }))
+      g.left++
+      g.items.push(e)
+      e.gs.push(g)
+    })
+    return e
+  })
+  for (const l of levels) {
+    for (const g of l.groups.values()) {
+      g.cap = Math.max(l.base, Math.ceil(g.left / (n - g.left + 1)))
+      ;(l.byLeft[g.left] ??= new Set()).add(g)
+    }
+  }
+
+  const out: T[] = []
+  let head = 0
+  let last: Entry | undefined
+  const blocked = (e: Entry) => e.gs.some((g, d) => g === last?.gs[d] && levels[d]!.run >= g.cap)
+  for (let remaining = n; remaining > 0; remaining--) {
+    let pick: Entry | undefined
+    for (const l of levels) {
+      while (!l.byLeft[l.top]?.size) l.top--
+      // Anything else now and the biggest group's items no longer fit in the gaps left. Artist
+      // comes first; an album only forces an item its artist allows. (cap >= base: a cheap test first.)
+      if (pick || remaining === l.top || l.top <= l.base * (remaining - l.top)) continue
+      const most = l.byLeft[l.top]!.values().next().value!
+      if (most.left <= most.cap * (remaining - most.left)) continue
+      while (most.items[most.next]!.used) most.next++
+      pick = l === levels[0] ? most.items[most.next] : most.items.slice(most.next).find((e) => !e.used && !blocked(e))
+    }
+    if (!pick) {
+      while (order[head]!.used) head++
+      // looks at most 200 ahead, so a tail that can't be helped stays linear.
+      for (let i = head; i < Math.min(n, head + 200) && !pick; i++) if (!order[i]!.used && !blocked(order[i]!)) pick = order[i]
+      pick ??= order[head]!
+    }
+    pick.used = true
+    out.push(pick.x)
+    levels.forEach((l, d) => {
+      const g = pick.gs[d]!
+      l.run = g === last?.gs[d] ? l.run + 1 : 1
+      l.byLeft[g.left]!.delete(g)
+      ;(l.byLeft[--g.left] ??= new Set()).add(g)
+    })
+    last = pick
+  }
+  return out
 }
