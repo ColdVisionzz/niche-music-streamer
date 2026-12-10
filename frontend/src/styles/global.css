@@ -44,6 +44,7 @@
   --stretch: 1.03;
   --press-t: 160ms cubic-bezier(0.3, 1.6, 0.5, 1);
   --sidebar: 232px;
+  --panel: clamp(320px, 25vw, 400px); /* the side panel on wide screens */
   --bar: 88px;
   --tabs: 0px;
   --gutter: clamp(16px, 4vw, 64px);

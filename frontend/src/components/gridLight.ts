@@ -131,6 +131,8 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
     })
     lattice = L.latticeOf(geom, PITCH)
     place(wr)
+    // The grid can move under a still pointer (the side panel opening): keep the light on it.
+    if (pointer) aimPointer()
     dirty = true
     run()
   }

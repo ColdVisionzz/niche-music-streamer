@@ -484,6 +484,37 @@
   top: 4px;
 }
 
+/* In the side panel the queue or lyrics fill the rest of the column, scrolling inside it. */
+.sideQueue {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: 14px;
+}
+.sideQueue .lyrics,
+.sideQueue .queueBox:not([hidden]),
+.sideQueue .queueList {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+.sideQueue .queueBox:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+.sideQueue .lyrics {
+  font-size: 15px;
+}
+/* Narrow rows: the titles keep the room, the play counts go. */
+.sideQueue .queueMain {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.sideQueue .queuePlays {
+  display: none;
+}
+
 /* Wide and tall enough: the queue or lyrics fill the right column under the transport,
    scrolling inside themselves, bottom aligned with the cover's, so the page doesn't scroll. The
    visualizer shrinks to a strip beside the transport. 128 px is the main column's padding. */

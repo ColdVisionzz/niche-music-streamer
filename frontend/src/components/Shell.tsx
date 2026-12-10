@@ -5,6 +5,7 @@ import { href, restoreScroll, useBackCloses, useRoute } from '../lib/router'
 import { cx } from '../lib/format'
 import { useIsAdmin } from '../lib/admin'
 import { PlayerBar } from './PlayerBar'
+import { SidePanel, toggleQueue } from './SidePanel'
 import { SearchOverlay } from './SearchOverlay'
 import { openShortcuts, Shortcuts, shortcutsOpen } from './Shortcuts'
 import { ListeningNow } from './ListeningNow'
@@ -119,6 +120,7 @@ export function Shell() {
         </Suspense>
       </main>
 
+      <SidePanel />
       <PlayerBar />
 
       <nav className={s.tabs} aria-label="Library">
@@ -263,6 +265,9 @@ function useKeyboardShortcuts(openSearch?: (initial: string) => void) {
           break
         case '?':
           openShortcuts()
+          break
+        case '\\':
+          if (p.current) toggleQueue()
           break
         default:
           // A letter or digit starts a search with that character.
