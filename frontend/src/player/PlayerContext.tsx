@@ -50,6 +50,8 @@ export interface Player {
   enqueue: (songs: Song[]) => void
   playNext: (songs: Song[]) => void
   removeAt: (index: number) => void
+  /** Drops every entry after the current track, in one update (a long queue, removed one by one, is O(n²)). */
+  clearAfter: () => void
   /** Moves a queue entry; the current track keeps playing. The standby element follows the new next track. */
   move: (from: number, to: number) => void
   /**
@@ -442,6 +444,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const clearAfter = useCallback(
+    () =>
+      setQ((s) => {
+        const queue = s.queue.slice(0, s.index + 1)
+        const kept = new Set(queue.map((x) => x.id))
+        return { ...s, queue, original: s.original && s.original.filter((x) => kept.has(x.id)) }
+      }),
+    [],
+  )
+
   const move = useCallback((from: number, to: number) => setQ((s) => moveInQueue(s, from, to)), [])
 
   const toggleShuffle = useCallback(() => {
@@ -633,6 +645,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     enqueue,
     playNext,
     removeAt,
+    clearAfter,
     move,
     warm,
   }
