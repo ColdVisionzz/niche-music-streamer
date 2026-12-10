@@ -1,6 +1,25 @@
 /* The Last.fm tab: terminal style, theme tokens only. */
-.page {
+/* One rhythm: one gap between sections; inside each, label, controls and body one gap apart.
+   The child selectors outweigh the shared pageHead and sectionLabel margins. */
+.page,
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 48px;
   min-width: 0;
+}
+.page > header,
+.page > p,
+.stack > section > * {
+  margin: 0;
+}
+.stack > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.more {
+  justify-self: start;
 }
 .faint {
   color: var(--faint);
@@ -19,7 +38,6 @@
 }
 .problem,
 .progress {
-  margin: -24px 0 24px;
   font-size: 13px;
   color: var(--muted);
 }
@@ -32,7 +50,6 @@
 .summary {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  margin: 28px 0 0;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
@@ -66,10 +83,6 @@
 }
 
 /* Top lists: three columns, tabs on phones */
-.tabs {
-  display: none;
-  margin-bottom: 12px;
-}
 .columns {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -90,7 +103,7 @@
 }
 .list {
   list-style: none;
-  margin: 0 0 10px;
+  margin: 0 0 16px;
   padding: 0;
   border-top: 1px solid var(--accent-line);
 }
@@ -123,6 +136,10 @@ button.itemMain:hover {
   color: var(--muted);
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+.slot {
+  flex: none;
+  width: 36px; /* an icon-button */
 }
 .art {
   width: 40px;
@@ -178,8 +195,10 @@ button.itemMain:hover {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 8px 28px;
-  margin-bottom: 16px;
   font-size: 13px;
+}
+.controls.tabs {
+  display: none;
 }
 .choice {
   display: flex;
@@ -436,7 +455,11 @@ button.itemMain:hover {
   .cell:nth-child(n + 3) {
     border-top: 1px solid var(--line);
   }
-  .tabs {
+  .page,
+  .stack {
+    gap: 40px;
+  }
+  .controls.tabs {
     display: flex;
   }
   .columns {

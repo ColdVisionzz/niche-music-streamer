@@ -49,26 +49,11 @@ function savedPeriod(): number {
   }
 }
 
-/** The stats tab: the signed-in user's own play history. */
-export function StatsView() {
-  const history = usePlayHistory()
-  const problem = history.error && `Can’t reach the server for new plays: ${history.error.message}${history.rows ? ' Showing the cached history.' : ''}`
-  return (
-    <section className={s.page}>
-      <header className={lib.pageHead}>
-        <h1 className={lib.pageTitle}>stats</h1>
-      </header>
-      {problem && <p className={s.problem}>{problem}</p>}
-      {history.rows ? <Stats rows={history.rows} /> : !problem && <p className={s.faint}>Loading…</p>}
-    </section>
-  )
-}
+type Period = [days: number, pick: (n: number) => void]
 
-/** Everything about one history: summary, top lists, clock, chart and the latest plays. */
-export function Stats({ rows }: { rows: Scrobble[] }) {
+/** The chosen window in days, remembered in this browser. */
+function usePeriod(): Period {
   const [days, setDays] = useState(savedPeriod)
-  const stats = useMemo(() => periodStats(rows, days, Date.now() / 1000), [rows, days])
-
   function pick(n: number) {
     setDays(n)
     try {
@@ -77,22 +62,51 @@ export function Stats({ rows }: { rows: Scrobble[] }) {
       /* storage blocked: the choice lasts this visit */
     }
   }
+  return [days, pick]
+}
+
+const PeriodChoice = ({ period: [days, pick] }: { period: Period }) => <Choice label="period" options={PERIODS.map((n): [number, string] => [n, `${n}d`])} value={days} onChange={pick} />
+
+/** The stats tab: the signed-in user's own play history. */
+export function StatsView() {
+  const history = usePlayHistory()
+  const period = usePeriod()
+  const problem = history.error && `Can’t reach the server for new plays: ${history.error.message}${history.rows ? ' Showing the cached history.' : ''}`
+  return (
+    <section className={s.page}>
+      <header className={lib.pageHead}>
+        <h1 className={lib.pageTitle}>stats</h1>
+        <PeriodChoice period={period} />
+      </header>
+      {problem && <p className={s.problem}>{problem}</p>}
+      {history.rows ? <Stats rows={history.rows} period={period} /> : !problem && <p className={s.faint}>Loading…</p>}
+    </section>
+  )
+}
+
+/**
+ * Everything about one history: summary, top lists, clock, chart and the latest plays (one gap
+ * between sections; each is a label, a controls row and a body). The stats page puts the period in
+ * its header; without one (the admin tab) it leads the sections.
+ */
+export function Stats({ rows, period }: { rows: Scrobble[]; period?: Period }) {
+  const own = usePeriod()
+  const [days] = period ?? own
+  const stats = useMemo(() => periodStats(rows, days, Date.now() / 1000), [rows, days])
 
   return (
-    <>
-      <div className={lib.segmented} role="group" aria-label="Period">
-        {PERIODS.map((n) => (
-          <button key={n} aria-pressed={days === n} onClick={() => pick(n)}>
-            {n}d
-          </button>
-        ))}
-      </div>
+    <div className={s.stack}>
+      {!period && (
+        <div className={s.controls}>
+          <PeriodChoice period={own} />
+        </div>
+      )}
       <Summary stats={stats} />
       <TopLists stats={stats} />
       <Clock rows={rows} stats={stats} />
       <OverTime rows={rows} stats={stats} />
       <RecentScrobbles rows={rows} />
-    </>
+    </div>
   )
 }
 
@@ -106,15 +120,20 @@ const CELLS: Array<[keyof Totals, string]> = [
 
 function Summary({ stats }: { stats: PeriodStats }) {
   return (
-    <dl className={s.summary}>
-      {CELLS.map(([k, label]) => (
-        <div key={k} className={s.cell}>
-          <dt>{label}</dt>
-          <dd className={s.big}>{k === 'perDay' ? perDay(stats.now.scrobbles, stats.days) : fmt(stats.now[k])}</dd>
-          <dd className={s.delta}>{formatChange(stats.delta[k]) && `${formatChange(stats.delta[k])} vs previous ${stats.days}d`}</dd>
-        </div>
-      ))}
-    </dl>
+    <section aria-labelledby="summary-head">
+      <h2 className={lib.sectionLabel} id="summary-head">
+        summary · last {stats.days} days
+      </h2>
+      <dl className={s.summary}>
+        {CELLS.map(([k, label]) => (
+          <div key={k} className={s.cell}>
+            <dt>{label}</dt>
+            <dd className={s.big}>{k === 'perDay' ? perDay(stats.now.scrobbles, stats.days) : fmt(stats.now[k])}</dd>
+            <dd className={s.delta}>{formatChange(stats.delta[k]) && `${formatChange(stats.delta[k])} vs previous ${stats.days}d`}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   )
 }
 
@@ -125,12 +144,8 @@ function TopLists({ stats }: { stats: PeriodStats }) {
       <h2 className={lib.sectionLabel} id="top-head">
         top · last {stats.days} days
       </h2>
-      <div className={cx(lib.segmented, s.tabs)} role="group" aria-label="Top list">
-        {DIMS.map(([d, label]) => (
-          <button key={d} aria-pressed={tab === d} onClick={() => setTab(d)}>
-            {label}
-          </button>
-        ))}
+      <div className={cx(s.controls, s.tabs)}>
+        <Choice label="show" options={DIMS} value={tab} onChange={setTab} />
       </div>
       <div className={s.columns}>
         {DIMS.map(([d, label]) => (
@@ -186,9 +201,13 @@ function TopList({ dim, label, stats, active }: { dim: Dimension; label: string;
     return (
       <li key={item.name} className={cx(s.item, !known && s.missing)}>
         {!known ? (
-          <div className={s.itemMain} title="Not in the library">
-            {body}
-          </div>
+          <>
+            <div className={s.itemMain} title="Not in the library">
+              {body}
+            </div>
+            {/* Holds the play button's place, so the counts line up down the column. */}
+            {dim === 'album' && <span className={s.slot} aria-hidden />}
+          </>
         ) : dim === 'artist' ? (
           <a className={s.itemMain} href={href('artist', artist!.id)}>
             {body}
@@ -359,7 +378,7 @@ function Clock({ rows, stats }: { rows: Scrobble[]; stats: PeriodStats }) {
       {!total ? (
         <p className={s.faint}>No scrobbles in this range.</p>
       ) : (
-        <>
+        <div>
           <dl className={s.facts}>
             <div>
               <dt>peak</dt>
@@ -392,7 +411,7 @@ function Clock({ rows, stats }: { rows: Scrobble[]; stats: PeriodStats }) {
           ) : (
             <Heat grid={face === 'week' ? clock.week : clock.year} rowNames={face === 'week' ? DAYS : MONTHS} caption={`Scrobbles by ${face === 'week' ? 'weekday' : 'month'} and hour, ${label}`} onAt={setAt} />
           )}
-        </>
+        </div>
       )}
     </section>
   )

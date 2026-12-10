@@ -7,6 +7,7 @@ import { cx, timeAgo } from '../lib/format'
 import type { Scrobble } from '../lib/stats'
 import { Cover } from './Cover'
 import s from './Library.module.css'
+import lf from './Lastfm.module.css'
 
 /** Plays a track named by the history: a search3 lookup, matched by the normalised artist and title. */
 export function usePlayTrack() {
@@ -34,7 +35,7 @@ export function usePlayTrack() {
 export function RecentScrobbles({ rows }: { rows: Scrobble[] }) {
   const playTrack = usePlayTrack()
   const { albums } = useLibrary()
-  const [limit, setLimit] = useState(50)
+  const [limit, setLimit] = useState(20)
   const [, setTick] = useState(0) // re-renders the relative times
 
   useEffect(() => {
@@ -83,7 +84,7 @@ export function RecentScrobbles({ rows }: { rows: Scrobble[] }) {
         })}
       </ol>
       {rows.length > limit && (
-        <button className={cx('link-button', s.recentMore)} onClick={() => setLimit((n) => n + 50)}>
+        <button className={cx('link-button', lf.more)} onClick={() => setLimit((n) => n + 50)}>
           show more
         </button>
       )}
