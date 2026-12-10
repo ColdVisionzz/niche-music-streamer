@@ -6,7 +6,7 @@ export type Dir = -1 | 1
 export type Axis = 'x' | 'y'
 
 export const SLOP = 10 // px before a drag picks its axis
-export const TAP_SLOP = 4 // px a finger may wander and still tap; past it the click is dropped
+export const TAP_SLOP = SLOP // a finger that hasn't started a swipe still taps; past it the click is dropped
 const COMMIT = 0.3 // of the element's size
 const FLICK = 0.5 // px/ms
 
