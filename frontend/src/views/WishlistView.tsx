@@ -13,9 +13,25 @@ import s from './Wishlist.module.css'
 const score = (w: Wish) => w.up - w.down
 const posted = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
+// "top" by score, then oldest first; "new" oldest first, like a thread.
+const ORDERS = {
+  top: (a: Wish, b: Wish) => score(b) - score(a) || a.at.localeCompare(b.at),
+  new: (a: Wish, b: Wish) => a.at.localeCompare(b.at),
+}
+type Order = keyof typeof ORDERS
+const ORDER_KEY = 'niche.wishlistOrder'
+
+function savedOrder(): Order {
+  try {
+    return localStorage.getItem(ORDER_KEY) === 'new' ? 'new' : 'top'
+  } catch {
+    return 'top'
+  }
+}
+
 /**
- * The wishlist: album requests as one forum thread. Anyone posts and votes;
- * admins lock a request as added or declined. Open requests sort by score, then oldest first.
+ * The wishlist: album requests as one forum thread on one board.
+ * Anyone posts and votes; admins lock a request as added or declined.
  */
 export function WishlistView() {
   const { niche, notify } = useApp()
@@ -24,6 +40,7 @@ export function WishlistView() {
   const [wishes, setWishes] = useState<Wish[]>()
   const [error, setError] = useState<Error>()
   const [load, setLoad] = useState(0)
+  const [order, setOrder] = useState(savedOrder)
 
   useEffect(() => {
     let live = true
@@ -60,20 +77,26 @@ export function WishlistView() {
     void change(() => niche.voteWish(w.id, next), 'Couldn’t vote', wishes?.map((x) => (x.id === w.id ? moved : x)))
   }
 
+  function pick(o: Order) {
+    setOrder(o)
+    try {
+      localStorage.setItem(ORDER_KEY, o)
+    } catch {
+      /* storage blocked: the choice lasts this visit */
+    }
+  }
+
   if (!wishes) return <Status error={error} loading onRetry={() => (setError(undefined), setLoad((n) => n + 1))} />
 
-  // Thread numbers follow posting order, whatever the sort.
-  const number = new Map(wishes.map((w, i) => [w.id, i + 1]))
   const posts = new Map<string, number>()
   for (const w of wishes) posts.set(w.by, (posts.get(w.by) ?? 0) + 1)
-  const open = wishes.filter((w) => !w.resolved).sort((a, b) => score(b) - score(a) || a.at.localeCompare(b.at))
+  const open = wishes.filter((w) => !w.resolved).sort(ORDERS[order])
   const closed = wishes.filter((w) => w.resolved).sort((a, b) => b.resolved!.at.localeCompare(a.resolved!.at))
 
   const post = (w: Wish) => (
     <Post
       key={w.id}
       wish={w}
-      n={number.get(w.id)!}
       posts={posts.get(w.by)!}
       albumId={inLibrary.get(w.id)}
       isAdmin={isAdmin === true}
@@ -94,26 +117,32 @@ export function WishlistView() {
         </p>
         <div className={s.threadHead}>
           <h2>thread: album requests</h2>
-          <span>
+          <span className={s.counts}>
             {open.length} open · {closed.length} resolved
           </span>
+          <div className={l.segmented} role="group" aria-label="Order">
+            {(Object.keys(ORDERS) as Order[]).map((o) => (
+              <button key={o} aria-pressed={order === o} onClick={() => pick(o)}>
+                {o}
+              </button>
+            ))}
+          </div>
         </div>
         {open.length ? open.map(post) : <p className={s.empty}>No open requests. Be the first to post one.</p>}
-        <Reply onPost={(wish) => change(() => niche.addWish(wish), 'Couldn’t post the request')} />
         {closed.length > 0 && (
           <details className={s.archive}>
             <summary>archive: {plural(closed.length, 'locked thread')}</summary>
             {closed.map(post)}
           </details>
         )}
+        <Reply onPost={(wish) => change(() => niche.addWish(wish), 'Couldn’t post the request')} />
       </div>
     </section>
   )
 }
 
-function Post({ wish: w, n, posts, albumId, isAdmin, onVote, onResolve }: {
+function Post({ wish: w, posts, albumId, isAdmin, onVote, onResolve }: {
   wish: Wish
-  n: number
   posts: number
   albumId?: string
   isAdmin: boolean
@@ -122,67 +151,58 @@ function Post({ wish: w, n, posts, albumId, isAdmin, onVote, onResolve }: {
 }) {
   const title = `${w.artist} — ${w.name}${w.year ? ` (${w.year})` : ''}`
   const locked = !!w.resolved
+  const tally = `Score ${score(w)}: ${w.up} up, ${w.down} down`
   return (
-    <article className={cx(s.post, locked && s.locked)} aria-label={`#${n}: ${title}`}>
+    <article className={cx(s.post, locked && s.locked)} aria-label={title}>
       <div className={s.postBar}>
-        <span>#{n}</span>
+        <strong>{w.by}</strong>
+        <span>requests: {posts}</span>
         <time dateTime={w.at}>{posted(w.at)}</time>
-      </div>
-      <div className={s.postGrid}>
-        <div className={s.votes} role="group" aria-label={`Votes: ${score(w)}`}>
-          <button aria-pressed={w.mine === 1} aria-label="Upvote" disabled={locked} onClick={() => onVote(1)}>
-            ▲
-          </button>
-          <strong className={cx(score(w) > 0 && s.plus, score(w) < 0 && s.minus)}>{score(w)}</strong>
-          <button aria-pressed={w.mine === -1} aria-label="Downvote" disabled={locked} onClick={() => onVote(-1)}>
-            ▼
-          </button>
-        </div>
-        <div className={s.author}>
-          <strong>{w.by}</strong>
-          <span>member</span>
-          <span>requests: {posts}</span>
-        </div>
-        <div className={s.content}>
-          <h3 className={s.subject}>
-            {w.resolved && <span className={cx(s.tag, w.resolved.outcome === 'added' ? s.added : s.declined)}>[{w.resolved.outcome}]</span>}
-            {title}
-          </h3>
-          {w.note && <p className={s.message}>{w.note}</p>}
-          <p className={s.sig}>
-            +{w.up} / −{w.down}
-            {albumId && (
+        {isAdmin && (
+          <span className={s.modTools}>
+            mod:
+            {locked ? (
+              <button className="link-button" onClick={() => onResolve(null)}>
+                reopen
+              </button>
+            ) : (
               <>
-                {' · '}
-                <a href={href('album', albumId)}>in the library »</a>
+                <button className="link-button" onClick={() => onResolve('added')}>
+                  mark added
+                </button>
+                <button className="link-button" onClick={() => onResolve('declined')}>
+                  decline
+                </button>
               </>
             )}
+          </span>
+        )}
+      </div>
+      <div className={s.votes} role="group" aria-label={tally} title={tally}>
+        <button aria-pressed={w.mine === 1} aria-label="Upvote" disabled={locked} onClick={() => onVote(1)}>
+          ▲
+        </button>
+        <strong className={cx(score(w) > 0 && s.plus, score(w) < 0 && s.minus)}>{score(w)}</strong>
+        <button aria-pressed={w.mine === -1} aria-label="Downvote" disabled={locked} onClick={() => onVote(-1)}>
+          ▼
+        </button>
+      </div>
+      <div className={s.content}>
+        <h3 className={s.subject}>
+          {w.resolved && <span className={cx(s.tag, w.resolved.outcome === 'added' ? s.added : s.declined)}>[{w.resolved.outcome}]</span>}
+          {title}
+        </h3>
+        {w.note && <p className={s.message}>{w.note}</p>}
+        {albumId && (
+          <a className={s.inLibrary} href={href('album', albumId)}>
+            in the library »
+          </a>
+        )}
+        {w.resolved && (
+          <p className={s.modNote}>
+            Locked by {w.resolved.by}, {posted(w.resolved.at)}: {w.resolved.outcome === 'added' ? 'added to the library.' : 'declined.'}
           </p>
-          {w.resolved && (
-            <p className={s.modNote}>
-              Locked by {w.resolved.by}, {posted(w.resolved.at)}: {w.resolved.outcome === 'added' ? 'added to the library.' : 'declined.'}
-            </p>
-          )}
-          {isAdmin && (
-            <div className={s.modTools}>
-              <span className="label">mod tools</span>
-              {locked ? (
-                <button className="btn" onClick={() => onResolve(null)}>
-                  reopen
-                </button>
-              ) : (
-                <>
-                  <button className="btn" onClick={() => onResolve('added')}>
-                    mark added
-                  </button>
-                  <button className="btn" onClick={() => onResolve('declined')}>
-                    decline
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-        </div>
+        )}
       </div>
     </article>
   )
@@ -203,11 +223,12 @@ function Reply({ onPost }: { onPost: (wish: { artist: string; name: string; year
     if (ok) [setArtist, setName, setYear, setNote].forEach((set) => set(''))
   }
 
+  const missing = [!artist.trim() && 'artist', !name.trim() && 'album'].filter(Boolean)
+  const hint = missing.length ? `${missing.join(' and ')} required` : ''
+
   return (
     <form className={s.reply} onSubmit={submit}>
-      <div className={s.postBar}>
-        <span>post a request</span>
-      </div>
+      <div className={s.postBar}>post a request</div>
       <div className={s.fields}>
         <label className={s.field}>
           <span className="label">artist</span>
@@ -217,7 +238,7 @@ function Reply({ onPost }: { onPost: (wish: { artist: string; name: string; year
           <span className="label">album</span>
           <input required maxLength={1000} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <label className={cx(s.field, s.year)}>
+        <label className={s.field}>
           <span className="label">year</span>
           <input type="number" min={1900} max={2100} step={1} value={year} onChange={(e) => setYear(e.target.value)} />
         </label>
@@ -225,10 +246,15 @@ function Reply({ onPost }: { onPost: (wish: { artist: string; name: string; year
           <span className="label">message (optional)</span>
           <textarea rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Which edition, why it belongs here…" />
         </label>
+        <div className={s.send}>
+          <button className={cx('btn btn-primary', s.submit)} disabled={busy || !!hint} aria-describedby="wish-hint">
+            {busy ? 'posting…' : 'submit request'}
+          </button>
+          <span id="wish-hint" className={s.hint}>
+            {hint}
+          </span>
+        </div>
       </div>
-      <button className="btn btn-primary" disabled={busy || !artist.trim() || !name.trim()}>
-        {busy ? 'posting…' : 'submit request'}
-      </button>
     </form>
   )
 }

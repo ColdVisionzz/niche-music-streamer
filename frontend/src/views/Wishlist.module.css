@@ -1,13 +1,19 @@
-/* The wishlist as an old forum thread: a crumb trail, a header bar, boxed posts
-   in alternating rows with an author column, and the reply form at the bottom. Only theme
-   tokens, so the cover theme applies here too. */
+/* The wishlist as an old forum thread: one bordered board whose
+   rows (crumb trail, header bar, boxed posts in alternating rows, the archive and the reply box)
+   share their borders. Only theme tokens, so the cover theme applies here too. */
 .board {
   max-width: 960px;
+  border: 1px solid var(--line);
   font-size: 14px;
+}
+.board > * + *,
+.archive > article {
+  border-top: 1px solid var(--line);
 }
 
 .crumbs {
-  margin: 0 0 12px;
+  margin: 0;
+  padding: 6px 12px;
   font-size: 12px;
   color: var(--faint);
   text-transform: lowercase;
@@ -15,18 +21,20 @@
 
 .threadHead {
   display: flex;
-  justify-content: space-between;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 4px 16px;
   padding: 8px 12px;
-  border: 1px solid var(--accent-line);
   background: var(--accent-surface);
   font-size: 12px;
   color: var(--muted);
 }
+.board > .threadHead,
+.threadHead + * {
+  border-top-color: var(--accent-line);
+}
 .threadHead h2 {
-  margin: 0;
+  margin: 0 auto 0 0;
   font-size: 14px;
   color: var(--accent);
 }
@@ -34,15 +42,13 @@
 .empty {
   margin: 0;
   padding: 24px 12px;
-  border: 1px solid var(--line);
-  border-top: 0;
   color: var(--muted);
 }
 
-.post,
-.reply {
-  border: 1px solid var(--line);
-  border-top: 0;
+/* A post: the bar across the top, then the vote column beside the content. */
+.post {
+  display: grid;
+  grid-template-columns: 56px 1fr;
   background: var(--surface);
 }
 /* Alternating rows in display order; open posts and the archive stripe on their own. */
@@ -53,20 +59,50 @@
   color: var(--muted);
 }
 
-/* The thin bar above each post: number on the left, date on the right. */
+/* The thin bar over each post and the reply box: author · requests · date, mod tools last. */
 .postBar {
+  grid-column: 1 / -1;
   display: flex;
-  justify-content: space-between;
-  gap: 16px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 1ch;
   padding: 4px 12px;
   border-bottom: 1px dashed var(--line);
   font-size: 12px;
   color: var(--faint);
 }
-
-.postGrid {
-  display: grid;
-  grid-template-columns: 56px 150px 1fr;
+.postBar strong {
+  color: var(--text);
+}
+.postBar > :is(span, time):not(.modTools)::before {
+  content: '· ';
+}
+.modTools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 1.5ch;
+  margin-left: auto;
+}
+.modTools button {
+  font-size: 12px;
+}
+.modTools button::before {
+  content: '[';
+  color: var(--faint);
+}
+.modTools button::after {
+  content: ']';
+  color: var(--faint);
+}
+/* A taller hit area on touch, without making the bar taller. */
+@media (pointer: coarse) {
+  .modTools {
+    gap: 0 3ch;
+  }
+  .modTools button {
+    padding: 8px 0;
+    margin: -8px 0;
+  }
 }
 
 .votes {
@@ -74,7 +110,7 @@
   justify-items: center;
   align-content: start;
   gap: 2px;
-  padding: 12px 0;
+  padding: 10px 0;
   border-right: 1px solid var(--line);
 }
 .votes button {
@@ -113,24 +149,9 @@
   color: var(--danger);
 }
 
-.author {
-  display: grid;
-  align-content: start;
-  gap: 2px;
-  padding: 12px;
-  border-right: 1px solid var(--line);
-  font-size: 12px;
-  color: var(--faint);
-  overflow-wrap: anywhere;
-}
-.author strong {
-  font-size: 14px;
-  color: var(--text);
-}
-
 .content {
   min-width: 0;
-  padding: 12px 16px;
+  padding: 12px 16px 14px;
 }
 .subject {
   margin: 0;
@@ -147,24 +168,17 @@
   color: var(--danger);
 }
 .message {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* The old signature line under a post. */
-.sig {
-  margin: 12px 0 0;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
-  width: fit-content;
-  min-width: 16ch;
+.inLibrary {
+  display: inline-block;
+  margin-top: 8px;
   font-size: 12px;
-  color: var(--faint);
-}
-.sig a {
   color: var(--muted);
 }
-.sig a:hover {
+.inLibrary:hover {
   color: var(--accent);
 }
 .modNote {
@@ -174,49 +188,44 @@
   font-size: 12px;
   color: var(--muted);
 }
-.modTools {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-top: 12px;
+
+.archive summary {
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  text-transform: lowercase;
+}
+.archive summary:hover {
+  color: var(--text);
 }
 
+/* The reply box: the thread's last row. */
 .reply {
-  display: grid;
-  justify-items: start;
-  gap: 16px;
-  padding-bottom: 16px;
-  margin-top: 24px;
-  border-top: 1px solid var(--line);
+  background: var(--surface);
 }
 .fields {
   display: grid;
-  grid-template-columns: 1fr 1fr 8ch;
-  gap: 16px 24px;
-  width: 100%;
-  padding: 4px 16px 0;
-  box-sizing: border-box;
-}
-.reply > button {
-  margin-left: 16px;
+  grid-template-columns: 1fr 1fr 10ch;
+  gap: 12px 16px;
+  padding: 12px 16px 16px;
 }
 .field {
   display: grid;
   gap: 4px;
   min-width: 0;
 }
-.wide {
+.wide,
+.send {
   grid-column: 1 / -1;
 }
 .field input,
 .field textarea {
   min-width: 0;
-  padding: 6px 0;
-  border: 0;
-  border-bottom: 1px solid var(--line-strong);
+  padding: 6px 8px;
+  border: 1px solid var(--line-strong);
   border-radius: 0;
-  background: transparent;
+  background: var(--bg);
   color: var(--text);
   font: inherit;
   caret-color: var(--accent);
@@ -244,41 +253,38 @@
     font-size: max(16px, 1em);
   }
 }
-
-.archive {
-  margin-top: 32px;
+.send {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
-.archive summary {
-  padding: 8px 12px;
-  border: 1px solid var(--line);
+/* Disabled, the submit keeps its shape as an outlined button instead of fading out. */
+.submit:disabled {
+  opacity: 1;
+  background: transparent;
   color: var(--muted);
-  font-size: 12px;
-  cursor: pointer;
-  text-transform: lowercase;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
-.archive summary:hover {
-  color: var(--text);
+.submit:disabled::before,
+.submit:disabled::after {
+  color: var(--faint);
+}
+.hint {
+  font-size: 12px;
+  color: var(--faint);
 }
 
-/* Phones: the author column becomes a line above the post. */
-@media (max-width: 720px) {
-  .postGrid {
-    grid-template-columns: 48px 1fr;
+/* Phones: a narrower vote column, and the reply's fields stack. */
+@media (max-width: 860px) {
+  .post {
+    grid-template-columns: 44px 1fr;
   }
-  .votes {
-    grid-row: span 2;
-  }
-  .author {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 1ch;
-    padding: 8px 12px 0;
-    border-right: 0;
-  }
-  .author span::before {
-    content: '· ';
+  .content {
+    padding: 10px 12px 12px;
   }
   .fields {
     grid-template-columns: 1fr;
+    padding: 12px;
   }
 }
