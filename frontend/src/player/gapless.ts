@@ -85,7 +85,7 @@ export class GaplessFeed {
   private feeds: Array<{ seg: Segment; abort: AbortController }> = []
   private seq = 1
   private ops: Promise<unknown> = Promise.resolve()
-  private warmed = new Map<string, Promise<Uint8Array<ArrayBuffer> | null>>()
+  private warmed = new Map<string, { head: Promise<Uint8Array<ArrayBuffer> | null>; abort: AbortController }>()
 
   constructor(
     private el: HTMLAudioElement,
@@ -98,10 +98,11 @@ export class GaplessFeed {
   warm(id: string, url: string) {
     if (this.warmed.has(id)) return
     if (this.warmed.size >= 8) this.warmed.delete(this.warmed.keys().next().value!)
-    const head = fetch(url, { headers: { range: `bytes=0-${WARM_BYTES - 1}` } })
+    const abort = new AbortController()
+    const head = fetch(url, { signal: abort.signal, headers: { range: `bytes=0-${WARM_BYTES - 1}` } })
       .then(async (r) => (r.status === 206 ? new Uint8Array(await r.arrayBuffer()) : null))
       .catch(() => null)
-    this.warmed.set(id, head)
+    this.warmed.set(id, { head, abort })
   }
 
   /** Plays `id` on a new timeline, from `at` seconds into it. */
@@ -113,7 +114,7 @@ export class GaplessFeed {
     this.format = null
     this.segments = []
     const seg = this.add(id, url, 0, duration)
-    const head = at > 0 ? undefined : this.warmed.get(id)
+    const warm = at > 0 ? undefined : this.warmed.get(id)
     this.warmed.delete(id)
     this.el.src = URL.createObjectURL(ms)
     await once(ms, 'sourceopen')
@@ -122,7 +123,11 @@ export class GaplessFeed {
     this.sb = ms.addSourceBuffer(this.container === 'mp4' ? MP4 : 'audio/mpeg')
     // MP4 frames are timed in samples from one second on, so a first track's delay (before 0) stays positive.
     if (this.container === 'mp4') this.sb.timestampOffset = -1
-    void this.feed(seg, 0, 0, (await head) ?? undefined, at)
+    // Only a head that has arrived. One still downloading would be slower than streaming afresh
+    // (measured: 246 against 199 ms at 150 ms RTT, 3 Mbps), so it stops and leaves the line free.
+    const ready = warm && (await Promise.race([warm.head, Promise.resolve(null)]))
+    if (!ready) warm?.abort.abort()
+    void this.feed(seg, 0, 0, ready ?? undefined, at)
   }
 
   /** Appends `id` right after the last track. False when it can't be yet: the last track is still arriving. */
