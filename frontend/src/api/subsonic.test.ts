@@ -100,3 +100,18 @@ describe('hearts', () => {
     expect(await client.getStarred2()).toEqual([])
   })
 })
+
+describe('getNowPlaying', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const client = createClient(makeCredentials('u', 'p', 's'))
+  const reply = (o: object) => vi.stubGlobal('fetch', vi.fn(async () => Response.json({ 'subsonic-response': { status: 'ok', ...o } })))
+
+  it('returns the entries, and an empty list when nobody is playing', async () => {
+    const entry = { id: 's1', title: 't', album: 'a', albumId: 'al1', artist: 'x', duration: 1, username: 'alice', minutesAgo: 0, playerId: 1 }
+    reply({ nowPlaying: { entry: [entry] } })
+    expect(await client.getNowPlaying()).toEqual([entry])
+    expect(new URL(vi.mocked(fetch).mock.calls[0]![0] as string, 'http://x').pathname).toBe('/rest/getNowPlaying')
+    reply({ nowPlaying: {} })
+    expect(await client.getNowPlaying()).toEqual([])
+  })
+})

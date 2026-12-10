@@ -1,0 +1,110 @@
+/* Listening now: who else is playing what, on home and in the desktop sidebar. */
+.home {
+  margin-bottom: 40px;
+}
+.home h2 {
+  margin-top: 0;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.art {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+.what {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.what a:hover {
+  color: var(--accent);
+}
+.title {
+  color: var(--text);
+}
+.what > a:not(.title),
+.sep {
+  color: var(--muted);
+}
+.ago {
+  flex: none;
+  font-size: 12px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A long username is cut short so the track still shows. */
+.user {
+  display: inline-block;
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  color: var(--accent);
+}
+/* The ▶ breathes, like a light on a stereo. */
+.pulse {
+  display: inline-block;
+  font-size: 0.8em;
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pulse {
+    animation: listening-pulse 1.6s ease-in-out infinite;
+  }
+}
+@keyframes listening-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* The sidebar's compact version, under the nav. */
+.side {
+  margin-top: 28px;
+  min-width: 0;
+}
+.sideList {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+.sideLine {
+  display: block;
+  padding: 2px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.sideLine .user {
+  max-width: 10ch;
+}
+.sideLine:hover {
+  color: var(--text);
+}
+
+@media (pointer: coarse) {
+  .line {
+    min-height: 44px;
+  }
+}

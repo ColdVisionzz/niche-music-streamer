@@ -34,6 +34,15 @@ export interface Song {
   displayAlbumArtist?: string
 }
 
+/** A row of getNowPlaying: what one player of one user is playing. */
+export interface NowPlayingEntry extends Song {
+  username: string
+  /** Since the player last reported this track. */
+  minutesAgo: number
+  playerId?: number
+  playerName?: string
+}
+
 export interface Album {
   id: string
   name: string
@@ -249,6 +258,9 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
     unstar: (id: string) => call<object>('unstar', { id }),
     /** The signed-in user's starred songs. Starred albums and artists aren't used. */
     getStarred2: async () => (await call<{ starred2?: { song?: Song[] } }>('getStarred2')).starred2?.song ?? [],
+
+    /** What every user is playing now, the signed-in one included. Nobody is an empty list. */
+    getNowPlaying: async () => (await call<{ nowPlaying?: { entry?: NowPlayingEntry[] } }>('getNowPlaying')).nowPlaying?.entry ?? [],
 
     /** submission=false marks "now playing"; submission=true records a play. */
     scrobble: (id: string, submission: boolean, time?: number) =>

@@ -7,6 +7,7 @@ import { useIsAdmin } from '../lib/admin'
 import { PlayerBar } from './PlayerBar'
 import { SearchOverlay } from './SearchOverlay'
 import { openShortcuts, Shortcuts } from './Shortcuts'
+import { ListeningNow } from './ListeningNow'
 import { HomeView } from '../views/HomeView'
 import { AlbumsView } from '../views/AlbumsView'
 import { AlbumView } from '../views/AlbumView'
@@ -93,6 +94,7 @@ export function Shell() {
             </a>
           ))}
         </nav>
+        <ListeningNow variant="sidebar" />
         <div className={s.account}>
           <Shortcuts />
           {/* Ratings are the owner's; the sidecar refuses writes from other accounts. */}

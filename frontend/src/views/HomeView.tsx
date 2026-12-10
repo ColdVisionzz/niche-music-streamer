@@ -16,6 +16,7 @@ import { greeting, homeRows, lastWeek, resolvePlays } from '../lib/home'
 import { AlbumStrip } from '../components/AlbumStrip'
 import * as I from '../components/Icons'
 import { Status } from '../components/Status'
+import { ListeningNow } from '../components/ListeningNow'
 import lib from '../components/Library.module.css'
 import s from './Home.module.css'
 
@@ -55,6 +56,7 @@ export function HomeView() {
           <Liked />
         </div>
       </header>
+      <ListeningNow variant="home" />
       {rows?.map((row) => (
         <AlbumStrip key={row.key} id={`home-${row.key}`} label={row.label} items={row.items} eager={EAGER} />
       ))}
