@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellAt, cellRect, cellsNear, falloff, forEachDot, latticeOf, makeGeometry, plateau, sheenColor, textRect } from './lattice'
+import { blend4, cellAt, cellRect, cellsNear, falloff, forEachDot, gapStops, latticeOf, makeGeometry, mixOklab, plateau, sheenColor, textRect } from './lattice'
 import { hex, lchOf } from './theme'
 
 // Four columns of 200px cards (a square cover, then text), gaps as in Library.module.css.
@@ -68,5 +68,29 @@ describe('lattice', () => {
 
   it("a card's text block sits at the same place in every card", () => {
     expect(textRect(g, 5)).toEqual({ x: 228, y: 528, w: 200, h: 60 })
+  })
+
+  it('mixes in OKLab: exact at the ends and even in lightness, where sRGB would bunch toward one end', () => {
+    expect(mixOklab([138, 206, 0], [0, 103, 211], 0)).toEqual([138, 206, 0])
+    expect(mixOklab([138, 206, 0], [0, 103, 211], 1)).toEqual([0, 103, 211])
+    expect(lchOf(hex(mixOklab([0, 0, 0], [255, 255, 255], 0.5))).L).toBeCloseTo(0.5, 2)
+    expect(lchOf(hex(mixOklab([138, 206, 0], [0, 103, 211], 0.5))).L).toBeCloseTo((lchOf('#8ace00').L + lchOf('#0067d3').L) / 2, 2)
+  })
+
+  it('a gap blends from one cell to the next, or fades into a missing one', () => {
+    const lime = { rgb: [138, 206, 0] as [number, number, number], a: 1 }
+    const stops = gapStops(lime, null)
+    expect(stops.map(([t, rgb, a]) => [t, hex(rgb), a])).toEqual([0, 0.25, 0.5, 0.75, 1].map((t) => [t, '#8ace00', 1 - t]))
+    expect(gapStops(lime, { rgb: [0, 103, 211], a: 1 })[2]![1]).toEqual(mixOklab([138, 206, 0], [0, 103, 211], 0.5))
+  })
+
+  it('a gap crossing is the four corner colours, blended to match the gaps along its edges', () => {
+    const t = (rgb: [number, number, number]) => ({ rgb, a: 1 })
+    const px = blend4([t([255, 0, 0]), t([0, 0, 255]), t([0, 255, 0]), null])
+    const at = (x: number, y: number) => [...px.slice((y * 5 + x) * 4, (y * 5 + x) * 4 + 4)]
+    expect(at(0, 0)).toEqual([255, 0, 0, 255])
+    expect(at(4, 0)).toEqual([0, 0, 255, 255])
+    expect(at(4, 4)[3]).toBe(0) // nothing there: only fades
+    expect(at(2, 0).slice(0, 3)).toEqual(gapStops(t([255, 0, 0]), t([0, 0, 255]))[2]![1])
   })
 })

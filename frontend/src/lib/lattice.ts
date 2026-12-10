@@ -1,4 +1,4 @@
-import { lchOf, lchToRgb } from './theme'
+import { lchOf, lchToRgb, rgbToLab } from './theme'
 import { clamp } from './spring'
 
 // The album grid's hover light: pure geometry and colour, no DOM.
@@ -163,6 +163,60 @@ export function forEachDot(x0: number, y0: number, x1: number, y1: number, l: La
 export function sheenColor(accent: string): RGB {
   const c = lchOf(accent)
   return lchToRgb({ L: Math.max(c.L, 0.72), C: c.C < 0.03 ? 0 : Math.max(c.C, 0.1), h: c.h })
+}
+
+/** A colour and how much of it there is (0-1); null where there is none. */
+export type Tone = { rgb: RGB; a: number } | null
+
+const lab = (c: RGB) => rgbToLab(c)
+const fromLab = ([L, A, B]: number[]): RGB => lchToRgb({ L: L!, C: Math.hypot(A!, B!), h: ((Math.atan2(B!, A!) * 180) / Math.PI + 360) % 360 })
+
+/**
+ * A blend `t` of the way from `a` to `b`, in OKLab: perceptually even, so a lime meeting a blue
+ * passes through teal, not the grey mud of an sRGB mix.
+ */
+export function mixOklab(a: RGB, b: RGB, t: number): RGB {
+  const p = lab(a)
+  const q = lab(b)
+  return fromLab(p.map((v, k) => v + (q[k]! - v) * t))
+}
+
+/** A missing tone takes its partner's colour at no strength, so a blend into nothing only fades. */
+const fill = (t: Tone, ...others: Tone[]) => t ?? { rgb: others.find((o) => o)!.rgb, a: 0 }
+
+/**
+ * The bilinear blend, in OKLab, of four tones [top left, top right, bottom left, bottom right] at
+ * (u, v) in 0-1: where four cells' gaps cross. Two tones blend along an edge the same way, so a gap
+ * and the crossing beside it meet without a seam.
+ */
+export function blendTone(tones: readonly [Tone, Tone, Tone, Tone], u: number, v: number): { rgb: RGB; a: number } {
+  const [tl, tr, bl, br] = tones
+  const c = [fill(tl, tr, bl, br), fill(tr, tl, br, bl), fill(bl, br, tl, tr), fill(br, bl, tr, tl)]
+  const w = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v]
+  const L4 = c.map((t) => lab(t.rgb))
+  return {
+    rgb: fromLab([0, 1, 2].map((k) => w.reduce((sum, wi, j) => sum + wi * L4[j]![k]!, 0))),
+    a: w.reduce((sum, wi, j) => sum + wi * c[j]!.a, 0),
+  }
+}
+
+/** `n + 1` stops across a gap from `p` to `q`, blended in OKLab: [offset, rgb, alpha]. */
+export function gapStops(p: Tone, q: Tone, n = 4): Array<[number, RGB, number]> {
+  return Array.from({ length: n + 1 }, (_, k) => {
+    const { rgb, a } = blendTone([p, q, p, q], k / n, 0)
+    return [k / n, rgb, a]
+  })
+}
+
+/** A gap crossing as an `n`×`n` RGBA grid of blendTone, its edges matching gapStops with n - 1 steps. */
+export function blend4(tones: [Tone, Tone, Tone, Tone], n = 5) {
+  const out = new Uint8ClampedArray(n * n * 4)
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const { rgb, a } = blendTone(tones, x / (n - 1), y / (n - 1))
+      out.set([...rgb, Math.round(255 * a)], (y * n + x) * 4)
+    }
+  return out
 }
 
 export const rgba = ([r, g, b]: RGB, a: number) => `rgba(${r},${g},${b},${a})`

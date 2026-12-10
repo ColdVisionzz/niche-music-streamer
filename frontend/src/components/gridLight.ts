@@ -24,6 +24,7 @@ const FADE_MS = 150 // a card's colour fades in once its theme resolves
 const STRETCH = 0.25
 const STRETCH_V = 18 // px per 60 Hz frame at which the stretch is three quarters of the way there
 const FEATHER_MOVING = 0.4 // and its edge softens with speed, as a moving light would, sharpening as it stops
+const CROSS = 5 // samples a side for a gap crossing's blend (gapStops' 4 steps, plus one)
 
 type RGB = [number, number, number]
 interface Ink {
@@ -37,10 +38,10 @@ interface Ink {
  * The album grid's hover light: around the pointer, every card's cell (the card
  * and half the gaps around it) turns its album's own background, the cover's main colour exactly
  * as the theme extractor gives it, the light's edge fading out, so a pointer between albums
- * shows each neighbour in its own colour with crisp seams between them. Each card's text has an
- * overlay copy in its album's palette, masked by the same light: where the ground is the album's
- * colour, so is the text, and the theme's text tokens are checked against that colour, so the pair
- * reads whatever the page. A faint dot lattice, fixed to the grid, lies over the colour and, through
+ * shows each neighbour in its own colour, blending into the next across the gap (in OKLab) while
+ * every card keeps its own colour exactly. Each card's text has an overlay copy in its album's
+ * palette, masked by the same light: where the ground is the album's colour, so is the text, and
+ * the theme's text tokens are checked against that colour, so the pair reads whatever the page. A faint dot lattice, fixed to the grid, lies over the colour and, through
  * `screen`, over the covers; each card's play button takes its album's accent and on-accent.
  *
  * Two canvases the size of the light follow the pointer (the grid can be thousands of px tall):
@@ -52,7 +53,11 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
   if (!matchMedia('(hover: hover)').matches) return
   const bctx = behind.getContext('2d')
   const octx = over.getContext('2d')
-  if (!bctx || !octx) return
+  // A gap crossing's few blended pixels, stretched over the square by bilinear smoothing.
+  const tiny = document.createElement('canvas')
+  tiny.width = tiny.height = CROSS
+  const tctx = tiny.getContext('2d')
+  if (!bctx || !octx || !tctx) return
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
   let geom: L.Geometry | null = null
@@ -162,6 +167,18 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
     if (fade < 1) fading = true
     return { ...ink, fade }
   }
+
+  // Blends change only when a colour arrives or fades in: cached by their tones.
+  const blends = new Map<string, unknown>()
+  function memo<T>(key: string, make: () => T): T {
+    if (!blends.has(key)) {
+      if (blends.size > 2000) blends.clear() // a few screens' worth; rebuilt in a frame or two
+      blends.set(key, make())
+    }
+    return blends.get(key) as T
+  }
+  const keyOf = (tones: L.Tone[]) => tones.map((t) => (t ? `${t.rgb}/${t.a.toFixed(2)}` : '-')).join()
+  const crossOf = (tones: [L.Tone, L.Tone, L.Tone, L.Tone]) => memo(`x${keyOf(tones)}`, () => new Uint8ClampedArray(L.blend4(tones, CROSS)))
 
   const textOf = (li: Element) => li.querySelector<HTMLElement>('[data-lit-text]')
 
@@ -308,42 +325,135 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
     const rx = r * Math.hypot(s * cos, sin / q)
     const ry = r * Math.hypot(s * sin, cos / q)
     const keep = new Set<HTMLElement>()
-
+    const lit: Array<{ i: number; ink: Ink; a: number }> = []
     for (const i of L.cellsNear(g, cx, cy, r * s)) {
       const ink = inkOf(i, now)
       if (!ink) continue
       const a = presence * ink.fade
-      const cell = L.cellRect(g, i)
-      const art = L.artRect(g, i)
+      lit.push({ i, ink, a })
 
       // The card's text in its album's colours, masked by the same plateau as the fill: per pixel,
       // the text is the album's where its ground is the album's, and the page's where it is the page's.
-      const lit = textOf(cards[i]!)
-      if (lit) {
+      const text = textOf(cards[i]!)
+      if (text) {
         const t = L.textRect(g, i)
-        lit.style.setProperty('--lx', `${cx - t.x}px`)
-        lit.style.setProperty('--ly', `${cy - t.y}px`)
-        lit.style.setProperty('--lr', `${rx}px ${ry}px`)
-        lit.style.setProperty('--ls', String(1 - feather))
-        lit.style.setProperty('--la', String(a))
-        lit.style.setProperty('visibility', 'visible')
-        keep.add(lit)
+        text.style.setProperty('--lx', `${cx - t.x}px`)
+        text.style.setProperty('--ly', `${cy - t.y}px`)
+        text.style.setProperty('--lr', `${rx}px ${ry}px`)
+        text.style.setProperty('--ls', String(1 - feather))
+        text.style.setProperty('--la', String(a))
+        text.style.setProperty('visibility', 'visible')
+        keep.add(text)
       }
+    }
 
-      // The cell's solid colour, on whole device px: neighbouring cells meet with no seam or overlap.
-      const cx0 = Math.round(DX(cell.x))
-      const cy0 = Math.round(DY(cell.y))
-      bctx!.globalAlpha = a
-      bctx!.beginPath()
-      bctx!.rect(cx0, cy0, Math.round(DX(cell.x + cell.w)) - cx0, Math.round(DY(cell.y + cell.h)) - cy0)
-      fillIn(bctx!, ink.fill, fillStops)
+    // The colour field: each card solid in its colour, each gap a blend from one card to the next
+    // (into nothing at the grid's edges), each gap crossing a blend of its four. Drawn for the lit
+    // cards and the ones left of and above them, whose gaps reach into the light; all on whole
+    // device px, so the pieces meet without seams.
+    const hx = Math.round((g.colGap / 2) * dpr)
+    const hy = Math.round((g.rowGap / 2) * dpr)
+    const X0 = (c: number) => Math.round(DX(g.ox + c * g.pitchX))
+    const X1 = (c: number) => Math.round(DX(g.ox + c * g.pitchX + g.cardW))
+    const Y0 = (r: number) => Math.round(DY(g.oy + r * g.pitchY))
+    const Y1 = (r: number) => Math.round(DY(g.oy + r * g.pitchY + g.cardH))
+    // The gap after column c (or row r): -1 is the outer half-gap before the first, the last one's after it.
+    const spanX = (c: number) => [c < 0 ? X0(0) - hx : X1(c), c + 1 >= g.cols ? X1(c) + hx : X0(c + 1)] as const
+    const spanY = (r: number) => [r < 0 ? Y0(0) - hy : Y1(r), r + 1 >= g.rows ? Y1(r) + hy : Y0(r + 1)] as const
+    const field = new Set<number>()
+    for (const { i } of lit) for (const j of [i, i - 1, i - g.cols, i - g.cols - 1]) if (j >= 0 && (j % g.cols <= i % g.cols || j === i)) field.add(j)
 
-      // The dots: a faint pattern over the fill and, through `screen`, over the cover.
+    const toneOf = (pick: (ink: Ink) => RGB) =>
+      function tone(c: number, r: number): L.Tone {
+        const i = r * g.cols + c
+        if (c < 0 || c >= g.cols || r < 0 || i >= g.count) return null
+        const ink = inkOf(i, now)
+        return ink && { rgb: pick(ink), a: ink.fade }
+      }
+    const paint = (ctx: CanvasRenderingContext2D, tone: (c: number, r: number) => L.Tone) => {
+      const gap = (p: L.Tone, q: L.Tone, x0: number, y0: number, x1: number, y1: number, across: boolean) => {
+        if (!p && !q) return
+        const grad = across ? ctx.createLinearGradient(x0, 0, x1, 0) : ctx.createLinearGradient(0, y0, 0, y1)
+        for (const [t, rgb, a] of memo(`g${keyOf([p, q])}`, () => L.gapStops(p, q))) grad.addColorStop(t, L.rgba(rgb, a))
+        ctx.fillStyle = grad
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0)
+      }
+      const gapX = (c: number, r: number) => {
+        const [x0, x1] = spanX(c)
+        gap(tone(c, r), tone(c + 1, r), x0, Y0(r), x1, Y1(r), true)
+      }
+      const gapY = (c: number, r: number) => {
+        const [y0, y1] = spanY(r)
+        gap(tone(c, r), tone(c, r + 1), X0(c), y0, X1(c), y1, false)
+      }
+      const cross = (c: number, r: number) => {
+        const tones: [L.Tone, L.Tone, L.Tone, L.Tone] = [tone(c, r), tone(c + 1, r), tone(c, r + 1), tone(c + 1, r + 1)]
+        if (!tones.some(Boolean)) return
+        const [x0, x1] = spanX(c)
+        const [y0, y1] = spanY(r)
+        tctx!.putImageData(new ImageData(crossOf(tones), CROSS), 0, 0)
+        // From the first pixel's centre to the last's: bilinear between the samples, edges exact.
+        ctx.drawImage(tiny, 0.5, 0.5, CROSS - 1, CROSS - 1, x0, y0, x1 - x0, y1 - y0)
+      }
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'low' // plain bilinear: higher qualities may filter differently
+      for (const i of field) {
+        const c = i % g.cols
+        const r = Math.floor(i / g.cols)
+        const me = tone(c, r)
+        if (me) {
+          ctx.fillStyle = L.rgba(me.rgb, me.a)
+          ctx.fillRect(X0(c), Y0(r), X1(c) - X0(c), Y1(r) - Y0(r))
+        }
+        gapX(c, r)
+        gapY(c, r)
+        cross(c, r)
+        // The outer half-gaps, fading out to the page.
+        if (c === 0) {
+          gapX(-1, r)
+          cross(-1, r)
+        }
+        if (r === 0) {
+          gapY(c, -1)
+          cross(c, -1)
+        }
+        if (c === 0 && r === 0) cross(-1, -1)
+      }
+    }
+
+    // The dots take the accents' field, blended across the gaps like the fill: each dot's colour
+    // from where it sits (a card, a gap, a crossing), the dots grouped into one path per colour.
+    // Those wholly on a cover go to `over` instead, in their card's sheen.
+    const accent = toneOf((ink) => ink.dots)
+    const groups = new Map<number, { rgb: RGB; a: number; path: Path2D }>()
+    // A dot's place along the grid's x (or y): its column, and how far across the gap after it (0 on the card).
+    const along = (v: number, o: number, pitch: number, size: number, gap: number, n: number): [number, number] => {
+      if (v < o) return [-1, clamp((v - o + gap / 2) / (gap / 2), 0, 1)]
+      const c = Math.min(Math.floor((v - o) / pitch), n - 1)
+      const past = v - o - c * pitch - size
+      return [c, past <= 0 ? 0 : clamp(past / (c + 1 >= n ? gap / 2 : gap), 0, 1)]
+    }
+    const dotTone = (dx: number, dy: number) => {
+      const [c, u] = along(dx, g.ox, g.pitchX, g.cardW, g.colGap, g.cols)
+      const [r, v] = along(dy, g.oy, g.pitchY, g.cardH, g.rowGap, g.rows)
+      const ku = Math.round(u * 8) // 9 shades across a gap; the dots are 9 px apart anyway
+      const kv = Math.round(v * 8)
+      const key = (((c + 1) * 4096 + r + 1) * 9 + ku) * 9 + kv
+      let grp = groups.get(key)
+      if (!grp) {
+        const tones = [accent(c, r), accent(c + 1, r), accent(c, r + 1), accent(c + 1, r + 1)] as const
+        grp = { ...memo(`d${keyOf([...tones])}${ku},${kv}`, () => L.blendTone(tones, ku / 8, kv / 8)), path: new Path2D() }
+        groups.set(key, grp)
+      }
+      return grp
+    }
+    for (const { i, ink, a } of lit) {
+      const cell = L.cellRect(g, i)
+      const art = L.artRect(g, i)
       const ix0 = Math.ceil(DX(art.x))
       const ix1 = Math.floor(DX(art.x + art.w))
       const iy0 = Math.ceil(DY(art.y))
       const iy1 = Math.floor(DY(art.y + art.h))
-      bctx!.beginPath()
       octx!.beginPath()
       const reach = r * s
       const x0 = Math.max(cell.x, cx - reach)
@@ -358,13 +468,27 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
         const px = Math.round(DX(dx)) - (size >> 1)
         const py = Math.round(DY(dy)) - (size >> 1)
         if (px >= ix0 && px + size <= ix1 && py >= iy0 && py + size <= iy1) octx!.rect(px, py, size, size)
-        else bctx!.rect(px, py, size, size)
+        else dotTone(dx, dy).path.rect(px, py, size, size)
       })
-      bctx!.globalAlpha = DOT_A * a
-      fillIn(bctx!, ink.dots, DOT_STOPS)
       octx!.globalAlpha = SHEEN_A * a
       fillIn(octx!, ink.sheen, DOT_STOPS)
     }
+
+    // The fill, the dots over it, then the light's shape over both.
+    bctx!.globalAlpha = 1
+    const fills = toneOf((ink) => ink.fill)
+    paint(bctx!, fills)
+    for (const { rgb, a, path } of groups.values()) {
+      bctx!.globalAlpha = DOT_A * a
+      bctx!.fillStyle = L.rgba(rgb, 1)
+      bctx!.fill(path)
+    }
+    bctx!.globalAlpha = presence
+    bctx!.globalCompositeOperation = 'destination-in'
+    bctx!.beginPath()
+    bctx!.rect(0, 0, W, W)
+    fillIn(bctx!, [255, 255, 255], fillStops)
+    bctx!.globalCompositeOperation = 'source-over'
     hideText(keep)
   }
 
