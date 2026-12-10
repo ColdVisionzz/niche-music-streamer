@@ -25,7 +25,7 @@ export function NowPanel({ className }: { className?: string }) {
   // sit above it. A reorder keeps the track, so a drag isn't yanked.
   useLayoutEffect(() => {
     const el = list.current
-    const row = el?.children[p.index] as HTMLElement | undefined
+    const row = el?.querySelector<HTMLElement>(`:scope > [data-i="${p.index}"]`)
     if (el && row) el.scrollTop = row.offsetTop
   }, [song?.id, showLyrics])
   if (!song) return null

@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import type { Song } from '../api/subsonic'
 import { usePlayer } from '../player/PlayerContext'
 import { moveInQueue, playNextTarget } from '../player/queue'
 import { cx, formatPlays, formatTime } from '../lib/format'
 import { href } from '../lib/router'
 import { useTrackPlays } from '../lib/playcounts'
+import { isManual, markManual, queueSections } from '../lib/queueOrigin'
+import { isRadioSong, useRadio } from './Radio'
 import { Cover } from './Cover'
 import { Bars } from './TrackList'
 import * as I from './Icons'
@@ -33,7 +35,9 @@ function dropIndex(d: Drag): number {
  * The Now Playing queue. Rows reorder by dragging their handle (Pointer Events,
  * so touch works; only the handle has touch-action: none), by keyboard on the handle
  * (Space/Enter lifts, arrows move, Space/Enter drops, Esc cancels), or from the row's menu
- * (play next, move to end).
+ * (play next, move to end). Quiet labels say where the upcoming tracks come from;
+ * the played ones fold away under `# played (n)`. Folded rows stay in the list, hidden, so row
+ * positions are queue indexes throughout.
  */
 export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | null> }) {
   const p = usePlayer()
@@ -43,7 +47,12 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
   const [said, say] = useState('')
   const [menu, setMenu] = useState<string>()
   const pointerY = useRef(0)
+  const radio = useRadio()
+  const [unfolded, setUnfolded] = useState(() => sessionStorage.getItem('niche.queuePlayed') === 'open')
   const n = p.queue.length
+  const folded = (i: number) => !unfolded && i < p.index
+  // While the played rows are folded, nothing drops among them, where it would vanish.
+  const lowest = (from: number) => (unfolded ? 0 : Math.min(from, p.index + 1))
 
   // Keys that survive a reorder (React then moves the rows), numbered per song for duplicates.
   const seen = new Map<string, number>()
@@ -52,14 +61,17 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
     seen.set(song.id, k)
     return { song, i, key: `${song.id}#${k}` }
   })
-  // While a row is lifted by keyboard, show the order it would drop into.
-  const shown = lift ? moveInQueue({ queue: rows, index: -1 }, lift.from, lift.at).queue : rows
+  // While a row is lifted by keyboard, show the order it would drop into, labels and all.
+  const preview = lift ? moveInQueue({ queue: rows, index: p.index }, lift.from, lift.at) : { queue: rows, index: p.index }
+  const shown = preview.queue
+  const labels = new Map(queueSections(shown.map((r) => r.song), preview.index, isManual, isRadioSong, radio?.seed.name).map((x) => [x.from, x.label]))
 
   function measure(clientY: number, from: number): Drag | undefined {
     const el = listRef.current
     if (!el) return
-    const items = [...el.children].slice(0, n) as HTMLElement[]
-    const tops = items.map((li) => li.offsetTop)
+    const items = [...el.querySelectorAll<HTMLElement>(':scope > [data-i]')]
+    // Folded rows count as above everything, so a drop index stays a queue index.
+    const tops = items.map((li) => (li.hidden ? -Infinity : li.offsetTop))
     const y = clientY - el.getBoundingClientRect().top + el.scrollTop
     return { from, grab: y - tops[from]!, top: tops[from]!, tops, heights: items.map((li) => li.offsetHeight) }
   }
@@ -119,7 +131,7 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
   }
   function onPointerUp() {
     if (!drag) return
-    const to = dropIndex(drag)
+    const to = Math.max(lowest(drag.from), dropIndex(drag))
     setDrag(undefined)
     if (to !== drag.from) {
       p.move(drag.from, to)
@@ -134,7 +146,7 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
       setLift({ from: i, at: i })
       say(`Lifted ${title}, position ${i + 1} of ${n}. Up and down arrows move it, Space drops it, Escape cancels.`)
     } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      const at = Math.max(0, Math.min(n - 1, lift.at + (e.key === 'ArrowUp' ? -1 : 1)))
+      const at = Math.max(lowest(lift.from), Math.min(n - 1, lift.at + (e.key === 'ArrowUp' ? -1 : 1)))
       setLift({ ...lift, at })
       say(`Moved to position ${at + 1} of ${n}`)
     } else if (drop) {
@@ -152,12 +164,23 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
   const open = menu ? rows.find((r) => r.key === menu) : undefined
 
   // A drag shifts the rows between the old and new place by the dragged row's height.
-  const to = drag && dropIndex(drag)
+  const to = drag && Math.max(lowest(drag.from), dropIndex(drag))
   const shift = (i: number) => {
     if (!drag || to === undefined || i === drag.from || reducedMotion()) return undefined
     const h = drag.heights[drag.from]!
     if (drag.from < i && i <= to) return `translateY(${-h}px)`
     if (to <= i && i < drag.from) return `translateY(${h}px)`
+  }
+  // A label just above row i moves with the rows around it.
+  const shiftLabel = (i: number) => {
+    if (!drag || to === undefined || reducedMotion()) return undefined
+    const h = drag.heights[drag.from]!
+    if (drag.from < i && i <= to) return { transform: `translateY(${-h}px)` }
+    if (to < i && i <= drag.from) return { transform: `translateY(${h}px)` }
+  }
+  const fold = () => {
+    sessionStorage.setItem('niche.queuePlayed', unfolded ? 'closed' : 'open')
+    setUnfolded(!unfolded)
   }
   // The placeholder line: where the row lands (shifting) or the boundary it drops at (reduced motion).
   let line: number | undefined
@@ -168,40 +191,53 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
 
   return (
     <>
+      {p.index > 0 && (
+        <button className={cx('label', s.queueLabel, s.queueFold)} aria-expanded={unfolded} onClick={fold}>
+          played ({p.index}) {unfolded ? '▾' : '▸'}
+        </button>
+      )}
       <ol className={cx(s.queueList, drag && s.queueDragging)} ref={listRef}>
         {shown.map(({ song, i, key }, pos) => (
-          <li
-            key={key}
-            className={cx(s.queueItem, i === p.index && s.queueCurrent, i < p.index && s.queuePlayed, (drag?.from === i || lift?.from === i) && s.queueLifted)}
-            style={drag ? { transform: drag.from === i ? `translateY(${drag.top - drag.tops[i]!}px)` : shift(i) } : undefined}
-          >
-            <button
-              className={s.queueHandle}
-              data-handle={pos}
-              aria-label={`Reorder ${song.title}`}
-              title="Drag to reorder"
-              aria-pressed={lift?.from === i}
-              onPointerDown={(e) => onPointerDown(e, i)}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={() => setDrag(undefined)}
-              onKeyDown={(e) => onHandleKey(e, i, song.title)}
-              onBlur={(e) => lift && e.relatedTarget && (setLift(undefined), say('Cancelled'))}
+          <Fragment key={key}>
+            {labels.has(pos) && (
+              <li className={cx('label', s.queueLabel)} role="presentation" style={shiftLabel(pos)}>
+                {labels.get(pos)}
+              </li>
+            )}
+            <li
+              data-i={i}
+              hidden={folded(i)}
+              className={cx(s.queueItem, i === p.index && s.queueCurrent, i < p.index && s.queuePlayed, (drag?.from === i || lift?.from === i) && s.queueLifted)}
+              style={drag ? { transform: drag.from === i ? `translateY(${drag.top - drag.tops[i]!}px)` : shift(i) } : undefined}
             >
-              <I.Grip />
-            </button>
-            <QueueRow song={song} i={i} plays={plays?.(song)} />
-            <button className="icon-button" aria-label={`More actions for ${song.title}`} aria-haspopup="dialog" onClick={() => setMenu(key)}>
-              <I.More />
-            </button>
-          </li>
+              <button
+                className={s.queueHandle}
+                data-handle={pos}
+                aria-label={`Reorder ${song.title}`}
+                title="Drag to reorder"
+                aria-pressed={lift?.from === i}
+                onPointerDown={(e) => onPointerDown(e, i)}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={() => setDrag(undefined)}
+                onKeyDown={(e) => onHandleKey(e, i, song.title)}
+                onBlur={(e) => lift && e.relatedTarget && (setLift(undefined), say('Cancelled'))}
+              >
+                <I.Grip />
+              </button>
+              <QueueRow song={song} i={i} plays={plays?.(song)} />
+              <button className="icon-button" aria-label={`More actions for ${song.title}`} aria-haspopup="dialog" onClick={() => setMenu(key)}>
+                <I.More />
+              </button>
+            </li>
+          </Fragment>
         ))}
         {line !== undefined && <li className={s.queuePlaceholder} style={{ top: line }} aria-hidden />}
       </ol>
       <p className="sr-only" aria-live="assertive">
         {said}
       </p>
-      {/* Outside the <ol>: its children are exactly the rows (measure() and the open-scroll rely on that). */}
+      {/* Outside the <ol>: its children are the rows and their labels; measure() and the open-scroll find rows by data-i. */}
       {open && <QueueMenu song={open.song} i={open.i} say={say} onClose={() => setMenu(undefined)} />}
     </>
   )
@@ -239,7 +275,7 @@ function QueueMenu({ song, i, say, onClose }: { song: Song; i: number; say: (s: 
             </button>
           )}
           {!current && i !== p.index + 1 && (
-            <button className="btn" onClick={moveTo(playNextTarget(i, p.index), `${song.title} plays next`)}>
+            <button className="btn" onClick={() => (markManual(song), moveTo(playNextTarget(i, p.index), `${song.title} plays next`)())}>
               Play next
             </button>
           )}

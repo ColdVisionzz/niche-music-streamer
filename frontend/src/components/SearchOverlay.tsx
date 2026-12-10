@@ -9,6 +9,7 @@ import { filterHits, parseQuery, partialKeys, pushRecent, readRecent, removeFilt
 import { matchCommands, type CommandMatch } from '../lib/commands'
 import { useBackCloses } from '../lib/router'
 import { cx, formatTime } from '../lib/format'
+import { enqueueFrom } from '../lib/queueOrigin'
 import { Cover } from './Cover'
 import { openShortcuts } from './Shortcuts'
 import s from './Library.module.css'
@@ -50,7 +51,7 @@ function trimSong(song: Song): Song {
 export function SearchOverlay({ initial, onClose }: { initial: string; onClose: () => void }) {
   const { client } = useApp()
   const player = usePlayer()
-  const { playSongs, enqueue } = player
+  const { playSongs } = player
   const { albums } = useLibrary()
   const ref = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -153,7 +154,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     // Queuing keeps the overlay open, to queue more. Closing it would send focus back to the
     // opener with a focus ring, as if Tab had moved it, and nothing would show the song was queued.
     if (h.kind === 'song' && queue) {
-      enqueue([h.song])
+      enqueueFrom(player, [h.song])
       setQueued((x) => [...x, h.id])
       setAdded(h.title)
       return

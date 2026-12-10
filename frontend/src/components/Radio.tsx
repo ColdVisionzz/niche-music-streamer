@@ -34,6 +34,8 @@ const own = (song: Song) => {
   mine.add(copy)
   return copy
 }
+/** One of the station's own queue entries. */
+export const isRadioSong = (song: Song) => mine.has(song)
 
 /** Starts a station from a song, an album or an artist: the seed's songs play first. */
 export const startRadio = (seed: RadioSeed) => void (seed.songs.length && set({ seed, n: ++started }))

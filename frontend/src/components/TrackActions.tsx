@@ -3,6 +3,7 @@ import type { Album, Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { plural } from '../lib/format'
+import { enqueueFrom, playNextFrom } from '../lib/queueOrigin'
 import { href, useBackCloses } from '../lib/router'
 import { startRadio } from './Radio'
 import { useHearts } from '../lib/hearts'
@@ -35,7 +36,8 @@ async function copy(text: string, host: HTMLElement) {
 // Native <dialog> as an action sheet: focus trapping, Escape and backdrop come for free.
 export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => void }) {
   const { client, notify } = useApp()
-  const { playSongs, playNext, enqueue } = usePlayer()
+  const player = usePlayer()
+  const { playSongs } = player
   const hearts = useHearts()
   const ref = useRef<HTMLDialogElement>(null)
   const leave = useBackCloses(() => ref.current?.close())
@@ -95,10 +97,10 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
               Play
             </button>
           )}
-          <button className="btn" disabled={busy} onClick={() => (playNext(songs!), done(`${what} plays next`))}>
+          <button className="btn" disabled={busy} onClick={() => (playNextFrom(player, songs!), done(`${what} plays next`))}>
             Play next
           </button>
-          <button className="btn" disabled={busy} onClick={() => (enqueue(songs!), done(`Added ${what} to the queue`))}>
+          <button className="btn" disabled={busy} onClick={() => (enqueueFrom(player, songs!), done(`Added ${what} to the queue`))}>
             Add to queue
           </button>
           {song && (
