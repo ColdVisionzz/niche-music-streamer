@@ -12,14 +12,15 @@ const cache = new Map<string, Promise<LyricsData | undefined>>()
 function load(client: Client, id: string) {
   let p = cache.get(id)
   if (!p) {
-    p = client.getLyrics(id).then(
-      (list) => pickLyrics(list, navigator.language.slice(0, 2)),
-      (e) => {
+    // The catch after the pick, so lyrics it can't read count as a failure too, not a rejection kept for good.
+    p = client
+      .getLyrics(id)
+      .then((list) => pickLyrics(list, navigator.language.slice(0, 2)))
+      .catch((e) => {
         // A server without the call means none; a network or rate-limit failure is worth a retry.
         if (!(e instanceof SubsonicError && e.kind === 'server')) cache.delete(id)
         return undefined
-      },
-    )
+      })
     cache.set(id, p)
   }
   return p
@@ -104,7 +105,13 @@ export function Lyrics({ lyrics }: { lyrics: LyricsData }) {
     >
       {lyrics.lines.map((line, i) => (
         <li key={i} className={cx(line.text === GAP && s.lyricGap, i === active && s.lyricNow, i < active && s.lyricPast)} aria-current={i === active || undefined}>
-          {line.start === undefined ? line.text : <button onClick={() => seek(line.start! / 1000)}>{line.text}</button>}
+          {line.start === undefined ? (
+            line.text
+          ) : (
+            <button aria-label={line.text === GAP ? 'instrumental' : undefined} onClick={() => seek(line.start! / 1000)}>
+              {line.text}
+            </button>
+          )}
         </li>
       ))}
     </ol>

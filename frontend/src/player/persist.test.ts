@@ -9,7 +9,7 @@ const songs = (n: number) => Array.from({ length: n }, (_, i) => song(i))
 describe('snapshot', () => {
   it('keeps only the Song fields', () => {
     const s = snapshot('u', songs(3), 1, 42, false, 'all', 1)
-    expect(s.songs[0]).toEqual({ id: 's0', title: 't0', album: 'a', albumId: 'al', artist: 'x', duration: 100 })
+    expect(s.songs[0]).toEqual({ id: 's0', title: 't0', album: 'a', albumId: 'al', artist: 'x', duration: 100, bitRate: 900 })
     expect(s).toMatchObject({ v: 1, user: 'u', index: 1, position: 42 })
   })
 

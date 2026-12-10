@@ -23,7 +23,7 @@ export const GAP = '♪'
  */
 export function pickLyrics(list: StructuredLyrics[], lang?: string): Lyrics | undefined {
   const usable = list.filter((l) => l.line?.some((x) => x.value.trim()))
-  const score = (l: StructuredLyrics) => (l.synced ? 2 : 0) + (lang && l.lang.startsWith(lang) ? 1 : 0)
+  const score = (l: StructuredLyrics) => (l.synced ? 2 : 0) + (lang && l.lang?.startsWith(lang) ? 1 : 0)
   const best = usable.reduce<StructuredLyrics | undefined>((a, l) => (!a || score(l) > score(a) ? l : a), undefined)
   if (!best) return undefined
   if (!best.synced) return { synced: false, lines: best.line!.map((x) => ({ text: x.value })) }

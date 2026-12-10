@@ -23,6 +23,8 @@ describe('pickLyrics', () => {
   it('prefers the asked language among equals; plain text passes through', () => {
     const other = { ...plain, lang: 'fra', line: [{ value: 'un' }] }
     expect(pickLyrics([other, plain], 'en')!.lines).toEqual([{ text: 'one' }, { text: 'two' }])
+    // Some servers leave the language out.
+    expect(pickLyrics([{ ...plain, lang: undefined as unknown as string }], 'en')!.lines).toHaveLength(2)
     expect(pickLyrics([other, plain])!.lines).toEqual([{ text: 'un' }])
   })
 
