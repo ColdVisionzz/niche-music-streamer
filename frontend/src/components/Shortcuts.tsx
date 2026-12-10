@@ -30,7 +30,7 @@ const SEARCH: typeof KEYS = [
   [['←', '→'], 'along a row'],
   [['Enter'], 'open, play or run'],
   [['Shift', 'Enter'], 'queue a song'],
-  [['Tab'], 'complete a command'],
+  [['Tab'], 'complete a command or a filter'],
 ]
 const ELSEWHERE: typeof KEYS = [
   [['Enter'], 'play the album (album page)'],

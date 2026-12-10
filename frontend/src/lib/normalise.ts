@@ -3,7 +3,7 @@
 
 const QUALIFIER = /deluxe|remaster(ed)?|expanded|anniversary|bonus tracks?|explicit|edition|^\s*\d{4}\s*$/i
 
-function clean(s: string): string {
+export function clean(s: string): string {
   return s
     .normalize('NFKD')
     .replace(/\p{M}/gu, '') // combining marks: ö -> o

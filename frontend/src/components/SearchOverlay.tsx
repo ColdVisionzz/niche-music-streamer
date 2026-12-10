@@ -1,9 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import type { SearchResult } from '../api/subsonic'
+import type { SearchResult, Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
+import { FIELDS } from '../player/persist'
 import { useLibrary } from '../lib/library'
-import { fuzzy, mergeHits, searchLocal, searchMove, type Hit } from '../lib/fuzzy'
+import { fuzzy, mergeHits, searchMove, type Hit } from '../lib/fuzzy'
+import { filterHits, parseQuery, partialKeys, pushRecent, readRecent, removeFilter, searchFiltered, withKey, type Filter, type Recent } from '../lib/query'
 import { matchCommands, type CommandMatch } from '../lib/commands'
 import { useBackCloses } from '../lib/router'
 import { cx, formatTime } from '../lib/format'
@@ -28,10 +30,22 @@ function Highlight({ text, query = '', indices }: { text: string; query?: string
   )
 }
 
+const EXAMPLES = { year: '1997 · 90s · 1990-1995', genre: 'shoegaze · "dream pop"', artist: 'slowdive' }
+
+const filterLabel = (f: Filter) => (f.years ? (f.years[0] === f.years[1] ? `${f.years[0]}` : `${f.years[0]}–${f.years[1]}`) : f.value)
+
+/** A song as the saved queue keeps it (player/persist.ts), without the API's paths and sizes. */
+function trimSong(song: Song): Song {
+  const out: Record<string, unknown> = {}
+  for (const k of FIELDS) if (song[k] !== undefined) out[k] = song[k]
+  return out as unknown as Song
+}
+
 /**
  * Type-to-search. Local fuzzy matches over the library index show at once;
  * the server's search3 results replace and extend them when they arrive. A native modal
- * <dialog> traps focus and closes on Esc; focus returns to where it was.
+ * <dialog> traps focus and closes on Esc; focus returns to where it was. Typed filters
+ * (`genre:`, `year:`, `artist:`) narrow both, and an empty search lists recent picks.
  */
 export function SearchOverlay({ initial, onClose }: { initial: string; onClose: () => void }) {
   const { client } = useApp()
@@ -39,6 +53,16 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   const { playSongs, enqueue } = player
   const { albums } = useLibrary()
   const ref = useRef<HTMLDialogElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  // Recent picks, per user; sign-out clears them (session.ts).
+  const recentKey = `niche.recent.${client.credentials.username}`
+  const [recent, setRecent] = useState<Recent[]>(() => {
+    try {
+      return readRecent(localStorage.getItem(recentKey))
+    } catch {
+      return []
+    }
+  })
   const [query, setQuery] = useState(initial)
   const [server, setServer] = useState<{ q: string; r: SearchResult } | null>(null)
   const [active, setActive] = useState(0)
@@ -59,16 +83,20 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   // A leading `>` is command mode: commands instead of search results.
   const command = query.startsWith('>')
   const q = command ? '' : query.trim()
+  const parsed = useMemo(() => parseQuery(command ? '' : query), [command, query])
+  /** What search3 is asked: the query without its filters. */
+  const text = parsed.text
+  const keys = command ? [] : partialKeys(query)
   const commands = useMemo(() => (command ? matchCommands(query.slice(1)) : []), [command, query])
   /** What the last command said was wrong with its argument. */
   const [problem, setProblem] = useState<string>()
   useEffect(() => {
-    if (!q) return
+    if (!text) return
     let live = true
     // Debounce: wait for a pause in typing before asking the server.
     const t = setTimeout(() => {
-      client.search(q).then(
-        (r) => live && setServer({ q, r }),
+      client.search(text).then(
+        (r) => live && setServer({ q: text, r }),
         () => {
           /* the local results stay */
         },
@@ -78,19 +106,48 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
       live = false
       clearTimeout(t)
     }
-  }, [client, q])
+  }, [client, text])
 
   const hits = useMemo(() => {
-    if (!q) return []
-    return mergeHits(albums ? searchLocal(albums, q) : [], server?.q === q ? server.r : null)
-  }, [albums, q, server])
+    const local = albums ? searchFiltered(albums, parsed) : []
+    return filterHits(mergeHits(local, text && server?.q === text ? server.r : null), parsed.filters, albums ?? [])
+  }, [albums, parsed, text, server])
+  /** An empty search lists the recent picks instead. */
+  const showRecent = !command && !q
   useEffect(() => {
     setActive(0)
     setAdded(undefined)
     setProblem(undefined)
-  }, [q, command && query])
+  }, [query])
 
-  function choose(h: Hit, queue = false) {
+  function saveRecent(next: Recent[]) {
+    setRecent(next)
+    try {
+      localStorage.setItem(recentKey, JSON.stringify(next))
+    } catch {
+      /* storage full or unavailable: the list lasts until the overlay closes */
+    }
+  }
+  function forget(r: Recent) {
+    const next = recent.filter((x) => x !== r)
+    saveRecent(next)
+    setActive((a) => Math.max(0, Math.min(a, next.length - 1)))
+    input.current?.focus()
+  }
+  function remember(h: Hit | Recent) {
+    const sub = h.kind === 'song' ? `${h.song.artist} — ${h.song.album}` : h.kind === 'album' ? h.sub : undefined
+    const coverArt = h.kind === 'artist' ? artistCover.get(h.id) : 'album' in h ? h.album.coverArt : 'song' in h ? h.song.coverArt : h.coverArt
+    const base = { id: h.id, title: h.title, sub, coverArt }
+    saveRecent(pushRecent(recent, h.kind === 'song' ? { ...base, kind: 'song', song: trimSong(h.song) } : { ...base, kind: h.kind }))
+  }
+
+  /** Replaces the query from a button, and puts focus back in the field to keep typing. */
+  function edit(next: string) {
+    setQuery(next)
+    input.current?.focus()
+  }
+
+  function choose(h: Hit | Recent, queue = false) {
     // Queuing keeps the overlay open, to queue more. Closing it would send focus back to the
     // opener with a focus ring, as if Tab had moved it, and nothing would show the song was queued.
     if (h.kind === 'song' && queue) {
@@ -99,6 +156,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
       setAdded(h.title)
       return
     }
+    remember(h)
     if (h.kind === 'song') playSongs([h.song])
     else leave(`/${h.kind}/${h.id}`)
     ref.current?.close()
@@ -148,17 +206,24 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
       e.preventDefault()
       return
     }
+    // Tab completes a half-typed filter key; otherwise it moves focus as usual.
+    if (e.key === 'Tab' && !e.shiftKey && q && keys[0]) {
+      e.preventDefault()
+      return setQuery(withKey(query, keys[0]))
+    }
+    const list = showRecent ? recent : hits
     const next = searchMove(
-      hits.map((h) => h.kind),
+      // Recent picks are one list, newest first, whatever their kind.
+      showRecent ? recent.map(() => 'song') : hits.map((h) => h.kind),
       active,
       e.key,
     )
     if (next !== undefined) {
       e.preventDefault()
       setActive(next)
-    } else if (e.key === 'Enter' && hits[active]) {
+    } else if (e.key === 'Enter' && list[active]) {
       e.preventDefault()
-      choose(hits[active]!, e.shiftKey)
+      choose(list[active]!, e.shiftKey)
     }
   }
 
@@ -173,11 +238,12 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     return m
   }, [albums])
 
+  const options = command ? commands : showRecent ? recent : hits
   const sections = (['artist', 'album', 'song'] as const)
     .map((kind) => ({ kind, items: hits.flatMap((h, i) => (h.kind === kind ? [{ h, i }] : [])) }))
     .filter((x) => x.items.length)
   const title = { artist: 'artists', album: 'albums', song: 'songs' }
-  const option = (h: Hit, i: number) => ({
+  const option = (h: Hit | Recent, i: number) => ({
     id: `${listId}-${i}`,
     role: 'option',
     'aria-selected': i === active,
@@ -200,15 +266,16 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
           type="text"
           enterKeyHint="search"
           role="combobox"
-          aria-expanded={(command ? commands : hits).length > 0}
-          aria-controls={command ? `${listId}-list-command` : sections.map((x) => `${listId}-list-${x.kind}`).join(' ') || undefined}
-          aria-activedescendant={(command ? commands : hits).length ? `${listId}-${active}` : undefined}
+          aria-expanded={options.length > 0}
+          aria-controls={command ? `${listId}-list-command` : showRecent ? `${listId}-list-recent` : sections.map((x) => `${listId}-list-${x.kind}`).join(' ') || undefined}
+          aria-activedescendant={options.length ? `${listId}-${active}` : undefined}
           aria-autocomplete="list"
           aria-label={command ? 'Run a command' : 'Search your library'}
           placeholder="search your library"
           autoComplete="off"
           spellCheck={false}
           autoFocus
+          ref={input}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
@@ -226,12 +293,82 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
             <kbd>Shift</kbd>+<kbd>Enter</kbd> queue a song · <kbd>&gt;</kbd> commands · <kbd>Esc</kbd> close
           </p>
         )}
+        {(parsed.filters.length > 0 || keys.length > 0) && (
+          <div className={s.queryRow}>
+            {parsed.filters.map((f) => (
+              <button key={f.start} className={s.queryChip} onClick={() => edit(removeFilter(query, f))} aria-label={`Remove the filter ${f.key} ${f.value}`}>
+                {f.key}: <b>{filterLabel(f)}</b> <span aria-hidden="true">×</span>
+              </button>
+            ))}
+            {keys.length > 0 && (
+              <p className={s.queryKeys}>
+                <span className="label">filters</span>
+                {keys.map((k) => (
+                  <button key={k} className="link-button" onClick={() => edit(withKey(query, k))}>
+                    <b>{k}:</b>
+                    {EXAMPLES[k]}
+                  </button>
+                ))}
+                {q && (
+                  <span className={s.overlayKeys}>
+                    <kbd>Tab</kbd> completes
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
+        )}
       </div>
       <p className="sr-only" aria-live="polite">
         {problem ?? (added ? `Added “${added}” to the queue` : q ? `${hits.length} results` : command ? `${commands.length} commands` : '')}
       </p>
       {problem && <p className={s.overlayProblem}>{problem}</p>}
       <div className={s.overlayBody}>
+        {showRecent && recent.length > 0 && (
+          <section className={s.overlaySection}>
+            <div className={s.recentHead}>
+              <h3 className={cx('label', s.overlayLabel)} id={`${listId}-recent`}>
+                recent
+              </h3>
+              <button className="link-button" 
+                onClick={() => {
+                  saveRecent([])
+                  input.current?.focus()
+                }}
+              >
+                clear
+              </button>
+            </div>
+            <ul id={`${listId}-list-recent`} role="listbox" aria-labelledby={`${listId}-recent`} className={cx(s.overlay_song, s.recentList)}>
+              {recent.map((r, i) => (
+                <li key={`${r.kind}:${r.id}`} {...option(r, i)} className={cx(s.overlayItem, i === active && s.overlayActive)}>
+                  {r.kind === 'artist' && !r.coverArt ? (
+                    <span className={cx(s.recentArt, s.chipInitial)} aria-hidden="true">
+                      {[...r.title][0]?.toUpperCase()}
+                    </span>
+                  ) : (
+                    <Cover id={r.coverArt} albumId={r.kind === 'song' ? r.song.albumId : undefined} size={40} className={r.kind === 'artist' ? s.recentArt : undefined} />
+                  )}
+                  <span className={s.overlayText}>
+                    <span className={s.overlayTitle}>{r.title}</span>
+                    {r.sub && <span className={s.overlaySub}>{r.sub}</span>}
+                  </span>
+                  <span className={s.overlayTime}>{r.kind}</span>
+                  <button
+                    className={cx('icon-button', s.recentRemove)}
+                    aria-label={`Remove “${r.title}” from recent`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      forget(r)
+                    }}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {command && commands.length > 0 && (
           <section className={s.overlaySection}>
             <h3 className={cx('label', s.overlayLabel)} id={`${listId}-command`}>
@@ -278,7 +415,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
                   )}
                   <span className={s.overlayText}>
                     <span className={s.overlayTitle}>
-                      <Highlight text={h.title} query={q} />
+                      <Highlight text={h.title} query={text} />
                     </span>
                     {h.kind === 'album' && <span className={s.overlaySub}>{h.album.artist}</span>}
                     {h.kind === 'song' && (
@@ -294,7 +431,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
           </section>
         ))}
       </div>
-      {q && !hits.length && server?.q === q && <p className={s.overlayEmpty}>Nothing matches “{q}”.</p>}
+      {q && !hits.length && (text ? server?.q === text : parsed.filters.length > 0) && <p className={s.overlayEmpty}>Nothing matches “{q}”.</p>}
       {command && !commands.length && <p className={s.overlayEmpty}>No command matches “{query.slice(1).trim()}”.</p>}
     </dialog>
   )

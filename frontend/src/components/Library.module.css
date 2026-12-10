@@ -909,6 +909,91 @@ button.recentRow:hover {
     min-height: 44px;
   }
 }
+/* Typed filters: a chip per recognised filter, and the keys to type. */
+.queryRow {
+  clear: both;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding-top: 10px;
+  font-size: 12px;
+}
+.queryChip {
+  padding: 2px 10px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 150ms ease;
+}
+.queryChip b {
+  color: var(--accent);
+}
+.queryChip:hover,
+.queryChip:focus-visible {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.queryKeys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 2ch;
+  margin: 0;
+  color: var(--faint);
+}
+.queryKeys button {
+  font-size: 12px;
+  color: var(--faint);
+}
+.queryKeys b {
+  margin-right: 1ch;
+  color: var(--accent);
+}
+/* Recent picks: the songs list's rows, with a kind and a remove button. */
+.recentHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-right: 24px;
+}
+.recentHead button {
+  font-size: 12px;
+}
+.overlay_song.recentList .overlayItem {
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  padding-right: 12px;
+}
+.recentArt {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.recentRemove {
+  width: 28px;
+  height: 28px;
+  font-size: 16px;
+  color: var(--faint);
+}
+.recentRemove:hover {
+  color: var(--accent);
+}
+@media (pointer: coarse) {
+  .queryChip {
+    min-height: 32px;
+  }
+}
+@media (max-width: 860px) {
+  .recentHead {
+    padding-right: 16px;
+  }
+  .overlay_song.recentList .overlayItem {
+    padding-right: 4px;
+  }
+}
 .overlayProblem {
   margin: 0;
   padding: 8px 24px 0;
