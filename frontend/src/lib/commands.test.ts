@@ -58,7 +58,7 @@ describe('run', () => {
     shuffle: false,
     volume: 0.5,
     cycleRepeat: () => calls.push('cycle'),
-    removeAt: (i: number) => calls.push(`remove ${i}`),
+    clearAfter: () => calls.push('clear after'),
     setVolume: (v: number) => calls.push(`volume ${v}`),
     toggleShuffle: () => calls.push('shuffle'),
   } as unknown as Player
@@ -73,7 +73,7 @@ describe('run', () => {
     expect(run('repeat one')).toEqual([undefined, 'cycle'])
     expect(run('repeat off')).toEqual([undefined, 'cycle', 'cycle'])
     expect(run('repeat all')).toEqual([undefined])
-    expect(run('clear queue')).toEqual([undefined, 'remove 3', 'remove 2', 'remove 0'])
+    expect(run('clear queue')).toEqual([undefined, 'clear after'])
     expect(run('volume 40')).toEqual([undefined, 'volume 0.4'])
     expect(run('volume loud')[0]).toMatch(/0 to 100/)
     expect(run('shuffle off')).toEqual([undefined])

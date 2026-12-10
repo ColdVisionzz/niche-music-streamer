@@ -60,10 +60,8 @@ export const commands: Command[] = [
     id: 'clear-queue',
     title: 'clear queue',
     keywords: ['empty'],
-    // removeAt never removes the current track, so it keeps playing. From the end, so indices hold.
-    run: ({ player: p }) => {
-      for (let i = p.queue.length - 1; i >= 0; i--) if (i !== p.index) p.removeAt(i)
-    },
+    // What's up next goes; the playing track plays on and the played ones stay, like any player's "clear".
+    run: ({ player: p }) => void p.clearAfter(),
   },
   {
     id: 'sleep',

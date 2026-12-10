@@ -105,9 +105,7 @@ function Station({ seed }: { seed: RadioSeed }) {
       const rest = [...first.slice(1), ...picks]
       kept.current = keep
       head.current = rest[0] ?? keep
-      // one removeAt per track, each filtering the whole queue: O(n²) after a long list (a
-      // whole songs page). A player call that drops everything after the current track fixes it.
-      for (let i = p.queue.length - 1; i > p.index; i--) p.removeAt(i)
+      p.clearAfter()
       p.enqueue(rest)
     } else {
       head.current = first[0]
