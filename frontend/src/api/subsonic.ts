@@ -76,11 +76,6 @@ export interface ArtistWithAlbums extends Artist {
   album: Album[]
 }
 
-export interface ArtistIndex {
-  name: string
-  artist: Artist[]
-}
-
 export interface SearchResult {
   artist: Artist[]
   album: Album[]
@@ -180,9 +175,6 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
 
     /** Rescans the music folder for new, changed and removed files (admins only; Navidrome refuses others). */
     startScan: () => call<object>('startScan'),
-
-    getArtists: async () =>
-      (await call<{ artists: { index?: ArtistIndex[] } }>('getArtists')).artists.index ?? [],
 
     getArtist: async (id: string) => {
       const { artist } = await call<{ artist: ArtistWithAlbums }>('getArtist', { id })

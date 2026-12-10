@@ -205,13 +205,28 @@
   gap: clamp(28px, 4vw, 56px);
   margin-bottom: 48px;
 }
-/* Artist page: image and biography */
-.artistAbout {
+/* Artist page: a compact header (photo at the grid size, name, meta, actions), the biography last */
+.artistHead {
   display: grid;
-  grid-template-columns: minmax(140px, 240px) minmax(0, 1fr);
-  align-items: start;
-  gap: clamp(20px, 4vw, 48px);
-  margin-bottom: 48px;
+  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  align-items: end;
+  column-gap: clamp(24px, 3vw, 40px);
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--accent-line);
+}
+.artistImage {
+  grid-row: span 2;
+}
+.artistHead .heroMeta {
+  margin-bottom: 20px;
+}
+.artistActions {
+  grid-column: 2;
+}
+/* The same distance as under a page title. */
+.artistHead + .sectionLabel {
+  margin-top: 40px;
 }
 .artistText {
   max-width: 72ch;
@@ -237,12 +252,23 @@
 .artistLinks a {
   color: var(--accent);
 }
+/* Phones: a small photo beside the name, the actions on their own row under both. */
 @media (max-width: 860px) {
-  .artistAbout {
-    grid-template-columns: 1fr;
+  .artistHead {
+    grid-template-columns: 104px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    column-gap: 16px;
+    padding-bottom: 20px;
   }
   .artistImage {
-    width: min(60vw, 240px);
+    grid-row: auto;
+  }
+  .artistHead .heroMeta {
+    margin-bottom: 0;
+  }
+  .artistActions {
+    grid-column: 1 / -1;
+    margin-top: 20px;
   }
 }
 .heroTitle {
@@ -510,12 +536,25 @@
   }
 }
 
-/* Artist index */
+/* Artist index. The letter strip spans the width under the title and sticks to the top while
+   scrolling; letters with no artists stay in place, faint, so the strip never reflows. */
 .letters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(24px, 1fr));
+  margin: -40px 0 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
   font-size: 13px;
+  color: var(--faint);
+}
+.letters > * {
+  padding: 10px 0;
+  text-align: center;
+}
+.letters a {
   color: var(--muted);
 }
 .letters a:hover {
@@ -541,7 +580,7 @@
   gap: 24px;
   padding: 24px 0;
   border-top: 1px solid var(--line);
-  scroll-margin-top: 24px;
+  scroll-margin-top: 96px;
 }
 .indexGroup:first-of-type {
   border-top: 0;

@@ -6,6 +6,7 @@ import { useApp } from '../AppContext'
 import { coverPx, GRID_COVER } from '../components/Cover'
 import { idbGet, idbSet } from './idb'
 import { mark, measure } from './perf'
+import { releaseKey } from './sort'
 
 interface LibraryState {
   albums?: Album[]
@@ -163,6 +164,54 @@ export function useSongCover(song?: { albumId?: string; coverArt?: string }) {
     !song?.albumId ? undefined : !state.albums && !state.error ? null : albumCovers.get(song.albumId),
   )
   return albumCover === null ? null : (albumCover ?? song?.coverArt)
+}
+
+export interface LibraryArtist {
+  id: string
+  name: string
+  /** Newest first. */
+  albums: Album[]
+  letter: string
+}
+
+const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+const sortName = (name: string) => name.replace(/^the\s+/i, '')
+/** Latest release first; undated albums last. */
+export const newestFirst = (x: Album, y: Album) => (releaseKey(y) || '0').localeCompare(releaseKey(x) || '0') || collator.compare(x.name, y.name)
+
+/**
+ * Every album artist in the library, by id, in index order (ignoring case, accents and a leading
+ * "The", like the album sort). An album counts for each artist it credits (OpenSubsonic `artists`),
+ * else for its `artistId`. `letter` is A–Z, or # for anything else.
+ * only album artists get a row (getArtists listed the same), and albums with no artist
+ * id are left out. Only "The" is ignored, where Navidrome also drops "A", "El", "La"…; add them
+ * to sortName if an index letter ever looks wrong.
+ */
+export function artistIndex(albums: Album[]): Map<string, LibraryArtist> {
+  const byId = new Map<string, LibraryArtist>()
+  for (const al of albums) {
+    const credits = al.artists?.length ? al.artists : al.artistId ? [{ id: al.artistId, name: al.artist }] : []
+    for (const { id, name } of credits) {
+      const hit = byId.get(id)
+      if (hit) hit.albums.push(al)
+      else {
+        const first = sortName(name).normalize('NFD').charAt(0).toUpperCase()
+        byId.set(id, { id, name, albums: [al], letter: /[A-Z]/.test(first) ? first : '#' })
+      }
+    }
+  }
+  for (const a of byId.values()) a.albums.sort(newestFirst)
+  // By letter first, so names the collator files among the letters (Ø, Ł) still sit under #, which comes first.
+  const byLetter = (a: LibraryArtist, b: LibraryArtist) => (a.letter < b.letter ? -1 : a.letter > b.letter ? 1 : 0)
+  return new Map([...byId].sort(([, a], [, b]) => byLetter(a, b) || collator.compare(sortName(a.name), sortName(b.name))))
+}
+
+// One index per album list: the index and every artist page share it.
+let indexed: { albums: Album[]; index: Map<string, LibraryArtist> } | null = null
+export function useArtistIndex() {
+  const { albums, error, retry } = useLibrary()
+  if (albums && indexed?.albums !== albums) indexed = { albums, index: artistIndex(albums) }
+  return { index: albums ? indexed!.index : undefined, error, retry }
 }
 
 /** Forget the in-memory index, for sign-out. (session.ts clears the IndexedDB copy.) */
