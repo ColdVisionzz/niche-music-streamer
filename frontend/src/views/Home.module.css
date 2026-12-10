@@ -1,0 +1,63 @@
+/* Home: the greeting, then rows of covers that scroll sideways. */
+.greeting {
+  font-size: clamp(22px, 3vw, 36px);
+}
+.summary {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.row h2 {
+  margin-top: 40px;
+}
+.row:first-of-type h2 {
+  margin-top: 0;
+}
+
+/* One line of fixed-width cards. It bleeds 16 px into the page's side padding (at least 16 px at
+   every width), and each card's 8 px padding brings the covers back in line with the labels. */
+.strip {
+  list-style: none;
+  margin: 0 -16px;
+  padding: 0 8px 8px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(152px, 12vw, 196px);
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.card {
+  display: block;
+  padding: 8px;
+  scroll-snap-align: start;
+  transition: background-color var(--t), color var(--t);
+}
+/* Hovered or focused, a card takes its album's own palette (themeFromCover, checked for
+   contrast like the page theme), the way the grid's hover light colours its cells. */
+.card[data-lit]:is(:hover, :focus-within) {
+  --accent: var(--c-accent);
+  --muted: var(--c-muted);
+  --card-accent: var(--c-accent);
+  --card-on-accent: var(--c-on-accent);
+  background: var(--c-bg);
+  color: var(--c-text);
+}
+
+@media (max-width: 860px) {
+  .strip {
+    grid-auto-columns: 40vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}

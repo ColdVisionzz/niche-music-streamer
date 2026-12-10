@@ -41,17 +41,28 @@ export function aggregate(rows: Scrobble[], field: 'album' | 'track'): CountRow[
   return [...out.values()]
 }
 
-export function countsFromRows(rows: CountRow[], albums: Album[]): Pick<PlayCounts, 'counts' | 'unmatched'> {
+type Matched = Pick<PlayCounts, 'counts' | 'unmatched'> & {
+  /** JSON [artist, album] of a history row -> the album id it matched (the first, for duplicates). */
+  ids: Map<string, string>
+}
+
+export function countsFromRows(rows: CountRow[], albums: Album[]): Matched {
   const items = rows.map((r) => ({ artist: r.artist, title: r.name, mbid: r.mbid, r }))
   const { pairs, unmatched } = matchLibrary(items, albums, true)
   const counts = new Map<string, number>()
-  for (const [album, { r }] of pairs) counts.set(album.id, (counts.get(album.id) ?? 0) + r.playcount)
-  return { counts, unmatched: unmatched.map((u) => u.r) }
+  const ids = new Map<string, string>()
+  for (const [album, { r }] of pairs) {
+    counts.set(album.id, (counts.get(album.id) ?? 0) + r.playcount)
+    const k = JSON.stringify([r.artist, r.name])
+    if (!ids.has(k)) ids.set(k, album.id)
+  }
+  return { counts, unmatched: unmatched.map((u) => u.r), ids }
 }
 
 // Matching a few thousand rows against the library is not free, and several views show the counts.
-let matched: { rows: Scrobble[]; albums: Album[]; result: Pick<PlayCounts, 'counts' | 'unmatched'> } | null = null
-function countsFor(rows: Scrobble[], albums: Album[]) {
+let matched: { rows: Scrobble[]; albums: Album[]; result: Matched } | null = null
+/** The history matched to the library, once per history and album list (home reuses `ids`). */
+export function countsFor(rows: Scrobble[], albums: Album[]) {
   if (matched?.rows !== rows || matched.albums !== albums) matched = { rows, albums, result: countsFromRows(aggregate(rows, 'album'), albums) }
   return matched.result
 }

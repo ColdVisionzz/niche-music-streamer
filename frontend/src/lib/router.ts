@@ -71,7 +71,7 @@ export function restoreScroll(): () => void {
 export function toggleNowPlaying(onNow: boolean) {
   if (!onNow) navigate('/now')
   else if ((history.state as Entry | null)?.back) history.back()
-  else navigate('/albums')
+  else navigate('/home')
 }
 
 let nextOverlay = 1

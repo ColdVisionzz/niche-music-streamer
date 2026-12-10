@@ -6,6 +6,7 @@ import { cx } from '../lib/format'
 import { useIsAdmin } from '../lib/admin'
 import { PlayerBar } from './PlayerBar'
 import { SearchOverlay } from './SearchOverlay'
+import { HomeView } from '../views/HomeView'
 import { AlbumsView } from '../views/AlbumsView'
 import { AlbumView } from '../views/AlbumView'
 import { ArtistsView } from '../views/ArtistsView'
@@ -21,6 +22,7 @@ import s from './Shell.module.css'
 import lib from './Library.module.css'
 
 const NAV = [
+  { key: 'home', label: 'Home' },
   { key: 'albums', label: 'Albums' },
   { key: 'artists', label: 'Artists' },
   { key: 'songs', label: 'Songs' },
@@ -29,8 +31,9 @@ const NAV = [
 ]
 
 // The phone tab bar's links; search and "more" follow them. "more" holds the sections below.
-const TABS = ['albums', 'artists', 'songs', 'stats']
-const MORE = ['wishlist', 'admin', 'import']
+// Home took the first tab and stats moved into "more", so the bar keeps six.
+const TABS = ['home', 'albums', 'artists', 'songs']
+const MORE = ['stats', 'wishlist', 'admin', 'import']
 
 const subscribeOnline = (cb: () => void) => {
   window.addEventListener('online', cb)
@@ -43,7 +46,7 @@ const subscribeOnline = (cb: () => void) => {
 
 export function Shell() {
   const route = useRoute()
-  const section = route[0] ?? 'albums'
+  const section = route[0] ?? 'home'
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine)
   const { client, signOut } = useApp()
   // The search overlay's starting text, or null when it is closed.
@@ -56,10 +59,10 @@ export function Shell() {
   const [more, setMore] = useState(false)
   const inMore = MORE.includes(section)
 
-  // #/search still works as a link: it opens the overlay over the albums.
+  // #/search still works as a link: it opens the overlay over home.
   useEffect(() => {
     if (section !== 'search') return
-    history.replaceState(history.state, '', '#/albums')
+    history.replaceState(history.state, '', '#/home')
     dispatchEvent(new HashChangeEvent('hashchange'))
     setSearch('')
   }, [section])
@@ -76,7 +79,7 @@ export function Shell() {
   return (
     <div className={s.shell}>
       <aside className={s.sidebar}>
-        <a className={cx(s.wordmark, 'cursor')} href={href('albums')}>
+        <a className={cx(s.wordmark, 'cursor')} href={href('home')}>
           niche music streamer
         </a>
         <button className={cx('btn', s.searchButton)} onClick={() => setSearch('')} aria-keyshortcuts="/">
@@ -137,7 +140,7 @@ function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: b
   useEffect(() => {
     ref.current?.showModal()
   }, [])
-  const links = [{ key: 'wishlist', label: 'wishlist' }, ...(isAdmin ? [{ key: 'admin', label: 'admin' }, { key: 'import', label: 'import ratings' }] : [])]
+  const links = [{ key: 'stats', label: 'stats' }, { key: 'wishlist', label: 'wishlist' }, ...(isAdmin ? [{ key: 'admin', label: 'admin' }, { key: 'import', label: 'import ratings' }] : [])]
   return (
     <dialog ref={ref} className={lib.sheet} aria-label="More" onClose={onClose} onClick={(e) => e.target === ref.current && ref.current.close()}>
       <div className={lib.sheetBody}>
@@ -173,6 +176,8 @@ function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: b
 function RouteView({ route }: { route: string[] }) {
   const [section, id] = route
   switch (section) {
+    case 'albums':
+      return <AlbumsView />
     case 'album':
       return <AlbumView key={id} id={id!} />
     case 'artists':
@@ -194,9 +199,9 @@ function RouteView({ route }: { route: string[] }) {
     case 'debug':
       // Dev builds only; production drops the branch and the view with it.
       if (import.meta.env.DEV && id === 'theme') return <ThemeDebugView />
-      return <AlbumsView />
+      return <HomeView />
     default:
-      return <AlbumsView />
+      return <HomeView />
   }
 }
 
