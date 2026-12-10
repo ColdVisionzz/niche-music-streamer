@@ -417,14 +417,15 @@ button.itemMain:hover {
 }
 
 @media (max-width: 860px) {
+  /* Two columns: three cut "vs previous" short on a phone. */
   .summary {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .cell:nth-child(4) {
+  .cell:nth-child(odd) {
     border-left: 0;
     padding-left: 0;
   }
-  .cell:nth-child(n + 4) {
+  .cell:nth-child(n + 3) {
     border-top: 1px solid var(--line);
   }
   .tabs {

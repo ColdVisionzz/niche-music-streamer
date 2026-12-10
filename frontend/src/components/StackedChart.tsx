@@ -217,29 +217,32 @@ export function StackedChart({ starts, series, granularity, title }: { starts: n
             ))}
         </div>
       )}
-      <table className="sr-only">
-        <caption>{title}</caption>
-        <thead>
-          <tr>
-            <th scope="col">period</th>
-            {series.map((v) => (
-              <th key={v.name} scope="col">
-                {v.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {starts.map((t, i) => (
-            <tr key={t}>
-              <th scope="row">{periodLabel(t, granularity)}</th>
+      {/* A table ignores width, so the clipped box is a wrapper; the table alone widened the page. */}
+      <div className="sr-only">
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">period</th>
               {series.map((v) => (
-                <td key={v.name}>{v.data[i]}</td>
+                <th key={v.name} scope="col">
+                  {v.label}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {starts.map((t, i) => (
+              <tr key={t}>
+                <th scope="row">{periodLabel(t, granularity)}</th>
+                {series.map((v) => (
+                  <td key={v.name}>{v.data[i]}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

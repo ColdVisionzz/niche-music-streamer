@@ -475,17 +475,20 @@ function Dial({ hours, peak, label, onAt }: { hours: number[]; peak: number; lab
           busiest hour
         </text>
       </svg>
-      <table className="sr-only">
-        <caption>Scrobbles by hour, {label}</caption>
-        <tbody>
-          {hours.map((c, h) => (
-            <tr key={h}>
-              <th scope="row">{hh(h)}</th>
-              <td>{c}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* A table ignores width, so the clipped box is a wrapper; the table alone widened the page. */}
+      <div className="sr-only">
+        <table>
+          <caption>Scrobbles by hour, {label}</caption>
+          <tbody>
+            {hours.map((c, h) => (
+              <tr key={h}>
+                <th scope="row">{hh(h)}</th>
+                <td>{c}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
