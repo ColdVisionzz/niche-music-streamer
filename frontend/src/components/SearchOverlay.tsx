@@ -4,16 +4,18 @@ import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useLibrary } from '../lib/library'
 import { fuzzy, mergeHits, searchLocal, searchMove, type Hit } from '../lib/fuzzy'
+import { matchCommands, type CommandMatch } from '../lib/commands'
 import { useBackCloses } from '../lib/router'
 import { cx, formatTime } from '../lib/format'
 import { Cover } from './Cover'
+import { openShortcuts } from './Shortcuts'
 import s from './Library.module.css'
 
-/** Matched characters of `text` wrapped in <mark>. */
-function Highlight({ text, query }: { text: string; query: string }) {
-  const m = fuzzy(query, text)
-  if (!m) return <>{text}</>
-  const hit = new Set(m.indices)
+/** Matched characters of `text` wrapped in <mark>: those of `query`, or the given `indices`. */
+function Highlight({ text, query = '', indices }: { text: string; query?: string; indices?: number[] }) {
+  const at = indices ?? fuzzy(query, text)?.indices
+  if (!at) return <>{text}</>
+  const hit = new Set(at)
   let i = 0
   return (
     <>
@@ -33,7 +35,8 @@ function Highlight({ text, query }: { text: string; query: string }) {
  */
 export function SearchOverlay({ initial, onClose }: { initial: string; onClose: () => void }) {
   const { client } = useApp()
-  const { playSongs, enqueue } = usePlayer()
+  const player = usePlayer()
+  const { playSongs, enqueue } = player
   const { albums } = useLibrary()
   const ref = useRef<HTMLDialogElement>(null)
   const [query, setQuery] = useState(initial)
@@ -53,7 +56,12 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     return () => opener.current?.focus?.({ preventScroll: true })
   }, [])
 
-  const q = query.trim()
+  // A leading `>` is command mode: commands instead of search results.
+  const command = query.startsWith('>')
+  const q = command ? '' : query.trim()
+  const commands = useMemo(() => (command ? matchCommands(query.slice(1)) : []), [command, query])
+  /** What the last command said was wrong with its argument. */
+  const [problem, setProblem] = useState<string>()
   useEffect(() => {
     if (!q) return
     let live = true
@@ -79,7 +87,8 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   useEffect(() => {
     setActive(0)
     setAdded(undefined)
-  }, [q])
+    setProblem(undefined)
+  }, [q, command && query])
 
   function choose(h: Hit, queue = false) {
     // Queuing keeps the overlay open, to queue more. Closing it would send focus back to the
@@ -101,7 +110,44 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     }
   }
 
+  function run({ command: c, arg }: CommandMatch) {
+    // Enter on a command that needs an argument fills it in, to type the argument.
+    if (c.args && !arg) return setQuery(`>${c.title} `)
+    let away = false
+    const said = c.run(
+      {
+        player,
+        go: (path) => {
+          // The same hash fires no hashchange: replacing would leave a dead Back entry.
+          if (location.hash !== '#' + path) leave(path)
+          away = true
+        },
+        // Once this overlay's Back entry is gone: opened now, the sheet's entry would go with it.
+        openShortcuts: () => addEventListener('popstate', openShortcuts, { once: true }),
+      },
+      arg,
+    )
+    if (typeof said === 'string') return setProblem(said)
+    if (away) opener.current = null
+    ref.current?.close()
+    if (away) (document.activeElement as HTMLElement | null)?.blur()
+  }
+
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (command) {
+      const m = commands[active]
+      const next = searchMove(
+        commands.map(() => 'song'),
+        active,
+        e.key,
+      )
+      if (next !== undefined) setActive(next)
+      else if (e.key === 'Enter' && m) run(m)
+      else if (e.key === 'Tab' && m && !e.shiftKey) setQuery(`>${m.command.title}${m.command.args ? ' ' : ''}${m.arg}`)
+      else return
+      e.preventDefault()
+      return
+    }
     const next = searchMove(
       hits.map((h) => h.kind),
       active,
@@ -147,18 +193,18 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
       onClose={onClose}
       onClick={(e) => e.target === ref.current && ref.current.close()}
     >
-      <div className={s.overlayHead}>
+      <div className={cx(s.overlayHead, command && s.overlayCommand)}>
         <input
           className={s.overlayInput}
           // Not type="search": Chrome uses Esc there to clear the field, and the dialog never closes.
           type="text"
           enterKeyHint="search"
           role="combobox"
-          aria-expanded={hits.length > 0}
-          aria-controls={sections.map((x) => `${listId}-list-${x.kind}`).join(' ') || undefined}
-          aria-activedescendant={hits.length ? `${listId}-${active}` : undefined}
+          aria-expanded={(command ? commands : hits).length > 0}
+          aria-controls={command ? `${listId}-list-command` : sections.map((x) => `${listId}-list-${x.kind}`).join(' ') || undefined}
+          aria-activedescendant={(command ? commands : hits).length ? `${listId}-${active}` : undefined}
           aria-autocomplete="list"
-          aria-label="Search your library"
+          aria-label={command ? 'Run a command' : 'Search your library'}
           placeholder="search your library"
           autoComplete="off"
           spellCheck={false}
@@ -170,15 +216,47 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
         <button className={cx('link-button', s.overlayClose)} onClick={() => ref.current?.close()}>
           [esc] close
         </button>
-        <p className={cx(s.hint, s.overlayKeys)}>
-          <kbd>↑</kbd> <kbd>↓</kbd> sections and songs · <kbd>←</kbd> <kbd>→</kbd> along a row · <kbd>Enter</kbd> open or play ·{' '}
-          <kbd>Shift</kbd>+<kbd>Enter</kbd> queue a song · <kbd>Esc</kbd> close
-        </p>
+        {command ? (
+          <p className={cx(s.hint, s.overlayKeys)}>
+            <kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>Tab</kbd> complete · <kbd>Enter</kbd> run · <kbd>Esc</kbd> close
+          </p>
+        ) : (
+          <p className={cx(s.hint, s.overlayKeys)}>
+            <kbd>↑</kbd> <kbd>↓</kbd> sections and songs · <kbd>←</kbd> <kbd>→</kbd> along a row · <kbd>Enter</kbd> open or play ·{' '}
+            <kbd>Shift</kbd>+<kbd>Enter</kbd> queue a song · <kbd>&gt;</kbd> commands · <kbd>Esc</kbd> close
+          </p>
+        )}
       </div>
       <p className="sr-only" aria-live="polite">
-        {added ? `Added “${added}” to the queue` : q ? `${hits.length} results` : ''}
+        {problem ?? (added ? `Added “${added}” to the queue` : q ? `${hits.length} results` : command ? `${commands.length} commands` : '')}
       </p>
+      {problem && <p className={s.overlayProblem}>{problem}</p>}
       <div className={s.overlayBody}>
+        {command && commands.length > 0 && (
+          <section className={s.overlaySection}>
+            <h3 className={cx('label', s.overlayLabel)} id={`${listId}-command`}>
+              commands
+            </h3>
+            <ul id={`${listId}-list-command`} role="listbox" aria-labelledby={`${listId}-command`} className={s.overlay_command}>
+              {commands.map((m, i) => (
+                <li
+                  key={m.command.id}
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={i === active}
+                  onPointerMove={() => setActive(i)}
+                  onClick={() => run(m)}
+                  className={cx(s.overlayItem, i === active && s.overlayActive)}
+                >
+                  <span>
+                    <Highlight text={m.command.title} indices={m.indices} />
+                  </span>
+                  {m.arg ? <span>{m.arg}</span> : m.command.args && <span className={s.commandArgs}>{m.command.args}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {sections.map(({ kind, items }) => (
           <section key={kind} className={s.overlaySection}>
             <h3 className={cx('label', s.overlayLabel)} id={`${listId}-${kind}`}>
@@ -217,6 +295,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
         ))}
       </div>
       {q && !hits.length && server?.q === q && <p className={s.overlayEmpty}>Nothing matches “{q}”.</p>}
+      {command && !commands.length && <p className={s.overlayEmpty}>No command matches “{query.slice(1).trim()}”.</p>}
     </dialog>
   )
 }

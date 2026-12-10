@@ -117,6 +117,36 @@
   display: none;
 }
 
+/* The sleep timer's countdown, a tab on the bar's top edge. */
+.sleep {
+  position: absolute;
+  right: 24px;
+  bottom: 100%;
+  padding: 3px 1ch 2px;
+  border: 1px solid var(--accent-line);
+  border-bottom: 0;
+  background: var(--bg);
+  color: var(--accent);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  animation: fade-up 200ms ease both;
+}
+.sleep:hover {
+  color: var(--text);
+}
+.sleep:hover::after {
+  content: ' ×';
+  color: var(--faint);
+}
+/* A 44 px target on touch, without a bigger tab. */
+@media (pointer: coarse) {
+  .sleep::before {
+    content: '';
+    position: absolute;
+    inset: -14px -8px 0;
+  }
+}
+
 /* Now playing */
 .np {
   display: grid;

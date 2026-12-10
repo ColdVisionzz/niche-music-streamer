@@ -1,0 +1,99 @@
+import { Fragment, useEffect, useRef, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
+import { useBackCloses } from '../lib/router'
+import { cx } from '../lib/format'
+import s from './Library.module.css'
+
+// Whether the sheet is open: `?`, the `shortcuts` command and the sidebar button all open it.
+let open = false
+const subscribers = new Set<() => void>()
+const subscribe = (cb: () => void) => (subscribers.add(cb), () => void subscribers.delete(cb))
+function setOpen(next: boolean) {
+  open = next
+  subscribers.forEach((cb) => cb())
+}
+export const openShortcuts = () => setOpen(true)
+
+const KEYS: [keys: string[], action: string][] = [
+  [['Space'], 'play / pause'],
+  [['←', '→'], 'seek back / forward 10 s'],
+  [['Shift', '←', '→'], 'previous / next track'],
+  [['↑', '↓'], 'volume up / down'],
+  [['/'], 'search'],
+  [['a–z', '0–9'], 'search, starting with that character'],
+  [['>'], 'commands: sleep 30, shuffle on, go stats …'],
+  [['?'], 'this sheet'],
+  [['Esc'], 'close, or leave a text field'],
+]
+const SEARCH: typeof KEYS = [
+  [['↑', '↓'], 'sections and songs'],
+  [['←', '→'], 'along a row'],
+  [['Enter'], 'open, play or run'],
+  [['Shift', 'Enter'], 'queue a song'],
+  [['Tab'], 'complete a command'],
+]
+const ELSEWHERE: typeof KEYS = [
+  [['Enter'], 'play the album (album page)'],
+  [['Space', '↑', '↓'], 'lift and move a queue row by its handle'],
+]
+
+/**
+ * The shortcut sheet, and its `? shortcuts` button for the sidebar. The dialog
+ * renders into the body: the sidebar is hidden on phones, and so would be anything inside it.
+ */
+export function Shortcuts() {
+  const isOpen = useSyncExternalStore(subscribe, () => open)
+  return (
+    <>
+      <button className="link-button" aria-keyshortcuts="?" aria-haspopup="dialog" onClick={openShortcuts}>
+        ? shortcuts
+      </button>
+      {isOpen && createPortal(<Sheet />, document.body)}
+    </>
+  )
+}
+
+function Sheet() {
+  const ref = useRef<HTMLDialogElement>(null)
+  useBackCloses(() => ref.current?.close())
+  useEffect(() => {
+    ref.current?.showModal()
+  }, [])
+  const list = (title: string, keys: typeof KEYS) => (
+    <section>
+      <h3 className="label">{title}</h3>
+      <dl className={s.keys}>
+        {keys.map(([k, action]) => (
+          <Fragment key={action}>
+            <dt>
+              {k.map((x) => (
+                <kbd key={x}>{x}</kbd>
+              ))}
+            </dt>
+            <dd>{action}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    </section>
+  )
+  return (
+    <dialog
+      ref={ref}
+      className={cx(s.sheet, s.keysSheet)}
+      aria-label="Keyboard shortcuts"
+      onClose={() => setOpen(false)}
+      onClick={(e) => e.target === ref.current && ref.current.close()}
+    >
+      <div className={s.sheetBody}>
+        <h2 className={s.sheetTitle}>&gt; shortcuts</h2>
+        <button className={cx('link-button', s.overlayClose)} onClick={() => ref.current?.close()}>
+          [esc] close
+        </button>
+        {list('anywhere', KEYS)}
+        {list('in search', SEARCH)}
+        {list('elsewhere', ELSEWHERE)}
+        <p className={s.hint}>Keys are ignored while you type in a field.</p>
+      </div>
+    </dialog>
+  )
+}

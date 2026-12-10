@@ -254,12 +254,18 @@ To restore a backup: stop `navidrome` and `niche`, copy the `.db` over `data/nav
 | ↑ / ↓ | Volume up / down |
 | / | Open search |
 | A letter or digit | Open search, starting with that character |
+| > | Open search in command mode (see below) |
+| ? | Show every shortcut (also `? shortcuts` in the sidebar, or the `shortcuts` command) |
 | ↑ / ↓, Enter, Shift + Enter (in search) | Move through results, open an album or artist or play a song, queue a song |
 | Esc | Close search, or leave a text field |
 | Enter (on an album page) | Play the album |
 | Space / Enter, ↑ / ↓, Esc (on a queue row's `⋮⋮` handle) | Lift the row, move it, drop it or put it back. Seek and volume stay off while a row is lifted |
 
 Shortcuts are ignored while you type in a field. On a phone, the `search` tab opens search. A button or slider focused by keyboard keeps its native Space and arrow behaviour.
+
+**Commands.** Search text that starts with `>` lists commands instead of results, fuzzy-matched like search (`lib/commands.ts`): `play / pause`, `next`, `previous`, `shuffle on|off`, `repeat off|all|one`, `clear queue` (keeps the playing track), `sleep <minutes|end of track|end of album|cancel>`, `volume <0–100>`, `mute`, `seek <1:30|+10|-10>`, `go home|albums|artists|songs|stats|wishlist|now` and `shortcuts`. Words after the command are its argument, so `>sle 30` then Enter starts a 30-minute sleep timer. ↑/↓ move, Tab completes, Enter runs.
+
+**Sleep timer** (`lib/sleep.ts`). It pauses after a number of minutes (`sleep 15`, `sleep 45`), at the end of the track, or at the end of the album (the album that was playing when it was set; it also stops if another album starts). The last 15 seconds fade the volume out; after the pause the volume from before the fade is restored, so the next play doesn't start silent. Changing the volume during the fade stops the fade. While a timer runs, `zz 29:41` shows on the player bar's top edge; a click cancels it.
 
 ---
 

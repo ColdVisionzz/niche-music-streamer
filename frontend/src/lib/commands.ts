@@ -1,0 +1,137 @@
+// Command mode in the search overlay: `>` then a command, like a shell prompt.
+// Other features add theirs with `commands.push(...)`.
+import type { Player } from '../player/PlayerContext'
+import { fuzzy } from './fuzzy'
+import { cancelSleep, parseSleep, startSleep } from './sleep'
+
+export interface CommandContext {
+  player: Player
+  /** Goes to a route, e.g. '/stats', from the overlay. */
+  go: (path: string) => void
+  openShortcuts: () => void
+}
+
+export interface Command {
+  id: string
+  title: string
+  /** The argument hint, e.g. '<minutes|end of track>'. Commands without one take no argument. */
+  args?: string
+  keywords?: string[]
+  /** `arg` is the text after the command. A string is a problem to show; the overlay stays open. */
+  run: (ctx: CommandContext, arg: string) => string | void
+}
+
+/** "1:30", "90", "+10", "-30" to seconds; relative ones are marked. Null when it doesn't parse. */
+export function parseSeek(arg: string): { s: number; by: boolean } | null {
+  const m = /^([+-])?(?:(\d+):)?(\d+(?:\.\d+)?)$/.exec(arg.trim())
+  if (!m) return null
+  const s = (Number(m[2] ?? 0) * 60 + Number(m[3])) * (m[1] === '-' ? -1 : 1)
+  return { s, by: !!m[1] }
+}
+
+const go = (section: string): Command => ({ id: `go-${section}`, title: `go ${section}`, run: (c) => c.go('/' + section) })
+const repeat = (to: Player['repeat']): Command => ({
+  id: `repeat-${to}`,
+  title: `repeat ${to}`,
+  // cycleRepeat is the player's only way in: off → all → one → off.
+  run: ({ player: p }) => {
+    const order = ['off', 'all', 'one']
+    for (let n = (order.indexOf(to) - order.indexOf(p.repeat) + 3) % 3; n > 0; n--) p.cycleRepeat()
+  },
+})
+
+export const commands: Command[] = [
+  { id: 'toggle', title: 'play / pause', keywords: ['resume', 'stop'], run: (c) => c.player.toggle() },
+  { id: 'next', title: 'next', keywords: ['skip'], run: (c) => c.player.next() },
+  { id: 'previous', title: 'previous', keywords: ['back'], run: (c) => c.player.previous() },
+  { id: 'shuffle-on', title: 'shuffle on', run: ({ player: p }) => void (p.shuffle || p.toggleShuffle()) },
+  { id: 'shuffle-off', title: 'shuffle off', run: ({ player: p }) => void (p.shuffle && p.toggleShuffle()) },
+  repeat('off'),
+  repeat('all'),
+  repeat('one'),
+  {
+    id: 'clear-queue',
+    title: 'clear queue',
+    keywords: ['empty'],
+    // removeAt never removes the current track, so it keeps playing. From the end, so indices hold.
+    run: ({ player: p }) => {
+      for (let i = p.queue.length - 1; i >= 0; i--) if (i !== p.index) p.removeAt(i)
+    },
+  },
+  {
+    id: 'sleep',
+    title: 'sleep',
+    args: '<minutes|end of track|end of album|cancel>',
+    keywords: ['timer'],
+    run: ({ player: p }, arg) => {
+      const s = parseSleep(arg, p.current)
+      if (!s) return p.current ? 'sleep takes minutes, end of track, end of album or cancel' : 'nothing is playing'
+      if (s === 'cancel') cancelSleep()
+      else startSleep(s)
+    },
+  },
+  {
+    id: 'volume',
+    title: 'volume',
+    args: '<0–100>',
+    run: ({ player: p }, arg) => {
+      const m = /^(\d+)%?$/.exec(arg.trim())
+      if (!m) return 'volume takes a number from 0 to 100'
+      p.setVolume(Math.min(100, +m[1]!) / 100)
+    },
+  },
+  { id: 'mute', title: 'mute', keywords: ['unmute'], run: ({ player: p }) => p.setVolume(p.volume ? 0 : 0.8) },
+  {
+    id: 'seek',
+    title: 'seek',
+    args: '<1:30|+10|-10>',
+    run: ({ player: p }, arg) => {
+      const t = parseSeek(arg)
+      if (!t) return 'seek takes a time like 1:30, or +10 / -10 seconds'
+      if (t.by) p.seekBy(t.s)
+      else p.seek(t.s)
+    },
+  },
+  go('home'),
+  go('albums'),
+  go('artists'),
+  go('songs'),
+  go('stats'),
+  go('wishlist'),
+  go('now'),
+  { id: 'shortcuts', title: 'shortcuts', keywords: ['keys', 'help', '?'], run: (c) => c.openShortcuts() },
+]
+
+export interface CommandMatch {
+  command: Command
+  arg: string
+  /** Matched characters of the title, for highlighting; empty when a keyword matched. */
+  indices: number[]
+}
+
+/**
+ * Commands matching `query` (the text after `>`), best first; all of them for an empty query.
+ * A command with an argument hint matches on the words before the argument: "sle 30" is sleep
+ * with "30". One without matches on the whole query.
+ */
+export function matchCommands(query: string, list = commands): CommandMatch[] {
+  const q = query.trim().replace(/\s+/g, ' ')
+  if (!q) return list.map((command) => ({ command, arg: '', indices: [] }))
+  const words = q.split(' ')
+  const found: (CommandMatch & { score: number })[] = []
+  for (const command of list) {
+    let best: (CommandMatch & { score: number }) | null = null
+    for (let n = words.length; n >= (command.args ? 1 : words.length); n--) {
+      const head = words.slice(0, n).join(' ')
+      for (const text of [command.title, ...(command.keywords ?? [])]) {
+        const m = fuzzy(head, text)
+        // A keyword counts a little less than the title.
+        const score = m && m.score - (text === command.title ? 0 : 1)
+        if (m && score! > (best?.score ?? -Infinity))
+          best = { command, arg: words.slice(n).join(' '), indices: text === command.title ? m.indices : [], score: score! }
+      }
+    }
+    if (best) found.push(best)
+  }
+  return found.sort((a, b) => b.score - a.score).map(({ score: _, ...m }) => m)
+}

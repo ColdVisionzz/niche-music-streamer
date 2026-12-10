@@ -1,6 +1,7 @@
 import { usePlaybackTime, usePlayer } from '../player/PlayerContext'
 import { href, toggleNowPlaying, useRoute } from '../lib/router'
 import { cx, formatTime } from '../lib/format'
+import { cancelSleep, useSleep, useSleepTimer } from '../lib/sleep'
 import { Cover } from './Cover'
 import * as I from './Icons'
 import s from './Player.module.css'
@@ -55,7 +56,21 @@ export function PlayerBar() {
         </button>
       </div>
       <MiniProgress />
+      <SleepTimer />
     </div>
+  )
+}
+
+/** The sleep timer's countdown, on the bar's top edge while a timer runs; a click cancels it. */
+function SleepTimer() {
+  const left = useSleepTimer(usePlayer())
+  const timer = useSleep()
+  if (left === null || !timer) return null
+  const what = 'at' in timer ? formatTime(left) : `end of ${timer.end}`
+  return (
+    <button className={cx('link-button', s.sleep)} aria-label={`Sleep timer, ${'at' in timer ? `${what} left` : what}: cancel`} onClick={cancelSleep}>
+      zz {what}
+    </button>
   )
 }
 

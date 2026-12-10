@@ -6,6 +6,7 @@ import { cx } from '../lib/format'
 import { useIsAdmin } from '../lib/admin'
 import { PlayerBar } from './PlayerBar'
 import { SearchOverlay } from './SearchOverlay'
+import { openShortcuts, Shortcuts } from './Shortcuts'
 import { HomeView } from '../views/HomeView'
 import { AlbumsView } from '../views/AlbumsView'
 import { AlbumView } from '../views/AlbumView'
@@ -93,6 +94,7 @@ export function Shell() {
           ))}
         </nav>
         <div className={s.account}>
+          <Shortcuts />
           {/* Ratings are the owner's; the sidecar refuses writes from other accounts. */}
           {isAdmin && (
             <a className="link-button" href={href('import')}>
@@ -249,6 +251,12 @@ function useKeyboardShortcuts(openSearch?: (initial: string) => void) {
           break
         case '/':
           openSearch('')
+          break
+        case '>':
+          openSearch('>')
+          break
+        case '?':
+          openShortcuts()
           break
         default:
           // A letter or digit starts a search with that character.

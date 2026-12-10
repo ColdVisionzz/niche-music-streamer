@@ -795,6 +795,67 @@ button.recentRow:hover {
   gap: 10px;
   margin-bottom: 14px;
 }
+/* The shortcut sheet */
+.keysSheet {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(86dvh, 760px);
+  overflow-y: auto;
+}
+.keys {
+  display: grid;
+  grid-template-columns: minmax(14ch, max-content) minmax(0, 1fr);
+  gap: 6px 2ch;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+.keys dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 4px;
+}
+.keys dd {
+  margin: 0;
+  color: var(--muted);
+}
+.keysSheet .sheetBody {
+  position: relative;
+}
+/* Command mode in the search overlay: the typed `>` is the prompt. */
+.overlayHead.overlayCommand::before {
+  content: none;
+}
+.overlay_command {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.overlay_command .overlayItem {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  min-height: 32px;
+  padding: 2px 24px;
+  font-size: 14px;
+}
+.overlay_command mark {
+  background: none;
+  color: var(--accent);
+}
+.commandArgs {
+  color: var(--faint);
+}
+@media (pointer: coarse) {
+  .overlay_command .overlayItem {
+    min-height: 44px;
+  }
+}
+.overlayProblem {
+  margin: 0;
+  padding: 8px 24px 0;
+  color: var(--danger);
+  font-size: 13px;
+}
 /* Where the "Most played" counts come from */
 .playsNote {
   margin: -24px 0 32px;
@@ -1010,8 +1071,12 @@ button.recentRow:hover {
   .overlay_album {
     padding-inline: 16px;
   }
-  .overlay_song .overlayItem {
+  .overlay_song .overlayItem,
+  .overlay_command .overlayItem {
     padding: 8px 16px;
+  }
+  .overlayProblem {
+    padding-inline: 16px;
   }
   .overlayLabel {
     margin-inline: 16px;
