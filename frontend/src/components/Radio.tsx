@@ -11,6 +11,7 @@ import { useTrackPlays } from '../lib/playcounts'
 import { ratingsStore } from '../lib/ratings'
 import { pickRadio, type RadioSeed } from '../lib/radio'
 import { cx } from '../lib/format'
+import { commands } from '../lib/commands'
 import * as I from './Icons'
 import s from './Player.module.css'
 
@@ -37,6 +38,15 @@ const own = (song: Song) => {
 /** Starts a station from a song, an album or an artist: the seed's songs play first. */
 export const startRadio = (seed: RadioSeed) => void (seed.songs.length && set({ seed, n: ++started }))
 export const stopRadio = () => set(null)
+commands.push(
+  {
+    id: 'radio',
+    title: 'radio',
+    keywords: ['station', 'more like this'],
+    run: ({ player: p }) => (p.current ? startRadio({ name: p.current.title, songs: [p.current] }) : 'nothing is playing'),
+  },
+  { id: 'radio-stop', title: 'radio stop', keywords: ['station'], run: () => stopRadio() },
+)
 /** The station playing now, if any. */
 export const useRadio = () => useSyncExternalStore((cb) => (subscribers.add(cb), () => void subscribers.delete(cb)), () => station)
 
