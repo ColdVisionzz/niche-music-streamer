@@ -325,7 +325,7 @@
 }
 .track {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 52px auto;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.5fr) minmax(0, 0.5fr) 52px auto;
   align-items: center;
   gap: 16px;
   min-height: 56px;
@@ -335,8 +335,10 @@
 .numbered .track {
   grid-template-columns: minmax(0, 1fr) auto 52px auto;
 }
+/* Fixed columns, so artist, album and plays start at one x on every row, played or not.
+   160 px fits "1234 plays · 102.8 h". */
 .withStats .track {
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto 52px auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 160px 52px auto;
 }
 .track:hover {
   background: var(--hover);
@@ -389,7 +391,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.trackMeta a:hover {
+.trackMeta[href]:hover {
   color: var(--accent);
 }
 .trackPlays {
@@ -408,6 +410,53 @@
   font-size: 13px;
   color: var(--faint);
   font-variant-numeric: tabular-nums;
+}
+
+/* Songs page: the filter sits between the header's rule and the list's, with no empty gap. */
+.songsHead {
+  margin-bottom: 0;
+}
+.songsHead :global(.label) {
+  margin-bottom: 10px;
+}
+.songsTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 32px;
+}
+.songsFilter {
+  display: flex;
+  align-items: baseline;
+  gap: 1ch;
+  padding: 14px 0;
+}
+.songsFilter input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  appearance: none;
+}
+.songsFilter input::placeholder {
+  color: var(--faint);
+}
+.songsFilter input::-webkit-search-cancel-button {
+  display: none;
+}
+/* The block caret marks focus; the label lights up too, since the field has no outline. */
+.songsFilter:focus-within :global(.label) {
+  color: var(--accent);
+}
+/* iOS zooms the page into a field under 16 px, and stays zoomed. */
+@media (pointer: coarse) {
+  .songsFilter input {
+    font-size: max(16px, 1em);
+  }
 }
 
 .bars {

@@ -26,6 +26,8 @@ export interface Song {
   suffix?: string
   /** Navidrome's own play count. */
   playCount?: number
+  /** ISO date the song was added to the library. */
+  created?: string
   /** OpenSubsonic: the album artist as tagged. */
   displayAlbumArtist?: string
 }

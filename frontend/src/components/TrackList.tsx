@@ -40,12 +40,16 @@ export function TrackList({ songs, numbered, stats }: { songs: Song[]; numbered?
                 </span>
               )}
             </button>
+            {/* Artist and album are cells of their own, so each column starts at one x on every row. */}
             {!numbered && (
-              <span className={s.trackMeta}>
-                <a href={song.artistId ? href('artist', song.artistId) : undefined}>{song.artist}</a>
-                <span aria-hidden="true"> · </span>
-                <a href={href('album', song.albumId)}>{song.album}</a>
-              </span>
+              <>
+                <a className={s.trackMeta} href={song.artistId ? href('artist', song.artistId) : undefined}>
+                  {song.artist}
+                </a>
+                <a className={s.trackMeta} href={href('album', song.albumId)}>
+                  {song.album}
+                </a>
+              </>
             )}
             {numbered && <span className={s.trackPlays}>{formatPlays(plays?.(song))}</span>}
             {!numbered && stats && (

@@ -192,6 +192,11 @@ describe('sortSongs', () => {
     expect(ids(sortSongs(songs, 'length', count))).toEqual(['Y/A', 'X/c', 'X/b', 'X/a', 'Z/d'])
   })
 
+  it('added: newest first, undated last; ties by title', () => {
+    const dated = songs.map((s, i) => ({ ...s, created: ['2026-03-01T00:00:00Z', '2026-05-01T00:00:00Z', undefined, '2026-03-01T00:00:00Z', undefined][i] }))
+    expect(ids(sortSongs(dated, 'added', count))).toEqual(['Y/A', 'X/a', 'X/b', 'X/c', 'Z/d'])
+  })
+
   it('does not change the input', () => {
     const copy = [...songs]
     sortSongs(songs, 'length', count)
@@ -203,6 +208,7 @@ describe('parseSongSort', () => {
   it('keeps known modes and falls back to title', () => {
     expect(parseSongSort('listened')).toBe('listened')
     expect(parseSongSort('length')).toBe('length')
+    expect(parseSongSort('added')).toBe('added')
     expect(parseSongSort('rating')).toBe('title')
     expect(parseSongSort(null)).toBe('title')
   })

@@ -1,71 +1,107 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import type { Song } from '../api/subsonic'
 import { useAllSongs } from '../lib/songs'
 import { useTrackPlays } from '../lib/playcounts'
-import { parseSongSort, SONG_SORTS, sortSongs, type SongSort } from '../lib/sort'
+import { parseSongSort, shuffled, SONG_SORTS, sortSongs, type SongSort } from '../lib/sort'
+import { fuzzy } from '../lib/fuzzy'
+import { cx, formatListenedShort } from '../lib/format'
+import { usePlayer } from '../player/PlayerContext'
 import { TrackList } from '../components/TrackList'
 import { Status } from '../components/Status'
+import * as I from '../components/Icons'
 import s from '../components/Library.module.css'
 
 const LABELS: Record<SongSort, string> = {
   title: 'a–z',
+  added: 'added',
   listened: 'listened',
   scrobbles: 'scrobbles',
   length: 'length',
 }
 
-// The whole library, sorted in memory.
+const num = (n: number) => n.toLocaleString()
+
+// The whole library, sorted in memory, filtered as you type and shuffled whole.
 export function SongsView() {
+  const p = usePlayer()
   const [sort, setSort] = useState(() => parseSongSort(localStorage.getItem('niche.songSort')))
+  const [query, setQuery] = useState('')
+  const q = useDeferredValue(query.trim()) // the field stays responsive; matching 6,000 songs takes ~45 ms
+  const { songs, error, retry } = useAllSongs()
+  const plays = useTrackPlays()
+  // Title and added order need no counts; the other modes wait for them rather than jump once they load.
+  const countless = sort === 'title' || sort === 'added'
+  const counts = countless ? undefined : plays
+  const sorted = useMemo(
+    () => (songs && (countless || counts) ? sortSongs(songs, sort, counts ?? (() => 0)) : undefined),
+    [songs, sort, countless, counts],
+  )
+  // The search overlay's matcher, over the same text a row shows.
+  const list = useMemo(() => (q && sorted ? sorted.filter((x) => fuzzy(q, `${x.title} ${x.artist} ${x.album}`)) : sorted), [sorted, q])
+  const seconds = useMemo(() => list?.reduce((t, x) => t + (x.duration || 0), 0) ?? 0, [list])
+
   return (
     <section>
-      <header className={s.pageHead}>
-        <h1 className={s.pageTitle}>songs</h1>
-        <div className={s.segmented} role="group" aria-label="Sort songs">
-          {SONG_SORTS.map((key) => (
-            <button
-              key={key}
-              aria-pressed={sort === key}
-              onClick={() => {
-                localStorage.setItem('niche.songSort', key)
-                setSort(key)
-              }}
-            >
-              {LABELS[key]}
-            </button>
-          ))}
+      <header className={cx(s.pageHead, s.songsHead)}>
+        <div>
+          <p className="label">
+            {songs && list ? [`${q ? `${num(list.length)} of ` : ''}${num(songs.length)} songs`, formatListenedShort(seconds)].filter(Boolean).join(' · ') : '\u00a0'}
+          </p>
+          <h1 className={s.pageTitle}>songs</h1>
+        </div>
+        <div className={s.songsTools}>
+          {/* The whole sorted, filtered list, not only the rows rendered so far. */}
+          <button className="btn btn-primary" disabled={!list?.length} onClick={() => list && p.playSongs(shuffled(list))}>
+            <I.Shuffle /> Shuffle all
+          </button>
+          <div className={s.segmented} role="group" aria-label="Sort songs">
+            {SONG_SORTS.map((key) => (
+              <button
+                key={key}
+                aria-pressed={sort === key}
+                onClick={() => {
+                  localStorage.setItem('niche.songSort', key)
+                  setSort(key)
+                }}
+              >
+                {LABELS[key]}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
-      <SortedSongs key={sort} sort={sort} />
+      <label className={s.songsFilter}>
+        <span className="label">filter</span>
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="title, artist or album" autoComplete="off" spellCheck={false} />
+      </label>
+      {list && <SongRows key={`${sort}\n${q}`} songs={list} />}
+      <Status
+        error={list ? undefined : error}
+        onRetry={retry}
+        loading={!list && !error}
+        empty={list && !list.length ? (q ? `Nothing matches “${q}”.` : 'No songs yet.') : undefined}
+      />
     </section>
   )
 }
 
 const STEP = 200 // rows rendered at a time: several thousand at once would be slow
 
-function SortedSongs({ sort }: { sort: SongSort }) {
-  const { songs, error, retry } = useAllSongs()
-  const plays = useTrackPlays()
-  // Title order needs no counts; the other modes wait for them rather than jump once they load.
-  const counts = sort === 'title' ? undefined : plays
-  const sorted = useMemo(
-    () => (songs && (sort === 'title' || counts) ? sortSongs(songs, sort, counts ?? (() => 0)) : undefined),
-    [songs, sort, counts],
-  )
+function SongRows({ songs }: { songs: Song[] }) {
   const [shown, setShown] = useState(STEP)
   const sentinel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = sentinel.current
-    if (!el || !sorted || shown >= sorted.length) return
+    if (!el || shown >= songs.length) return
     const io = new IntersectionObserver((entries) => entries[0]?.isIntersecting && setShown((n) => n + STEP), { rootMargin: '600px' })
     io.observe(el)
     return () => io.disconnect()
-  }, [sorted, shown])
+  }, [songs, shown])
 
   // Playing a row queues the rows shown, in this order.
   return (
     <>
-      {sorted && <TrackList songs={sorted.slice(0, shown)} stats />}
-      <Status error={sorted ? undefined : error} onRetry={retry} loading={!sorted && !error} empty={sorted && !sorted.length ? 'No songs yet.' : undefined} />
+      {songs.length > 0 && <TrackList songs={songs.slice(0, shown)} stats />}
       <div ref={sentinel} />
     </>
   )
