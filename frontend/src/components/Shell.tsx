@@ -150,7 +150,8 @@ function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: b
               aria-current={section === n.key ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault()
-                leave('/' + n.key)
+                // The same hash fires no hashchange: replacing would leave a dead Back entry.
+                if (section !== n.key) leave('/' + n.key)
                 ref.current?.close()
               }}
             >
