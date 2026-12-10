@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { createClient, type Credentials, type Song } from './api/subsonic'
+import { createClient, type Credentials } from './api/subsonic'
 import { createNicheClient } from './api/niche'
 import { AppContext, type AppContextValue } from './AppContext'
 import { clearCaches, clearSession, loadSession, saveSession } from './session'
@@ -18,7 +18,7 @@ import { PersistQueue } from './player/persist'
 import { LoginView } from './views/LoginView'
 import { Shell } from './components/Shell'
 import { Toasts, type Toast } from './components/Toasts'
-import { TrackActions } from './components/TrackActions'
+import { TrackActions, type ActionsFor } from './components/TrackActions'
 import { RadioKeeper } from './components/Radio'
 
 export function App() {
@@ -58,7 +58,7 @@ export function App() {
 
 function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: string) => void }) {
   const [toasts, setToasts] = useState<Toast[]>([])
-  const [actions, setActions] = useState<{ songs: Song[]; title: string } | null>(null)
+  const [actions, setActions] = useState<ActionsFor | null>(null)
   const nextId = useRef(0)
 
   const notify = useCallback((message: string, tone: 'info' | 'error' = 'info') => {
@@ -74,6 +74,7 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
       signOut,
       notify,
       openActions: (songs, title) => setActions({ songs, title }),
+      openAlbum: (album) => setActions({ album }),
     }),
     [creds, signOut, notify],
   )
@@ -84,7 +85,7 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
         <Shell />
         <RadioKeeper />
         <PersistQueue />
-        {actions && <TrackActions {...actions} onClose={() => setActions(null)} />}
+        {actions && <TrackActions of={actions} onClose={() => setActions(null)} />}
       </PlayerProvider>
       <Toasts toasts={toasts} />
     </AppContext.Provider>

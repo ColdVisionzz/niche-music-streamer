@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Client, Song } from './api/subsonic'
+import type { Album, Client, Song } from './api/subsonic'
 import type { NicheClient } from './api/niche'
 
 export interface AppContextValue {
@@ -10,6 +10,8 @@ export interface AppContextValue {
   notify: (message: string, tone?: 'info' | 'error') => void
   /** Opens the action sheet (play next, add to queue) for these songs. */
   openActions: (songs: Song[], title: string) => void
+  /** The same sheet for an album: play, queue, radio, artist, copy link. */
+  openAlbum: (album: Album) => void
 }
 
 export const AppContext = createContext<AppContextValue | null>(null)

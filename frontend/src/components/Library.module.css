@@ -136,6 +136,21 @@
   position: relative;
   margin-bottom: 12px;
 }
+/* A long press opens the sheet: no link callout or text selection on the way. */
+.cardArt,
+.cardArt img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (pointer: coarse) {
+  .card,
+  .track {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
 .cardArt img,
 .cardArt :global(.cover) {
   transition: opacity var(--t);

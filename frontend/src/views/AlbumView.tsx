@@ -23,7 +23,7 @@ import * as I from '../components/Icons'
 import s from '../components/Library.module.css'
 
 export function AlbumView({ id }: { id: string }) {
-  const { client, openActions } = useApp()
+  const { client, openAlbum } = useApp()
   const { playSongs, warm } = usePlayer()
   const ratings = useRatings()
   // Only admins may change ratings (the sidecar enforces it); others see the text below.
@@ -100,7 +100,7 @@ export function AlbumView({ id }: { id: string }) {
                 <I.Radio /> Radio
               </button>
             )}
-            <button className="icon-button" aria-label="More actions for this album" onClick={() => openActions(album.song, album.name)}>
+            <button className="icon-button" aria-label="More actions for this album" onClick={() => openAlbum(album)}>
               <I.More />
             </button>
             {isAdmin && picks.albums && (

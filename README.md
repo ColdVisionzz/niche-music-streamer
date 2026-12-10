@@ -256,6 +256,7 @@ To restore a backup: stop `navidrome` and `niche`, copy the `.db` over `data/nav
 | A letter or digit | Open search, starting with that character |
 | > | Open search in command mode (see below) |
 | ? | Show every shortcut (also `? shortcuts` in the sidebar, or the `shortcuts` command) |
+| Right-click (an album cover or a track row) | Its actions: play, play next, add to queue, start radio, go to the artist, copy link. Shift + right-click keeps the browser's menu |
 | ↑ / ↓, Enter, Shift + Enter (in search) | Move through results, open an album or artist or play a song, queue a song |
 | Esc | Close search, or leave a text field |
 | Enter (on an album page) | Play the album |
@@ -435,7 +436,7 @@ The brief is a monospace, terminal-like interface that stays album-art-forward. 
   - The player shrinks to a mini bar with a 2px progress line. Tap it for the full Now Playing view, which scrolls as one page with its queue.
   - Swipe the mini bar, or Now Playing's cover, left for the next track and right for the previous one; the title or cover follows the finger and springs back short of a third of the way (a quick flick is enough). Swipe down on the cover from the top of the page to close Now Playing. Up and down elsewhere always scroll; under reduced motion nothing slides, but the swipes still work.
   - Back (button or swipe) closes search and the sheets instead of leaving the page under them.
-  - The action menu becomes a bottom sheet. For a single track it also links to the album and the artist.
+  - The action menu becomes a bottom sheet. For a single track it also links to the album and the artist. A long press on an album cover or a track row opens it there and then (a light buzz where the phone supports it); moving or scrolling the row lets the press go.
   - Track rows show the artist and album under the title.
 
 ## Known limitations / next steps

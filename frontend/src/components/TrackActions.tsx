@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import type { Song } from '../api/subsonic'
+import { useEffect, useRef, useState } from 'react'
+import type { Album, Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { plural } from '../lib/format'
@@ -8,20 +8,60 @@ import { startRadio } from './Radio'
 import { useHearts } from '../lib/hearts'
 import s from './Library.module.css'
 
+/** What the sheet is for: some songs, or an album whose songs it loads when it opens. */
+export type ActionsFor = { songs: Song[]; title: string } | { album: Album & { song?: Song[] } }
+
+/**
+ * Copies `text`. The clipboard API needs a secure context; over plain http the old way, from a
+ * textarea inside `host`: while a modal dialog is open everything outside it is inert.
+ */
+async function copy(text: string, host: HTMLElement) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.cssText = 'position:fixed;opacity:0;pointer-events:none'
+    host.append(area)
+    area.select()
+    const ok = document.execCommand('copy')
+    area.remove()
+    return ok
+  }
+}
+
 // Native <dialog> as an action sheet: focus trapping, Escape and backdrop come for free.
-export function TrackActions({ songs, title, onClose }: { songs: Song[]; title: string; onClose: () => void }) {
-  const { notify } = useApp()
-  const { playNext, enqueue } = usePlayer()
+export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => void }) {
+  const { client, notify } = useApp()
+  const { playSongs, playNext, enqueue } = usePlayer()
   const hearts = useHearts()
   const ref = useRef<HTMLDialogElement>(null)
   const leave = useBackCloses(() => ref.current?.close())
-  const what = songs.length === 1 ? `“${title}”` : plural(songs.length, 'track')
+  const album = 'album' in of ? of.album : undefined
+  const [loaded, setLoaded] = useState<Song[]>()
+  const songs = 'songs' in of ? of.songs : (album?.song ?? loaded)
+  const title = album ? album.name : 'title' in of ? of.title : ''
+  const what = album || songs?.length === 1 ? `“${title}”` : plural(songs?.length ?? 0, 'track')
 
   useEffect(() => {
     ref.current?.showModal()
   }, [])
+  // The sheet opens at once; the songs follow, and the actions that need them wait for them.
+  useEffect(() => {
+    if (!album || album.song) return
+    let live = true
+    client.getAlbum(album.id).then(
+      (a) => live && setLoaded(a.song),
+      (err) => live && notify(err instanceof Error ? err.message : 'Could not load album', 'error'),
+    )
+    return () => void (live = false)
+  }, [album, client, notify])
 
-  const song = songs.length === 1 ? songs[0] : undefined
+  const song = !album && songs?.length === 1 ? songs[0] : undefined
+  const albumId = album?.id ?? song?.albumId
+  const artistId = album ? album.artistId : song?.artistId
   // A link in the sheet replaces its history entry, so Back returns to this page.
   const go = (path: string) => (e: { preventDefault(): void }) => {
     e.preventDefault()
@@ -33,34 +73,63 @@ export function TrackActions({ songs, title, onClose }: { songs: Song[]; title: 
     notify(message)
     onClose()
   }
+  async function copyLink() {
+    const ok = await copy(location.origin + location.pathname + href('album', albumId!), ref.current!)
+    notify(ok ? 'Link copied' : 'Could not copy the link', ok ? 'info' : 'error')
+    onClose()
+  }
 
+  const busy = !songs?.length
   return (
     <dialog ref={ref} className={s.sheet} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current.close()}>
-      <div className={s.sheetBody}>
-        <p className="label">{songs.length === 1 ? 'Track' : 'Album'}</p>
+      <div className={s.sheetBody} aria-busy={busy}>
+        <p className="label">
+          {album ? 'Album' : song ? 'Track' : 'Tracks'}
+          {busy && <span className={s.faint}> · loading…</span>}
+        </p>
         <h2 className={s.sheetTitle}>{title}</h2>
+        {album && <p className={s.faint}>{album.artist}</p>}
         <div className={s.sheetActions}>
-          <button className="btn" onClick={() => (playNext(songs), done(`${what} plays next`))}>
+          {album && (
+            <button className="btn" disabled={busy} onClick={() => (playSongs(songs!), onClose())}>
+              Play
+            </button>
+          )}
+          <button className="btn" disabled={busy} onClick={() => (playNext(songs!), done(`${what} plays next`))}>
             Play next
           </button>
-          <button className="btn" onClick={() => (enqueue(songs), done(`Added ${what} to the queue`))}>
+          <button className="btn" disabled={busy} onClick={() => (enqueue(songs!), done(`Added ${what} to the queue`))}>
             Add to queue
           </button>
           {song && (
-            <>
-              <button className="btn" onClick={() => (void hearts.toggle(song), onClose())}>{hearts.isHearted(song.id) ? '♥ Unlike' : '♡ Like'}</button>
-              <button className="btn" onClick={() => (startRadio({ name: song.title, songs: [song] }), onClose())}>
-                Start radio
-              </button>
-              <a className="btn" href={href('album', song.albumId)} onClick={go(`/album/${song.albumId}`)}>
-                Go to album
-              </a>
-              {song.artistId && (
-                <a className="btn" href={href('artist', song.artistId)} onClick={go(`/artist/${song.artistId}`)}>
-                  Go to artist
-                </a>
-              )}
-            </>
+            <button className="btn" onClick={() => (void hearts.toggle(song), onClose())}>
+              {hearts.isHearted(song.id) ? '♥ Unlike' : '♡ Like'}
+            </button>
+          )}
+          {(song || album) && (
+            // An album's station is seeded like the album page's radio button.
+            <button
+              className="btn"
+              disabled={busy}
+              onClick={() => (startRadio(album ? { name: album.name, songs: [songs![0]!], albumIds: [album.id] } : { name: song!.title, songs: [song!] }), onClose())}
+            >
+              Start radio
+            </button>
+          )}
+          {song && (
+            <a className="btn" href={href('album', song.albumId)} onClick={go(`/album/${song.albumId}`)}>
+              Go to album
+            </a>
+          )}
+          {(song || album) && artistId && (
+            <a className="btn" href={href('artist', artistId)} onClick={go(`/artist/${artistId}`)}>
+              Go to artist
+            </a>
+          )}
+          {albumId && (
+            <button className="btn" onClick={() => void copyLink()}>
+              Copy link
+            </button>
           )}
         </div>
       </div>

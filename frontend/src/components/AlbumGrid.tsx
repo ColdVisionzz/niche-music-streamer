@@ -8,6 +8,7 @@ import { isRatable, ratingsStore } from '../lib/ratings'
 import { useLibrary, warmFirst } from '../lib/library'
 import { useAlbumPlays } from '../lib/playcounts'
 import { themeFromCover } from '../lib/theme'
+import { useLongPress } from '../lib/useLongPress'
 import { Cover, coverPx, GRID_COVER } from './Cover'
 import * as I from './Icons'
 import { attachGridLight } from './gridLight'
@@ -18,7 +19,7 @@ import s from './Library.module.css'
 const EAGER = 24
 
 export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; showArtist?: boolean }) {
-  const { client, notify } = useApp()
+  const { client, notify, openAlbum } = useApp()
   const { playSongs } = usePlayer()
   const ratings = ratingsStore.use()
   const plays = useAlbumPlays(useLibrary().albums)
@@ -51,6 +52,14 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
       </span>
     )
 
+  // Right-click or a long press on any card: the album's sheet. One set of handlers for the grid.
+  const press = useLongPress((el) => {
+    const id = el.closest<HTMLElement>('li[data-id]')?.dataset.id
+    const album = albums.find((a) => a.id === id)
+    if (album) openAlbum(album)
+    return !!album
+  })
+
   async function play(album: Album) {
     try {
       playSongs((await client.getAlbum(album.id)).song)
@@ -63,9 +72,9 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
     <div ref={wrap} className={s.gridWrap}>
       <canvas ref={behind} className={s.lightBehind} aria-hidden="true" />
       <canvas ref={over} className={s.lightOver} aria-hidden="true" />
-      <ul ref={grid} className={s.grid}>
+      <ul ref={grid} className={s.grid} {...press}>
         {albums.map((a, i) => (
-          <li key={a.id} className={s.card} data-cover={a.coverArt}>
+          <li key={a.id} className={s.card} data-id={a.id} data-cover={a.coverArt}>
             <div className={s.cardArt}>
               <a href={href('album', a.id)} tabIndex={-1} aria-hidden="true">
                 <Cover id={a.coverArt} size={GRID_COVER} eager={i < EAGER} />

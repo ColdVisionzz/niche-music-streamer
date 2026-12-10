@@ -5,6 +5,7 @@ import { href } from '../lib/router'
 import { cx } from '../lib/format'
 import type { HomeItem } from '../lib/home'
 import { themeFromCover, themeVars } from '../lib/theme'
+import { useLongPress } from '../lib/useLongPress'
 import { Cover, coverPx, GRID_COVER } from './Cover'
 import * as I from './Icons'
 import lib from './Library.module.css'
@@ -27,8 +28,10 @@ export function AlbumStrip({ id, label, items, eager = 0 }: { id: string; label:
 }
 
 function AlbumCard({ item: { album, note }, eager }: { item: HomeItem; eager: boolean }) {
-  const { client, notify } = useApp()
+  const { client, notify, openAlbum } = useApp()
   const { playSongs } = usePlayer()
+  // Right-click or a long press: the album's sheet. Scrolling the row lets a press go.
+  const press = useLongPress(() => (openAlbum(album), true))
   // The album's own palette, fetched on first hover or focus; CSS shows it while hovered or focused.
   const [vars, setVars] = useState<Record<string, string>>()
   function light() {
@@ -47,7 +50,7 @@ function AlbumCard({ item: { album, note }, eager }: { item: HomeItem; eager: bo
     }
   }
   return (
-    <li className={cx(lib.card, s.card)} data-lit={vars ? '' : undefined} style={vars} onPointerEnter={light} onFocus={light}>
+    <li className={cx(lib.card, s.card)} data-lit={vars ? '' : undefined} style={vars} onPointerEnter={light} onFocus={light} {...press}>
       <div className={lib.cardArt}>
         <a href={href('album', album.id)} tabIndex={-1} aria-hidden="true">
           <Cover id={album.coverArt} size={GRID_COVER} eager={eager} />
