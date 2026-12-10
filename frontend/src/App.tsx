@@ -13,6 +13,7 @@ import { ratingsStore } from './lib/ratings'
 import { resetRekey } from './lib/albumState'
 import { resetPlaceholders } from './lib/placeholders'
 import { PlayerProvider } from './player/PlayerContext'
+import { PersistQueue } from './player/persist'
 import { LoginView } from './views/LoginView'
 import { Shell } from './components/Shell'
 import { Toasts, type Toast } from './components/Toasts'
@@ -80,6 +81,7 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
       <PlayerProvider>
         <Shell />
         <RadioKeeper />
+        <PersistQueue />
         {actions && <TrackActions {...actions} onClose={() => setActions(null)} />}
       </PlayerProvider>
       <Toasts toasts={toasts} />
