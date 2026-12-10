@@ -13,6 +13,8 @@ function setOpen(next: boolean) {
   subscribers.forEach((cb) => cb())
 }
 export const openShortcuts = () => setOpen(true)
+/** Whether the sheet is up: the global shortcuts step aside for it. */
+export const shortcutsOpen = () => open
 
 const KEYS: [keys: string[], action: string][] = [
   [['Space'], 'play / pause'],

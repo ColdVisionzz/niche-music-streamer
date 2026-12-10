@@ -3,6 +3,7 @@
 // put back, so the next morning doesn't start at 0 %.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Song } from '../api/subsonic'
+import { useApp } from '../AppContext'
 import type { Player } from '../player/PlayerContext'
 
 /** A time to stop at (ms since the epoch), or the end of a song or album (its id). */
@@ -36,8 +37,27 @@ export function sleepLeft(s: Sleep, now: number, t: { song?: Song; next?: Song; 
   return t.next?.albumId === s.id ? Infinity : t.left
 }
 
+/** The volume before the fade, and the last value the fade set (NaN once the user took over). */
+type Fade = { base: number; set: number }
+
+/** One tick of the fade, `left` seconds before the pause: its next state, and a volume to set. */
+export function fadeStep(f: Fade | null, left: number, volume: number, playing: boolean): { fade: Fade | null; volume?: number } {
+  // Touching the volume during the fade ends the fade; the timer still pauses at the end.
+  if (f && Math.abs(volume - f.set) > 0.011) return { fade: { base: volume, set: NaN } }
+  // A seek back out of the fade puts the volume back; it fades again on the way in.
+  if (f && left >= FADE) return { fade: null, volume: Number.isNaN(f.set) ? undefined : f.base }
+  if (left < FADE && playing && (!f || !Number.isNaN(f.set))) {
+    const base = f ? f.base : volume
+    const v = Math.round(base * (left / FADE) * 100) / 100
+    return { fade: { base, set: v }, volume: v }
+  }
+  return { fade: f }
+}
+
 /** Pause this close to the end of a track, before the next one starts. */
 const EDGE = 0.4
+/** An album left with more than this still to play was left by the listener, not by its end. */
+const CHOSEN = 2
 
 /**
  * Runs the timer against the player and returns the whole seconds left (Infinity while unknown),
@@ -45,35 +65,35 @@ const EDGE = 0.4
  */
 export function useSleepTimer(p: Player): number | null {
   const sleep = useSleep()
+  const { notify } = useApp()
   const [left, setLeft] = useState<number | null>(null)
   const latest = useRef(p)
   latest.current = p
-  /** The volume before the fade, and the last value the fade set (NaN once the user took over). */
-  const fade = useRef<{ base: number; set: number } | null>(null)
+  const fade = useRef<Fade | null>(null)
 
   useEffect(() => {
     if (!sleep) return
+    let prev = Infinity
     const tick = () => {
       const { audio, trackStart, current, queue, index, playing, volume, setVolume, toggle } = latest.current
+      // The song's own length: on a gapless run the element's duration spans several tracks.
       const duration = current?.duration || audio?.duration || 0
       const l = sleepLeft(sleep, Date.now(), { song: current, next: queue[index + 1], left: duration - ((audio?.currentTime ?? 0) - trackStart) })
       setLeft(Number.isFinite(l) ? Math.ceil(l) : Infinity)
       // a track timer checks 4 times a second, so on a track change it can miss (a skip, a
       // throttled tab) the next track plays for up to a quarter second before the pause.
       if (l < EDGE) {
-        if (playing) toggle()
+        // Other music chosen before the album ended: the timer ends without pausing it.
+        const chosen = 'end' in sleep && sleep.end === 'album' && current && current.albumId !== sleep.id && prev > CHOSEN
+        if (chosen) notify('Sleep timer cancelled')
+        else if (playing) toggle()
         cancelSleep() // the cleanup below puts the volume back
         return
       }
-      const f = fade.current
-      // Touching the volume during the fade ends the fade; the timer still pauses at the end.
-      if (f && Math.abs(volume - f.set) > 0.011) fade.current = { base: volume, set: NaN }
-      else if (l < FADE && playing && (!f || !Number.isNaN(f.set))) {
-        const base = f ? f.base : volume
-        const v = Math.round(base * (l / FADE) * 100) / 100
-        fade.current = { base, set: v }
-        setVolume(v)
-      }
+      prev = l
+      const step = fadeStep(fade.current, l, volume, playing)
+      fade.current = step.fade
+      if (step.volume !== undefined) setVolume(step.volume)
     }
     tick()
     const t = setInterval(tick, 250)
@@ -82,7 +102,7 @@ export function useSleepTimer(p: Player): number | null {
       if (fade.current) latest.current.setVolume(fade.current.base)
       fade.current = null
     }
-  }, [sleep])
+  }, [sleep, notify])
   return sleep ? left : null
 }
 

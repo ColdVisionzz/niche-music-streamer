@@ -6,7 +6,7 @@ import { cx } from '../lib/format'
 import { useIsAdmin } from '../lib/admin'
 import { PlayerBar } from './PlayerBar'
 import { SearchOverlay } from './SearchOverlay'
-import { openShortcuts, Shortcuts } from './Shortcuts'
+import { openShortcuts, Shortcuts, shortcutsOpen } from './Shortcuts'
 import { ListeningNow } from './ListeningNow'
 import { HomeView } from '../views/HomeView'
 import { AlbumsView } from '../views/AlbumsView'
@@ -233,7 +233,7 @@ function useKeyboardShortcuts(openSearch?: (initial: string) => void) {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       // A control that handled the key itself (the rating slider) keeps it.
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || !openSearch) return
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || !openSearch || shortcutsOpen()) return
       if (isTextInput(e.target)) {
         if (e.key === 'Escape') (e.target as HTMLElement).blur()
         return

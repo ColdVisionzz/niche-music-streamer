@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Song } from '../api/subsonic'
-import { parseSleep, sleepLeft } from './sleep'
+import { FADE, fadeStep, parseSleep, sleepLeft } from './sleep'
 
 const song = (id: string, albumId: string) => ({ id, albumId }) as Song
 
@@ -36,5 +36,23 @@ describe('parseSleep', () => {
     expect(parseSleep('end of track', undefined)).toBeNull()
     expect(parseSleep('0', cur)).toBeNull()
     expect(parseSleep('tomorrow', cur)).toBeNull()
+  })
+})
+
+describe('fadeStep', () => {
+  it('fades over the last seconds, from the volume before', () => {
+    expect(fadeStep(null, 30, 0.8, true)).toEqual({ fade: null })
+    const a = fadeStep(null, FADE / 2, 0.8, true)
+    expect(a).toEqual({ fade: { base: 0.8, set: 0.4 }, volume: 0.4 })
+    expect(fadeStep(a.fade, 0, 0.4, true).volume).toBe(0)
+  })
+
+  it('puts the volume back on a seek out of the fade, unless the listener took it over', () => {
+    expect(fadeStep({ base: 0.8, set: 0.4 }, FADE + 5, 0.4, true)).toEqual({ fade: null, volume: 0.8 })
+    expect(fadeStep({ base: 0.8, set: 0.4 }, Infinity, 0.4, true)).toEqual({ fade: null, volume: 0.8 })
+    const own = fadeStep({ base: 0.8, set: 0.4 }, 5, 0.6, true)
+    expect(own).toEqual({ fade: { base: 0.6, set: NaN } })
+    expect(fadeStep(own.fade, 3, 0.6, true)).toEqual({ fade: own.fade })
+    expect(fadeStep(own.fade, FADE + 5, 0.6, true)).toEqual({ fade: null, volume: undefined })
   })
 })
