@@ -12,6 +12,8 @@ export default defineConfig({
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
     __GIT_COMMIT__: JSON.stringify(env.GIT_COMMIT || 'unknown'),
   },
+  // The CSP allows fonts from 'self' only, so small font subsets must not be inlined as data: URLs.
+  build: { assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined) },
   server: {
     proxy: { '/rest': 'http://localhost:8080' },
   },
