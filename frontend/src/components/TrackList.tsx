@@ -24,7 +24,15 @@ export function TrackList({ songs, queue = songs, numbered, stats }: { songs: So
         const isCurrent = p.current?.id === song.id
         return (
           <li key={`${song.id}-${i}`} className={cx(s.track, isCurrent && s.current)}>
-            <button className={s.trackMain} onClick={() => (isCurrent ? p.toggle() : p.playSongs(queue, i))} aria-label={`Play ${song.title}`}>
+            <button
+              className={s.trackMain}
+              onClick={() => (isCurrent ? p.toggle() : p.playSongs(queue, i))}
+              // A press is ~100 ms ahead of its click; a hover or focus earlier still.
+              onPointerDown={() => p.warm(song)}
+              onPointerEnter={() => p.warm(song, true)}
+              onFocus={() => p.warm(song, true)}
+              aria-label={`Play ${song.title}`}
+            >
               {numbered ? (
                 <span className={s.trackNo}>{isCurrent && p.playing ? <Bars /> : (song.track ?? i + 1)}</span>
               ) : (

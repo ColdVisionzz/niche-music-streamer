@@ -438,7 +438,7 @@ The brief is a monospace, terminal-like interface that stays album-art-forward. 
 ## Known limitations / next steps
 
 - The queue is not saved across page reloads.
-- Playback is not truly gapless. The next track is preloaded, so the network gap is gone, but MP3 encoder padding remains.
+- Playback is gapless in Chrome, Edge and Firefox for MP3s. Safari and iOS still hand over between two elements, which leaves a gap of about 10–20 ms, and so do non-MP3 files.
 - The app has no playlists (removed in FIXMAP-2 F12). Playlists stored in Navidrome stay on the server; manage them with Navidrome's UI through `compose.admin.yml`.
 - The Songs view pages through `search3` with an empty query, which is Navidrome-specific behaviour.
 - On Windows, Docker Desktop reaches `./data` and your music folder through file sharing. This is slower than native Linux, and Navidrome cannot get change notifications, so new music appears at the hourly scan or after a restart. The Windows setup has been checked under Wine with a stand-in for Docker, but not on a real Windows machine.

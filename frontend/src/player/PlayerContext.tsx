@@ -8,6 +8,7 @@ import { addPlayToHistory } from '../lib/scrobbles'
 import { coverPx, GRID_COVER, largePx } from '../components/Cover'
 import { setAudioLoading, useSongCover } from '../lib/library'
 import { connectAudio } from './analyser'
+import { GaplessFeed, gaplessContainer, type Segment } from './gapless'
 import { moveInQueue } from './queue'
 import { nextIndex, prevIndex, shouldPreload } from './schedule'
 import { ScrobbleTracker } from './scrobble'
@@ -26,6 +27,8 @@ interface QueueState {
 export interface Player {
   /** The element that is playing now. It changes when the preloaded next track takes over. */
   audio: HTMLAudioElement | null
+  /** Where the current track starts on `audio`'s timeline, in seconds: 0, except in a gapless run of tracks. */
+  trackStart: number
   current: Song | undefined
   queue: Song[]
   index: number
@@ -49,8 +52,11 @@ export interface Player {
   removeAt: (index: number) => void
   /** Moves a queue entry; the current track keeps playing. The standby element follows the new next track. */
   move: (from: number, to: number) => void
-  /** Fetches the start of a song into the standby element, so playing it starts at once. Nothing while music plays. */
-  warm: (song: Song) => void
+  /**
+   * Fetches the start of a song, so playing it starts at once. `hover`: the pointer or focus rests
+   * on it; only the gapless feed acts on that, since the plain path would give up its preloaded next track.
+   */
+  warm: (song: Song, hover?: boolean) => void
 }
 
 const PlayerContext = createContext<Player | null>(null)
@@ -63,7 +69,7 @@ export function usePlayer() {
 
 /** Current position, read straight from the audio element so only subscribers re-render. */
 export function usePlaybackTime(): { position: number; duration: number } {
-  const { audio, current } = usePlayer()
+  const { audio, current, trackStart } = usePlayer()
   const position = useSyncExternalStore(
     (cb) => {
       if (!audio) return () => {}
@@ -71,7 +77,7 @@ export function usePlaybackTime(): { position: number; duration: number } {
       events.forEach((e) => audio.addEventListener(e, cb))
       return () => events.forEach((e) => audio.removeEventListener(e, cb))
     },
-    () => audio?.currentTime ?? 0,
+    () => Math.max(0, (audio?.currentTime ?? 0) - trackStart),
   )
   return { position, duration: current?.duration || audio?.duration || 0 }
 }
@@ -104,6 +110,26 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState<Repeat>('all')
   const [volume, setVolumeState] = useState(storedVolume)
+  // Gapless: where MSE takes MP3, el0 alone plays every track through `feed`, and the
+  // next track is appended to the same timeline instead of preloaded in el1.
+  const [feed, setFeed] = useState<GaplessFeed | null>(null)
+  /** The current track's segment on the feed's timeline, and its start in seconds (also as state, for renders). */
+  const seg = useRef<Segment | null>(null)
+  const [trackStart, setTrackStartState] = useState(0)
+  const startSec = useRef(0)
+  const setTrackStart = useCallback((t: number) => {
+    startSec.current = t
+    setTrackStartState(t)
+  }, [])
+  /** Bumped when a feed finishes or fails, so the chain effect looks again. */
+  const [feedTick, setFeedTick] = useState(0)
+  /** The current track's stream failed (a feed has no `el.error`); play resumes it. */
+  const feedFailed = useRef(false)
+  const onFeed = useRef<(s: Segment, err?: unknown) => void>(() => {})
+  /** Songs the feed failed on: they play through the plain element from then on. */
+  const plain = useRef(new Set<string>())
+  /** MSE takes MP3 only (FLAC, M4A and others play through the plain element). */
+  const feedable = (song: Song) => (!song.suffix || song.suffix.toLowerCase() === 'mp3') && !plain.current.has(song.id)
 
   const current = q.queue[q.index]
   // Audio event handlers read the latest state through this ref.
@@ -132,6 +158,28 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [client, niche],
   )
 
+  useEffect(() => {
+    const container = gaplessContainer()
+    if (!el0 || !container) return
+    const f = new GaplessFeed(el0, container, (s, err) => onFeed.current(s, err))
+    setFeed(f)
+    return () => f.stop()
+  }, [el0])
+
+  /** Position in the current track, in seconds. */
+  const position = (el: HTMLAudioElement) => Math.max(0, el.currentTime - startSec.current)
+
+  /** The current track began to sound: count it for scrobbles, and let the next one load. */
+  const trackStarted = useCallback(
+    (song: Song) => {
+      started.current = true
+      playingAt.current = performance.now()
+      tracker.start(song.id, song.duration)
+      setStartedId(song.id)
+    },
+    [tracker],
+  )
+
   // Start the current track whenever a (re)load is requested.
   useEffect(() => {
     const song = latest.current.current
@@ -154,6 +202,40 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (err instanceof DOMException && err.name === 'NotAllowedError') setAudioLoading(false)
         /* a load error: the error handler reports real failures */
       })
+    if (feed) delete el0?.dataset.songId // whatever el0 held before the feed took it
+    if (feed && active === el0 && feedable(song)) {
+      const segs = feed.segments
+      const now = seg.current
+      const next = now ? segs[segs.indexOf(now) + 1] : undefined
+      // Already on the timeline: the next track (Next pressed), or this one again (repeat-one, picked again).
+      const target = resuming || feedFailed.current ? undefined : next?.id === song.id ? next : now?.id === song.id ? now : undefined
+      feedFailed.current = false
+      if (target) {
+        seg.current = target
+        setTrackStart(target.start / feed.rate)
+        feed.seek(target, 0)
+        if (!active.paused) {
+          timing.current = false
+          setAudioLoading(false)
+          trackStarted(song)
+        }
+      } else {
+        // A new timeline. After a broken stream, the same play goes on from where it stopped.
+        const at = resumeAt.current ?? 0
+        resumeAt.current = null
+        setTrackStart(0)
+        void feed.load(song.id, niche.streamUrl(song.id), song.duration, at)
+        seg.current = feed.segments[0] ?? null // added before load's first await
+      }
+      void play(active)
+      return
+    }
+    if (feed) {
+      // Not for the feed: a plain load into el0, as without MSE.
+      feed.stop()
+      seg.current = null
+      setTrackStart(0)
+    }
     // With the screen locked, Firefox on Android may never start the standby element: silence,
     // no error, no request. The element that was already playing can take a new src, so in the
     // background the swap gives way to a fresh load (a gap, not a stop).
@@ -186,7 +268,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       active.src = niche.streamUrl(song.id)
       void play(active)
     }
-  }, [el0, el1, niche, q.loadId])
+  }, [el0, el1, niche, q.loadId, feed])
 
   // Once the current track is playing and has buffered enough (shouldPreload), buffer the one
   // that follows it in the standby element, so the preload doesn't compete with the current track.
@@ -195,7 +277,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const upcomingCover = useSongCover(upcoming === null ? undefined : q.queue[upcoming])
   const currentCover = useSongCover(current)
   useEffect(() => {
-    if (!standby || !current || startedId !== current.id || !activeSettled) return
+    if (feed || !standby || !current || startedId !== current.id || !activeSettled) return
     // Hidden, the next start is a fresh load (above), so a preload would only double the traffic.
     if (document.visibilityState === 'hidden') return
     // Nothing next, or repeat-one, which rewinds the active element instead.
@@ -205,13 +287,42 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     standby.dataset.songId = upcomingId
     standby.src = niche.streamUrl(upcomingId)
     // `playing`: a warm (below) may have taken the standby while paused; re-target on resume.
-  }, [niche, standby, current, startedId, activeSettled, upcomingId, playing])
+  }, [feed, niche, standby, current, startedId, activeSettled, upcomingId, playing])
+
+  // Gapless: once the current track has arrived in full, append the next one after it. Repeat-one
+  // and the end of the queue append nothing; the feed then ends and `ended` takes over.
+  const upcomingSong = upcoming === null ? undefined : q.queue[upcoming]
+  useEffect(() => {
+    const now = seg.current
+    if (!feed || !el0 || !current || startedId !== current.id || now?.id !== current.id) return
+    const next = feed.segments[feed.segments.indexOf(now) + 1]
+    const want = upcomingSong && upcomingSong.id !== current.id && feedable(upcomingSong) ? upcomingSong : undefined
+    if (next?.id === want?.id) return
+    // The queue changed after the next track was appended; not when it is about to play anyway.
+    if (next) {
+      if (el0.currentTime > next.start / feed.rate - 1) return
+      feed.unchain(now)
+    }
+    if (want) feed.chain(want.id, niche.streamUrl(want.id), want.duration)
+  }, [feed, el0, niche, current, startedId, upcomingSong, feedTick])
 
   // Opening an album warms its first track in the spare element. Only while
   // nothing plays, so it never competes with music. `metadata` fetches the start of the file,
   // not the whole track; the start effect's swap path then plays it with no new request.
+  const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const warm = useCallback(
-    (song: Song) => {
+    (song: Song, hover = false) => {
+      if (feed) {
+        // Only the first 64 KB, into memory: cheap enough even while music plays. A hover waits a
+        // moment, so a pointer sweeping down a list doesn't fetch every row it crosses.
+        clearTimeout(hoverTimer.current)
+        if (!feedable(song) || latest.current.current?.id === song.id) return
+        const go = () => feed.warm(song.id, niche.streamUrl(song.id))
+        if (hover) hoverTimer.current = setTimeout(go, 150)
+        else go()
+        return
+      }
+      if (hover) return
       const active = slot.current === 0 ? el0 : el1
       const spare = slot.current === 0 ? el1 : el0
       if (latest.current.playing || !spare || (spare.dataset.songId === song.id && !spare.error)) return
@@ -221,7 +332,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       spare.dataset.songId = song.id
       spare.src = niche.streamUrl(song.id)
     },
-    [niche, el0, el1],
+    [niche, el0, el1, feed],
   )
 
   // Fetch the next track's large cover at the same time, so Now Playing has it cached when the track starts.
@@ -268,27 +379,30 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [audio, playAt],
   )
 
+  /** Seeks to `t` seconds into the current track. */
   const seek = useCallback(
     (t: number) => {
-      if (audio && Number.isFinite(t)) audio.currentTime = Math.max(0, Math.min(t, audio.duration || t))
+      if (!audio || !Number.isFinite(t)) return
+      if (feed && seg.current) feed.seek(seg.current, Math.min(Math.max(0, t), latest.current.current?.duration || t))
+      else audio.currentTime = Math.max(0, Math.min(t, audio.duration || t))
     },
-    [audio],
+    [audio, feed],
   )
 
   const previous = useCallback(() => {
     const { q, repeat } = latest.current
     mark('play:request')
     const i = prevIndex(q.queue.length, q.index, repeat)
-    if ((audio?.currentTime ?? 0) > 3 || i === null) seek(0)
+    if ((audio ? position(audio) : 0) > 3 || i === null) seek(0)
     else playAt(i)
   }, [audio, seek, playAt])
 
   const toggle = useCallback(() => {
     if (!audio || !latest.current.current) return
     connectAudio([el0, el1])
-    if (audio.error) {
+    if (audio.error || feedFailed.current) {
       // The stream died (e.g. network drop). Reload it and continue where it stopped.
-      resumeAt.current = audio.currentTime
+      resumeAt.current = position(audio)
       playAt(latest.current.q.index)
     } else if (audio.paused) audio.play().catch(() => {})
     else audio.pause()
@@ -348,11 +462,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const cycleRepeat = useCallback(() => setRepeat((r) => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off')), [])
   const setVolume = useCallback((v: number) => setVolumeState(Math.min(1, Math.max(0, Math.round(v * 100) / 100))), [])
-  const seekBy = useCallback((d: number) => audio && seek(audio.currentTime + d), [audio, seek])
+  const seekBy = useCallback((d: number) => audio && seek(position(audio) + d), [audio, seek])
 
-  async function handleError(el: HTMLAudioElement) {
+  /** A failed stream: the element's error, or (no element) the feed's. */
+  async function handleError(el?: HTMLAudioElement) {
     const song = latest.current.current
-    if (!song || !el.error) return
+    if (!song || (el && !el.error)) return
     errorStreak.current++
     try {
       // Find out why: if the server is fine, the file itself is the problem.
@@ -423,11 +538,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }
 
   function updatePositionState(el: HTMLAudioElement) {
-    if (!('mediaSession' in navigator) || !Number.isFinite(el.duration)) return
+    // A gapless timeline holds several tracks: the song's own duration, not the element's.
+    const duration = latest.current.current?.duration || (seg.current ? NaN : el.duration)
+    if (!('mediaSession' in navigator) || !Number.isFinite(duration) || duration <= 0) return
     try {
       navigator.mediaSession.setPositionState({
-        duration: el.duration,
-        position: Math.min(el.currentTime, el.duration),
+        duration,
+        position: Math.min(position(el), duration),
         playbackRate: el.playbackRate,
       })
     } catch {
@@ -449,8 +566,48 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [client, currentCover])
 
+  onFeed.current = (s, err) => {
+    setFeedTick((n) => n + 1)
+    // A failed next track has dropped out of the timeline; it loads afresh when its turn comes.
+    if (!err || s !== seg.current) return
+    const song = latest.current.current
+    if (song && !plain.current.has(song.id)) {
+      // Maybe the file, maybe MSE: try once more without the feed, from the same place.
+      plain.current.add(song.id)
+      if (el0) resumeAt.current = position(el0) || null
+      playAt(latest.current.q.index)
+      return
+    }
+    feedFailed.current = true
+    setBuffering(false)
+    setAudioLoading(false)
+    void handleError()
+  }
+
+  /** Gapless: the playhead crossed into the next track on the timeline. Index moves on, no reload. */
+  function crossed(el: HTMLAudioElement) {
+    const now = seg.current
+    const next = feed && now ? feed.segments[feed.segments.indexOf(now) + 1] : undefined
+    if (!feed || !next || el.currentTime < next.start / feed.rate) return
+    const { q, repeat } = latest.current
+    const i = nextIndex(q.queue.length, q.index, repeat, true)
+    const song = i === null ? undefined : q.queue[i]
+    if (i === null || song?.id !== next.id) return
+    feed.segments.splice(0, feed.segments.indexOf(next)) // the played ones; the browser frees their bytes
+    seg.current = next
+    setTrackStart(next.start / feed.rate)
+    mark('play:ended')
+    mark('play:request')
+    measure('play: ended → next playing (gap)', 'play:ended') // 0 by construction: one timeline
+    setQ((s) => ({ ...s, index: i }))
+    started.current = false
+    errorStreak.current = 0
+    trackStarted(song)
+  }
+
   const value: Player = {
     audio,
+    trackStart,
     current,
     queue: q.queue,
     index: q.index,
@@ -520,25 +677,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
       errorStreak.current = 0
       const song = latest.current.current
-      if (!started.current && song) {
-        started.current = true
-        playingAt.current = performance.now()
-        tracker.start(song.id, song.duration)
-        setStartedId(song.id)
-      }
+      if (!started.current && song) trackStarted(song)
     }),
     onLoadedMetadata: active((el) => {
       if (timing.current) {
         mark('play:loadedmetadata')
         measure('play: src → loadedmetadata', 'play:src')
       }
-      if (resumeAt.current !== null) el.currentTime = resumeAt.current
-      resumeAt.current = null
+      // The feed seeks by itself, on its own timeline.
+      if (resumeAt.current !== null && !seg.current) el.currentTime = resumeAt.current
+      if (!seg.current) resumeAt.current = null
       updatePositionState(el)
     }),
     onTimeUpdate: active((el) => {
-      tracker.progress(el.currentTime)
-      settle(el)
+      crossed(el)
+      tracker.progress(position(el))
+      if (!feed) settle(el)
       updatePositionState(el)
     }),
     // The browser stopped fetching: enough is buffered. The standby's own suspend is ignored.
