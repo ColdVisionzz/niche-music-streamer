@@ -173,9 +173,10 @@
   align-items: start;
 }
 /* Art is sized to the viewport height so title and controls stay above the fold. The cover
-   slides inside it on a swipe. */
+   slides inside it on a swipe. The last term leaves the side column its 300 px in a narrow
+   window (5vw is the gap there; 20 px spare for a scrollbar). */
 .npArt {
-  width: min(calc(100dvh - var(--bar) - 96px), 46vw, 680px);
+  width: min(calc(100dvh - var(--bar) - 96px), 46vw, 680px, calc(100vw - var(--sidebar) - 2 * var(--gutter) - 5vw - 320px));
   overflow: hidden;
 }
 .npSide {
@@ -250,6 +251,7 @@
   display: block;
   width: 100%;
   height: clamp(160px, 32dvh, 360px);
+  margin-top: 48px;
   color: var(--accent);
 }
 
@@ -480,6 +482,66 @@
   position: absolute;
   left: 0;
   top: 4px;
+}
+
+/* Wide and tall enough: the queue or lyrics fill the right column under the transport,
+   scrolling inside themselves, bottom aligned with the cover's, so the page doesn't scroll. The
+   visualizer shrinks to a strip beside the transport. 128 px is the main column's padding. */
+@media (min-width: 1280px) and (min-height: 740px) {
+  .np {
+    --art: min(calc(100dvh - var(--bar) - 128px), 44vw, 680px);
+    height: var(--art);
+    grid-template-rows: auto minmax(0, 1fr);
+    row-gap: 0;
+  }
+  .npArt {
+    grid-row: 1 / -1;
+    width: var(--art);
+  }
+  /* A long title takes two lines at most, so the panel keeps its room. */
+  .npTitle {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: clamp(28px, 2.8vw, 44px);
+  }
+  .npText {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 32px;
+  }
+  .npText > * {
+    grid-column: 1 / -1;
+  }
+  .npText > .transport {
+    grid-column: 1;
+  }
+  .npText > .viz {
+    grid-column: 2;
+    height: 56px;
+    margin: 0;
+  }
+  .np > .queue {
+    grid-column: 2;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin-top: 28px;
+  }
+  .np .lyrics,
+  .np .queueBox:not([hidden]),
+  .np .queueList {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+  .np .queueBox:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+  }
 }
 
 @media (max-width: 1100px) {

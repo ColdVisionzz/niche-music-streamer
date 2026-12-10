@@ -72,8 +72,8 @@ export function NowPlayingView() {
           <Facts song={song} stat={stats?.(song)} />
           <Progress className={s.npProgress} />
           <Transport />
+          <Visualizer />
         </div>
-        <Visualizer />
       </div>
       <section className={s.queue} aria-label={showLyrics ? 'Lyrics' : 'Queue'}>
         <RadioTag />
@@ -98,7 +98,7 @@ export function NowPlayingView() {
           }
         />
         {showLyrics && <Lyrics key={song.id} lyrics={lyrics} />}
-        <div hidden={showLyrics}>
+        <div className={s.queueBox} hidden={showLyrics}>
           {upNext === 0 && <p className={s.faint}>The queue ends after this track.</p>}
           <QueueList listRef={list} />
         </div>
