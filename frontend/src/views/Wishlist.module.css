@@ -231,6 +231,13 @@
   -moz-appearance: textfield;
   appearance: textfield;
 }
+/* iOS zooms the page into a field under 16 px, and stays zoomed. */
+@media (pointer: coarse) {
+  .field input,
+  .field textarea {
+    font-size: max(16px, 1em);
+  }
+}
 
 .archive {
   margin-top: 32px;

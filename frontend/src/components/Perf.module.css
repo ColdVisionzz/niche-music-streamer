@@ -136,6 +136,13 @@
   outline: none;
   border-color: var(--accent);
 }
+/* iOS zooms the page into a field under 16 px, and stays zoomed. */
+@media (pointer: coarse) {
+  .field input,
+  .select {
+    font-size: max(16px, 1em);
+  }
+}
 .warn {
   margin: 0;
   font-size: 13px;
