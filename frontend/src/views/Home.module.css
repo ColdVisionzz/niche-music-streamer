@@ -9,6 +9,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* December and January: the year's wrapped, one line under the summary. */
+.wrapped {
+  display: inline-block;
+  margin: 10px 0 0;
+  color: var(--accent);
+  font-size: 13px;
+}
+.wrapped:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 /* Liked songs: the heart, a count and shuffle, on one line under the summary. */
 .liked {
   display: flex;

@@ -258,7 +258,7 @@ export interface Calendar {
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0')
-const isoDate = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+export const isoDate = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
 
 /**
  * The last 53 weeks in local time, day by day, like a contribution graph. A row has no duration,

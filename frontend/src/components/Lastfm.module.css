@@ -32,6 +32,7 @@
 }
 .headSide {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 16px;
   font-size: 13px;

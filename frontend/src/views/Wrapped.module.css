@@ -1,0 +1,476 @@
+/* Wrapped: one card at a time, filling the page above the player bar. Each card
+   carries its album's palette as inline custom properties (themeVars), so everything inside it
+   is drawn from the same tokens as the app, just another cover's. */
+.page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  /* The page fills the screen above the player bar; the shell's bottom padding is taken back. */
+  min-height: calc(100dvh - 48px - var(--bar) - 24px);
+  margin-bottom: -56px;
+  min-width: 0;
+}
+.page p {
+  margin: 0;
+}
+.faint {
+  color: var(--faint);
+}
+.prompt::before {
+  content: '> ';
+  color: var(--accent);
+}
+
+/* Pips and the year picker */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+.pager {
+  display: flex;
+  align-items: center;
+}
+.pips {
+  color: var(--accent);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.arrow {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  transition: color var(--t);
+}
+.arrow:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.card {
+  --line: color-mix(in oklab, var(--text) 14%, transparent);
+  --hover: var(--accent-surface);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(20px, 5vh, 48px);
+  min-width: 0;
+  padding: clamp(20px, 4vw, 56px);
+  overflow: hidden;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--accent-line);
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  /* The palette crossfades from card to card (the tokens are registered in global.css). */
+  transition-property: --bg, --surface, --surface-2, --text, --muted, --faint, --line-strong, --accent, --accent-line, --accent-surface, --on-accent;
+  transition-duration: 400ms;
+}
+.line {
+  min-height: 2.6em;
+  margin: 0;
+  font-size: clamp(17px, 2.2vw, 26px);
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.line::before {
+  content: '> ';
+  color: var(--accent);
+}
+.body {
+  display: grid;
+  align-content: end;
+  gap: 18px;
+  min-width: 0;
+  opacity: 0;
+  transition: opacity 250ms ease, translate 250ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  translate: 0 10px;
+}
+.body[data-shown] {
+  opacity: 1;
+  translate: none;
+}
+
+/* The one loud thing on a card: the number. */
+.big {
+  color: var(--accent);
+  font-size: clamp(76px, 17vw, 240px);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.unit {
+  color: var(--muted);
+  font-size: max(16px, 0.17em);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.name {
+  color: var(--accent);
+  font-size: clamp(34px, 6vw, 88px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.sub {
+  max-width: 64ch;
+  color: var(--muted);
+  font-size: clamp(13px, 1.3vw, 16px);
+}
+.song {
+  display: grid;
+  font-size: clamp(16px, 1.8vw, 22px);
+}
+.title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.count {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Cover beside the words */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, clamp(160px, 26vw, 340px)) minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(20px, 3vw, 48px);
+}
+.stack {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.art,
+.thumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  color: var(--faint);
+  background: var(--surface);
+}
+.art :global(.cover),
+.thumb :global(.cover) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.thumb {
+  width: 44px;
+}
+
+.ranks,
+.albums,
+.five {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ranks {
+  display: grid;
+  gap: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.ranks li {
+  display: grid;
+  grid-template-columns: 3ch minmax(0, 1fr) minmax(0, 1fr) 6ch;
+  gap: 1ch;
+}
+/* Numbered by hand: the items are grids, which don't count as list items. */
+.ranks {
+  counter-reset: rank 1;
+}
+.albums,
+.five {
+  counter-reset: rank;
+}
+.ranks li,
+.albums li,
+.five li {
+  counter-increment: rank;
+}
+.ranks li::before,
+.albums li::before {
+  content: counter(rank, decimal-leading-zero);
+  color: var(--faint);
+}
+.ranks .faint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.albums {
+  display: grid;
+  gap: 10px;
+}
+.albums li {
+  display: grid;
+  grid-template-columns: 3ch 44px minmax(0, 1fr) 12ch 6ch;
+  align-items: center;
+  gap: 1.5ch;
+}
+.albums li:first-child {
+  grid-template-columns: 3ch clamp(88px, 12vw, 140px) minmax(0, 1fr) 12ch 6ch;
+  margin-bottom: 8px;
+}
+.albums li:first-child .thumb {
+  width: 100%;
+}
+.albums li:first-child .albumText .title {
+  font-size: clamp(18px, 2.4vw, 30px);
+  font-weight: 700;
+  color: var(--accent);
+  white-space: normal;
+}
+.albumText {
+  display: grid;
+  min-width: 0;
+}
+.albumText .faint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meter {
+  color: var(--accent);
+  white-space: pre;
+}
+
+.loop {
+  color: var(--accent-line);
+  font-size: 18px;
+  line-height: 1.2;
+  word-break: break-all;
+}
+.run {
+  max-height: 4.8em;
+  overflow: hidden;
+  color: var(--accent);
+  font-size: 15px;
+  line-height: 1.2;
+  letter-spacing: 0.15em;
+  word-break: break-all;
+}
+
+/* The clock: 24 block characters, one per hour, sized to the card's width. */
+.clockBox {
+  container-type: inline-size;
+}
+.clock {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 2px;
+  color: var(--accent-line);
+  /* Glyphs set taller than a column is wide, and clipped to it: bars, still block characters. */
+  font-size: min(200px, calc(100cqi / 24 / 0.6 * 2.6));
+  line-height: 1;
+  border-bottom: 1px solid var(--line);
+}
+.clock span {
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+.clock [data-night] {
+  color: var(--accent);
+}
+.clock [data-peak] {
+  color: var(--text);
+}
+.clockTicks {
+  display: flex;
+  justify-content: space-between;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+/* The summary */
+.summary {
+  display: grid;
+  gap: clamp(14px, 2.4vh, 24px);
+  min-width: 0;
+}
+.summary .big {
+  font-size: clamp(56px, 9vw, 128px);
+}
+.summary dl,
+.summary dd {
+  margin: 0;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+}
+.facts > div {
+  display: grid;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.facts dd {
+  color: var(--accent);
+  font-size: clamp(22px, 3.4vw, 44px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+.facts dt,
+.tops dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.tops {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
+}
+.tops > div {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+.tops .thumb {
+  grid-row: span 2;
+}
+.tops dd {
+  display: grid;
+  min-width: 0;
+}
+.tops dd .faint {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.five {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px 24px;
+  font-size: 13px;
+}
+.five li {
+  display: flex;
+  gap: 1ch;
+  min-width: 0;
+}
+.five li::before {
+  content: counter(rank);
+  color: var(--faint);
+}
+.five .count {
+  margin-left: auto;
+}
+
+.hint {
+  color: var(--faint);
+  font-size: 12px;
+  text-align: right;
+}
+
+/* No plays that year */
+.empty {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  max-width: 64ch;
+}
+.emptyYears {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 2ch;
+}
+
+@media (pointer: coarse) {
+  .arrow {
+    width: 44px;
+    height: 44px;
+  }
+  .hint {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .page {
+    min-height: calc(100dvh - 28px - var(--bar) - var(--tabs) - 16px);
+    margin-bottom: -32px;
+  }
+  .bar {
+    gap: 4px 12px;
+  }
+  .pips {
+    font-size: 12px;
+  }
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .split .art {
+    width: min(100%, 34vh, 260px);
+  }
+  .albums li,
+  .albums li:first-child {
+    grid-template-columns: 3ch 44px minmax(0, 1fr) 5ch;
+  }
+  .albums li:first-child {
+    grid-template-columns: 3ch 88px minmax(0, 1fr) 5ch;
+  }
+  .meter {
+    display: none;
+  }
+  .ranks li {
+    grid-template-columns: 3ch minmax(0, 1fr) 5ch;
+  }
+  .ranks li .faint {
+    display: none;
+  }
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tops {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .tops > div {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+  .tops .thumb {
+    width: 36px;
+  }
+  .five {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body {
+    translate: none;
+    transition: none;
+  }
+  .card {
+    transition: none;
+  }
+}

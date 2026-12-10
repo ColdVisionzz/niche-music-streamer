@@ -23,6 +23,7 @@ const StatsView = lazy(() => import('../views/StatsView').then((m) => ({ default
 const AdminView = lazy(() => import('../views/AdminView').then((m) => ({ default: m.AdminView })))
 const ImportView = lazy(() => import('../views/ImportView').then((m) => ({ default: m.ImportView })))
 const WishlistView = lazy(() => import('../views/WishlistView').then((m) => ({ default: m.WishlistView })))
+const WrappedView = lazy(() => import('../views/WrappedView').then((m) => ({ default: m.WrappedView })))
 const ThemeDebugView = lazy(() => import('../views/ThemeDebugView').then((m) => ({ default: m.ThemeDebugView })))
 import lib from './Library.module.css'
 
@@ -207,6 +208,8 @@ function RouteView({ route }: { route: string[] }) {
       return <ImportView />
     case 'wishlist':
       return <WishlistView />
+    case 'wrapped':
+      return <WrappedView key={id} year={id} />
     case 'debug':
       // Dev builds only; production drops the branch and the view with it.
       if (import.meta.env.DEV && id === 'theme') return <ThemeDebugView />

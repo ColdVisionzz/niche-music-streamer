@@ -4,7 +4,8 @@ import { usePlayer } from '../player/PlayerContext'
 import { useLibrary } from '../lib/library'
 import { usePlayHistory } from '../lib/scrobbles'
 import { useAllSongs } from '../lib/songs'
-import { albumFinder, artistFinder, trackKeys } from '../lib/normalise'
+import { songSeconds } from '../lib/playcounts'
+import { albumFinder, artistFinder } from '../lib/normalise'
 import { href } from '../lib/router'
 import { cx } from '../lib/format'
 import {
@@ -29,7 +30,6 @@ import {
   type TopItem,
   type Totals,
 } from '../lib/stats'
-import type { Song } from '../api/subsonic'
 import { Cover } from '../components/Cover'
 import { RecentScrobbles, usePlayTrack } from '../components/RecentScrobbles'
 import { StackedChart } from '../components/StackedChart'
@@ -83,7 +83,14 @@ export function StatsView() {
     <section className={s.page}>
       <header className={lib.pageHead}>
         <h1 className={lib.pageTitle}>stats</h1>
-        <PeriodChoice period={period} />
+        <div className={s.headSide}>
+          <PeriodChoice period={period} />
+          {history.rows?.length ? (
+            <a className="btn" href={href('wrapped')}>
+              wrapped
+            </a>
+          ) : null}
+        </div>
       </header>
       {problem && <p className={s.problem}>{problem}</p>}
       {history.rows ? <Stats rows={history.rows} period={period} /> : !problem && <p className={s.faint}>Loading…</p>}
@@ -524,30 +531,6 @@ const CELL = 11
 const STEP = CELL + 2
 const LEFT = 30
 const TOP = 18
-// a play not matched to the library counts as a typical song; the play count stays exact.
-const TYPICAL = 210
-
-/** Seconds per play: the song's length in the library, matched like the play counts. */
-function songSeconds(songs: Song[]): (s: Scrobble) => number {
-  const exact = new Map<string, number>()
-  const base = new Map<string, number>()
-  for (const song of songs) {
-    const k = trackKeys(song.artist, song.title)
-    exact.set(k.exact, song.duration)
-    if (!base.has(k.base)) base.set(k.base, song.duration)
-  }
-  const seen = new Map<string, number>()
-  return (s) => {
-    const id = `${s.artist}\0${s.track}`
-    let n = seen.get(id)
-    if (n === undefined) {
-      const k = trackKeys(s.artist, s.track)
-      seen.set(id, (n = exact.get(k.exact) || base.get(k.base) || TYPICAL))
-    }
-    return n
-  }
-}
-
 const dayCount = (n: number) => `${fmt(n)} ${n === 1 ? 'day' : 'days'}`
 
 /**

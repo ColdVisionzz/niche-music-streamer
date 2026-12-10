@@ -41,6 +41,7 @@ const ELSEWHERE: typeof KEYS = [
   [['←', '→', '↑', '↓'], 'across album covers (Tab in)'],
   [['Shift', 'Enter'], 'play that album; Shift F10 menu'],
   [['Space', '↑', '↓'], 'lift and move a queue row by its handle'],
+  [['→', 'Space'], 'next card in wrapped; ← back, Esc leave'],
 ]
 
 /**

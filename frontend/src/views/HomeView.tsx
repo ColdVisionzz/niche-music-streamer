@@ -13,6 +13,7 @@ import { useHearts } from '../lib/hearts'
 import { shuffled } from '../lib/sort'
 import { LIKED } from './SongsView'
 import { greeting, homeRows, lastWeek, resolvePlays } from '../lib/home'
+import { offeredYear } from '../lib/wrapped'
 import { affinityOf, artistKey } from '../lib/radio'
 import { dayNumber, mixes } from '../lib/mixes'
 import { MixStrip } from '../components/MixCard'
@@ -57,6 +58,7 @@ export function HomeView() {
   const mixesAt = rows?.[0]?.key === 'recent' ? 0 : -1
   const mixStrip = mixRow.length > 0 && <MixStrip mixes={mixRow} day={day} />
 
+  const wrapYear = useMemo(() => history.rows && offeredYear(history.rows, new Date(now * 1000)), [history.rows, now])
   const summary = week?.plays ? `${formatListenedShort(week.seconds) || plural(week.plays, 'play')} in the last 7 days · ${plural(week.albums, 'album')}` : ''
 
   return (
@@ -67,6 +69,7 @@ export function HomeView() {
             {greeting(new Date(now * 1000).getHours())}, {client.credentials.username}
           </h1>
           {summary && <p className={s.summary}>{summary}</p>}
+          {wrapYear && <a className={s.wrapped} href={href('wrapped', String(wrapYear))}>{`> your ${wrapYear}, wrapped ▸`}</a>}
           <Liked />
           <Tip />
         </div>

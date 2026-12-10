@@ -164,3 +164,27 @@ export function useTrackStats(): ((song: Song) => TrackStat) | undefined {
     return (song: Song) => stat(song) ?? { plays: 0 }
   }, [rows, error])
 }
+
+// a play not matched to the library counts as a typical song; the play count stays exact.
+const TYPICAL = 210
+
+/** Seconds per play: the song's length in the library, matched like the play counts. */
+export function songSeconds(songs: Pick<Song, 'artist' | 'title' | 'duration'>[]): (s: Scrobble) => number {
+  const exact = new Map<string, number>()
+  const base = new Map<string, number>()
+  for (const song of songs) {
+    const k = trackKeys(song.artist, song.title)
+    exact.set(k.exact, song.duration)
+    if (!base.has(k.base)) base.set(k.base, song.duration)
+  }
+  const seen = new Map<string, number>()
+  return (s) => {
+    const id = `${s.artist}\0${s.track}`
+    let n = seen.get(id)
+    if (n === undefined) {
+      const k = trackKeys(s.artist, s.track)
+      seen.set(id, (n = exact.get(k.exact) || base.get(k.base) || TYPICAL))
+    }
+    return n
+  }
+}
