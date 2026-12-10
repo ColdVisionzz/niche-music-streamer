@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import type { Album } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
@@ -7,9 +7,10 @@ import { formatPlays, formatRating } from '../lib/format'
 import { isRatable, ratingsStore } from '../lib/ratings'
 import { useLibrary, warmFirst } from '../lib/library'
 import { useAlbumPlays } from '../lib/playcounts'
+import { themeFromCover } from '../lib/theme'
 import { Cover, coverPx, GRID_COVER } from './Cover'
 import * as I from './Icons'
-import { useWash } from './useWash'
+import { attachGridLight } from './gridLight'
 import s from './Library.module.css'
 
 // Covers that are on screen right away load eagerly: lazy loading waits for layout of the
@@ -21,8 +22,21 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
   const { playSongs } = usePlayer()
   const ratings = ratingsStore.use()
   const plays = useAlbumPlays(useLibrary().albums)
-  const { wash, handlers } = useWash((id) => client.coverArtUrl(id, coverPx(GRID_COVER)))
+  const wrap = useRef<HTMLDivElement>(null)
+  const grid = useRef<HTMLUListElement>(null)
+  const behind = useRef<HTMLCanvasElement>(null)
+  const over = useRef<HTMLCanvasElement>(null)
   useEffect(() => warmFirst(albums.flatMap((a) => (a.coverArt ? [a.coverArt] : []))), [albums])
+  // Re-measured when the albums change, not on every new array of the same ones (ArtistView sorts per render).
+  const ids = albums.map((a) => a.id).join()
+  useEffect(() => {
+    // The grid-size cover the card shows, so the theme is the one playing the album would apply.
+    const themeOf = async (cover: string) => {
+      const url = client.coverArtUrl(cover, coverPx(GRID_COVER))
+      return url ? themeFromCover(url) : null
+    }
+    return attachGridLight(wrap.current!, grid.current!, behind.current!, over.current!, themeOf)
+  }, [ids, client])
 
   async function play(album: Album) {
     try {
@@ -33,11 +47,10 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
   }
 
   return (
-    <div className={s.gridWrap} {...handlers}>
-      <svg ref={wash} className={s.wash} aria-hidden="true">
-        <path />
-      </svg>
-      <ul className={s.grid}>
+    <div ref={wrap} className={s.gridWrap}>
+      <canvas ref={behind} className={s.lightBehind} aria-hidden="true" />
+      <canvas ref={over} className={s.lightOver} aria-hidden="true" />
+      <ul ref={grid} className={s.grid}>
         {albums.map((a, i) => (
           <li key={a.id} className={s.card} data-cover={a.coverArt}>
             <div className={s.cardArt}>

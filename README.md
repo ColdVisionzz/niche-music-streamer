@@ -410,8 +410,8 @@ The brief is a monospace, terminal-like interface that stays album-art-forward. 
     - In a dev build, `#/debug/theme` shows every library cover with its theme and the tuning stats.
     - All colour tokens are registered custom properties (`@property`), so the page crossfades when the track changes.
 - **Rules instead of boxes.**
-  - Hairline 1px rules separate content. There are no cards, shadows or gradients (apart from the slider's hard-edged fill), and the album grids' hover wash).
-  - The hover wash previews an album's theme before it plays: the card under the pointer takes the theme that playing the album would apply, and a liquid blob of its background surrounds it, softly edged into the page, which keeps the now-playing theme. The blob ripples, bulges toward the cursor, and glides and stretches from card to card on springs. Its outline always covers the card, so the card's text keeps 4.5:1, and it stays inside the grid gaps beside neighbouring text. Hover devices only; static under reduced motion.
+  - Hairline 1px rules separate content. There are no cards, shadows or gradients (apart from the slider's hard-edged fill and the album grids' hover light).
+  - The album grids' hover light: a dot lattice, fixed to the grid, lights up around the pointer. Each album lights its own cell in its accent, the one playing it would apply, so a pointer between albums lights several in their own colours. Dots run in the lanes between cards and, as a faint sheen, over the covers. They never fall over text, and the page keeps the now-playing theme. Each lit cover gets a hairline in its accent, and its play button takes the album's accent. No blur and no idle motion: the light glides after the pointer on a spring and stops when it does. Hover devices only; it follows the pointer exactly under reduced motion.
   - Track lists read like a printed tracklist.
 - **Art first.**
   - Album grids are mostly cover art with two quiet lines of text.
