@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cellAt, cellFill, cellRect, cellsNear, falloff, forEachDot, inkColor, latticeOf, makeGeometry } from './lattice'
-import { contrast, hex, lchOf, parseHex } from './theme'
+import { cellAt, cellRect, cellsNear, falloff, forEachDot, latticeOf, makeGeometry, plateau, sheenColor, textRect } from './lattice'
+import { hex, lchOf } from './theme'
 
 // Four columns of 200px cards (a square cover, then text), gaps as in Library.module.css.
 const g = makeGeometry({
@@ -8,6 +8,7 @@ const g = makeGeometry({
   second: { x: 228, y: 0, w: 200, h: 272 },
   below: { x: 0, y: 316, w: 200, h: 272 },
   art: { x: 0, y: 0, w: 200, h: 200 },
+  text: { x: 0, y: 212, w: 200, h: 60 },
   colGap: 28,
   rowGap: 44,
   cols: 4,
@@ -52,22 +53,20 @@ describe('lattice', () => {
     expect([lane(0), lane(1), lane(2)]).toEqual([lane(0), lane(0), lane(0)])
   })
 
-  it('ink is bright on a dark page, deep on a light one, and grey stays grey', () => {
-    expect(lchOf(hex(inkColor('#2a3f8f', false))).L).toBeGreaterThanOrEqual(0.71)
-    expect(lchOf(hex(inkColor('#7fd88f', true))).L).toBeLessThan(0.5)
-    expect(lchOf(hex(inkColor('#808080', false))).C).toBeLessThan(0.01)
+  it('the sheen is a bright phosphor of the accent, and grey stays grey', () => {
+    expect(lchOf(hex(sheenColor('#2a3f8f'))).L).toBeGreaterThanOrEqual(0.71)
+    expect(lchOf(hex(sheenColor('#808080'))).C).toBeLessThan(0.01)
   })
 
-  it('a cell fill takes the album hue and every page text colour keeps 4.5:1 on it', () => {
-    const pages = [
-      { bg: '#0b0b0a', texts: ['#e8e6df', '#a3a097', '#8a877e', '#7fd88f'] },
-      { bg: '#f1efe8', texts: ['#1a1a18', '#55534d', '#2f6b3a'] },
-    ]
-    for (const { bg, texts } of pages)
-      for (const accent of ['#ff3b5c', '#4fc3f7', '#7fd88f', '#c77dff', '#f5f5f0']) {
-        const fill = cellFill(accent, parseHex(bg), texts.map(parseHex))
-        for (const t of texts) expect(contrast(parseHex(t), fill)).toBeGreaterThanOrEqual(4.5)
-      }
-    expect(lchOf(hex(cellFill('#4fc3f7', parseHex('#0b0b0a'), [parseHex('#8a877e')]))).C).toBeGreaterThan(0.04)
+  it('the fill is solid to its plateau, then falls smoothly to exactly 0 at the edge', () => {
+    expect(plateau(0, 0.22)).toBe(1)
+    expect(plateau(0.78, 0.22)).toBe(1)
+    expect(plateau(0.89, 0.22)).toBeCloseTo(0.5)
+    expect(plateau(1, 0.22)).toBe(0)
+    expect(plateau(1.5, 0.22)).toBe(0)
+  })
+
+  it("a card's text block sits at the same place in every card", () => {
+    expect(textRect(g, 5)).toEqual({ x: 228, y: 528, w: 200, h: 60 })
   })
 })

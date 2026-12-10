@@ -77,11 +77,41 @@
 }
 .card {
   min-width: 0;
+  position: relative;
+}
+/* The card's text again in its album's palette (gridLight.ts sets the tokens on it), laid exactly
+   over the real text and shown through the hover light's own shape: solid out to --ls of its
+   radius --lr, then the same smooth fall to nothing, so per pixel the text takes the album's colour
+   where its ground does. Hidden until the light reaches it. */
+.cardTextLit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  pointer-events: none;
+  color: var(--text);
+  visibility: hidden;
+  opacity: var(--la, 1);
+  --ramp: calc(100% - var(--ls, 0.78) * 100%);
+  mask-image: radial-gradient(
+    var(--lr, 0px) at var(--lx, 0px) var(--ly, 0px),
+    #000 calc(var(--ls, 0.78) * 100%),
+    rgb(0 0 0 / 0.84) calc(var(--ls, 0.78) * 100% + var(--ramp) * 0.25),
+    rgb(0 0 0 / 0.5) calc(var(--ls, 0.78) * 100% + var(--ramp) * 0.5),
+    rgb(0 0 0 / 0.16) calc(var(--ls, 0.78) * 100% + var(--ramp) * 0.75),
+    transparent 100%
+  );
+}
+/* The real title's hover colour, mirrored in the album's palette. */
+.cardText:has(.cardTitle:hover) + .cardTextLit .cardTitle {
+  color: var(--accent);
 }
 
 /* The hover light (gridLight.ts): two canvases the size of the light, moved to the pointer.
-   One under the cards holds the lattice lanes and cover hairlines; one above the covers holds
-   the sheen, under the play button. Neither ever draws over text. */
+   One under the cards holds each lit card's cell in its album's colour and a faint dot lattice;
+   one above the covers holds the lattice's dots over them (through screen), under the play button.
+   The text in the album's colours is .cardTextLit, above. */
 .lightBehind,
 .lightOver {
   position: absolute;

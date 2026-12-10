@@ -38,6 +38,19 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
     return attachGridLight(wrap.current!, grid.current!, behind.current!, over.current!, themeOf)
   }, [ids, client])
 
+  const sub = (a: Album) => (
+    <span className={s.cardSub}>
+      {showArtist ? a.artist : a.year}
+      {showArtist && a.year ? <span className={s.faint}> · {a.year}</span> : null}
+    </span>
+  )
+  const stats = (a: Album) =>
+    ratings.albums && (
+      <span className={s.cardStats}>
+        {[isRatable(a) && formatRating(ratings.albums[a.id]?.rating ?? 0), formatPlays(plays?.(a.id))].filter(Boolean).join(' · ')}
+      </span>
+    )
+
   async function play(album: Album) {
     try {
       playSongs((await client.getAlbum(album.id)).song)
@@ -61,18 +74,19 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
                 <I.Play />
               </button>
             </div>
-            <a className={s.cardTitle} href={href('album', a.id)}>
-              {a.name}
-            </a>
-            <span className={s.cardSub}>
-              {showArtist ? a.artist : a.year}
-              {showArtist && a.year ? <span className={s.faint}> · {a.year}</span> : null}
-            </span>
-            {ratings.albums && (
-              <span className={s.cardStats}>
-                {[isRatable(a) && formatRating(ratings.albums[a.id]?.rating ?? 0), formatPlays(plays?.(a.id))].filter(Boolean).join(' · ')}
-              </span>
-            )}
+            <div className={s.cardText}>
+              <a className={s.cardTitle} href={href('album', a.id)}>
+                {a.name}
+              </a>
+              {sub(a)}
+              {stats(a)}
+            </div>
+            {/* The same text in the album's palette, shown where the hover light is (gridLight.ts). */}
+            <div className={s.cardTextLit} data-lit-text aria-hidden="true">
+              <span className={s.cardTitle}>{a.name}</span>
+              {sub(a)}
+              {stats(a)}
+            </div>
           </li>
         ))}
       </ul>
