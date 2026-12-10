@@ -6,7 +6,12 @@ import { useAsync } from '../lib/useAsync'
 import { cx, formatPlays, plainBiography, plural } from '../lib/format'
 import { newestFirst, useArtistIndex, useLibrary } from '../lib/library'
 import { useAllSongs } from '../lib/songs'
-import { useAlbumPlays, useTrackPlays } from '../lib/playcounts'
+import { countsFor, useAlbumPlays, useTrackPlays } from '../lib/playcounts'
+import { usePlayHistory } from '../lib/scrobbles'
+import { resolvePlays } from '../lib/home'
+import { affinityOf } from '../lib/radio'
+import { block, closeArtists, playsPerMonth } from '../lib/artistHistory'
+import { href } from '../lib/router'
 import { shuffled } from '../lib/sort'
 import { Cover, GRID_COVER } from '../components/Cover'
 import { AlbumGrid } from '../components/AlbumGrid'
@@ -24,7 +29,8 @@ export function ArtistView({ id }: { id: string }) {
   const { client, notify } = useApp()
   const { playSongs } = usePlayer()
   // First paint from the cached library; getArtist and getArtistInfo refine it when they answer.
-  const cached = useArtistIndex().index?.get(id)
+  const { index } = useArtistIndex()
+  const cached = index?.get(id)
   const fetched = useAsync(() => client.getArtist(id).then((a) => (artists.set(id, a), a)), [client, id])
   // Separate, so the albums don't wait for Navidrome to ask Last.fm. A failure just hides the text.
   const info = useAsync(() => client.getArtistInfo(id).then((i) => (infos.set(id, i), i)), [client, id])
@@ -36,7 +42,9 @@ export function ArtistView({ id }: { id: string }) {
 
   const name = artist?.name ?? cached?.name
   const albums = useMemo(() => (artist ? [...artist.album].sort(newestFirst) : (cached?.albums ?? [])), [artist, cached])
-  const albumPlays = useAlbumPlays(useLibrary().albums)
+  const library = useLibrary().albums
+  const albumPlays = useAlbumPlays(library)
+  const history = usePlayHistory()
   const { songs } = useAllSongs()
   const trackPlays = useTrackPlays()
   // The artist's songs: on their albums, or credited to them elsewhere (a feature on a compilation).
@@ -52,13 +60,33 @@ export function ArtistView({ id }: { id: string }) {
       .map((x) => x.song)
   }, [songs, trackPlays, albums, id])
 
+  // Your history with them: the plays the album counts above add up, so the
+  // sparkline agrees with "N plays". Each part hides without data.
+  const yours = useMemo(() => {
+    if (!history.rows || !library) return undefined
+    const ids = new Set(albums.map((a) => a.id))
+    const uts = resolvePlays(history.rows, countsFor(history.rows, library).ids).flatMap((p) => (ids.has(p.albumId) ? [p.uts] : []))
+    return uts.length ? { first: Math.min(...uts), months: playsPerMonth(uts, Date.now() / 1000) } : undefined
+  }, [history.rows, library, albums])
+  // Until the history answers (usually at once, from IndexedDB), no list rather than one that jumps.
+  const close = useMemo(
+    () => (cached && index && (history.rows || history.error) ? closeArtists(cached, index.values(), affinityOf(history.rows ?? [])) : []),
+    [cached, index, history.rows, history.error],
+  )
+
   if (!name) return <Status error={fetched.error} loading={fetched.loading} onRetry={fetched.reload} />
 
   const bio = plainBiography(about?.biography)
   const years = albums.flatMap((a) => (a.year ? [a.year] : []))
   const [from, to] = [Math.min(...years), Math.max(...years)]
   const plays = albumPlays && albums.reduce((n, a) => n + albumPlays(a.id), 0)
-  const meta = [plural(albums.length, 'album'), years.length ? (from === to ? from : `${from}–${to}`) : '', formatPlays(plays)]
+  const meta = [
+    plural(albums.length, 'album'),
+    years.length ? (from === to ? from : `${from}–${to}`) : '',
+    formatPlays(plays),
+    // Non-breaking hyphens: a phone wrapped the date after "2025-".
+    yours && `first played ${new Date(yours.first * 1000).toLocaleDateString('sv-SE').replace(/-/g, '\u2011')}`,
+  ]
     .filter(Boolean)
     .map((part) => String(part).replace(/ /g, '\u00a0')) // "75 plays" never splits over two lines
     .join(' · ')
@@ -91,6 +119,20 @@ export function ArtistView({ id }: { id: string }) {
           <p className="label">artist</p>
           <h1 className={s.heroTitle}>{name}</h1>
           <p className={s.heroMeta}>{meta}</p>
+          {yours?.months && (
+            <p
+              className={s.spark}
+              role="img"
+              aria-label={`plays per month, last two years: peak ${yours.months.peak.plays} in ${yours.months.peak.month}`}
+              title={`plays per month, last two years: peak ${yours.months.peak.plays} in ${yours.months.peak.month}`}
+            >
+              {yours.months.levels.map((l, i) => (
+                <span key={i} className={l ? undefined : s.faint}>
+                  {block(l) || block(1)}
+                </span>
+              ))}
+            </p>
+          )}
         </div>
         <div className={cx(s.heroActions, s.artistActions)}>
           <button className="btn btn-primary" onClick={() => play(false)} disabled={!albums.length}>
@@ -112,6 +154,22 @@ export function ArtistView({ id }: { id: string }) {
       )}
       <h2 className={s.sectionLabel}>albums</h2>
       <AlbumGrid albums={albums} showArtist={false} />
+      {close.length > 0 && (
+        <>
+          <h2 className={s.sectionLabel}>close to {name}</h2>
+          <ul className={s.closeList}>
+            {close.map((a) => (
+              <li key={a.id}>
+                <a href={href('artist', a.id)}>
+                  {/* The newest album's cover at the warmed grid size, as on the artist index. Decorative. */}
+                  <Cover id={a.albums[0]!.coverArt} size={40} className={s.artistThumb} />
+                  <span className={s.closeName}>{a.name}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {(bio || about?.lastFmUrl) && (
         <section aria-label={`About ${name}`}>
           <h2 className={s.sectionLabel}>about</h2>

@@ -252,6 +252,43 @@
 .artistLinks a {
   color: var(--accent);
 }
+/* Plays per month over two years, one block character each; empty months a faint ▁. */
+.spark {
+  margin: -14px 0 20px;
+  font-size: 14px;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: var(--accent);
+}
+/* Close artists: a small cover and the name, in columns (two on a phone); a long name takes two lines. */
+.closeList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.closeList a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  min-width: 0;
+}
+.closeName {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  transition: color var(--t);
+}
+.closeList a:hover .closeName {
+  color: var(--accent);
+}
 /* Phones: a small photo beside the name, the actions on their own row under both. */
 @media (max-width: 860px) {
   .artistHead {
@@ -265,6 +302,9 @@
   }
   .artistHead .heroMeta {
     margin-bottom: 0;
+  }
+  .spark {
+    margin: 8px 0 0;
   }
   .artistActions {
     grid-column: 1 / -1;
