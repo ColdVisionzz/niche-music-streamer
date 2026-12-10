@@ -154,7 +154,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (err instanceof DOMException && err.name === 'NotAllowedError') setAudioLoading(false)
         /* a load error: the error handler reports real failures */
       })
-    if (!resuming && spare.dataset.songId === song.id && !spare.error) {
+    // With the screen locked, Firefox on Android may never start the standby element: silence,
+    // no error, no request. The element that was already playing can take a new src, so in the
+    // background the swap gives way to a fresh load (a gap, not a stop).
+    if (!resuming && document.visibilityState !== 'hidden' && spare.dataset.songId === song.id && !spare.error) {
       // Already buffered in the standby element: swap roles instead of a new request.
       active.pause()
       if (spare.currentTime) spare.currentTime = 0
@@ -193,6 +196,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const currentCover = useSongCover(current)
   useEffect(() => {
     if (!standby || !current || startedId !== current.id || !activeSettled) return
+    // Hidden, the next start is a fresh load (above), so a preload would only double the traffic.
+    if (document.visibilityState === 'hidden') return
     // Nothing next, or repeat-one, which rewinds the active element instead.
     if (!upcomingId || upcomingId === current.id) return
     if (standby.dataset.songId === upcomingId && !standby.error) return
