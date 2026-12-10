@@ -574,6 +574,17 @@
     padding: 11px 8px;
   }
 }
+/* Phones: one row that scrolls sideways. Wrapped, the 44 px letters took three sticky rows,
+   a fifth of the screen with the tab bar. The cut-off letter at the edge shows there's more. */
+@media (max-width: 860px) {
+  .letters {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(28px, auto);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
 .indexGroup {
   display: grid;
   grid-template-columns: 120px minmax(0, 1fr);
