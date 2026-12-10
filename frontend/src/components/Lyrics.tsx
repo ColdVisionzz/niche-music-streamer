@@ -51,7 +51,7 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
  * in the accent colour and kept a third of the way down; clicking a line seeks to it.
  */
 export function Lyrics({ lyrics }: { lyrics: LyricsData }) {
-  const { audio, playing, seek } = usePlayer()
+  const { audio, playing, seek, trackStart } = usePlayer()
   const box = useRef<HTMLOListElement>(null)
   const [active, setActive] = useState(-1)
   const pausedUntil = useRef(0)
@@ -62,7 +62,8 @@ export function Lyrics({ lyrics }: { lyrics: LyricsData }) {
   useEffect(() => {
     if (!audio || !lyrics.synced) return
     let raf = 0
-    const update = () => setActive(activeLine(lyrics.lines, audio.currentTime * 1000))
+    // A gapless run puts several tracks on one timeline: the position is from this track's start.
+    const update = () => setActive(activeLine(lyrics.lines, (audio.currentTime - trackStart) * 1000))
     const tick = () => {
       update()
       raf = requestAnimationFrame(tick)
@@ -75,7 +76,7 @@ export function Lyrics({ lyrics }: { lyrics: LyricsData }) {
       cancelAnimationFrame(raf)
       events.forEach((e) => audio.removeEventListener(e, update))
     }
-  }, [audio, lyrics, playing])
+  }, [audio, lyrics, playing, trackStart])
 
   // Scrolls the box, never the page. Instantly the first time, so opening doesn't glide.
   useEffect(() => {

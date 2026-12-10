@@ -82,7 +82,7 @@ export function PersistQueue(): null {
   const save = useRef((position?: number) => {
     const p = latest.current
     if (!p.current) return
-    const at = p.audio?.currentTime ?? 0
+    const at = (p.audio?.currentTime ?? 0) - p.trackStart // from this track's start, on a gapless timeline too
     const pos = pending.current?.id === p.current.id && !(at > 0) ? pending.current.position : (position ?? at)
     try {
       localStorage.setItem(key, JSON.stringify(snapshot(user, p.queue, p.index, pos, p.shuffle, p.repeat, Date.now())))

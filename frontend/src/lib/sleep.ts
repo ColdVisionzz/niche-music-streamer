@@ -54,9 +54,9 @@ export function useSleepTimer(p: Player): number | null {
   useEffect(() => {
     if (!sleep) return
     const tick = () => {
-      const { audio, current, queue, index, playing, volume, setVolume, toggle } = latest.current
+      const { audio, trackStart, current, queue, index, playing, volume, setVolume, toggle } = latest.current
       const duration = current?.duration || audio?.duration || 0
-      const l = sleepLeft(sleep, Date.now(), { song: current, next: queue[index + 1], left: duration - (audio?.currentTime ?? 0) })
+      const l = sleepLeft(sleep, Date.now(), { song: current, next: queue[index + 1], left: duration - ((audio?.currentTime ?? 0) - trackStart) })
       setLeft(Number.isFinite(l) ? Math.ceil(l) : Infinity)
       // a track timer checks 4 times a second, so on a track change it can miss (a skip, a
       // throttled tab) the next track plays for up to a quarter second before the pause.
