@@ -39,6 +39,10 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   const [query, setQuery] = useState(initial)
   const [server, setServer] = useState<{ q: string; r: SearchResult } | null>(null)
   const [active, setActive] = useState(0)
+  /** Ids of songs queued from this overlay: their rows say so. */
+  const [queued, setQueued] = useState<string[]>([])
+  /** The last song queued, announced until the query changes. */
+  const [added, setAdded] = useState<string>()
   const listId = useId()
   const opener = useRef<HTMLElement | null>(null)
   const leave = useBackCloses(() => ref.current?.close())
@@ -72,10 +76,21 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     if (!q) return []
     return mergeHits(albums ? searchLocal(albums, q) : [], server?.q === q ? server.r : null)
   }, [albums, q, server])
-  useEffect(() => setActive(0), [q])
+  useEffect(() => {
+    setActive(0)
+    setAdded(undefined)
+  }, [q])
 
   function choose(h: Hit, queue = false) {
-    if (h.kind === 'song') queue ? enqueue([h.song]) : playSongs([h.song])
+    // Queuing keeps the overlay open, to queue more. Closing it would send focus back to the
+    // opener with a focus ring, as if Tab had moved it, and nothing would show the song was queued.
+    if (h.kind === 'song' && queue) {
+      enqueue([h.song])
+      setQueued((x) => [...x, h.id])
+      setAdded(h.title)
+      return
+    }
+    if (h.kind === 'song') playSongs([h.song])
     else leave(`/${h.kind}/${h.id}`)
     ref.current?.close()
     // On a new page the opener (a sidebar link, the search button) is the wrong target. close() just
@@ -161,7 +176,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
         </p>
       </div>
       <p className="sr-only" aria-live="polite">
-        {q ? `${hits.length} results` : ''}
+        {added ? `Added “${added}” to the queue` : q ? `${hits.length} results` : ''}
       </p>
       <div className={s.overlayBody}>
         {sections.map(({ kind, items }) => (
@@ -194,7 +209,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
                       </span>
                     )}
                   </span>
-                  {h.kind === 'song' && <span className={s.overlayTime}>{formatTime(h.song.duration)}</span>}
+                  {h.kind === 'song' && <span className={s.overlayTime}>{queued.includes(h.id) ? 'queued' : formatTime(h.song.duration)}</span>}
                 </li>
               ))}
             </ul>
