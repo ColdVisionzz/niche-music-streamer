@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Player } from '../player/PlayerContext'
-import { commands, matchCommands, parseSeek, type CommandContext } from './commands'
+import { commands, matchCommands, parseSeek, toggleMute, type CommandContext } from './commands'
 import { cancelSleep, getSleep } from './sleep'
 
 const top = (q: string) => {
@@ -90,5 +90,15 @@ describe('run', () => {
     run('sleep cancel')
     expect(getSleep()).toBeNull()
     cancelSleep()
+  })
+})
+
+describe('toggleMute', () => {
+  it('unmutes back to the volume from before muting', () => {
+    const p = { volume: 0.35, setVolume: (v: number) => void (p.volume = v) }
+    toggleMute(p)
+    expect(p.volume).toBe(0)
+    toggleMute(p)
+    expect(p.volume).toBe(0.35)
   })
 })

@@ -1,6 +1,9 @@
+import { useEffect } from 'react'
+import type { Song } from '../api/subsonic'
 import { usePlaybackTime, usePlayer } from '../player/PlayerContext'
 import { href, toggleNowPlaying, useRoute } from '../lib/router'
-import { cx, formatTime } from '../lib/format'
+import { cx, formatTime, tabTitle } from '../lib/format'
+import { toggleMute } from '../lib/commands'
 import { cancelSleep, useSleep, useSleepTimer } from '../lib/sleep'
 import { Cover } from './Cover'
 import { HeartButton } from './TrackList'
@@ -11,6 +14,7 @@ export function PlayerBar() {
   const p = usePlayer()
   const route = useRoute()
   const onNow = route[0] === 'now'
+  useTabTitle(p.current, p.playing)
   if (!p.current) return null
   const song = p.current
 
@@ -63,6 +67,15 @@ export function PlayerBar() {
       <SleepTimer />
     </div>
   )
+}
+
+const APP_NAME = document.title
+/** The tab names the track, and goes back to the app's name with nothing loaded or on sign-out. */
+function useTabTitle(song: Song | undefined, playing: boolean) {
+  useEffect(() => {
+    document.title = tabTitle(song, playing, APP_NAME)
+    return () => void (document.title = APP_NAME)
+  }, [song, playing])
 }
 
 /** The sleep timer's countdown, on the bar's top edge while a timer runs; a click cancels it. */
@@ -139,7 +152,7 @@ function VolumeControl() {
   const p = usePlayer()
   return (
     <div className={s.volume}>
-      <button className="icon-button" aria-label={p.volume ? 'Mute' : 'Unmute'} onClick={() => p.setVolume(p.volume ? 0 : 0.8)}>
+      <button className="icon-button" aria-label={p.volume ? 'Mute' : 'Unmute'} onClick={() => toggleMute(p)}>
         <I.Volume muted={!p.volume} />
       </button>
       <input

@@ -77,3 +77,7 @@ export function plainBiography(html: string | undefined): string {
 }
 
 export const cx = (...names: Array<string | false | null | undefined>) => names.filter(Boolean).join(' ')
+
+/** The tab's title: `▶ title · artist` while playing, `❚❚ …` paused, the app's name with nothing loaded. */
+export const tabTitle = (song: { title: string; artist: string } | undefined, playing: boolean, app: string) =>
+  song ? `${playing ? '▶' : '❚❚'} ${song.title} · ${song.artist}` : app

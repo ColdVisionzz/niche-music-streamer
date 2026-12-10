@@ -29,6 +29,13 @@ export function parseSeek(arg: string): { s: number; by: boolean } | null {
   return { s, by: !!m[1] }
 }
 
+let beforeMute = 0.8
+/** Mute, or unmute back to the volume from before; 80 % when that is unknown, as after a reload. */
+export function toggleMute(p: Pick<Player, 'volume' | 'setVolume'>) {
+  if (p.volume) beforeMute = p.volume
+  p.setVolume(p.volume ? 0 : beforeMute)
+}
+
 const go = (section: string): Command => ({ id: `go-${section}`, title: `go ${section}`, run: (c) => c.go('/' + section) })
 const repeat = (to: Player['repeat']): Command => ({
   id: `repeat-${to}`,
@@ -80,7 +87,7 @@ export const commands: Command[] = [
       p.setVolume(Math.min(100, +m[1]!) / 100)
     },
   },
-  { id: 'mute', title: 'mute', keywords: ['unmute'], run: ({ player: p }) => p.setVolume(p.volume ? 0 : 0.8) },
+  { id: 'mute', title: 'mute', keywords: ['unmute'], run: ({ player: p }) => toggleMute(p) },
   {
     id: 'seek',
     title: 'seek',

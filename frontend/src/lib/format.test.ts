@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatListened, formatListenedShort, formatPlays, formatRating, plainBiography, timeAgo } from './format'
+import { formatListened, formatListenedShort, formatPlays, formatRating, plainBiography, tabTitle, timeAgo } from './format'
 
 describe('timeAgo', () => {
   const now = new Date(2026, 10, 28, 15, 0).getTime()
@@ -64,5 +64,14 @@ describe('plainBiography', () => {
 
   it('never lets markup through', () => {
     expect(plainBiography('<img src=x onerror=alert(1)>hi<script>x</script>')).toBe('hix')
+  })
+})
+
+describe('tabTitle', () => {
+  const song = { title: 'Kite', artist: 'Blue Band' }
+  it('names the track, playing or paused, and the app with nothing loaded', () => {
+    expect(tabTitle(song, true, 'niche')).toBe('▶ Kite · Blue Band')
+    expect(tabTitle(song, false, 'niche')).toBe('❚❚ Kite · Blue Band')
+    expect(tabTitle(undefined, false, 'niche')).toBe('niche')
   })
 })

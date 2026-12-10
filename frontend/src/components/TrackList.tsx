@@ -11,9 +11,10 @@ import s from './Library.module.css'
 
 /**
  * `numbered` shows track numbers and scrobble counts (album view); otherwise rows show art, artist
- * and album, and with `stats` also scrobbles and listened time (songs page).
+ * and album, and with `stats` also scrobbles and listened time (songs page). A row plays `queue`
+ * from its index when given (the songs page: the whole list, of which `songs` are the first rows).
  */
-export function TrackList({ songs, numbered, stats }: { songs: Song[]; numbered?: boolean; stats?: boolean }) {
+export function TrackList({ songs, queue = songs, numbered, stats }: { songs: Song[]; queue?: Song[]; numbered?: boolean; stats?: boolean }) {
   const { openActions } = useApp()
   const p = usePlayer()
   const plays = useTrackPlays()
@@ -23,7 +24,7 @@ export function TrackList({ songs, numbered, stats }: { songs: Song[]; numbered?
         const isCurrent = p.current?.id === song.id
         return (
           <li key={`${song.id}-${i}`} className={cx(s.track, isCurrent && s.current)}>
-            <button className={s.trackMain} onClick={() => (isCurrent ? p.toggle() : p.playSongs(songs, i))} aria-label={`Play ${song.title}`}>
+            <button className={s.trackMain} onClick={() => (isCurrent ? p.toggle() : p.playSongs(queue, i))} aria-label={`Play ${song.title}`}>
               {numbered ? (
                 <span className={s.trackNo}>{isCurrent && p.playing ? <Bars /> : (song.track ?? i + 1)}</span>
               ) : (

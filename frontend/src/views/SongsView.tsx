@@ -117,10 +117,10 @@ function SongRows({ songs }: { songs: Song[] }) {
     return () => io.disconnect()
   }, [songs, shown])
 
-  // Playing a row queues the rows shown, in this order.
+  // Playing a row queues the whole list from that row, not only the rows shown.
   return (
     <>
-      {songs.length > 0 && <TrackList songs={songs.slice(0, shown)} stats />}
+      {songs.length > 0 && <TrackList songs={songs.slice(0, shown)} queue={songs} stats />}
       <div ref={sentinel} />
     </>
   )
