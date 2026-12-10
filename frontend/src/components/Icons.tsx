@@ -52,6 +52,11 @@ export const Volume = ({ muted }: { muted?: boolean }) => (
     {muted ? <path d="M16 9.5l5 5M21 9.5l-5 5" /> : <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}
   </Svg>
 )
+export const Heart = ({ filled }: { filled?: boolean }) => (
+  <Svg>
+    <path d="M12 19.5s-7.5-4.4-7.5-10A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.5c0 5.6-7.5 10-7.5 10z" fill={filled ? 'currentColor' : 'none'} />
+  </Svg>
+)
 export const Queue = () => (
   <Svg>
     <path d="M4 6h16M4 11h16M4 16h9M17 15v5l4-2.5z" />

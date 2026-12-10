@@ -4,6 +4,7 @@ import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
 import { cx, formatListenedShort, formatPlays, formatTime } from '../lib/format'
 import { useTrackPlays } from '../lib/playcounts'
+import { useHearts } from '../lib/hearts'
 import { Cover } from './Cover'
 import * as I from './Icons'
 import s from './Library.module.css'
@@ -62,9 +63,12 @@ export function TrackList({ songs, numbered, stats }: { songs: Song[]; numbered?
               </span>
             )}
             <span className={s.trackTime}>{formatTime(song.duration)}</span>
-            <button className="icon-button" aria-label={`More actions for ${song.title}`} onClick={() => openActions([song], song.title)}>
-              <I.More />
-            </button>
+            <span className={s.trackEnd}>
+              <HeartButton song={song} className={s.trackHeart} />
+              <button className="icon-button" aria-label={`More actions for ${song.title}`} onClick={() => openActions([song], song.title)}>
+                <I.More />
+              </button>
+            </span>
           </li>
         )
       })}
@@ -79,5 +83,16 @@ export function Bars() {
       <i />
       <i />
     </span>
+  )
+}
+
+/** The heart: filled in the accent once hearted. */
+export function HeartButton({ song, className }: { song: Song; className?: string }) {
+  const { isHearted, toggle } = useHearts()
+  const on = isHearted(song.id)
+  return (
+    <button className={cx('icon-button', on && 'is-on', className)} aria-pressed={on} aria-label={`Like ${song.title}`} onClick={() => void toggle(song)}>
+      <I.Heart filled={on} />
+    </button>
   )
 }

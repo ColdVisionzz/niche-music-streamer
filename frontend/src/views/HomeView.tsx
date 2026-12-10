@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../AppContext'
+import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
 import { cx, formatListenedShort, plural } from '../lib/format'
 import { useLibrary } from '../lib/library'
@@ -8,8 +9,12 @@ import { countsFor } from '../lib/playcounts'
 import { ratingsStore } from '../lib/ratings'
 import { picksStore } from '../lib/picks'
 import { useIsAdmin } from '../lib/admin'
+import { useHearts } from '../lib/hearts'
+import { shuffled } from '../lib/sort'
+import { LIKED } from './SongsView'
 import { greeting, homeRows, lastWeek, resolvePlays } from '../lib/home'
 import { AlbumStrip } from '../components/AlbumStrip'
+import * as I from '../components/Icons'
 import { Status } from '../components/Status'
 import lib from '../components/Library.module.css'
 import s from './Home.module.css'
@@ -47,6 +52,7 @@ export function HomeView() {
             {greeting(new Date(now * 1000).getHours())}, {client.credentials.username}
           </h1>
           {summary && <p className={s.summary}>{summary}</p>}
+          <Liked />
         </div>
       </header>
       {rows?.map((row) => (
@@ -62,5 +68,23 @@ export function HomeView() {
       )}
       <Status error={ready ? undefined : library.error} onRetry={library.retry} loading={!ready && !library.error} />
     </section>
+  )
+}
+
+/** Hearted songs aren't albums, so not a row: one line under the greeting, while there are any. */
+function Liked() {
+  const { playSongs } = usePlayer()
+  const songs = Object.values(useHearts().songs ?? {})
+  if (!songs.length) return null
+  return (
+    <p className={s.liked}>
+      <a href={href('songs')} onClick={() => localStorage.setItem(LIKED, '1')}>
+        <span className={s.likedHeart}>♥</span> liked songs
+      </a>
+      <span className={s.likedCount}>· {songs.length} ·</span>
+      <button className="btn" onClick={() => playSongs(shuffled(songs))}>
+        <I.Shuffle /> shuffle
+      </button>
+    </p>
   )
 }

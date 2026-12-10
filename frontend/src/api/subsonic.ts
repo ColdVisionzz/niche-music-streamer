@@ -244,6 +244,12 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
     getLyrics: async (id: string) =>
       (await call<{ lyricsList?: { structuredLyrics?: StructuredLyrics[] } }>('getLyricsBySongId', { id })).lyricsList?.structuredLyrics ?? [],
 
+    /** Hearts are Navidrome's per-user stars, so every listener has their own. */
+    star: (id: string) => call<object>('star', { id }),
+    unstar: (id: string) => call<object>('unstar', { id }),
+    /** The signed-in user's starred songs. Starred albums and artists aren't used. */
+    getStarred2: async () => (await call<{ starred2?: { song?: Song[] } }>('getStarred2')).starred2?.song ?? [],
+
     /** submission=false marks "now playing"; submission=true records a play. */
     scrobble: (id: string, submission: boolean, time?: number) =>
       call<object>('scrobble', { id, submission, time }),

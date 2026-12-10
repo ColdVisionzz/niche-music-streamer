@@ -72,3 +72,31 @@ describe('getLyrics', () => {
     expect(await client.getLyrics('s1')).toEqual([])
   })
 })
+
+describe('hearts', () => {
+  const client = createClient(makeCredentials('u', 'p', 's'))
+  const urls: string[] = []
+  const answer = (body: object) =>
+    vi.stubGlobal('fetch', async (url: string) => (urls.push(url), Response.json({ 'subsonic-response': { status: 'ok', ...body } })))
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    urls.length = 0
+  })
+  const call = (i: number) => new URL(urls[i]!, 'http://x')
+
+  it('stars and unstars a song by id', async () => {
+    answer({})
+    await client.star('s1')
+    await client.unstar('s2')
+    expect([call(0).pathname, call(0).searchParams.get('id')]).toEqual(['/rest/star', 's1'])
+    expect([call(1).pathname, call(1).searchParams.get('id')]).toEqual(['/rest/unstar', 's2'])
+  })
+
+  it('lists starred songs, and none when nothing is starred', async () => {
+    answer({ starred2: { song: [{ id: 's1' }], album: [{ id: 'a1' }] } })
+    expect(await client.getStarred2()).toEqual([{ id: 's1' }])
+    expect(call(0).pathname).toBe('/rest/getStarred2')
+    answer({ starred2: {} })
+    expect(await client.getStarred2()).toEqual([])
+  })
+})

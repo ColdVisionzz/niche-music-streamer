@@ -8,3 +8,23 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* Liked songs: the heart, a count and shuffle, on one line under the summary. */
+.liked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 1ch;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.liked a:hover {
+  color: var(--accent);
+}
+.likedHeart {
+  color: var(--accent);
+}
+.likedCount {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

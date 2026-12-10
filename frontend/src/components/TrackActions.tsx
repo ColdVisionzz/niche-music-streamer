@@ -5,12 +5,14 @@ import { usePlayer } from '../player/PlayerContext'
 import { plural } from '../lib/format'
 import { href, useBackCloses } from '../lib/router'
 import { startRadio } from './Radio'
+import { useHearts } from '../lib/hearts'
 import s from './Library.module.css'
 
 // Native <dialog> as an action sheet: focus trapping, Escape and backdrop come for free.
 export function TrackActions({ songs, title, onClose }: { songs: Song[]; title: string; onClose: () => void }) {
   const { notify } = useApp()
   const { playNext, enqueue } = usePlayer()
+  const hearts = useHearts()
   const ref = useRef<HTMLDialogElement>(null)
   const leave = useBackCloses(() => ref.current?.close())
   const what = songs.length === 1 ? `“${title}”` : plural(songs.length, 'track')
@@ -46,6 +48,7 @@ export function TrackActions({ songs, title, onClose }: { songs: Song[]; title: 
           </button>
           {song && (
             <>
+              <button className="btn" onClick={() => (void hearts.toggle(song), onClose())}>{hearts.isHearted(song.id) ? '♥ Unlike' : '♡ Like'}</button>
               <button className="btn" onClick={() => (startRadio({ name: song.title, songs: [song] }), onClose())}>
                 Start radio
               </button>

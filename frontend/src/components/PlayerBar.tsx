@@ -3,6 +3,7 @@ import { href, toggleNowPlaying, useRoute } from '../lib/router'
 import { cx, formatTime } from '../lib/format'
 import { cancelSleep, useSleep, useSleepTimer } from '../lib/sleep'
 import { Cover } from './Cover'
+import { HeartButton } from './TrackList'
 import * as I from './Icons'
 import s from './Player.module.css'
 
@@ -22,22 +23,25 @@ export function PlayerBar() {
         if (!(e.target as Element).closest('a, button, input')) toggleNowPlaying(onNow)
       }}
     >
-      <a
-        className={s.nowInfo}
-        href={href('now')}
-        aria-label={onNow ? 'Close now playing' : 'Open now playing'}
-        aria-current={onNow ? 'page' : undefined}
-        onClick={(e) => {
-          e.preventDefault()
-          toggleNowPlaying(onNow)
-        }}
-      >
-        <Cover id={song.coverArt} albumId={song.albumId} size={48} className={s.barArt} />
-        <span className={s.barText}>
-          <span className={s.barTitle}>{song.title}</span>
-          <span className={s.barArtist}>{song.artist}</span>
-        </span>
-      </a>
+      <div className={s.left}>
+        <a
+          className={s.nowInfo}
+          href={href('now')}
+          aria-label={onNow ? 'Close now playing' : 'Open now playing'}
+          aria-current={onNow ? 'page' : undefined}
+          onClick={(e) => {
+            e.preventDefault()
+            toggleNowPlaying(onNow)
+          }}
+        >
+          <Cover id={song.coverArt} albumId={song.albumId} size={48} className={s.barArt} />
+          <span className={s.barText}>
+            <span className={s.barTitle}>{song.title}</span>
+            <span className={s.barArtist}>{song.artist}</span>
+          </span>
+        </a>
+        <HeartButton song={song} />
+      </div>
 
       <div className={s.center}>
         <Transport compact />

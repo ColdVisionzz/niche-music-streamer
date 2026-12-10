@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { Song } from '../api/subsonic'
 import { useAllSongs } from '../lib/songs'
+import { useHearts } from '../lib/hearts'
 import { useTrackPlays } from '../lib/playcounts'
 import { parseSongSort, shuffled, SONG_SORTS, sortSongs, type SongSort } from '../lib/sort'
 import { fuzzy } from '../lib/fuzzy'
@@ -20,12 +21,16 @@ const LABELS: Record<SongSort, string> = {
 }
 
 const num = (n: number) => n.toLocaleString()
+export const LIKED = 'niche.songsLiked'
 
 // The whole library, sorted in memory, filtered as you type and shuffled whole.
 export function SongsView() {
   const p = usePlayer()
   const [sort, setSort] = useState(() => parseSongSort(localStorage.getItem('niche.songSort')))
   const [query, setQuery] = useState('')
+  // Only hearted songs, kept like the sort.
+  const [liked, setLiked] = useState(() => localStorage.getItem(LIKED) === '1')
+  const hearts = useHearts().songs
   const q = useDeferredValue(query.trim()) // the field stays responsive; matching 6,000 songs takes ~45 ms
   const { songs, error, retry } = useAllSongs()
   const plays = useTrackPlays()
@@ -37,7 +42,10 @@ export function SongsView() {
     [songs, sort, countless, counts],
   )
   // The search overlay's matcher, over the same text a row shows.
-  const list = useMemo(() => (q && sorted ? sorted.filter((x) => fuzzy(q, `${x.title} ${x.artist} ${x.album}`)) : sorted), [sorted, q])
+  const list = useMemo(
+    () => (liked && !hearts ? undefined : sorted?.filter((x) => (!liked || hearts![x.id]) && (!q || fuzzy(q, `${x.title} ${x.artist} ${x.album}`)))),
+    [sorted, q, liked, hearts],
+  )
   const seconds = useMemo(() => list?.reduce((t, x) => t + (x.duration || 0), 0) ?? 0, [list])
 
   return (
@@ -45,7 +53,7 @@ export function SongsView() {
       <header className={cx(s.pageHead, s.songsHead)}>
         <div>
           <p className="label">
-            {songs && list ? [`${q ? `${num(list.length)} of ` : ''}${num(songs.length)} songs`, formatListenedShort(seconds)].filter(Boolean).join(' · ') : '\u00a0'}
+            {songs && list ? [`${q || liked ? `${num(list.length)} of ` : ''}${num(songs.length)} songs`, formatListenedShort(seconds)].filter(Boolean).join(' · ') : '\u00a0'}
           </p>
           <h1 className={s.pageTitle}>songs</h1>
         </div>
@@ -68,18 +76,29 @@ export function SongsView() {
               </button>
             ))}
           </div>
+          <div className={s.segmented}>
+            <button
+              aria-pressed={liked}
+              onClick={() => {
+                localStorage.setItem(LIKED, liked ? '0' : '1')
+                setLiked(!liked)
+              }}
+            >
+              ♥ liked
+            </button>
+          </div>
         </div>
       </header>
       <label className={s.songsFilter}>
         <span className="label">filter</span>
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="title, artist or album" autoComplete="off" spellCheck={false} />
       </label>
-      {list && <SongRows key={`${sort}\n${q}`} songs={list} />}
+      {list && <SongRows key={`${sort}\n${q}\n${liked}`} songs={list} />}
       <Status
         error={list ? undefined : error}
         onRetry={retry}
         loading={!list && !error}
-        empty={list && !list.length ? (q ? `Nothing matches “${q}”.` : 'No songs yet.') : undefined}
+        empty={list && !list.length ? (q ? `Nothing matches “${q}”.` : liked ? 'No liked songs yet: ♥ one and it shows here.' : 'No songs yet.') : undefined}
       />
     </section>
   )

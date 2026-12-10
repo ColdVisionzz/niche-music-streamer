@@ -437,6 +437,25 @@
   color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
+.trackEnd {
+  display: flex;
+  align-items: center;
+}
+/* Hearts. A row's shows on hover or focus, and stays once hearted. Opacity, not visibility,
+   so the keyboard still reaches it. On touch it shows only when hearted; the sheet hearts. */
+.trackHeart:not([aria-pressed='true']) {
+  opacity: 0;
+  transition: opacity var(--t), color var(--t), background-color var(--t);
+}
+.track:hover .trackHeart,
+.track:focus-within .trackHeart {
+  opacity: 1;
+}
+@media (hover: none) {
+  .trackHeart:not([aria-pressed='true']) {
+    display: none;
+  }
+}
 
 /* Songs page: the filter sits between the header's rule and the list's, with no empty gap. */
 .songsHead {

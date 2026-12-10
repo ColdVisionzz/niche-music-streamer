@@ -8,6 +8,7 @@ import { Cover } from '../components/Cover'
 import { Progress, Transport } from '../components/PlayerBar'
 import { Lyrics, useLyrics } from '../components/Lyrics'
 import { QueueList } from '../components/QueueList'
+import { HeartButton } from '../components/TrackList'
 import { Visualizer } from '../components/Visualizer'
 import { RadioTag } from '../components/Radio'
 import s from '../components/Player.module.css'
@@ -45,7 +46,10 @@ export function NowPlayingView() {
       <div className={s.npSide}>
         <div className={s.npText}>
           <p className="label">Now playing</p>
-          <h1 className={s.npTitle}>{song.title}</h1>
+          <div className={s.npHead}>
+            <h1 className={s.npTitle}>{song.title}</h1>
+            <HeartButton song={song} />
+          </div>
           <p className={s.npBy}>
             {song.artistId ? <a href={href('artist', song.artistId)}>{song.artist}</a> : song.artist}
             <span className={s.faint}> — </span>
