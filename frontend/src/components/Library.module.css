@@ -981,9 +981,19 @@ button.recentRow:hover {
 .recentRemove:hover {
   color: var(--accent);
 }
+/* Touch: 44 px to press; the chips keep their look and get an invisible hit area. */
 @media (pointer: coarse) {
   .queryChip {
-    min-height: 32px;
+    position: relative;
+  }
+  .queryChip::after {
+    content: '';
+    position: absolute;
+    inset: -12px 0;
+  }
+  .recentRemove {
+    width: 44px;
+    height: 44px;
   }
 }
 @media (max-width: 860px) {
