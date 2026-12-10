@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cellAt, cellRect, cellsNear, falloff, forEachDot, inkColor, latticeOf, makeGeometry } from './lattice'
-import { hex, lchOf } from './theme'
+import { cellAt, cellFill, cellRect, cellsNear, falloff, forEachDot, inkColor, latticeOf, makeGeometry } from './lattice'
+import { contrast, hex, lchOf, parseHex } from './theme'
 
 // Four columns of 200px cards (a square cover, then text), gaps as in Library.module.css.
 const g = makeGeometry({
@@ -56,5 +56,18 @@ describe('lattice', () => {
     expect(lchOf(hex(inkColor('#2a3f8f', false))).L).toBeGreaterThanOrEqual(0.71)
     expect(lchOf(hex(inkColor('#7fd88f', true))).L).toBeLessThan(0.5)
     expect(lchOf(hex(inkColor('#808080', false))).C).toBeLessThan(0.01)
+  })
+
+  it('a cell fill takes the album hue and every page text colour keeps 4.5:1 on it', () => {
+    const pages = [
+      { bg: '#0b0b0a', texts: ['#e8e6df', '#a3a097', '#8a877e', '#7fd88f'] },
+      { bg: '#f1efe8', texts: ['#1a1a18', '#55534d', '#2f6b3a'] },
+    ]
+    for (const { bg, texts } of pages)
+      for (const accent of ['#ff3b5c', '#4fc3f7', '#7fd88f', '#c77dff', '#f5f5f0']) {
+        const fill = cellFill(accent, parseHex(bg), texts.map(parseHex))
+        for (const t of texts) expect(contrast(parseHex(t), fill)).toBeGreaterThanOrEqual(4.5)
+      }
+    expect(lchOf(hex(cellFill('#4fc3f7', parseHex('#0b0b0a'), [parseHex('#8a877e')]))).C).toBeGreaterThan(0.04)
   })
 })

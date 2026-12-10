@@ -1,18 +1,22 @@
 import * as L from '../lib/lattice'
 import { clamp, settled, spring, step } from '../lib/spring'
-import type { Theme } from '../lib/theme'
+import { parseHex, type Theme } from '../lib/theme'
 
 // Tuned on a screenshot harness of the grid, dark and light pages, 1x and 2x screens.
-const R = 200 // light radius, CSS px: reaches the lanes around a hovered cover
+const R = 170 // light radius, CSS px
+const FEATHER = 0.22 // the fill is solid out to 78% of the radius, then fades out
 const PITCH = 9 // lattice pitch, CSS px (quantized to the grid, see latticeOf)
 const DOT = 1.25 // dot edge, CSS px, snapped to device px
 const LENS = 0.6 // dots grow toward the centre by up to 60%, on 1.5x screens and up
-const INSET = 4 // dot-free margin around each card, so no dot sits by a letter
 const PAD = 4 // canvas margin past the light
 const PAGE = {
-  dark: { dotA: 0.85, sheenA: 0.55, edgeA: 1, pow: 1.5 },
-  light: { dotA: 0.7, sheenA: 0.35, edgeA: 1, pow: 2 },
+  dark: { dotA: 0.3, sheenA: 0.3 },
+  light: { dotA: 0.28, sheenA: 0.25 },
 }
+const FILL_STOPS = L.plateauStops(FEATHER)
+const DOT_STOPS = L.falloffStops(1.5)
+// Every text colour on a card: the fill keeps 4.5:1 under each.
+const TEXT_TOKENS = ['--text', '--muted', '--faint', '--accent']
 // The light trails the pointer on a near-critically damped spring (per 60 Hz frame), so it
 // glides without overshoot; it fades in fast and out a little slower, shrinking as it goes.
 const FOLLOW = { k: 0.18, d: 0.5 }
@@ -21,19 +25,22 @@ const OUT_MS = 220
 const FADE_MS = 150 // a card's colour fades in once its theme resolves
 
 interface Ink {
+  fill: [number, number, number]
   dots: [number, number, number]
   sheen: [number, number, number]
   t: number
 }
 
 /**
- * The album grid's hover light: a dot lattice, fixed to the grid, lit around the
- * pointer in each album's own accent. Dots run in the lanes between cards and, as a faint sheen
- * through `screen`, over the covers; never over text. Each lit cover gets a hairline in its
- * accent, and each card's play button takes its album's accent and on-accent.
+ * The album grid's hover light: around the pointer, every card's cell (the card
+ * and half the gaps around it) turns a solid colour of its own album's hue, the light's edge
+ * fading out, so a pointer between albums shows each neighbour in its own colour with crisp
+ * seams between them. A faint dot lattice, fixed to the grid, lies over the colour and, through
+ * `screen`, over the covers. The fill is checked against the page's text colours, so card text
+ * never changes colour; each card's play button takes its album's accent and on-accent.
  *
  * Two canvases the size of the light follow the pointer (the grid can be thousands of px tall):
- * `behind` under the cards for lanes and hairlines, `over` above the covers for the sheen. The
+ * `behind` under the cards for the fill and dots, `over` above the covers for their dots. The
  * grid's geometry is measured on resize, never per frame, and one rAF loop runs only while the
  * light moves or fades. Plain DOM, not React state: 500 cards per frame would cost far more.
  */
@@ -61,9 +68,11 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
   let presence = 0
   let shown = false
   let pointer: { x: number; y: number } | null = null // client coordinates
-  let light = false // a light page, read when the light appears
+  let tokens = '' // the page's colours, read when the light appears (they follow the playing track)
+  let bg: [number, number, number] = [0, 0, 0]
+  let texts: Array<[number, number, number]> = []
+  let light = false
   let page = PAGE.dark
-  let stops = L.falloffStops(page.pow)
   const inks = new Map<string, Ink | null>()
   let raf = 0
   let last = 0
@@ -131,7 +140,12 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
           if (!theme) return
           li.style.setProperty('--card-accent', theme.accent)
           li.style.setProperty('--card-on-accent', theme.onAccent)
-          inks.set(cover, { dots: L.inkColor(theme.accent, light), sheen: L.inkColor(theme.accent, false), t: performance.now() })
+          inks.set(cover, {
+            fill: L.cellFill(theme.accent, bg, texts),
+            dots: L.inkColor(theme.accent, light),
+            sheen: L.inkColor(theme.accent, false),
+            t: performance.now(),
+          })
           run()
         },
         () => {},
@@ -144,18 +158,29 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
     return { ...ink, fade }
   }
 
+  function readPage() {
+    const cs = getComputedStyle(wrap)
+    // Registered colours compute to rgb(…), unregistered ones stay as written.
+    const read = (name: string) => {
+      const v = cs.getPropertyValue(name).trim()
+      return v.startsWith('#') ? parseHex(v) : ((v.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number) as [number, number, number])
+    }
+    const now = ['--bg', ...TEXT_TOKENS].map((n) => cs.getPropertyValue(n)).join()
+    if (now === tokens) return
+    tokens = now
+    bg = read('--bg')
+    texts = TEXT_TOKENS.map(read).filter((c) => c.length === 3)
+    light = 0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2] > 150
+    page = light ? PAGE.light : PAGE.dark
+    inks.clear()
+  }
+
   function aim(px: number, py: number, show: boolean) {
     if (show && presence < 0.02) {
       // Coming back: start where the pointer is, and read the page now (it follows the playing track).
       Object.assign(x, { x: px, v: 0 })
       Object.assign(y, { x: py, v: 0 })
-      const isLight = document.documentElement.style.getPropertyValue('color-scheme') === 'light'
-      if (isLight !== light) {
-        light = isLight
-        page = light ? PAGE.light : PAGE.dark
-        stops = L.falloffStops(page.pow)
-        inks.clear()
-      }
+      readPage()
     }
     tx = px
     ty = py
@@ -260,11 +285,8 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
     behind.style.transform = over.style.transform = transform
     const DX = (v: number) => v * dpr + fx - ox // wrapper CSS px to canvas device px
     const DY = (v: number) => v * dpr + fy - oy
-    const hair = Math.max(1, Math.round(dpr))
     const lens = dpr >= 1.5 // at 1x a dot one px bigger is four times the area, a hard blob
-    const dotA = Math.min(1, page.dotA * (lens ? 1 : 1.4)) // 1px dots need more ink
-    const content = L.contentBounds(g)
-    const gradient = (ctx: CanvasRenderingContext2D, rgb: [number, number, number]) => {
+    const gradient = (ctx: CanvasRenderingContext2D, rgb: [number, number, number], stops: ReadonlyArray<readonly [number, number]>) => {
       const grad = ctx.createRadialGradient(DX(cx), DY(cy), 0, DX(cx), DY(cy), r * dpr)
       for (const [t, f] of stops) grad.addColorStop(t, L.rgba(rgb, f))
       return grad
@@ -276,51 +298,40 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
       const a = presence * ink.fade
       const cell = L.cellRect(g, i)
       const art = L.artRect(g, i)
-      const card = L.cardRect(g, i)
 
-      // The cover's hairline, one CSS px just outside it, rounded outward to whole device px.
-      const ax0 = Math.floor(DX(art.x))
-      const ax1 = Math.ceil(DX(art.x + art.w))
-      const ay0 = Math.floor(DY(art.y))
-      const ay1 = Math.ceil(DY(art.y + art.h))
-      bctx!.fillStyle = gradient(bctx!, ink.dots)
-      bctx!.globalAlpha = page.edgeA * a
-      bctx!.beginPath()
-      bctx!.rect(ax0 - hair, ay0 - hair, ax1 - ax0 + 2 * hair, hair)
-      bctx!.rect(ax0 - hair, ay1, ax1 - ax0 + 2 * hair, hair)
-      bctx!.rect(ax0 - hair, ay0, hair, ay1 - ay0)
-      bctx!.rect(ax1, ay0, hair, ay1 - ay0)
-      bctx!.fill()
+      // The cell's solid colour, on whole device px: neighbouring cells meet with no seam or overlap.
+      const cx0 = Math.round(DX(cell.x))
+      const cy0 = Math.round(DY(cell.y))
+      bctx!.globalAlpha = a
+      bctx!.fillStyle = gradient(bctx!, ink.fill, FILL_STOPS)
+      bctx!.fillRect(cx0, cy0, Math.round(DX(cell.x + cell.w)) - cx0, Math.round(DY(cell.y + cell.h)) - cy0)
 
-      // Dots inside the cover are sheen; dots clear of the card (grown by INSET) are lane; the rest are skipped.
-      const kx0 = Math.floor(DX(card.x - INSET))
-      const kx1 = Math.ceil(DX(card.x + card.w + INSET))
-      const ky0 = Math.floor(DY(card.y - INSET))
-      const ky1 = Math.ceil(DY(card.y + card.h + INSET))
+      // The dots: a faint pattern over the fill and, through `screen`, over the cover.
       const ix0 = Math.ceil(DX(art.x))
       const ix1 = Math.floor(DX(art.x + art.w))
       const iy0 = Math.ceil(DY(art.y))
       const iy1 = Math.floor(DY(art.y + art.h))
       bctx!.beginPath()
       octx!.beginPath()
-      const x0 = Math.max(cell.x, content.x, cx - r)
-      const x1 = Math.min(cell.x + cell.w, content.x + content.w, cx + r)
-      const y0 = Math.max(cell.y, content.y, cy - r)
-      const y1 = Math.min(cell.y + cell.h, content.y + content.h, cy + r)
+      const x0 = Math.max(cell.x, cx - r)
+      const x1 = Math.min(cell.x + cell.w, cx + r)
+      const y0 = Math.max(cell.y, cy - r)
+      const y1 = Math.min(cell.y + cell.h, cy + r)
       L.forEachDot(x0, y0, x1, y1, lattice, (dx, dy) => {
         const d = Math.hypot(dx - cx, dy - cy)
         if (d >= r) return
-        const f = L.falloff(d, r, page.pow)
+        const f = L.falloff(d, r, 1.5)
         const s = Math.max(1, Math.round(DOT * dpr * (lens ? 1 + LENS * f * f : 1)))
         const px = Math.round(DX(dx)) - (s >> 1)
         const py = Math.round(DY(dy)) - (s >> 1)
         if (px >= ix0 && px + s <= ix1 && py >= iy0 && py + s <= iy1) octx!.rect(px, py, s, s)
-        else if (px + s <= kx0 || px >= kx1 || py + s <= ky0 || py >= ky1) bctx!.rect(px, py, s, s)
+        else bctx!.rect(px, py, s, s)
       })
-      bctx!.globalAlpha = dotA * a
+      bctx!.globalAlpha = page.dotA * a
+      bctx!.fillStyle = gradient(bctx!, ink.dots, DOT_STOPS)
       bctx!.fill()
-      octx!.fillStyle = gradient(octx!, ink.sheen)
       octx!.globalAlpha = page.sheenA * a
+      octx!.fillStyle = gradient(octx!, ink.sheen, DOT_STOPS)
       octx!.fill()
     }
   }

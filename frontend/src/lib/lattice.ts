@@ -1,4 +1,4 @@
-import { lchOf, lchToRgb } from './theme'
+import { contrast, hex, lchOf, lchToRgb } from './theme'
 import { clamp } from './spring'
 
 // The album grid's hover light: pure geometry and colour, no DOM.
@@ -21,6 +21,17 @@ export function falloff(d: number, R: number, pow = 2) {
 
 /** The falloff sampled as stops for a canvas radial gradient of radius R. */
 export const falloffStops = (pow: number, n = 12) => Array.from({ length: n + 1 }, (_, i) => [i / n, falloff(i / n, 1, pow)] as const)
+
+/** Solid out to `1 - feather` of the radius, then a smooth edge to 0: stops for the cell fill. */
+export function plateauStops(feather: number, n = 8) {
+  const out: Array<readonly [number, number]> = [[0, 1]]
+  for (let i = 0; i <= n; i++) {
+    const t = 1 - feather + (feather * i) / n
+    const u = i / n
+    out.push([t, 1 - u * u * (3 - 2 * u)])
+  }
+  return out
+}
 
 export interface Geometry {
   ox: number
@@ -68,17 +79,10 @@ export function cellRect(g: Geometry, i: number): Rect {
   return { x: p.x - g.colGap / 2, y: p.y - g.rowGap / 2, w: g.pitchX, h: g.pitchY }
 }
 
-export function cardRect(g: Geometry, i: number): Rect {
-  return { ...at(g, i), w: g.cardW, h: g.cardH }
-}
-
 export function artRect(g: Geometry, i: number): Rect {
   const p = at(g, i)
   return { x: p.x + g.art.x, y: p.y + g.art.y, w: g.art.w, h: g.art.h }
 }
-
-/** The cards' own extent, without the outer half-gaps: lanes run between cards only. */
-export const contentBounds = (g: Geometry): Rect => ({ x: g.ox, y: g.oy, w: g.cols * g.pitchX - g.colGap, h: g.rows * g.pitchY - g.rowGap })
 
 /** Every cell's extent, half-gaps included: where the pointer lights the grid. */
 export const cellsBounds = (g: Geometry): Rect => ({ x: g.ox - g.colGap / 2, y: g.oy - g.rowGap / 2, w: g.cols * g.pitchX, h: g.rows * g.pitchY })
@@ -153,6 +157,32 @@ export function inkColor(accent: string, light: boolean): RGB {
   if (!light) return lchToRgb({ L: Math.max(c.L, 0.72), C: grey ? 0 : Math.max(c.C, 0.1), h: c.h })
   const deep = lchToRgb({ L: Math.min(c.L, 0.45), C: grey ? 0 : clamp(c.C, 0.06, 0.12), h: c.h })
   return mix(deep, [26, 26, 24], 0.15)
+}
+
+/**
+ * The solid colour a cell takes under the light: the album's hue, deep on a dark page and pale
+ * on a light one, as far from the page background as the page's text allows. Every text colour
+ * on the card (`texts`) keeps 4.5:1 on it, so the card's text never has to change colour.
+ */
+export function cellFill(accent: string, bg: RGB, texts: RGB[]): RGB {
+  const a = lchOf(accent)
+  const b = lchOf(hex(bg))
+  const light = b.L > 0.6
+  const C = a.C < 0.03 ? 0 : Math.min(a.C, light ? 0.05 : 0.08)
+  const at = (step: number) => lchToRgb({ L: b.L + (light ? -step : step), C, h: a.h })
+  const ok = (step: number) => texts.every((t) => contrast(t, at(step)) >= 4.5)
+  // The largest step toward the text that still reads, up to 0.1 L; a step back if even the
+  // page's own lightness fails once the hue is added.
+  let lo = -0.04
+  if (!ok(lo)) return bg
+  let hi = 0.1
+  if (ok(hi)) return at(hi)
+  for (let i = 0; i < 12; i++) {
+    const mid = (lo + hi) / 2
+    if (ok(mid)) lo = mid
+    else hi = mid
+  }
+  return at(lo)
 }
 
 export const rgba = ([r, g, b]: RGB, a: number) => `rgba(${r},${g},${b},${a})`
