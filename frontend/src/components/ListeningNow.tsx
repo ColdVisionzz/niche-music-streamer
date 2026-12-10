@@ -39,7 +39,9 @@ export function ListeningNow({ variant }: { variant: 'home' | 'sidebar' }) {
       <ul className={s.list} aria-labelledby="home-listening">
         {others.map((e) => (
           <li key={e.username} className={s.line}>
-            <Cover id={e.coverArt} albumId={e.albumId} size={40} className={s.art} />
+            <a href={href('album', e.albumId)} tabIndex={-1} aria-hidden="true">
+              <Cover id={e.coverArt} albumId={e.albumId} size={40} className={s.art} />
+            </a>
             <span className={s.what}>
               <span className={s.user}>{e.username}</span> <Pulse />{' '}
               <a className={s.title} href={href('album', e.albumId)}>
