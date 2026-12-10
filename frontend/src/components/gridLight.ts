@@ -233,6 +233,7 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
   const onFocusIn = (e: FocusEvent) => {
     const li = (e.target as Element).closest('li')
     if (!li || !geom || !(e.target as Element).matches(':focus-visible')) return
+    pointer = null // the keyboard leads: a resting pointer doesn't pull the light back as the page scrolls; the next move does
     const a = L.artRect(geom, cards.indexOf(li))
     aim(a.x + a.w / 2, a.y + a.h / 2, true)
   }

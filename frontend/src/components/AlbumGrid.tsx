@@ -9,6 +9,7 @@ import { useLibrary, warmFirst } from '../lib/library'
 import { useAlbumPlays } from '../lib/playcounts'
 import { themeFromCover } from '../lib/theme'
 import { useLongPress } from '../lib/useLongPress'
+import { useRovingGrid } from '../lib/useRovingGrid'
 import { Cover, coverPx, GRID_COVER } from './Cover'
 import * as I from './Icons'
 import { attachGridLight } from './gridLight'
@@ -59,6 +60,8 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
     if (album) openAlbum(album)
     return !!album
   })
+  // Arrows, Home/End, Shift+Enter and the context key across the cards.
+  const rove = useRovingGrid(grid, true, ids)
 
   async function play(album: Album) {
     try {
@@ -72,19 +75,19 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
     <div ref={wrap} className={s.gridWrap}>
       <canvas ref={behind} className={s.lightBehind} aria-hidden="true" />
       <canvas ref={over} className={s.lightOver} aria-hidden="true" />
-      <ul ref={grid} className={s.grid} {...press}>
+      <ul ref={grid} className={s.grid} {...press} {...rove}>
         {albums.map((a, i) => (
           <li key={a.id} className={s.card} data-id={a.id} data-cover={a.coverArt}>
             <div className={s.cardArt}>
               <a href={href('album', a.id)} tabIndex={-1} aria-hidden="true">
                 <Cover id={a.coverArt} size={GRID_COVER} eager={i < EAGER} />
               </a>
-              <button className={s.cardPlay} aria-label={`Play ${a.name}`} onClick={() => play(a)}>
+              <button className={s.cardPlay} aria-label={`Play ${a.name}`} tabIndex={-1} data-play onClick={() => play(a)}>
                 <I.Play />
               </button>
             </div>
             <div className={s.cardText}>
-              <a className={s.cardTitle} href={href('album', a.id)}>
+              <a className={s.cardTitle} href={href('album', a.id)} data-rove>
                 {a.name}
               </a>
               {sub(a)}

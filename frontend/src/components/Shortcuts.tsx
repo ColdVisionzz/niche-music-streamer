@@ -37,6 +37,8 @@ const SEARCH: typeof KEYS = [
 ]
 const ELSEWHERE: typeof KEYS = [
   [['Enter'], 'play the album (album page)'],
+  [['←', '→', '↑', '↓'], 'across album covers (Tab in)'],
+  [['Shift', 'Enter'], 'play that album; Shift F10 menu'],
   [['Space', '↑', '↓'], 'lift and move a queue row by its handle'],
 ]
 

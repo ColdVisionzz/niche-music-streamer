@@ -261,6 +261,7 @@ To restore a backup: stop `navidrome` and `niche`, copy the `.db` over `data/nav
 | ↑ / ↓, Enter, Shift + Enter (in search) | Move through results, open an album or artist or play a song, queue a song |
 | Esc | Close search, or leave a text field |
 | Enter (on an album page) | Play the album |
+| ← → ↑ ↓, Home / End (in an album grid; ← → in a home or album-page row) | Move between albums. Tab enters the grid at the album focused last and Tab again leaves it; Enter opens the album, Shift + Enter plays it, the menu key or Shift + F10 opens its actions. Space stays play / pause |
 | Space / Enter, ↑ / ↓, Esc (on a queue row's `⋮⋮` handle) | Lift the row, move it, drop it or put it back. Seek and volume stay off while a row is lifted |
 
 Shortcuts are ignored while you type in a field. On a phone, the `search` tab opens search. A button or slider focused by keyboard keeps its native Space and arrow behaviour.

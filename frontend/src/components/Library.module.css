@@ -78,6 +78,8 @@
 .card {
   min-width: 0;
   position: relative;
+  /* A card the keyboard moves to scrolls clear of the player bar and the tab bar. */
+  scroll-margin-bottom: calc(var(--bar) + var(--tabs) + 16px);
 }
 /* The card's text again in its album's palette (gridLight.ts sets the tokens on it), laid exactly
    over the real text and shown through the hover light's own shape: solid out to --ls of its
@@ -175,6 +177,7 @@
   transition: opacity var(--t), transform var(--t), scale var(--press-t);
 }
 .card:hover .cardPlay,
+.card:has(.cardTitle:focus-visible) .cardPlay,
 .cardPlay:focus-visible {
   opacity: 1;
   transform: none;
@@ -198,6 +201,15 @@
 }
 .cardTitle:hover {
   color: var(--accent);
+}
+/* Keyboard focus is on the title, but the ring goes round the cover, where the eye is. */
+.cardTitle:focus-visible {
+  outline: none;
+  color: var(--accent);
+}
+.card:has(.cardTitle:focus-visible) .cardArt {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .cardSub,
 .cardStats {

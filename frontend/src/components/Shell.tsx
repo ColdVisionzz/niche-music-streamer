@@ -240,7 +240,8 @@ function useKeyboardShortcuts(openSearch?: (initial: string) => void) {
         if (e.key === 'Escape') (e.target as HTMLElement).blur()
         return
       }
-      if (ownsKey(e.target, e.key)) return
+      // In an album grid or strip Space stays play/pause; the grid already took its arrows.
+      if (ownsKey(e.target, e.key) && !(e.target as Element).closest('[data-roving]')) return
       switch (e.key) {
         case ' ':
           p.toggle()
