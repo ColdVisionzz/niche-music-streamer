@@ -64,6 +64,7 @@ describe('searchFiltered and filterHits', () => {
   })
   it('matches genres by prefix, ignoring case, accents and spaces', () => {
     expect(ids(searchFiltered(lib, parseQuery('genre:dreampop'))).filter((x) => x.startsWith('album'))).toEqual(['album:a1', 'album:a2'])
+    expect(ids(searchFiltered(lib, parseQuery('genre:pop'))).filter((x) => x.startsWith('album'))).toEqual(['album:a1', 'album:a2'])
     expect(ids(searchFiltered(lib, parseQuery('genre:electro'))).filter((x) => x.startsWith('album'))).toEqual(['album:a6'])
   })
   it('uses the original release year and a fuzzy artist', () => {

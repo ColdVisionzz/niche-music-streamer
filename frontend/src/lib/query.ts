@@ -71,6 +71,11 @@ export function withKey(input: string, key: FilterKey): string {
 }
 
 const fold = (s: string) => clean(s).replace(/ /g, '')
+/** From the start of any word: `pop` finds "Dream Pop", `rock` doesn't find "Krautrock". */
+const genreStarts = (genre: string, value: string) => {
+  const words = clean(genre).split(' ')
+  return words.some((_, i) => words.slice(i).join('').startsWith(value))
+}
 
 /** Whether an album passes every filter: release year in range, a genre starting with the value, the artist matching. */
 export function albumMatches(filters: Filter[], a: Album): boolean {
@@ -79,7 +84,7 @@ export function albumMatches(filters: Filter[], a: Album): boolean {
       const y = Number(releaseKey(a).slice(0, 4))
       return !!y && y >= f.years![0] && y <= f.years![1]
     }
-    if (f.key === 'genre') return albumGenres(a).some((g) => fold(g).startsWith(fold(f.value)))
+    if (f.key === 'genre') return albumGenres(a).some((g) => genreStarts(g, fold(f.value)))
     return !!fuzzy(f.value, a.artist)
   })
 }
