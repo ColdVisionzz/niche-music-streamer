@@ -71,18 +71,26 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
     setDrag((d) => d && { ...d, top: Math.max(0, Math.min(y - d.grab, el.scrollHeight - d.heights[d.from]!)) })
   }
 
-  // Near the list's edges, scroll it each frame and keep the dragged row under the pointer.
+  // Near the list's edges, scroll it each frame and keep the dragged row under the pointer. On a
+  // phone the list has no scroller of its own: the page scrolls, between the screen's top
+  // and the player bar.
   const dragging = !!drag
   useEffect(() => {
     if (!dragging) return
     let frame = requestAnimationFrame(function tick() {
       const el = listRef.current
       if (el) {
+        const own = getComputedStyle(el).overflowY !== 'visible'
         const r = el.getBoundingClientRect()
+        // the bar and tabs are 120 px plus the safe area on phones; measure them if that changes.
+        const top = own ? r.top : Math.max(r.top, 0)
+        const bottom = own ? r.bottom : Math.min(r.bottom, innerHeight - 160)
         const y = pointerY.current
-        const v = y < r.top + EDGE ? -(r.top + EDGE - y) : y > r.bottom - EDGE ? y - (r.bottom - EDGE) : 0
+        const v = y < top + EDGE ? -(top + EDGE - y) : y > bottom - EDGE ? y - (bottom - EDGE) : 0
         if (v) {
-          el.scrollTop += Math.max(-20, Math.min(20, v / 3))
+          const by = Math.max(-20, Math.min(20, v / 3))
+          if (own) el.scrollTop += by
+          else scrollBy(0, by)
           follow(y)
         }
       }

@@ -384,8 +384,15 @@
   .np {
     grid-template-columns: 1fr;
   }
+  /* Capped by the height, so the transport is on screen at load on a short phone. */
   .npArt {
-    width: 100%;
+    width: min(100%, calc(100dvh - var(--bar) - var(--tabs) - 380px));
+    min-width: min(100%, 200px);
+  }
+  /* One scroll on a phone: the queue scrolls with the page, not inside it. */
+  .queueList {
+    max-height: none;
+    overflow: visible;
   }
   .npText .transport {
     justify-content: space-between;

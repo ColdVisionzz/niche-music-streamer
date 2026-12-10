@@ -419,7 +419,8 @@ The brief is a monospace, terminal-like interface that stays album-art-forward. 
 - **Motion** is 150–250 ms. It covers colour and opacity changes, a 4px rise when content appears, and the play button on album covers. Compact buttons squash to 0.97 on hover and stretch to 1.03 when pressed, with a small overshoot; full-width rows don't scale. It is disabled under `prefers-reduced-motion`, and the cursor stops blinking.
 - **Phones.**
   - The sidebar becomes a bottom tab bar: albums, artists, songs, stats, search and more. "more" opens a sheet with the wishlist, the admin pages and sign out.
-  - The player shrinks to a mini bar with a 2px progress line. Tap it for the full Now Playing view.
+  - The player shrinks to a mini bar with a 2px progress line. Tap it for the full Now Playing view, which scrolls as one page with its queue.
+  - Back (button or swipe) closes search and the sheets instead of leaving the page under them.
   - The action menu becomes a bottom sheet.
 
 ## Known limitations / next steps
