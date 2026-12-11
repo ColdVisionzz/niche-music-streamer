@@ -2,7 +2,7 @@
 // 2026-12-01 they came from the owner's Last.fm profile). The history
 // is added up per album and per track, then matched to the library here. While the history
 // can't be loaded, Navidrome's own playCount is used.
-import { useMemo } from 'react'
+import { useDeferredValue, useMemo } from 'react'
 import type { Album, Song } from '../api/subsonic'
 import { matchLibrary } from './matchLibrary'
 import { creditedArtists, trackKeys } from './normalise'
@@ -82,9 +82,18 @@ export function countsFor(rows: Scrobble[], albums: Album[]) {
   return matched.result
 }
 
+/**
+ * The history, a background render behind the store: the counts of tens of thousands of plays are worked
+ * out in a render of their own, not in the one that brought the plays (or a new one) to the page.
+ */
+function useDeferredHistory() {
+  const { rows, error } = usePlayHistory()
+  return { rows: useDeferredValue(rows), error: useDeferredValue(error) }
+}
+
 /** Play counts for `albums`, or undefined while the history is still loading. */
 export function usePlayCounts(albums: Album[] | undefined, enabled: boolean): PlayCounts | undefined {
-  const { rows, error } = usePlayHistory()
+  const { rows, error } = useDeferredHistory()
   return useMemo(() => {
     if (!enabled || !albums) return undefined
     if (rows) return { source: 'history', ...countsFor(rows, albums) }
@@ -168,7 +177,7 @@ export function useTrackPlays(): ((song: Song) => number) | undefined {
 
 /** Per-song plays and first play; `first` only when the history loaded. Undefined while loading. */
 export function useTrackStats(): ((song: Song) => TrackStat) | undefined {
-  const { rows, error } = usePlayHistory()
+  const { rows, error } = useDeferredHistory()
   return useMemo(() => {
     if (!rows) return error ? (song: Song) => ({ plays: song.playCount ?? 0 }) : undefined
     // Built on the first song asked about: home's mixes need it only when one is played.

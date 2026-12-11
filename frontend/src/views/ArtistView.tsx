@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react'
-import type { ArtistWithAlbums } from '../api/subsonic'
+import { useDeferredValue, useMemo, useState } from 'react'
+import type { Album, ArtistWithAlbums, Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useAsync } from '../lib/useAsync'
 import { cx, formatPlays, plainBiography, plural } from '../lib/format'
-import { newestFirst, useArtistIndex, useLibrary } from '../lib/library'
+import { newestFirst, useArtistIndex, useLibrary, type LibraryArtist } from '../lib/library'
 import { useAllSongs } from '../lib/songs'
 import { countsFor, useAlbumPlays, useTrackPlays } from '../lib/playcounts'
 import { usePlayHistory } from '../lib/scrobbles'
@@ -44,35 +44,19 @@ export function ArtistView({ id }: { id: string }) {
   const albums = useMemo(() => (artist ? [...artist.album].sort(newestFirst) : (cached?.albums ?? [])), [artist, cached])
   const library = useLibrary().albums
   const albumPlays = useAlbumPlays(library)
-  const history = usePlayHistory()
+  // A background render behind the store: the plays are counted after the page has drawn.
+  const rows = useDeferredValue(usePlayHistory().rows)
   const { songs } = useAllSongs()
   const trackPlays = useTrackPlays()
-  // The artist's songs: on their albums, or credited to them elsewhere (a feature on a compilation).
-  const mostPlayed = useMemo(() => {
-    if (!songs || !trackPlays) return []
-    const ids = new Set(albums.map((a) => a.id))
-    return songs
-      .filter((song) => ids.has(song.albumId) || song.artistId === id)
-      .map((song) => ({ song, n: trackPlays(song) }))
-      .filter((x) => x.n > 0)
-      .sort((a, b) => b.n - a.n)
-      .slice(0, 5)
-      .map((x) => x.song)
-  }, [songs, trackPlays, albums, id])
 
   // Your history with them: the plays the album counts above add up, so the
   // sparkline agrees with "N plays". Each part hides without data.
   const yours = useMemo(() => {
-    if (!history.rows || !library) return undefined
+    if (!rows || !library) return undefined
     const ids = new Set(albums.map((a) => a.id))
-    const uts = resolvePlays(history.rows, countsFor(history.rows, library).ids).flatMap((p) => (ids.has(p.albumId) ? [p.uts] : []))
+    const uts = resolvePlays(rows, countsFor(rows, library).ids).flatMap((p) => (ids.has(p.albumId) ? [p.uts] : []))
     return uts.length ? { first: Math.min(...uts), months: playsPerMonth(uts, Date.now() / 1000) } : undefined
-  }, [history.rows, library, albums])
-  // Until the history answers (usually at once, from IndexedDB), no list rather than one that jumps.
-  const close = useMemo(
-    () => (cached && index && (history.rows || history.error) ? closeArtists(cached, index.values(), affinityOf(history.rows ?? [])) : []),
-    [cached, index, history.rows, history.error],
-  )
+  }, [rows, library, albums])
 
   if (!name) return <Status error={fetched.error} loading={fetched.loading} onRetry={fetched.reload} />
 
@@ -100,7 +84,7 @@ export function ArtistView({ id }: { id: string }) {
   // Starts from your most played song of theirs, or the first song of their newest album.
   async function radio() {
     try {
-      const first = mostPlayed[0] ?? (await client.getAlbum(albums[0]!.id)).song[0]
+      const first = (songs && trackPlays && mostPlayed(songs, trackPlays, albums, id)[0]) || (await client.getAlbum(albums[0]!.id)).song[0]
       if (first) startRadio({ name: name!, songs: [first], albumIds: albums.map((a) => a.id) })
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Could not load albums', 'error')
@@ -145,30 +129,10 @@ export function ArtistView({ id }: { id: string }) {
           </button>
         </div>
       </header>
-      {mostPlayed.length > 0 && (
-        <>
-          <h2 className={s.sectionLabel}>your most played</h2>
-          <TrackList songs={mostPlayed} stats noArtist />
-        </>
-      )}
+      <MostPlayed id={id} albums={albums} />
       <h2 className={s.sectionLabel}>albums</h2>
       <AlbumGrid albums={albums} showArtist={false} />
-      {close.length > 0 && (
-        <>
-          <h2 className={s.sectionLabel}>close to {name}</h2>
-          <ul className={s.closeList}>
-            {close.map((a) => (
-              <li key={a.id}>
-                <a href={href('artist', a.id)}>
-                  {/* The newest album's cover at the warmed grid size, as on the artist index. Decorative. */}
-                  <Cover id={a.albums[0]!.coverArt} size={40} className={s.artistThumb} />
-                  <span className={s.closeName}>{a.name}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      {cached && <Close artist={cached} name={name} />}
       {(bio || about?.lastFmUrl) && (
         <section aria-label={`About ${name}`}>
           <h2 className={s.sectionLabel}>about</h2>
@@ -194,5 +158,62 @@ export function ArtistView({ id }: { id: string }) {
         </section>
       )}
     </section>
+  )
+}
+
+/** The artist's songs you play most: on their albums, or credited to them elsewhere (a feature on a compilation). */
+function mostPlayed(songs: Song[], playsOf: (s: Song) => number, albums: Album[], id: string) {
+  const ids = new Set(albums.map((a) => a.id))
+  return songs
+    .filter((song) => ids.has(song.albumId) || song.artistId === id)
+    .map((song) => ({ song, n: playsOf(song) }))
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n)
+    .slice(0, 5)
+    .map((x) => x.song)
+}
+
+// MostPlayed and Close are components of their own so the background render that counts the plays
+// can yield between them: each needs a pass over the whole history.
+function MostPlayed({ id, albums }: { id: string; albums: Album[] }) {
+  const { songs } = useAllSongs()
+  const trackPlays = useTrackPlays()
+  const top = useMemo(() => (songs && trackPlays ? mostPlayed(songs, trackPlays, albums, id) : []), [songs, trackPlays, albums, id])
+  if (!top.length) return null
+  return (
+    <>
+      <h2 className={s.sectionLabel}>your most played</h2>
+      <TrackList songs={top} stats noArtist />
+    </>
+  )
+}
+
+/** The artists you play in the same sessions, below the albums; drawn in a background render after them. */
+function Close({ artist, name }: { artist: LibraryArtist; name: string }) {
+  const { index } = useArtistIndex()
+  const history = usePlayHistory()
+  const shown = useDeferredValue(true, false)
+  const rows = useDeferredValue(history.rows)
+  // Until the history answers (usually at once, from IndexedDB), no list rather than one that jumps.
+  const close = useMemo(
+    () => (shown && index && (rows || history.error) ? closeArtists(artist, index.values(), affinityOf(rows ?? [])) : []),
+    [shown, artist, index, rows, history.error],
+  )
+  if (!close.length) return null
+  return (
+    <>
+      <h2 className={s.sectionLabel}>close to {name}</h2>
+      <ul className={s.closeList}>
+        {close.map((a) => (
+          <li key={a.id}>
+            <a href={href('artist', a.id)}>
+              {/* The newest album's cover at the warmed grid size, as on the artist index. Decorative. */}
+              <Cover id={a.albums[0]!.coverArt} size={40} className={s.artistThumb} />
+              <span className={s.closeName}>{a.name}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }

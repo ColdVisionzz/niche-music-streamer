@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import type { Album, AlbumInfo } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
@@ -36,8 +36,6 @@ export function AlbumView({ id }: { id: string }) {
   const plays = useAlbumPlays(albums)
   const trackPlays = useTrackPlays()
   const { data: album, error, loading, reload } = useAsync(() => client.getAlbum(id), [client, id])
-  const { index } = useArtistIndex()
-  const history = usePlayHistory()
   // Separate, so the tracks don't wait for Navidrome to ask Last.fm. A failure just hides the notes.
   const info = useAsync(() => client.getAlbumInfo2(id).then((i) => (infos.set(id, i), i)), [client, id])
   const about = info.data ?? infos.get(id)
@@ -45,15 +43,6 @@ export function AlbumView({ id }: { id: string }) {
   // Whether the clamp cut the notes; measured while clamped, as on the artist page.
   const [notesCut, setNotesCut] = useState(false)
 
-  // Where to go next, from the cached library and play history: nothing fetched but covers.
-  const next = useMemo(() => {
-    if (!album || !albums) return { more: [], like: [] }
-    const year = (a: Album) => ({ album: a, note: a.year ? String(a.year) : '' })
-    const more = album.artistId ? (index?.get(album.artistId)?.albums ?? []).filter((a) => a.id !== album.id) : []
-    // Until the history answers (usually at once, from IndexedDB), no suggestions rather than ones that jump.
-    const like = history.rows || history.error ? similarAlbums(album, albums, affinityOf(history.rows ?? []), { playsOf: plays, ratingOf: (id) => ratings.albums?.[id]?.rating ?? 0 }) : []
-    return { more: more.map(year), like: like.map(year) }
-  }, [album, albums, index, history.rows, history.error, plays, ratings.albums])
 
   // Opening an album most likely means playing it: fetch the start of its first track now.
   useEffect(() => {
@@ -139,12 +128,7 @@ export function AlbumView({ id }: { id: string }) {
       ) : (
         <TrackList songs={album.song} numbered />
       )}
-      {next.more.length + next.like.length > 0 && (
-        <div className={strip.after}>
-          {next.more.length > 0 && <AlbumStrip id="album-more" label={`more by ${album.artist}`} items={next.more} />}
-          {next.like.length > 0 && <AlbumStrip id="album-like" label="if you like this" items={next.like} />}
-        </div>
-      )}
+      <Next album={album} plays={plays} />
       {notes && (
         <section aria-label={`About ${album.name}`}>
           <h2 className={s.sectionLabel}>about</h2>
@@ -173,5 +157,33 @@ export function AlbumView({ id }: { id: string }) {
         </section>
       )}
     </article>
+  )
+}
+
+/**
+ * Where to go next, from the cached library and play history: nothing fetched but
+ * covers. Below the tracks, so drawn in a background render after them.
+ */
+function Next({ album, plays }: { album: Album; plays?: (id: string) => number }) {
+  const ratings = useRatings()
+  const { albums } = useLibrary()
+  const { index } = useArtistIndex()
+  const history = usePlayHistory()
+  const shown = useDeferredValue(true, false)
+  const rows = useDeferredValue(history.rows)
+  const next = useMemo(() => {
+    if (!shown || !albums) return { more: [], like: [] }
+    const year = (a: Album) => ({ album: a, note: a.year ? String(a.year) : '' })
+    const more = album.artistId ? (index?.get(album.artistId)?.albums ?? []).filter((a) => a.id !== album.id) : []
+    // Until the history answers (usually at once, from IndexedDB), no suggestions rather than ones that jump.
+    const like = rows || history.error ? similarAlbums(album, albums, affinityOf(rows ?? []), { playsOf: plays, ratingOf: (id) => ratings.albums?.[id]?.rating ?? 0 }) : []
+    return { more: more.map(year), like: like.map(year) }
+  }, [shown, album, albums, index, rows, history.error, plays, ratings.albums])
+  if (next.more.length + next.like.length === 0) return null
+  return (
+    <div className={strip.after}>
+      {next.more.length > 0 && <AlbumStrip id="album-more" label={`more by ${album.artist}`} items={next.more} />}
+      {next.like.length > 0 && <AlbumStrip id="album-like" label="if you like this" items={next.like} />}
+    </div>
   )
 }
