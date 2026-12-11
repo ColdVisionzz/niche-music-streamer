@@ -265,7 +265,9 @@ To restore a backup: stop `navidrome` and `niche`, copy the `.db` over `data/nav
 | Space / Enter, ↑ / ↓, Esc (on a queue row's `⋮⋮` handle) | Lift the row, move it, drop it or put it back. Seek and volume stay off while a row is lifted |
 | → / Space / Enter, ←, Esc (in wrapped) | Next card, previous card, leave. On a phone, tap the card's right or left half |
 
-Shortcuts are ignored while you type in a field. On a phone, the `search` tab opens search. A button or slider focused by keyboard keeps its native Space and arrow behaviour.
+Shortcuts are ignored while you type in a field. On a phone, the `search` tab opens search. A button or slider that Tab brought focus to keeps its native Space and arrow behaviour; after a click, Space stays play / pause.
+
+**Screen readers and keyboard.** The first Tab stop skips to the page. Opening a page moves focus to its heading (not on first load or when only its `?query` changes). A track that starts playing is announced once you stop skipping, from one polite live region (`components/Announce.tsx`). Sheets and overlays are native modal dialogs, named by their title; closing one, or acting in it, returns focus to the control that opened it.
 
 **Commands.** Search text that starts with `>` lists commands instead of results, fuzzy-matched like search (`lib/commands.ts`): `play / pause`, `next`, `previous`, `shuffle on|off`, `repeat off|all|one`, `clear queue` (drops what plays next; the playing track plays on), `sleep <minutes|end of track|end of album|cancel>`, `volume <0–100>`, `mute`, `like` / `unlike` (the playing track), `seek <1:30|+10|-10>`, `go home|albums|artists|songs|stats|wishlist|now`, `theme phosphor|amber|ice|paper|mono|pin|follow`, `panel`, `mini player`, `lyrics` (full screen) and `shortcuts`. Words after the command are its argument, so `>sle 30` then Enter starts a 30-minute sleep timer. ↑/↓ move, Tab completes, Enter runs.
 
