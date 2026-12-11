@@ -63,7 +63,8 @@ export function usePageFocus(path: string, main: RefObject<HTMLElement | null>) 
       const h = [...root.querySelectorAll('h1')].find((h) => h.getClientRects().length)
       if (!h) return
       stop()
-      announce(h.textContent ?? '')
+      // Focus on the heading reads its name; say it only when a dialog keeps focus elsewhere.
+      if (document.querySelector('dialog[open]')) announce(h.textContent ?? '')
       h.tabIndex = -1
       focus(h)
     }
