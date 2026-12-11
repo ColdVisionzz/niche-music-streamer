@@ -120,7 +120,7 @@ function SleepTimer() {
   if (left === null || !timer)
     return (
       p.current && (
-        <button className="link-button" aria-label="Sleep timer" aria-haspopup="dialog" onClick={() => openActions([p.current!], p.current!.title)}>
+        <button className="link-button" aria-label="zz, sleep timer" aria-haspopup="dialog" onClick={() => openActions([p.current!], p.current!.title)}>
           zz
         </button>
       )
