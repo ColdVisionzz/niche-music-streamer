@@ -1,45 +1,8 @@
-/* Home's mixes: the album rows' strip and cards (AlbumStrip.module.css), each
-   card one button with a 2×2 collage of its artists' covers. */
-.row h2 {
-  margin-top: 40px;
-}
-.row:first-of-type h2 {
-  margin-top: 0;
-}
-
-.strip {
-  list-style: none;
-  margin: 0 0 0 -8px;
-  padding: 0 0 8px;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: clamp(152px, 12vw, 196px);
-  gap: 8px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) transparent;
-}
-@media (max-width: 860px) {
-  .strip {
-    margin: 0 -16px;
-    padding: 0 8px 8px;
-    scroll-padding-inline: 8px;
-    grid-auto-columns: 40vw;
-  }
-}
-
-.card {
+/* Home's mixes: the album rows' strip, cards and hover light (AlbumStrip.module.css),
+   each card one button with a 2×2 collage of its artists' covers. */
+.text {
   display: block;
-  padding: 8px;
-  scroll-snap-align: start;
-  transition: background-color var(--t);
 }
-.card:is(:hover, :focus-within) {
-  background: var(--surface);
-}
-
 .mix {
   display: block;
   width: 100%;
@@ -104,10 +67,4 @@
 }
 .mix:hover .title {
   color: var(--accent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card {
-    transition: none;
-  }
 }

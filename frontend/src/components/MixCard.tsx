@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import type { Album, Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { cx } from '../lib/format'
@@ -7,9 +7,11 @@ import { loadSongs } from '../lib/songs'
 import { useTrackPlays } from '../lib/playcounts'
 import { discoverySongs, discoveryStation, mixCovers, mixLine, mixSongs, nameMixes, type Mix } from '../lib/mixes'
 import { startRadio } from './Radio'
+import { Strip } from './AlbumStrip'
 import { Cover, GRID_COVER } from './Cover'
 import * as I from './Icons'
 import lib from './Library.module.css'
+import strip from './AlbumStrip.module.css'
 import s from './MixCard.module.css'
 
 /**
@@ -40,20 +42,34 @@ export function MixStrip({ mixes: found, unheard, day }: { mixes: Mix[]; unheard
   // cuts is known once the songs load, on the click, which says so when there are none.
   const artists = mixes.flatMap((m) => m.artists)
   const art = unheard.slice(0, unheard.length < 4 ? 1 : 4)
+  // The hover light takes a mix's colour from its collage's first cover.
+  const list = useRef<HTMLUListElement>(null)
+  const ids = [...mixes.map((m, i) => m.name + covers[i]![0]?.coverArt), art[0]?.coverArt].join()
+  // The title and line, and the same in the cover's palette, shown where the hover light is (gridLight.ts).
+  const text = (title: string, line: string) => (
+    <span className={cx(strip.text, s.text)}>
+      <span className={cx(lib.cardTitle, s.title)}>{title}</span>
+      <span className={cx(lib.cardSub, s.sub)}>{line}</span>
+      <span className={lib.cardTextLit} data-lit-text aria-hidden="true">
+        <span className={cx(lib.cardTitle, s.title)}>{title}</span>
+        <span className={cx(lib.cardSub, s.sub)}>{line}</span>
+      </span>
+    </span>
+  )
   return (
-    <section className={s.row} aria-labelledby="home-mixes">
+    <section className={strip.row} aria-labelledby="home-mixes">
       <h2 id="home-mixes" className={lib.sectionLabel}>
         your mixes
       </h2>
-      <ul className={s.strip} onPointerEnter={warm} onFocus={warm}>
+      <Strip list={list} ids={ids} onPointerEnter={warm} onFocus={warm}>
         {mixes.map((mix, i) => (
-          <li key={mix.name} className={cx(lib.card, s.card)}>
+          <li key={mix.name} className={cx(lib.card, strip.card)} data-cover={covers[i]![0]?.coverArt}>
             <button
               className={s.mix}
               aria-label={`Play ${mix.name}: ${mixLine(mix)}`}
               onClick={() => void play(mix.name, (songs, playsOf) => mixSongs(mix, songs, playsOf, day), covers[i]!.map((a) => a.id))}
             >
-              <span className={cx(lib.cardArt, s.collage)} data-one={covers[i]!.length < 4 || undefined}>
+              <span className={cx(lib.cardArt, s.collage)} data-one={covers[i]!.length < 4 || undefined} data-lit-art>
                 {covers[i]!.slice(0, covers[i]!.length < 4 ? 1 : 4).map((a) => (
                   <Cover key={a.id} id={a.coverArt} size={GRID_COVER} eager />
                 ))}
@@ -61,18 +77,17 @@ export function MixStrip({ mixes: found, unheard, day }: { mixes: Mix[]; unheard
                   <I.Play />
                 </span>
               </span>
-              <span className={cx(lib.cardTitle, s.title)}>{mix.name}</span>
-              <span className={cx(lib.cardSub, s.sub)}>{mixLine(mix)}</span>
+              {text(mix.name, mixLine(mix))}
             </button>
           </li>
         ))}
-        <li className={cx(lib.card, s.card)}>
+        <li className={cx(lib.card, strip.card)} data-cover={art[0]?.coverArt}>
           <button
             className={s.mix}
             aria-label="Play discovery: unheard albums and deep cuts"
             onClick={() => void play(discoveryStation(day), (songs, playsOf) => discoverySongs(unheard, artists, songs, playsOf, day))}
           >
-            <span className={cx(lib.cardArt, s.collage)} data-one={art.length < 4 || undefined}>
+            <span className={cx(lib.cardArt, s.collage)} data-one={art.length < 4 || undefined} data-lit-art>
               {art.map((a) => (
                 <Cover key={a.id} id={a.coverArt} size={GRID_COVER} eager />
               ))}
@@ -83,11 +98,10 @@ export function MixStrip({ mixes: found, unheard, day }: { mixes: Mix[]; unheard
                 <I.Play />
               </span>
             </span>
-            <span className={cx(lib.cardTitle, s.title)}>discovery</span>
-            <span className={cx(lib.cardSub, s.sub)}>unheard albums and deep cuts</span>
+            {text('discovery', 'unheard albums and deep cuts')}
           </button>
         </li>
-      </ul>
+      </Strip>
     </section>
   )
 }

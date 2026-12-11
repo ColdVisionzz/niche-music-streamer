@@ -1,14 +1,15 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, type HTMLAttributes, type ReactNode, type RefObject } from 'react'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
 import { cx } from '../lib/format'
 import { firstUnplayed, type HomeItem } from '../lib/home'
-import { themeFromCover, themeVars } from '../lib/theme'
+import { themeFromCover } from '../lib/theme'
 import { useLongPress } from '../lib/useLongPress'
 import { useRovingGrid } from '../lib/useRovingGrid'
 import { Cover, coverPx, GRID_COVER } from './Cover'
 import * as I from './Icons'
+import { attachGridLight } from './gridLight'
 import lib from './Library.module.css'
 import s from './AlbumStrip.module.css'
 
@@ -16,18 +17,60 @@ import s from './AlbumStrip.module.css'
 export function AlbumStrip({ id, label, items, eager = 0 }: { id: string; label: string; items: HomeItem[]; /** Covers loaded at once; the rest when scrolled near (Cover). */ eager?: number }) {
   // Left and right across the row, one Tab stop for it; up and down stay the page's.
   const strip = useRef<HTMLUListElement>(null)
-  const rove = useRovingGrid(strip, false, items.map((i) => i.album.id).join())
+  const ids = items.map((i) => i.album.id).join()
+  const rove = useRovingGrid(strip, false, ids)
   return (
     <section className={s.row} aria-labelledby={id}>
       <h2 id={id} className={lib.sectionLabel}>
         {label}
       </h2>
-      <ul ref={strip} className={s.strip} {...rove}>
+      <Strip list={strip} ids={ids} {...rove}>
         {items.map((item, i) => (
           <AlbumCard key={item.album.id} item={item} eager={i < eager} />
         ))}
-      </ul>
+      </Strip>
     </section>
+  )
+}
+
+/**
+ * The row's scroller, and the album grid's hover light (gridLight.ts) over its cards, each
+ * `li` with a data-cover. The light's wrapper is inside the scroller, so it scrolls with the
+ * cards. Home has a dozen rows: the light attaches at the first pointer or focus in one, and
+ * again for new cards.
+ */
+export function Strip({ list, ids, children, ...ul }: { list: RefObject<HTMLUListElement | null>; ids: string; children: ReactNode } & HTMLAttributes<HTMLUListElement>) {
+  const { client } = useApp()
+  const wrap = useRef<HTMLDivElement>(null)
+  const behind = useRef<HTMLCanvasElement>(null)
+  const over = useRef<HTMLCanvasElement>(null)
+  const detach = useRef<() => void>(null)
+  useEffect(
+    () => () => {
+      detach.current?.()
+      detach.current = null
+    },
+    [ids, client],
+  )
+  // In the capture phase, so the light's own listeners are there for this very event.
+  function attach() {
+    // The grid-size cover the card shows, so the theme is the one playing the album would apply.
+    const themeOf = async (cover: string) => {
+      const url = client.coverArtUrl(cover, coverPx(GRID_COVER))
+      return url ? themeFromCover(url) : null
+    }
+    detach.current ??= attachGridLight(wrap.current!, list.current!, behind.current!, over.current!, themeOf) ?? (() => {}) // no hover: nothing to attach
+  }
+  return (
+    <div className={s.scroller}>
+      <div ref={wrap} className={cx(lib.gridWrap, s.lit)} onPointerMoveCapture={attach} onFocusCapture={attach}>
+        <canvas ref={behind} className={lib.lightBehind} aria-hidden="true" />
+        <canvas ref={over} className={lib.lightOver} aria-hidden="true" />
+        <ul ref={list} className={s.strip} {...ul}>
+          {children}
+        </ul>
+      </div>
+    </div>
   )
 }
 
@@ -36,16 +79,6 @@ function AlbumCard({ item: { album, note, played }, eager }: { item: HomeItem; e
   const { playSongs } = usePlayer()
   // Right-click or a long press: the album's sheet. Scrolling the row lets a press go.
   const press = useLongPress(() => (openAlbum(album), true))
-  // The album's own palette, fetched on first hover or focus; CSS shows it while hovered or focused.
-  const [vars, setVars] = useState<Record<string, string>>()
-  function light() {
-    const url = vars || !album.coverArt ? undefined : client.coverArtUrl(album.coverArt, coverPx(GRID_COVER))
-    if (url)
-      void themeFromCover(url).then(
-        (t) => t && setVars(Object.fromEntries(Object.entries(themeVars(t)).map(([k, v]) => [k.replace('--', '--c-'), v]))),
-        () => {},
-      )
-  }
   async function play() {
     try {
       const songs = (await client.getAlbum(album.id)).song
@@ -54,8 +87,15 @@ function AlbumCard({ item: { album, note, played }, eager }: { item: HomeItem; e
       notify(err instanceof Error ? err.message : 'Could not load album', 'error')
     }
   }
+  const text = (title: ReactNode) => (
+    <>
+      {title}
+      <span className={lib.cardSub}>{album.artist}</span>
+      {note && <span className={lib.cardStats}>{note}</span>}
+    </>
+  )
   return (
-    <li className={cx(lib.card, s.card)} data-lit={vars ? '' : undefined} style={vars} onPointerEnter={light} onFocus={light} {...press}>
+    <li className={cx(lib.card, s.card)} data-cover={album.coverArt} {...press}>
       <div className={lib.cardArt}>
         <a href={href('album', album.id)} tabIndex={-1} aria-hidden="true">
           <Cover id={album.coverArt} size={GRID_COVER} eager={eager} />
@@ -64,11 +104,17 @@ function AlbumCard({ item: { album, note, played }, eager }: { item: HomeItem; e
           <I.Play />
         </button>
       </div>
-      <a className={lib.cardTitle} href={href('album', album.id)} data-rove>
-        {album.name}
-      </a>
-      <span className={lib.cardSub}>{album.artist}</span>
-      {note && <span className={lib.cardStats}>{note}</span>}
+      <div className={s.text}>
+        {text(
+          <a className={lib.cardTitle} href={href('album', album.id)} data-rove>
+            {album.name}
+          </a>,
+        )}
+        {/* The same text in the album's palette, shown where the hover light is (gridLight.ts). */}
+        <div className={lib.cardTextLit} data-lit-text aria-hidden="true">
+          {text(<span className={lib.cardTitle}>{album.name}</span>)}
+        </div>
+      </div>
     </li>
   )
 }

@@ -48,6 +48,7 @@ interface Ink {
  * `behind` under the cards for the fill and dots, `over` above the covers for their dots. The
  * grid's geometry is measured on resize, never per frame, and one rAF loop runs only while the
  * light moves or fades. Plain DOM, not React state: 500 cards per frame would cost far more.
+ * The sideways rows on home and the album page (AlbumStrip's Strip) are a one-row grid of it.
  */
 export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HTMLCanvasElement, over: HTMLCanvasElement, themeOf: (cover: string) => Promise<Theme | null>) {
   if (!matchMedia('(hover: hover)').matches) return
@@ -116,7 +117,8 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
     const cs = getComputedStyle(grid)
     const cols = cs.gridTemplateColumns.split(' ').length
     const first = rel(cards[0])!
-    const art = rel(cards[0]!.firstElementChild!)!
+    // The cover is the card's first child, or marked: a mix card's is inside its button.
+    const art = rel(cards[0]!.querySelector('[data-lit-art]') ?? cards[0]!.firstElementChild!)!
     const text = rel(textOf(cards[0]!) ?? undefined) ?? { ...first, y: art.y + art.h, h: 0 }
     geom = L.makeGeometry({
       first,
@@ -232,6 +234,7 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
   }
   const onFocusIn = (e: FocusEvent) => {
     const li = (e.target as Element).closest('li')
+    if (!geom) measure() // attached by this very focus (a strip's light is lazy), before the first resize callback
     if (!li || !geom || !(e.target as Element).matches(':focus-visible')) return
     pointer = null // the keyboard leads: a resting pointer doesn't pull the light back as the page scrolls; the next move does
     const a = L.artRect(geom, cards.indexOf(li))
