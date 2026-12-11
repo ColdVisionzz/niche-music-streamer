@@ -49,7 +49,7 @@ function trimSong(song: Song): Song {
  * (`genre:`, `year:`, `artist:`) narrow both, and an empty search lists recent picks.
  */
 export function SearchOverlay({ initial, onClose }: { initial: string; onClose: () => void }) {
-  const { client } = useApp()
+  const { client, notify } = useApp()
   const player = usePlayer()
   const { playSongs } = player
   const { albums } = useLibrary()
@@ -195,6 +195,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
         },
         // Once this overlay's Back entry is gone: opened now, the sheet's entry would go with it.
         openShortcuts: () => addEventListener('popstate', openShortcuts, { once: true }),
+        notify,
       },
       arg,
     )

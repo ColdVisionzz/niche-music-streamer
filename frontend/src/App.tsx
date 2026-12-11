@@ -67,11 +67,13 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
   const [actions, setActions] = useState<ActionsFor | null>(null)
   const nextId = useRef(0)
 
-  const notify = useCallback((message: string, tone: 'info' | 'error' = 'info') => {
+  const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), [])
+  const notify = useCallback<AppContextValue['notify']>((message, tone = 'info', opts) => {
     const id = nextId.current++
-    setToasts((t) => [...t.filter((x) => x.message !== message), { id, message, tone }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5000)
-  }, [])
+    setToasts((t) => [...t.filter((x) => x.message !== message), { id, message, tone, action: opts?.action }])
+    // A toast with a button stays a little longer, to reach it.
+    setTimeout(() => dismiss(id), opts?.action ? 6000 : 5000)
+  }, [dismiss])
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -93,7 +95,7 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
         <PersistQueue />
         {actions && <TrackActions of={actions} onClose={() => setActions(null)} />}
       </PlayerProvider>
-      <Toasts toasts={toasts} />
+      <Toasts toasts={toasts} dismiss={dismiss} />
     </AppContext.Provider>
   )
 }

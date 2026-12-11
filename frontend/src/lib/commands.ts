@@ -1,6 +1,7 @@
 // Command mode in the search overlay: `>` then a command, like a shell prompt.
 // Other features add theirs with `commands.push(...)`.
 import type { Client } from '../api/subsonic'
+import type { AppContextValue } from '../AppContext'
 import type { Player } from '../player/PlayerContext'
 import { fuzzy } from './fuzzy'
 import { cancelSleep, parseSleep, startSleep } from './sleep'
@@ -12,6 +13,7 @@ export interface CommandContext {
   /** Goes to a route, e.g. '/stats', from the overlay. */
   go: (path: string) => void
   openShortcuts: () => void
+  notify: AppContextValue['notify']
 }
 
 export interface Command {
@@ -64,7 +66,12 @@ export const commands: Command[] = [
     title: 'clear queue',
     keywords: ['empty'],
     // What's up next goes; the playing track plays on and the played ones stay, like any player's "clear".
-    run: ({ player: p }) => void p.clearAfter(),
+    // Undo puts them back after the current track, in order.
+    run: ({ player: p, notify }) => {
+      const tail = p.queue.slice(p.index + 1)
+      p.clearAfter()
+      if (tail.length) notify(`cleared ${tail.length} ${tail.length === 1 ? 'track' : 'tracks'}`, 'info', { action: { label: 'undo', run: () => p.playNext(tail) } })
+    },
   },
   {
     id: 'sleep',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { moveInQueue, queueWindow } from './queue'
+import { moveInQueue, queueWindow, restoreAt } from './queue'
 
 const q = (index: number, original: string[] | null = null) => ({ queue: ['a', 'b', 'c', 'd', 'e'], index, original, loadId: 7 })
 const at = (s: { queue: string[]; index: number }) => s.queue[s.index]
@@ -60,5 +60,27 @@ describe('queueWindow', () => {
     expect(queueWindow(6300, 6299, 20, 150)).toEqual({ start: 6279, end: 6300 })
     expect(queueWindow(3, 1, 20, 150)).toEqual({ start: 0, end: 3 })
     expect(queueWindow(0, 0, 20, 150)).toEqual({ start: 0, end: 0 })
+  })
+})
+
+describe('restoreAt', () => {
+  // Remove row i with the current track at c, then undo as the queue list does: append, then move.
+  const undo = (queue: string[], c: number, i: number) => {
+    const rest = queue.filter((_, j) => j !== i)
+    const index = i < c ? c - 1 : c
+    const s = moveInQueue({ queue: [...rest, queue[i]!], index }, rest.length, restoreAt(index, i - c, rest.length))
+    return { queue: s.queue, at: s.queue[s.index] }
+  }
+  const abc = ['a', 'b', 'c', 'd', 'e']
+
+  it('puts a removed row back where it was, before or after the current track', () => {
+    for (const i of [0, 1, 3, 4]) expect(undo(abc, 2, i)).toEqual({ queue: abc, at: 'c' })
+    expect(undo(abc, 0, 4)).toEqual({ queue: abc, at: 'a' })
+  })
+
+  it('keeps its place from the current track when that moved on, within the queue', () => {
+    expect(restoreAt(3, 1, 4)).toBe(4)
+    expect(restoreAt(3, 2, 4)).toBe(4)
+    expect(restoreAt(0, -3, 4)).toBe(0)
   })
 })

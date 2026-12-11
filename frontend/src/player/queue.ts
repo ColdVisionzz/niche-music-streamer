@@ -20,3 +20,10 @@ export function moveInQueue<S extends { queue: unknown[]; index: number }>(state
  * from `played` rows before the current track to `ahead` after it.
  */
 export const queueWindow = (n: number, index: number, played: number, ahead: number) => ({ start: Math.max(0, index - played), end: Math.min(n, index + 1 + ahead) })
+
+/**
+ * Where an undone removal goes back in, with the current track now at `index` in
+ * a queue of `n`: `offset` places from the current track, as it was when removed, so a track that
+ * ended meanwhile doesn't misplace it. Removing a played row moved `index` up one, hence the +1.
+ */
+export const restoreAt = (index: number, offset: number, n: number) => Math.max(0, Math.min(n, index + offset + (offset < 0 ? 1 : 0)))

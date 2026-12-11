@@ -211,6 +211,20 @@ button.tab {
 .toastError {
   border-left: 2px solid var(--danger);
 }
+/* `removed x [ undo ]`: the button sits at the end of the line, inside the padding. */
+.toastWithAction {
+  display: flex;
+  align-items: center;
+  gap: 2ch;
+  padding-block: 4px;
+}
+.toastAction {
+  flex: none;
+  margin-left: auto;
+  margin-right: -1ch;
+  color: var(--accent);
+  pointer-events: auto;
+}
 
 @media (max-width: 860px) {
   :root {

@@ -844,6 +844,32 @@
   }
 }
 
+/* Swipe a queue row left to remove it on touch: it slides off over `[ remove ]`, drawn just
+   past its right edge, which the list clips. The playing row only rubber-bands, so it shows none. */
+@media (pointer: coarse) {
+  .queueList {
+    overflow-x: clip;
+  }
+  .queueItem {
+    position: relative;
+    touch-action: pan-y;
+  }
+  .queueItem:not(.queueCurrent)::after {
+    content: '[ remove ]';
+    content: '[ remove ]' / '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    display: flex;
+    align-items: center;
+    padding-left: 16px;
+    color: var(--danger);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}
+
 /* A phone on its side: cover beside the text, sized by the height left over. */
 @media (max-width: 860px) and (orientation: landscape) {
   .np {

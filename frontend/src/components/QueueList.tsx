@@ -1,9 +1,11 @@
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import type { Song } from '../api/subsonic'
+import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
-import { moveInQueue, queueWindow } from '../player/queue'
+import { moveInQueue, queueWindow, restoreAt } from '../player/queue'
 import { cx, formatPlays, formatTime } from '../lib/format'
 import { href } from '../lib/router'
+import { useSwipe } from '../lib/useSwipe'
 import { useTrackPlays } from '../lib/playcounts'
 import { isManual, playNextFrom, queueSections } from '../lib/queueOrigin'
 import { isRadioSong, useRadio } from './Radio'
@@ -37,13 +39,19 @@ function dropIndex(d: Drag): number {
  * The Now Playing queue. Rows reorder by dragging their handle (Pointer Events,
  * so touch works; only the handle has touch-action: none), by keyboard on the handle
  * (Space/Enter lifts, arrows move, Space/Enter drops, Esc cancels), or from the row's menu
- * (play next, move to end). Quiet labels say where the upcoming tracks come from;
+ * (play next, move to end). A row goes by its menu, Delete on it, or a swipe left on touch, each
+ * with an undo toast. Quiet labels say where the upcoming tracks come from;
  * the played ones fold away under `# played (n)`. A queue can be the whole library (play on the
  * songs page), so only a window around the current track is drawn, and the rows are memoized:
  * a play/pause re-renders one row, not thousands. Rows carry their queue index in `data-i`.
  */
 export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | null> }) {
   const p = usePlayer()
+  const { notify } = useApp()
+  // The player as it is when an undo is pressed, seconds later.
+  // frozen if this list unmounts first; then the row returns at its old place from the then-current track.
+  const player = useRef(p)
+  player.current = p
   const plays = useTrackPlays()
   const [drag, setDrag] = useState<Drag>()
   const [lift, setLift] = useState<{ from: number; at: number }>()
@@ -158,9 +166,38 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
     }
   }
 
+  /**
+   * Removes row i, with `removed x [ undo ]`; undo puts the same entry back as many places from
+   * the current track as it was. `focus`: the control to focus in the row that takes its place.
+   */
+  function remove(i: number, focus?: string) {
+    const song = p.queue[i]
+    if (!song || i === p.index) return
+    const offset = i - p.index
+    p.removeAt(i)
+    say(`Removed ${song.title}`)
+    notify(`removed ${song.title}`, 'info', {
+      action: {
+        label: 'undo',
+        run: () => {
+          const q = player.current
+          const n = q.queue.length
+          // Appended, then moved: both apply to the latest queue, in order.
+          q.enqueue([song])
+          q.move(n, restoreAt(q.index, offset, n))
+        },
+      },
+    })
+    if (focus) setTimeout(() => listRef.current?.querySelector<HTMLElement>(`[data-i="${Math.min(i, n - 2)}"] ${focus}`)?.focus())
+  }
+
   function onHandleKey(e: KeyboardEvent, i: number, title: string) {
     const drop = e.key === ' ' || e.key === 'Enter'
     if (!lift) {
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault()
+        return remove(i, '[data-handle]')
+      }
       if (!drop) return
       setLift({ from: i, at: i })
       say(`Lifted ${title}, position ${i + 1} of ${n}. Up and down arrows move it, Space drops it, Escape cancels.`)
@@ -191,8 +228,10 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
     blur: (e) => lift && e.relatedTarget && (setLift(undefined), say('Cancelled')),
     play: (i) => (i === p.index ? p.toggle() : p.playAt(i)),
     menu: setMenu,
+    remove,
   }
   const [act] = useState<Actions>(() => ({
+    remove: (i, focus) => live.current.remove(i, focus),
     down: (e, i) => live.current.down(e, i),
     move: (e) => live.current.move(e),
     up: () => live.current.up(),
@@ -279,13 +318,13 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
         {said}
       </p>
       {/* Outside the <ol>: its children are the rows and their labels; measure() and the open-scroll find rows by data-i. */}
-      {open && <QueueMenu song={open.song} i={open.i} say={say} list={listRef} onClose={() => setMenu(undefined)} />}
+      {open && <QueueMenu song={open.song} i={open.i} say={say} remove={act.remove} onClose={() => setMenu(undefined)} />}
     </>
   )
 }
 
 /** A queue row's actions, as the same <dialog> sheet as TrackActions. Reads the live index, so it stays right if a track ends while open. */
-function QueueMenu({ song, i, say, list, onClose }: { song: Song; i: number; say: (s: string) => void; list: RefObject<HTMLOListElement | null>; onClose: () => void }) {
+function QueueMenu({ song, i, say, remove, onClose }: { song: Song; i: number; say: (s: string) => void; remove: Actions['remove']; onClose: () => void }) {
   const p = usePlayer()
   const ref = useRef<HTMLDialogElement>(null)
   const n = p.queue.length
@@ -339,16 +378,8 @@ function QueueMenu({ song, i, say, list, onClose }: { song: Song; i: number; say
             </a>
           )}
           {!current && (
-            <button
-              className="btn"
-              onClick={() => {
-                p.removeAt(i)
-                say(`Removed ${song.title}`)
-                close()
-                // Its row is gone: focus goes to the next row's button, or the one before at the end.
-                setTimeout(() => list.current?.querySelector<HTMLElement>(`[data-i="${Math.min(i, n - 2)}"] [aria-haspopup]`)?.focus())
-              }}
-            >
+            // Its row is gone: focus goes to the next row's button, or the one before at the end.
+            <button className="btn" onClick={() => (remove(i, '[aria-haspopup]'), close())}>
               Remove from queue
             </button>
           )}
@@ -367,6 +398,8 @@ interface Actions {
   blur: (e: FocusEvent) => void
   play: (i: number) => void
   menu: (key: string) => void
+  /** `focus`: a selector for the control to focus in the next row. */
+  remove: (i: number, focus?: string) => void
 }
 
 interface ItemProps {
@@ -390,6 +423,8 @@ interface ItemProps {
 
 /** One queue row and the label above it. Props only, no player context, so it re-renders only when they change. */
 const QueueItem = memo(function QueueItem({ song, i, pos, rowKey, label, labelShift, transform, current, playing, played, lifted, pressed, plays, act }: ItemProps) {
+  // On touch, left slides the row out and removes it; the playing row only gives a little.
+  const swipe = useSwipe({ x: { el: (li) => li, can: (dir) => dir < 0 && !current, go: () => act.remove(i) } })
   return (
     <>
       {label && (
@@ -397,10 +432,11 @@ const QueueItem = memo(function QueueItem({ song, i, pos, rowKey, label, labelSh
           {label}
         </li>
       )}
-      <li data-i={i} className={cx(s.queueItem, current && s.queueCurrent, played && s.queuePlayed, lifted && s.queueLifted)} style={transform ? { transform } : undefined}>
+      <li ref={swipe} data-i={i} className={cx(s.queueItem, current && s.queueCurrent, played && s.queuePlayed, lifted && s.queueLifted)} style={transform ? { transform } : undefined}>
         <button
           className={s.queueHandle}
           data-handle={pos}
+          data-noswipe
           aria-label={`Reorder ${song.title}`}
           title="Drag to reorder"
           aria-pressed={pressed}
@@ -413,7 +449,11 @@ const QueueItem = memo(function QueueItem({ song, i, pos, rowKey, label, labelSh
         >
           <I.Grip />
         </button>
-        <button className={s.queueMain} onClick={() => act.play(i)}>
+        <button
+          className={s.queueMain}
+          onClick={() => act.play(i)}
+          onKeyDown={(e) => (e.key === 'Delete' || e.key === 'Backspace') && (e.preventDefault(), act.remove(i, `.${s.queueMain}`))}
+        >
           <Cover id={song.coverArt} albumId={song.albumId} size={40} className={s.queueArt} />
           <span className={s.queueText}>
             <span>{song.title}</span>

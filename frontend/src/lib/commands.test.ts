@@ -61,8 +61,19 @@ describe('run', () => {
     clearAfter: () => calls.push('clear after'),
     setVolume: (v: number) => calls.push(`volume ${v}`),
     toggleShuffle: () => calls.push('shuffle'),
+    playNext: (songs: { id: string }[]) => calls.push(`play next ${songs.map((x) => x.id)}`),
   } as unknown as Player
-  const ctx: CommandContext = { player, client: {} as CommandContext['client'], go: (p) => void calls.push(`go ${p}`), openShortcuts: () => void calls.push('sheet') }
+  let undo = () => {}
+  const ctx: CommandContext = {
+    player,
+    client: {} as CommandContext['client'],
+    go: (p) => void calls.push(`go ${p}`),
+    openShortcuts: () => void calls.push('sheet'),
+    notify: (message, _, opts) => {
+      calls.push(`${message} [ ${opts?.action?.label} ]`)
+      undo = opts?.action?.run ?? (() => {})
+    },
+  }
   const run = (q: string) => {
     calls.length = 0
     const m = matchCommands(q)[0]!
@@ -73,7 +84,10 @@ describe('run', () => {
     expect(run('repeat one')).toEqual([undefined, 'cycle'])
     expect(run('repeat off')).toEqual([undefined, 'cycle', 'cycle'])
     expect(run('repeat all')).toEqual([undefined])
-    expect(run('clear queue')).toEqual([undefined, 'clear after'])
+    expect(run('clear queue')).toEqual([undefined, 'clear after', 'cleared 2 tracks [ undo ]'])
+    calls.length = 0
+    undo()
+    expect(calls).toEqual(['play next s2,s3'])
     expect(run('volume 40')).toEqual([undefined, 'volume 0.4'])
     expect(run('volume loud')[0]).toMatch(/0 to 100/)
     expect(run('shuffle off')).toEqual([undefined])
