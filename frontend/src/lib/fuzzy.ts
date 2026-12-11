@@ -120,13 +120,40 @@ export function mergeHits(local: Hit[], server: SearchResult | null): Hit[] {
     .map(({ h }) => h)
 }
 
+/** How well `query` names `title`: whole, its start, a word's start, inside it, scattered; 0 when not at all. */
+function nameMatch(query: string, title: string): number {
+  const q = fold(query.trim()).s.replace(/\s+/g, ' ')
+  const t = fold(title).s
+  if (!q) return 0
+  if (t === q) return 5
+  if (t.startsWith(q)) return 4
+  let at = t.indexOf(q)
+  if (at === -1) return fuzzy(q, title) ? 1 : 0
+  for (; at !== -1; at = t.indexOf(q, at + 1)) if (!isWordChar(t[at - 1])) return 3
+  return 2
+}
+
+/**
+ * The one hit the query most likely means, across kinds: ranked by how well the query
+ * matches its name alone, then artist before album before song, then the most played, then
+ * the given order. An album found only through its artist's name doesn't count.
+ */
+export function topResult(hits: Hit[], query: string): Hit | undefined {
+  const order = { artist: 0, album: 1, song: 2 }
+  const plays = (h: Hit) => (h.kind === 'song' ? h.song.playCount ?? 0 : 0)
+  return hits
+    .map((h, i) => ({ h, i, m: nameMatch(query, h.title) }))
+    .filter((x) => x.m)
+    .sort((a, b) => b.m - a.m || order[a.h.kind] - order[b.h.kind] || plays(b.h) - plays(a.h) || a.i - b.i)[0]?.h
+}
+
 /**
  * Keyboard movement in the search overlay. `kinds` is the kind of each hit, grouped as
- * mergeHits returns them. Artists and albums are rows: ← and → move within the row, and
+ * mergeHits returns them, after the top result if there is one. It, artists and albums are rows: ← and → move within the row, and
  * ↑ and ↓ jump to the next section. Songs are a list: ↑ and ↓ step through it and leave it
  * at its ends. Movement wraps around. Undefined means the key isn't handled here.
  */
-export function searchMove(kinds: Hit['kind'][], active: number, key: string): number | undefined {
+export function searchMove(kinds: (Hit['kind'] | 'top')[], active: number, key: string): number | undefined {
   const kind = kinds[active]
   if (!kind) return undefined
   if (key === 'ArrowLeft' || key === 'ArrowRight') {

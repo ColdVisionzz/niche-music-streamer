@@ -4,7 +4,7 @@ import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { FIELDS } from '../player/persist'
 import { useLibrary } from '../lib/library'
-import { fuzzy, mergeHits, searchMove, type Hit } from '../lib/fuzzy'
+import { fuzzy, mergeHits, searchMove, topResult, type Hit } from '../lib/fuzzy'
 import { filterHits, parseQuery, partialKeys, pushRecent, readRecent, removeFilter, searchFiltered, wishFromSearch, withKey, type Filter, type Recent } from '../lib/query'
 import { matchCommands, type CommandMatch } from '../lib/commands'
 import { useBackCloses } from '../lib/router'
@@ -113,9 +113,13 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     const local = albums ? searchFiltered(albums, parsed) : []
     return filterHits(mergeHits(local, text && server?.q === text ? server.r : null), parsed.filters, albums ?? [])
   }, [albums, parsed, text, server])
+  /** The best match by name across kinds, first and on Enter; the sections keep it too. */
+  const top = useMemo(() => topResult(hits, text), [hits, text])
+  /** What the keys move through: the top result, then the sections. */
+  const rows = useMemo(() => (top ? [top, ...hits] : hits), [top, hits])
   /** An empty search lists the recent picks instead. */
   const showRecent = !command && !q
-  /** No album for the text, once the server has said so: a last row offers to request it. Its index is hits.length. */
+  /** No album for the text, once the server has said so: a last row offers to request it. Its index is rows.length. */
   const wish = !command && text.length >= 3 && server?.q === text && !hits.some((h) => h.kind === 'album')
   useEffect(() => {
     setActive(0)
@@ -225,18 +229,18 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
       e.preventDefault()
       return setQuery(withKey(query, keys[0]))
     }
-    const list = showRecent ? recent : hits
+    const list = showRecent ? recent : rows
     const next = searchMove(
       // Recent picks are one list, newest first, whatever their kind.
       // The request row moves like one more song: after the song list, or a section of its own.
-      showRecent ? recent.map(() => 'song') : [...hits.map((h) => h.kind), ...(wish ? (['song'] as const) : [])],
+      showRecent ? recent.map(() => 'song') : [...(top ? (['top'] as const) : []), ...hits.map((h) => h.kind), ...(wish ? (['song'] as const) : [])],
       active,
       e.key,
     )
     if (next !== undefined) {
       e.preventDefault()
       setActive(next)
-    } else if (e.key === 'Enter' && wish && active === hits.length) {
+    } else if (e.key === 'Enter' && wish && active === rows.length) {
       e.preventDefault()
       request()
     } else if (e.key === 'Enter' && list[active]) {
@@ -256,10 +260,10 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     return m
   }, [albums])
 
-  const options = command ? commands : showRecent ? recent : hits
+  const options = command ? commands : showRecent ? recent : rows
   const count = options.length + (wish ? 1 : 0)
   const sections = (['artist', 'album', 'song'] as const)
-    .map((kind) => ({ kind, items: hits.flatMap((h, i) => (h.kind === kind ? [{ h, i }] : [])) }))
+    .map((kind) => ({ kind, items: hits.flatMap((h, i) => (h.kind === kind ? [{ h, i: i + (top ? 1 : 0) }] : [])) }))
     .filter((x) => x.items.length)
   const title = { artist: 'artists', album: 'albums', song: 'songs' }
   const option = (h: Hit | Recent, i: number) => ({
@@ -291,7 +295,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
               ? `${listId}-list-command`
               : showRecent
                 ? `${listId}-list-recent`
-                : [...sections.map((x) => `${listId}-list-${x.kind}`), ...(wish ? [`${listId}-list-wish`] : [])].join(' ') || undefined
+                : [...(top ? [`${listId}-list-top`] : []), ...sections.map((x) => `${listId}-list-${x.kind}`), ...(wish ? [`${listId}-list-wish`] : [])].join(' ') || undefined
           }
           aria-activedescendant={count ? `${listId}-${active}` : undefined}
           aria-autocomplete="list"
@@ -419,6 +423,36 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
             </ul>
           </section>
         )}
+        {top && (
+          <section className={s.overlaySection}>
+            <h3 className={cx('label', s.overlayLabel)} id={`${listId}-top`}>
+              top result
+            </h3>
+            <ul id={`${listId}-list-top`} role="listbox" aria-labelledby={`${listId}-top`} className={cx(s.overlay_song, s.overlayTop)}>
+              <li {...option(top, 0)} className={cx(s.overlayItem, active === 0 && s.overlayActive)}>
+                {top.kind === 'artist' && !artistCover.get(top.id) ? (
+                  <span className={cx(s.recentArt, s.chipInitial)} aria-hidden="true">
+                    {[...top.title][0]?.toUpperCase()}
+                  </span>
+                ) : (
+                  <Cover
+                    id={top.kind === 'artist' ? artistCover.get(top.id) : top.kind === 'album' ? top.album.coverArt : top.song.coverArt}
+                    albumId={top.kind === 'song' ? top.song.albumId : undefined}
+                    size={120}
+                    className={top.kind === 'artist' ? s.recentArt : undefined}
+                  />
+                )}
+                <span className={s.overlayText}>
+                  <span className={s.overlayTitle}>
+                    <Highlight text={top.title} query={text} />
+                  </span>
+                  {top.kind !== 'artist' && <span className={s.overlaySub}>{top.kind === 'album' ? top.album.artist : `${top.song.artist} — ${top.song.album}`}</span>}
+                </span>
+                <span className={s.overlayTime}>{top.kind === 'song' && queued.includes(top.id) ? 'queued' : top.kind}</span>
+              </li>
+            </ul>
+          </section>
+        )}
         {sections.map(({ kind, items }) => (
           <section key={kind} className={s.overlaySection}>
             <h3 className={cx('label', s.overlayLabel)} id={`${listId}-${kind}`}>
@@ -460,12 +494,12 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
       {wish && (
         <ul id={`${listId}-list-wish`} role="listbox" aria-label="Not in the library" className={cx(s.overlay_command, s.overlayWish)}>
           <li
-            id={`${listId}-${hits.length}`}
+            id={`${listId}-${rows.length}`}
             role="option"
-            aria-selected={active === hits.length}
-            onPointerMove={() => setActive(hits.length)}
+            aria-selected={active === rows.length}
+            onPointerMove={() => setActive(rows.length)}
             onClick={request}
-            className={cx(s.overlayItem, active === hits.length && s.overlayActive)}
+            className={cx(s.overlayItem, active === rows.length && s.overlayActive)}
           >
             <span>
               [&nbsp;+ request "<mark>{text}</mark>" on the wishlist&nbsp;]

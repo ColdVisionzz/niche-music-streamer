@@ -1118,6 +1118,19 @@ button.recentRow:hover {
   height: 40px;
   border-radius: 50%;
 }
+/* The top result: the songs' row, larger, with what kind it is where a song's length goes. */
+.overlay_song.overlayTop .overlayItem {
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 16px;
+}
+.overlayTop .recentArt {
+  width: 64px;
+  height: 64px;
+}
+.overlayTop .overlayTitle {
+  font-size: 16px;
+  font-weight: 700;
+}
 .recentRemove {
   width: 28px;
   height: 28px;

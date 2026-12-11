@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Album } from '../api/subsonic'
-import { fuzzy, mergeHits, searchLocal, searchMove } from './fuzzy'
+import type { Album, Song } from '../api/subsonic'
+import { fuzzy, mergeHits, searchLocal, searchMove, topResult, type Hit } from './fuzzy'
 
 const al = (id: string, name: string, artist: string, artistId = artist): Album => ({ id, name, artist, artistId, songCount: 1, duration: 1 })
 
@@ -78,9 +78,46 @@ describe('searchMove', () => {
     expect(move(0, 'ArrowUp')).toBe(6) // wrap up into the songs: the last one
   })
 
+  it('the top result is a section of its own', () => {
+    const top = ['top', 'artist', 'artist', 'song'] as const
+    expect(searchMove([...top], 0, 'ArrowRight')).toBe(0)
+    expect(searchMove([...top], 0, 'ArrowDown')).toBe(1)
+    expect(searchMove([...top], 1, 'ArrowUp')).toBe(0)
+    expect(searchMove([...top], 0, 'ArrowUp')).toBe(3)
+  })
+
   it('a single section still wraps', () => {
     expect(searchMove(['song', 'song'], 1, 'ArrowDown')).toBe(0)
     expect(searchMove(['album'], 0, 'ArrowDown')).toBe(0)
     expect(searchMove([], 0, 'ArrowDown')).toBeUndefined()
+  })
+})
+
+describe('topResult', () => {
+  const album = (title: string, sub = 'X'): Hit => ({ kind: 'album', id: title, title, sub, album: {} as Album })
+  const song = (title: string, playCount = 0): Hit => ({ kind: 'song', id: title, title, sub: '', song: { playCount } as Song })
+  const artist = (title: string): Hit => ({ kind: 'artist', id: title, title })
+
+  it('a song named by its start beats albums that only contain the letters', () => {
+    const hits = [album('Hollow Ground'), album('Hollowed'), song('Lowlight')]
+    expect(topResult(hits, 'low')?.title).toBe('Lowlight')
+    expect(topResult(hits, 'lowl')?.title).toBe('Lowlight')
+  })
+
+  it('whole name > start > word start > inside > scattered', () => {
+    expect(topResult([song('Below'), song('A Lower Tone'), song('Lowest'), song('Low')], 'low')?.title).toBe('Low')
+    expect(topResult([song('Below'), song('A Lower Tone'), song('Lowest')], 'low')?.title).toBe('Lowest')
+    expect(topResult([song('Below'), song('A Lower Tone')], 'low')?.title).toBe('A Lower Tone')
+    expect(topResult([song('l-o-w'), song('Below')], 'low')?.title).toBe('Below')
+  })
+
+  it('ties: artist, album, song, then the most played', () => {
+    expect(topResult([song('Low'), album('Low'), artist('Low')], 'low')?.kind).toBe('artist')
+    expect(topResult([song('Lowa', 1), song('Lowb', 9)], 'low')?.title).toBe('Lowb')
+  })
+
+  it('nothing for an album found by its artist alone, or no query', () => {
+    expect(topResult([album('Souvlaki', 'Slowdive')], 'slowdive')).toBeUndefined()
+    expect(topResult([song('Low')], ' ')).toBeUndefined()
   })
 })
