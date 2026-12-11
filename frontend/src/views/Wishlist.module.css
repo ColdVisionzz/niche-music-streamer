@@ -87,10 +87,12 @@
 }
 .modTools button::before {
   content: '[';
+  content: '[' / '';
   color: var(--faint);
 }
 .modTools button::after {
   content: ']';
+  content: ']' / '';
   color: var(--faint);
 }
 /* Touch: the mod tools on a line of their own, 44 px to press. Their ::after is the `]`,

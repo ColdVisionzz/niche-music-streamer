@@ -15,6 +15,7 @@
 }
 .wordmark::before {
   content: '> ';
+  content: '> ' / '';
   color: var(--accent);
 }
 
@@ -43,6 +44,7 @@
 /* A prompt marks the current section instead of a filled pill. */
 .navLink.active::before {
   content: '>';
+  content: '>' / '';
   position: absolute;
   left: -2ch;
   color: var(--accent);
@@ -155,6 +157,7 @@ button.tab {
 }
 .moreLink.active::before {
   content: '> ';
+  content: '> ' / '';
   white-space: pre;
 }
 .moreAccount {

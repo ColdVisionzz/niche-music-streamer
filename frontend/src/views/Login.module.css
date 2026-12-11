@@ -26,6 +26,7 @@
 }
 .tagline::before {
   content: '// ';
+  content: '// ' / '';
   color: var(--faint);
 }
 .form {

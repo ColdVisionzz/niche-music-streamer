@@ -49,6 +49,7 @@
 }
 .progress::before {
   content: '~ ';
+  content: '~ ' / '';
   color: var(--accent);
 }
 
@@ -102,6 +103,7 @@
 }
 .columnHead::before {
   content: '## ';
+  content: '## ' / '';
   color: var(--faint);
 }
 .list {
@@ -342,6 +344,7 @@ button.itemMain:hover {
 }
 .readout::before {
   content: '> ';
+  content: '> ' / '';
   color: var(--accent);
 }
 .heat {
