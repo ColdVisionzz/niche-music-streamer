@@ -47,6 +47,7 @@ type Entry = { key: number; back: boolean }
 let nextKey = Date.now()
 let current = stamp(false)
 let lastY = 0
+let lastHash = location.hash
 const scrollByKey = new Map<number, number>()
 
 function stamp(back: boolean): number {
@@ -59,9 +60,16 @@ function stamp(back: boolean): number {
 
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
 addEventListener('scroll', () => (lastY = scrollY), { passive: true })
-addEventListener('hashchange', () => {
+function moved() {
   scrollByKey.set(current, lastY)
   current = stamp(true)
+  lastHash = location.hash
+}
+addEventListener('hashchange', moved)
+// Opening the URL that is already open (address bar, bookmark) adds an entry with no state and
+// no hashchange, and Back over it lands on another key with the same hash: still a new entry.
+addEventListener('popstate', () => {
+  if (location.hash === lastHash && (history.state as Entry | null)?.key !== current) moved()
 })
 
 /**
