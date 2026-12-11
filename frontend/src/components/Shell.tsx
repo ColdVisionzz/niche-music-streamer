@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Component, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href, restoreScroll, useBackCloses, useRoute } from '../lib/router'
 import { cx } from '../lib/format'
+import { lazy } from '../lib/lazy'
 import { useIsAdmin } from '../lib/admin'
 import { PlayerBar } from './PlayerBar'
 import { SidePanel, toggleQueue } from './SidePanel'
@@ -117,9 +118,11 @@ export function Shell() {
 
       <main className={s.main}>
         {!online && <div className={s.offline}>You are offline. Browsing and playback resume when the connection returns.</div>}
-        <Suspense fallback={null}>
-          <RouteView route={route} />
-        </Suspense>
+        <PageBoundary key={route.join('/')}>
+          <Suspense fallback={null}>
+            <RouteView route={route} />
+          </Suspense>
+        </PageBoundary>
       </main>
 
       <SidePanel />
@@ -187,6 +190,29 @@ function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: b
   )
 }
 
+/**
+ * A page that throws (a chunk gone after a deploy) shows a line and a reload, instead of
+ * taking the whole app down: the player bar, outside it, keeps playing. Keyed by route, so
+ * going elsewhere tries again.
+ */
+class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className={lib.status} role="alert">
+        <p>couldn't load this page.</p>
+        <button className="btn" onClick={() => location.reload()}>
+          reload
+        </button>
+      </div>
+    )
+  }
+}
+
 function RouteView({ route }: { route: string[] }) {
   const [section, id] = route
   switch (section) {
@@ -235,13 +261,15 @@ function ownsKey(el: EventTarget | null, key: string) {
   return key === ' ' && (el.tagName === 'BUTTON' || el.tagName === 'A' || el instanceof HTMLInputElement)
 }
 
+const sheetOpen = () => !!document.querySelector('dialog[open]')
+
 /** Shortcuts outside text fields. `openSearch` is undefined while the search overlay is open. */
 function useKeyboardShortcuts(openSearch?: (initial: string) => void) {
   const p = usePlayer()
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      // A control that handled the key itself (the rating slider) keeps it.
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || !openSearch || shortcutsOpen()) return
+      // A control that handled the key itself (the rating slider) keeps it; an open sheet (actions, more, a queue menu) keeps them all.
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || !openSearch || shortcutsOpen() || sheetOpen()) return
       if (isTextInput(e.target)) {
         if (e.key === 'Escape') (e.target as HTMLElement).blur()
         return
@@ -285,7 +313,7 @@ function useKeyboardShortcuts(openSearch?: (initial: string) => void) {
     }
     // Stop Space from also "clicking" a mouse-focused button on keyup.
     function onKeyUp(e: KeyboardEvent) {
-      if (e.key === ' ' && !isTextInput(e.target) && !ownsKey(e.target, ' ')) e.preventDefault()
+      if (e.key === ' ' && !sheetOpen() && !isTextInput(e.target) && !ownsKey(e.target, ' ')) e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKeyUp)
