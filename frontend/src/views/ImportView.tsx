@@ -6,7 +6,9 @@ import { snapshotOf } from '../lib/albumState'
 import { parseRym, planImport, type ImportPlan, type RymEntry } from '../lib/rym'
 import { starGlyphs } from '../lib/ratings'
 import { href } from '../lib/router'
+import { cx } from '../lib/format'
 import { Status } from '../components/Status'
+import * as I from '../components/Icons'
 import s from '../components/Library.module.css'
 
 const line = (e: RymEntry) => `${e.artist} — ${e.title}`
@@ -20,9 +22,11 @@ export function ImportView() {
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState<string>()
+  const [file, setFile] = useState<string>()
 
   async function pick(file: File | undefined) {
     if (!file || !library.albums) return
+    setFile(file.name)
     setError(undefined)
     setDone(undefined)
     try {
@@ -55,10 +59,18 @@ export function ImportView() {
       <header className={s.pageHead}>
         <h1 className={s.pageTitle}>import ratings</h1>
       </header>
-      <p className={s.importText}>
-        Pick a RateYourMusic export (JSON: <code>artist</code>, <code>title</code>, <code>rating</code> from 0.5 to 5). Nothing is saved until you confirm the preview.
-      </p>
-      <input className={s.importFile} type="file" accept=".json,application/json" aria-label="RYM export file" onChange={(e) => pick(e.target.files?.[0])} />
+      {/* The native file input, hidden but focusable inside its label: the label is the button. */}
+      <div className={s.importDrop}>
+        <I.Upload />
+        <p className={s.importText}>
+          Pick a RateYourMusic export (JSON: <code>artist</code>, <code>title</code>, <code>rating</code> from 0.5 to 5). Nothing is saved until you confirm the preview.
+        </p>
+        <label className={cx('btn', !plan && 'btn-primary', s.importFile)}>
+          <input type="file" accept=".json,application/json" aria-label="RYM export file" onChange={(e) => pick(e.target.files?.[0])} />
+          {file ? 'choose another file' : 'choose a file'}
+        </label>
+        {file && <span className={s.faint}>{file}</span>}
+      </div>
       {error && (
         <p className={s.importError} role="alert">
           {error}
@@ -89,7 +101,7 @@ export function ImportView() {
           )}
           {plan.unmatched.length > 0 && (
             <>
-              <h2 className={s.sectionLabel}>not in the library, or named too differently ({plan.unmatched.length}); rate these on the album page</h2>
+              <h2 className={cx('section-title', s.importHead)}>not in the library, or named too differently ({plan.unmatched.length}); rate these on the album page</h2>
               <ul className={s.importList}>
                 {plan.unmatched.map((e, i) => (
                   <li key={i}>
@@ -108,7 +120,7 @@ export function ImportView() {
 function ImportList({ title, items }: { title: string; items: Array<[string, string, string]> }) {
   return (
     <>
-      <h2 className={s.sectionLabel}>{title}</h2>
+      <h2 className={cx('section-title', s.importHead)}>{title}</h2>
       <ul className={s.importList}>
         {items.map(([left, id, right], i) => (
           <li key={i}>

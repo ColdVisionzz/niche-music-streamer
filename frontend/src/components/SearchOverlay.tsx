@@ -12,6 +12,7 @@ import { cx, formatTime } from '../lib/format'
 import { enqueueFrom } from '../lib/queueOrigin'
 import { Cover } from './Cover'
 import { Key, openShortcuts } from './Shortcuts'
+import * as I from './Icons'
 import s from './Library.module.css'
 
 /** Matched characters of `text` wrapped in <mark>: those of `query`, or the given `indices`. */
@@ -218,6 +219,17 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     if (away) (document.activeElement as HTMLElement | null)?.blur()
   }
 
+  /** The top result's play button: a song plays as on Enter, an album plays instead of opening. */
+  function playTop(h: Hit) {
+    if (h.kind !== 'album') return choose(h)
+    remember(h)
+    ref.current?.close()
+    client.getAlbum(h.id).then(
+      (a) => playSongs(a.song),
+      (err) => notify(err instanceof Error ? err.message : 'Could not load the album', 'error'),
+    )
+  }
+
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (command) {
       const m = commands[active]
@@ -291,58 +303,63 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
       onClose={onClose}
       onClick={(e) => e.target === ref.current && ref.current.close()}
     >
-      <div className={cx(s.overlayHead, command && s.overlayCommand)}>
-        <input
-          className={s.overlayInput}
-          // Not type="search": Chrome uses Esc there to clear the field, and the dialog never closes.
-          type="text"
-          enterKeyHint="search"
-          role="combobox"
-          aria-expanded={count > 0}
-          aria-controls={
-            command
-              ? `${listId}-list-command`
-              : showRecent
-                ? `${listId}-list-recent`
-                : [...(top ? [`${listId}-list-top`] : []), ...sections.map((x) => `${listId}-list-${x.kind}`), ...(wish ? [`${listId}-list-wish`] : [])].join(' ') || undefined
-          }
-          aria-activedescendant={count ? `${listId}-${active}` : undefined}
-          aria-autocomplete="list"
-          aria-label={command ? 'Run a command' : 'Search your library'}
-          placeholder="search your library"
-          autoComplete="off"
-          spellCheck={false}
-          autoFocus
-          ref={input}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={onKeyDown}
-        />
+      <div className={s.overlayHead}>
+        <div className={s.overlayField}>
+          {/* Command mode names itself where the search icon was; the typed `>` stays in the field. */}
+          {command ? (
+            <span className={s.modeChip} aria-hidden="true">
+              commands
+            </span>
+          ) : (
+            <I.Search />
+          )}
+          <input
+            className={s.overlayInput}
+            // Not type="search": Chrome uses Esc there to clear the field, and the dialog never closes.
+            type="text"
+            enterKeyHint="search"
+            role="combobox"
+            aria-expanded={count > 0}
+            aria-controls={
+              command
+                ? `${listId}-list-command`
+                : showRecent
+                  ? `${listId}-list-recent`
+                  : [...(top ? [`${listId}-list-top`] : []), ...sections.map((x) => `${listId}-list-${x.kind}`), ...(wish ? [`${listId}-list-wish`] : [])].join(' ') || undefined
+            }
+            aria-activedescendant={count ? `${listId}-${active}` : undefined}
+            aria-autocomplete="list"
+            aria-label={command ? 'Run a command' : 'Search your library'}
+            placeholder={command ? 'type a command' : 'artists, albums or songs'}
+            autoComplete="off"
+            spellCheck={false}
+            autoFocus
+            ref={input}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onKeyDown}
+          />
+          {query && (
+            <button className={cx('icon-button', s.overlayClear)} aria-label="Clear the search" onClick={() => edit('')}>
+              <I.Close />
+            </button>
+          )}
+        </div>
         <button className={cx('link-button', s.overlayClose)} onClick={() => ref.current?.close()}>
-          <span className={s.closeKey}>[esc] </span>close
+          cancel
         </button>
-        {command ? (
-          <p className={cx(s.hint, s.overlayKeys)}>
-            <kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>Tab</kbd> complete · <kbd>Enter</kbd> run · <kbd>Esc</kbd> close
-          </p>
-        ) : (
-          <p className={cx(s.hint, s.overlayKeys)}>
-            <kbd>↑</kbd> <kbd>↓</kbd> sections and songs · <Key k="←" /> <Key k="→" /> along a row · <kbd>Enter</kbd> open or play ·{' '}
-            <kbd>Shift</kbd>+<kbd>Enter</kbd> queue a song · <kbd>&gt;</kbd> commands · <kbd>Esc</kbd> close
-          </p>
-        )}
         {(parsed.filters.length > 0 || keys.length > 0) && (
           <div className={s.queryRow}>
             {parsed.filters.map((f) => (
               <button key={f.start} className={s.queryChip} onClick={() => edit(removeFilter(query, f))} aria-label={`Remove the filter ${f.key} ${f.value}`}>
-                {f.key}: <b>{filterLabel(f)}</b> <span aria-hidden="true">×</span>
+                {f.key}: <b>{filterLabel(f)}</b> <I.Close />
               </button>
             ))}
             {keys.length > 0 && (
               <p className={s.queryKeys}>
                 <span className="label">filters</span>
                 {keys.map((k) => (
-                  <button key={k} className="link-button" onClick={() => edit(withKey(query, k))}>
+                  <button key={k} className={s.queryKey} onClick={() => edit(withKey(query, k))}>
                     <b>{k}:</b>
                     {EXAMPLES[k]}
                   </button>
@@ -362,19 +379,29 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
       </p>
       {problem && <p className={s.overlayProblem}>{problem}</p>}
       <div className={s.overlayBody}>
+        {showRecent && !recent.length && (
+          <div className={s.overlayHello}>
+            <I.Search />
+            <p>find any artist, album or song as you type. narrow it down with a filter, or run a command.</p>
+            <button className="chip" onClick={() => edit('>')}>
+              <I.Keyboard /> commands
+            </button>
+          </div>
+        )}
         {showRecent && recent.length > 0 && (
           <section className={s.overlaySection}>
             <div className={s.recentHead}>
-              <h3 className={cx('label', s.overlayLabel)} id={`${listId}-recent`}>
-                recent
+              <h3 className={s.overlayLabel} id={`${listId}-recent`}>
+                recent searches
               </h3>
-              <button className="link-button" 
+              <button
+                className="link-button"
                 onClick={() => {
                   saveRecent([])
                   input.current?.focus()
                 }}
               >
-                clear
+                clear all
               </button>
             </div>
             <ul id={`${listId}-list-recent`} role="listbox" aria-labelledby={`${listId}-recent`} className={cx(s.overlay_song, s.recentList)}>
@@ -389,9 +416,11 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
                   )}
                   <span className={s.overlayText}>
                     <span className={s.overlayTitle}>{r.title}</span>
-                    {r.sub && <span className={s.overlaySub}>{r.sub}</span>}
+                    <span className={s.overlaySub}>
+                      {r.kind}
+                      {r.sub && ` · ${r.sub}`}
+                    </span>
                   </span>
-                  <span className={s.overlayTime}>{r.kind}</span>
                   <button
                     className={cx('icon-button', s.recentRemove)}
                     aria-label={`Remove “${r.title}” from recent`}
@@ -400,7 +429,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
                       forget(r)
                     }}
                   >
-                    ×
+                    <I.Close />
                   </button>
                 </li>
               ))}
@@ -409,7 +438,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
         )}
         {command && commands.length > 0 && (
           <section className={s.overlaySection}>
-            <h3 className={cx('label', s.overlayLabel)} id={`${listId}-command`}>
+            <h3 className={s.overlayLabel} id={`${listId}-command`}>
               commands
             </h3>
             <ul id={`${listId}-list-command`} role="listbox" aria-labelledby={`${listId}-command`} className={s.overlay_command}>
@@ -434,10 +463,10 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
         )}
         {top && (
           <section className={s.overlaySection}>
-            <h3 className={cx('label', s.overlayLabel)} id={`${listId}-top`}>
+            <h3 className={s.overlayLabel} id={`${listId}-top`}>
               top result
             </h3>
-            <ul id={`${listId}-list-top`} role="listbox" aria-labelledby={`${listId}-top`} className={cx(s.overlay_song, s.overlayTop)}>
+            <ul id={`${listId}-list-top`} role="listbox" aria-labelledby={`${listId}-top`} className={s.overlayTop}>
               <li {...option(top, 0)} className={cx(s.overlayItem, active === 0 && s.overlayActive)}>
                 {top.kind === 'artist' && !artistCover.get(top.id) ? (
                   <span className={cx(s.recentArt, s.chipInitial)} aria-hidden="true">
@@ -455,16 +484,32 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
                   <span className={s.overlayTitle}>
                     <Highlight text={top.title} query={text} />
                   </span>
-                  {top.kind !== 'artist' && <span className={s.overlaySub}>{top.kind === 'album' ? top.album.artist : `${top.song.artist} — ${top.song.album}`}</span>}
+                  <span className={s.overlaySub}>
+                    <span className={s.kind}>{top.kind === 'song' && queued.includes(top.id) ? 'queued' : top.kind}</span>
+                    {top.kind === 'album' ? top.album.artist : top.kind === 'song' ? `${top.song.artist} — ${top.song.album}` : ''}
+                  </span>
                 </span>
-                <span className={s.overlayTime}>{top.kind === 'song' && queued.includes(top.id) ? 'queued' : top.kind}</span>
+                {top.kind !== 'artist' && (
+                  // For the pointer: Enter already plays a song or opens an album, and an option holds no tab stop.
+                  <button
+                    className={cx('play-button', s.topPlay)}
+                    tabIndex={-1}
+                    aria-label={`Play ${top.title}`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      playTop(top)
+                    }}
+                  >
+                    <I.Play />
+                  </button>
+                )}
               </li>
             </ul>
           </section>
         )}
         {sections.map(({ kind, items }) => (
           <section key={kind} className={s.overlaySection}>
-            <h3 className={cx('label', s.overlayLabel)} id={`${listId}-${kind}`}>
+            <h3 className={s.overlayLabel} id={`${listId}-${kind}`}>
               {title[kind]}
             </h3>
             <ul id={`${listId}-list-${kind}`} role="listbox" aria-labelledby={`${listId}-${kind}`} className={s[`overlay_${kind}`]}>
@@ -472,7 +517,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
                 <li key={`${h.kind}:${h.id}`} {...option(h, i)} className={cx(s.overlayItem, i === active && s.overlayActive)}>
                   {h.kind === 'artist' ? (
                     artistCover.get(h.id) ? (
-                      <Cover id={artistCover.get(h.id)} size={40} className={s.chipArt} />
+                      <Cover id={artistCover.get(h.id)} size={120} className={s.chipArt} />
                     ) : (
                       <span className={cx(s.chipArt, s.chipInitial)} aria-hidden="true">
                         {[...h.title][0]?.toUpperCase()}
@@ -485,6 +530,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
                     <span className={s.overlayTitle}>
                       <Highlight text={h.title} query={text} />
                     </span>
+                    {h.kind === 'artist' && <span className={s.overlaySub}>artist</span>}
                     {h.kind === 'album' && <span className={s.overlaySub}>{h.album.artist}</span>}
                     {h.kind === 'song' && (
                       <span className={s.overlaySub}>
@@ -498,8 +544,9 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
             </ul>
           </section>
         ))}
+        {q && !hits.length && (text ? server?.q === text : parsed.filters.length > 0) && <p className={s.overlayEmpty}>no matches for “{q}”</p>}
+        {command && !commands.length && <p className={s.overlayEmpty}>no command matches “{query.slice(1).trim()}”</p>}
       </div>
-      {q && !hits.length && (text ? server?.q === text : parsed.filters.length > 0) && <p className={s.overlayEmpty}>no matches for "{q}"</p>}
       {wish && (
         <ul id={`${listId}-list-wish`} role="listbox" aria-label="Not in the library" className={cx(s.overlay_command, s.overlayWish)}>
           <li
@@ -510,13 +557,54 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
             onClick={request}
             className={cx(s.overlayItem, active === rows.length && s.overlayActive)}
           >
+            <I.Plus />
             <span>
-              [&nbsp;+ request "<mark>{text}</mark>" on the wishlist&nbsp;]
+              not here? request “<mark>{text}</mark>” on the wishlist
             </span>
           </li>
         </ul>
       )}
-      {command && !commands.length && <p className={s.overlayEmpty}>no command matches "{query.slice(1).trim()}"</p>}
+      {/* The keys, as a quiet footer; phones have none to press. */}
+      <p className={s.overlayKeys}>
+        {command ? (
+          <>
+            <span>
+              <kbd>↑</kbd>
+              <kbd>↓</kbd> move
+            </span>
+            <span>
+              <kbd>Tab</kbd> complete
+            </span>
+            <span>
+              <kbd>Enter</kbd> run
+            </span>
+          </>
+        ) : (
+          <>
+            <span>
+              <kbd>↑</kbd>
+              <kbd>↓</kbd> move
+            </span>
+            <span>
+              <Key k="←" />
+              <Key k="→" /> along a row
+            </span>
+            <span>
+              <kbd>Enter</kbd> open or play
+            </span>
+            <span>
+              <kbd>Shift</kbd>
+              <kbd>Enter</kbd> queue
+            </span>
+            <span>
+              <kbd>&gt;</kbd> commands
+            </span>
+          </>
+        )}
+        <span>
+          <kbd>Esc</kbd> close
+        </span>
+      </p>
     </dialog>
   )
 }

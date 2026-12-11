@@ -7,6 +7,7 @@ import { matchLibrary } from '../lib/matchLibrary'
 import { href, setQuery, useQuery } from '../lib/router'
 import { cx, plural } from '../lib/format'
 import { Status } from '../components/Status'
+import * as I from '../components/Icons'
 import l from '../components/Library.module.css'
 import s from './Wishlist.module.css'
 
@@ -128,7 +129,17 @@ export function WishlistView() {
             ))}
           </div>
         </div>
-        {open.length ? open.map(post) : <p className={s.empty}>no open requests. be the first to post one.</p>}
+        {open.length ? (
+          open.map(post)
+        ) : (
+          <div className={s.empty}>
+            <I.Wishlist />
+            <p>no open requests. missing an album? be the first to ask for it.</p>
+            <button className="btn btn-primary" onClick={() => document.getElementById('wish-artist')?.focus()}>
+              <I.Plus /> post a request
+            </button>
+          </div>
+        )}
         {closed.length > 0 && (
           <details className={s.archive}>
             <summary>archive: {plural(closed.length, 'locked thread')}</summary>
@@ -189,7 +200,7 @@ function Post({ wish: w, posts, albumId, isAdmin, onVote, onResolve }: {
       </div>
       <div className={s.content}>
         <h3 className={s.subject}>
-          {w.resolved && <span className={cx(s.tag, w.resolved.outcome === 'added' ? s.added : s.declined)}>[{w.resolved.outcome}]</span>}
+          {w.resolved && <span className={cx(s.tag, w.resolved.outcome === 'added' ? s.added : s.declined)}>{w.resolved.outcome}</span>}
           {title}
         </h3>
         {w.note && <p className={s.message}>{w.note}</p>}
@@ -249,7 +260,7 @@ function Reply({ onPost }: { onPost: (wish: { artist: string; name: string; year
       <div className={s.fields}>
         <label className={s.field}>
           <span className="label">artist</span>
-          <input name="artist" required maxLength={1000} value={artist} onChange={(e) => setArtist(e.target.value)} />
+          <input id="wish-artist" name="artist" required maxLength={1000} value={artist} onChange={(e) => setArtist(e.target.value)} />
         </label>
         <label className={s.field}>
           <span className="label">album</span>

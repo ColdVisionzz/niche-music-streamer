@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useLibrary } from '../lib/library'
@@ -19,7 +19,6 @@ import {
   listeningClock,
   periodStats,
   streaks,
-  textBar,
   toSeries,
   topItems,
   yearBounds,
@@ -136,7 +135,7 @@ const CELLS: Array<[keyof Totals, string]> = [
 function Summary({ stats }: { stats: PeriodStats }) {
   return (
     <section aria-labelledby="summary-head">
-      <h2 className={lib.sectionLabel} id="summary-head">
+      <h2 className="section-title" id="summary-head">
         summary · last {stats.days} days
       </h2>
       <dl className={s.summary}>
@@ -156,7 +155,7 @@ function TopLists({ stats }: { stats: PeriodStats }) {
   const [tab, setTab] = useState<Dimension>('artist')
   return (
     <section aria-labelledby="top-head">
-      <h2 className={lib.sectionLabel} id="top-head">
+      <h2 className="section-title" id="top-head">
         top · last {stats.days} days
       </h2>
       <div className={cx(s.controls, s.tabs)}>
@@ -199,13 +198,12 @@ function TopList({ dim, label, stats, active }: { dim: Dimension; label: string;
     const body = (
       <>
         <span className={s.rank}>{rank}</span>
-        <Cover id={cover} size={40} className={s.art} />
+        <Cover id={cover} size={40} className={cx(s.art, dim === 'artist' && s.round)} />
         <span className={s.name}>
           <span className={s.title}>{item.title}</span>
           {dim !== 'artist' && <span className={s.sub}>{item.artist}</span>}
-          <span className={s.bar} aria-hidden>
-            {textBar(item.total, top, 12)}
-          </span>
+          {/* Its plays against the top item's. */}
+          <span className={s.bar} style={{ '--w': `${Math.round((item.total / (top || 1)) * 100)}%` } as CSSProperties} aria-hidden />
         </span>
         <span className={s.count}>
           {fmt(item.total)}
@@ -251,8 +249,8 @@ function TopList({ dim, label, stats, active }: { dim: Dimension; label: string;
       {!items.length && <p className={s.faint}>no scrobbles in this period.</p>}
       <ol className={s.list}>{shown.map((item, i) => row(item, i + 1))}</ol>
       {items.length > 10 && (
-        <button className="link-button" aria-expanded={more} onClick={() => setMore((m) => !m)}>
-          {more ? '[ less ]' : '[ more ]'}
+        <button className={cx('btn', s.more)} aria-expanded={more} onClick={() => setMore((m) => !m)}>
+          {more ? 'show less' : 'show more'}
         </button>
       )}
     </div>
@@ -274,7 +272,7 @@ function OverTime({ rows, stats }: { rows: Scrobble[]; stats: PeriodStats }) {
   const noun = DIMS.find(([d]) => d === dim)![1]
   return (
     <section aria-labelledby="time-head">
-      <h2 className={lib.sectionLabel} id="time-head">
+      <h2 className="section-title" id="time-head">
         over time
       </h2>
       <div className={s.controls}>
@@ -372,7 +370,7 @@ function Clock({ rows, stats }: { rows: Scrobble[]; stats: PeriodStats }) {
 
   return (
     <section aria-labelledby="clock-head">
-      <h2 className={lib.sectionLabel} id="clock-head">
+      <h2 className="section-title" id="clock-head">
         listening clock · {label}
       </h2>
       <div className={s.controls}>
@@ -561,7 +559,7 @@ function Year({ rows }: { rows: Scrobble[] }) {
   }
   if (months[1] && months[1].week - months[0]!.week < 3) months.shift()
   const head = (
-    <h2 className={lib.sectionLabel} id="year-head">
+    <h2 className="section-title" id="year-head">
       a year of listening · last 53 weeks, any period
     </h2>
   )

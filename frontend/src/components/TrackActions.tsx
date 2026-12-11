@@ -1,14 +1,52 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Album, Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
-import { plural } from '../lib/format'
+import { cx, plural } from '../lib/format'
 import { enqueueFrom, playNextFrom } from '../lib/queueOrigin'
 import { href, useBackCloses } from '../lib/router'
 import { startRadio } from './Radio'
 import { useHearts } from '../lib/hearts'
 import { cancelSleep, parseSleep, startSleep, useSleep } from '../lib/sleep'
+import { Cover } from './Cover'
+import * as I from './Icons'
 import s from './Library.module.css'
+
+/**
+ * Where the pointer last went down or right-clicked: a menu opened by it shows there, as a context
+ * menu does. Captured, so a row's own handlers can't hide it from us.
+ */
+let pointer: { x: number; y: number; at: number } | undefined
+if (typeof window !== 'undefined')
+  for (const type of ['pointerdown', 'contextmenu'])
+    addEventListener(type, (e) => (pointer = { x: (e as MouseEvent).clientX, y: (e as MouseEvent).clientY, at: performance.now() }), { capture: true, passive: true })
+
+/** A chain link, drawn like Icons.tsx (which has none). */
+const LinkIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1" />
+    <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" />
+  </svg>
+)
+
+/** A row of the menu: an icon and a label. A link when it goes somewhere. */
+function Item({ icon, href: to, onClick, disabled, children }: { icon: ReactNode; href?: string; onClick: (e: { preventDefault(): void }) => void; disabled?: boolean; children: ReactNode }) {
+  const body = (
+    <>
+      {icon}
+      <span>{children}</span>
+    </>
+  )
+  return to ? (
+    <a className={s.menuItem} href={to} onClick={onClick}>
+      {body}
+    </a>
+  ) : (
+    <button className={s.menuItem} disabled={disabled} onClick={onClick}>
+      {body}
+    </button>
+  )
+}
 
 /** What the sheet is for: some songs, or an album whose songs it loads when it opens. */
 export type ActionsFor = { songs: Song[]; title: string } | { album: Album & { song?: Song[] } }
@@ -51,10 +89,21 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
   const title = album ? album.name : 'title' in of ? of.title : ''
   const what = album || songs?.length === 1 ? `“${title}”` : plural(songs?.length ?? 0, 'track')
 
-  useEffect(() => {
-    ref.current?.showModal()
+  useLayoutEffect(() => {
+    const d = ref.current
+    if (!d) return
+    d.showModal()
+    // Opened by a click or right-click a moment ago, on a screen wide enough for a menu: there, kept
+    // inside the window. From the keyboard (Shift F10, the menu key) it stays centred.
+    const p = pointer
+    if (p && performance.now() - p.at < 1000 && matchMedia('(min-width: 861px) and (pointer: fine)').matches && (p.x || p.y)) {
+      const { width, height } = d.getBoundingClientRect()
+      d.style.margin = '0'
+      d.style.left = `${Math.max(8, Math.min(p.x, innerWidth - width - 8))}px`
+      d.style.top = `${Math.max(8, Math.min(p.y, innerHeight - height - 8))}px`
+    }
     // The dialog first: an album's actions are disabled until its songs load.
-    ref.current?.focus()
+    d.focus()
   }, [])
   // The sheet opens at once; the songs follow, and the actions that need them wait for them.
   useEffect(() => {
@@ -90,64 +139,72 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
   const busy = !songs?.length
   // Once they have, the first action, if focus hasn't moved on.
   useEffect(() => {
-    if (!busy && document.activeElement === ref.current) ref.current?.querySelector<HTMLElement>('.btn')?.focus()
+    if (!busy && document.activeElement === ref.current) ref.current?.querySelector<HTMLElement>(`.${s.menuItem}:enabled`)?.focus()
   }, [busy])
   return (
-    <dialog ref={ref} className={s.sheet} tabIndex={-1} aria-labelledby={titleId} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
-      <div className={s.sheetBody} aria-busy={busy}>
-        <p className="label">
-          {album ? 'album' : song ? 'track' : 'tracks'}
-          {busy && <span className={s.faint}> · loading…</span>}
-        </p>
-        <h2 className={s.sheetTitle} id={titleId}>
-          {title}
-        </h2>
-        {album && <p className={s.sheetSub}>{album.artist}</p>}
-        <div className={s.sheetActions}>
-          {album && (
-            <button className="btn" disabled={busy} onClick={() => (playSongs(songs!), close())}>
-              play
-            </button>
-          )}
-          <button className="btn" disabled={busy} onClick={() => (playNextFrom(player, songs!), done(`${what} plays next`))}>
-            play next
-          </button>
-          <button className="btn" disabled={busy} onClick={() => (enqueueFrom(player, songs!), done(`Added ${what} to the queue`))}>
-            add to queue
-          </button>
+    <dialog ref={ref} className={cx(s.sheet, s.menu)} tabIndex={-1} aria-labelledby={titleId} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
+      <div className={s.menuHead} aria-busy={busy}>
+        <Cover id={album?.coverArt ?? song?.coverArt ?? songs?.[0]?.coverArt} albumId={song?.albumId} size={56} />
+        <div className={s.menuHeadText}>
+          <h2 className={s.menuTitle} id={titleId}>
+            {title}
+          </h2>
+          <p className={s.menuSub}>
+            {album ? `album · ${album.artist}` : song ? song.artist : what}
+            {busy && ' · loading…'}
+          </p>
+        </div>
+      </div>
+      <div className={s.menuGroup}>
+        {album && (
+          <Item icon={<I.Play />} disabled={busy} onClick={() => (playSongs(songs!), close())}>
+            play
+          </Item>
+        )}
+        <Item icon={<I.Next />} disabled={busy} onClick={() => (playNextFrom(player, songs!), done(`${what} plays next`))}>
+          play next
+        </Item>
+        <Item icon={<I.Queue />} disabled={busy} onClick={() => (enqueueFrom(player, songs!), done(`Added ${what} to the queue`))}>
+          add to queue
+        </Item>
+      </div>
+      {(song || album) && (
+        <div className={s.menuGroup}>
           {song && (
-            <button className="btn" onClick={() => (void hearts.toggle(song), close())}>
-              {hearts.isHearted(song.id) ? '♥ unlike' : '♡ like'}
-            </button>
+            <Item icon={<I.Heart filled={hearts.isHearted(song.id)} />} onClick={() => (void hearts.toggle(song), close())}>
+              {hearts.isHearted(song.id) ? 'unlike' : 'like'}
+            </Item>
           )}
-          {(song || album) && (
-            // An album's station is seeded like the album page's radio button.
-            <button
-              className="btn"
-              disabled={busy}
-              onClick={() => (startRadio(album ? { name: album.name, songs: [songs![0]!], albumIds: [album.id] } : { name: song!.title, songs: [song!] }), close())}
-            >
-              start radio
-            </button>
-          )}
+          {/* An album's station is seeded like the album page's radio button. */}
+          <Item
+            icon={<I.Radio />}
+            disabled={busy}
+            onClick={() => (startRadio(album ? { name: album.name, songs: [songs![0]!], albumIds: [album.id] } : { name: song!.title, songs: [song!] }), close())}
+          >
+            start radio
+          </Item>
+        </div>
+      )}
+      {(song || albumId) && (
+        <div className={s.menuGroup}>
           {song && (
-            <a className="btn" href={href('album', song.albumId)} onClick={go(`/album/${song.albumId}`)}>
+            <Item icon={<I.Albums />} href={href('album', song.albumId)} onClick={go(`/album/${song.albumId}`)}>
               go to album
-            </a>
+            </Item>
           )}
           {(song || album) && artistId && (
-            <a className="btn" href={href('artist', artistId)} onClick={go(`/artist/${artistId}`)}>
+            <Item icon={<I.Artists />} href={href('artist', artistId)} onClick={go(`/artist/${artistId}`)}>
               go to artist
-            </a>
+            </Item>
           )}
           {albumId && (
-            <button className="btn" onClick={() => void copyLink()}>
+            <Item icon={<LinkIcon />} onClick={() => void copyLink()}>
               copy link
-            </button>
+            </Item>
           )}
         </div>
-        {song && song.id === player.current?.id && <SleepPresets current={song} close={close} />}
-      </div>
+      )}
+      {song && song.id === player.current?.id && <SleepPresets current={song} close={close} />}
     </dialog>
   )
 }
@@ -163,7 +220,7 @@ function SleepPresets({ current, close }: { current: Song; close: () => void }) 
   const id = useId()
   const on = (label: string) => (timer ? 'end' in timer && label === `end of ${timer.end}` : label === 'off')
   return (
-    <div>
+    <div className={s.menuSleep}>
       <p className="label" id={id}>
         sleep
         {timer && 'at' in timer && <span className={s.faint}> · until {new Date(timer.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</span>}

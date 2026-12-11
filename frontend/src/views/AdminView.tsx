@@ -1,14 +1,15 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import type { AdminSample, AdminStatus, Listener, Source } from '../api/niche'
 import { useApp } from '../AppContext'
 import { useIsAdmin } from '../lib/admin'
 import { browserPerf, formatReport, hostProblems } from '../lib/perf'
 import { fetchPlays } from '../lib/scrobbles'
-import { textBar, type Scrobble } from '../lib/stats'
+import type { Scrobble } from '../lib/stats'
 import { cx, plural, timeAgo } from '../lib/format'
 import { Sparkline } from '../components/StackedChart'
 import { Status } from '../components/Status'
 import { Stats } from './StatsView'
+import * as I from '../components/Icons'
 import lib from '../components/Library.module.css'
 import s from '../components/Perf.module.css'
 
@@ -118,7 +119,10 @@ function Indicator({ ok, name, detail }: { ok: boolean; name: string; detail: st
   // A glyph and a word, never colour alone.
   return (
     <li className={cx(s.indicator, !ok && s.bad)}>
-      <span className={s.glyph}>{ok ? '[ ok ]' : '[ !! ]'}</span> {name}
+      <span className={s.glyph} aria-hidden="true">
+        {ok ? <I.Check /> : '!'}
+      </span>
+      <span className="sr-only">{ok ? 'ok:' : 'problem:'}</span> {name}
       <span className={s.muted}> {detail}</span>
     </li>
   )
@@ -136,6 +140,9 @@ function StatusLine({ status, reachable }: { status: AdminStatus; reachable: boo
     </ul>
   )
 }
+
+/** How full something is, as a short bar before its numbers (which say it to a reader). */
+const Meter = ({ of }: { of: number }) => <span className={s.meter} style={{ '--w': `${Math.min(100, Math.round(of * 100))}%` } as CSSProperties} aria-hidden />
 
 function Row({ k, v }: { k: string; v: string }) {
   return (
@@ -155,7 +162,7 @@ function Versions({ status }: { status: AdminStatus }) {
   const started = m.ok ? Number(m.value.process_start_time_seconds) : NaN
   return (
     <section aria-labelledby="ver-head">
-      <h2 className={lib.sectionLabel} id="ver-head">
+      <h2 className={cx('section-title', s.head)} id="ver-head">
         uptime and versions
       </h2>
       <dl className={s.pairs}>
@@ -194,7 +201,7 @@ function Host({ status }: { status: AdminStatus }) {
   const hottest = [...temps].sort((a, b) => b.celsius - a.celsius)
   return (
     <section aria-labelledby="host-head">
-      <h2 className={lib.sectionLabel} id="host-head">
+      <h2 className={cx('section-title', s.head)} id="host-head">
         host
       </h2>
       <dl className={s.pairs}>
@@ -202,9 +209,7 @@ function Host({ status }: { status: AdminStatus }) {
         <Row k="load" v={`${load.map((l) => l.toFixed(2)).join(' ')} (1, 5, 15 min)`} />
         <dt>memory</dt>
         <dd>
-          <span className={s.bar} aria-hidden>
-            {textBar(used, m.total, 10).padEnd(10, '░')}
-          </span>{' '}
+          <Meter of={used / m.total} />
           {size(used)} / {size(m.total)} ({pct(used, m.total)}) · {size(m.available)} available
         </dd>
         <Row k="swap" v={m.swapTotal ? `${size(swapUsed)} / ${size(m.swapTotal)} (${pct(swapUsed, m.swapTotal)})` : 'none'} />
@@ -245,7 +250,7 @@ function Live({ samples, status }: { samples: AdminSample[]; status: AdminStatus
   ]
   return (
     <section aria-labelledby="live-head">
-      <h2 className={lib.sectionLabel} id="live-head">
+      <h2 className={cx('section-title', s.head)} id="live-head">
         last hour
       </h2>
       <ul className={s.sparks}>
@@ -264,7 +269,7 @@ function Live({ samples, status }: { samples: AdminSample[]; status: AdminStatus
 function Requests({ status }: { status: AdminStatus }) {
   return (
     <section aria-labelledby="req-head">
-      <h2 className={lib.sectionLabel} id="req-head">
+      <h2 className={cx('section-title', s.head)} id="req-head">
         requests · last hour
       </h2>
       <table className={s.table}>
@@ -357,7 +362,7 @@ function Accounts({ seen }: { seen: AdminStatus['users'] }) {
 
   return (
     <section aria-labelledby="accounts-head">
-      <h2 className={lib.sectionLabel} id="accounts-head">
+      <h2 className={cx('section-title', s.head)} id="accounts-head">
         users
       </h2>
       {!listeners ? (
@@ -394,7 +399,7 @@ function Accounts({ seen }: { seen: AdminStatus['users'] }) {
               onConfirm={(pw) => act(() => niche.adminRemoveUser(pw, picked.user), (u) => `Removed ${u}`, () => '')}
             />
           )}
-          <h3 className={lib.sectionLabel}>stats · {picked.user}</h3>
+          <h3 className={s.subhead}>stats · {picked.user}</h3>
           {!rows ? <p className={s.muted}>Loading…</p> : rows instanceof Error ? <p className={s.muted}>unavailable ({rows.message}).</p> : <Stats rows={rows} />}
         </section>
       )}
@@ -410,8 +415,8 @@ function Confirm({ label, warning, onConfirm }: { label: string; warning: string
   const [busy, setBusy] = useState(false)
   if (!open)
     return (
-      <button className="link-button" onClick={() => setOpen(true)}>
-        [ {label} ]
+      <button className="btn" onClick={() => setOpen(true)}>
+        {label}
       </button>
     )
   async function submit(e: FormEvent) {
@@ -426,12 +431,12 @@ function Confirm({ label, warning, onConfirm }: { label: string; warning: string
         <span className="label">your password</span>
         <input type="password" autoComplete="current-password" required autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
-      <div>
-        <button className="btn" disabled={busy || !password}>
+      <div className={s.actions}>
+        <button className="btn btn-primary" disabled={busy || !password}>
           {busy ? 'working…' : label}
-        </button>{' '}
-        <button type="button" className="link-button" onClick={() => setOpen(false)}>
-          [ cancel ]
+        </button>
+        <button type="button" className="btn" onClick={() => setOpen(false)}>
+          cancel
         </button>
       </div>
     </form>
@@ -452,7 +457,7 @@ function NewAccount({ onCreate }: { onCreate: (adminPassword: string, user: stri
   }
   return (
     <form className={s.form} onSubmit={submit} aria-labelledby="new-head">
-      <h3 className={lib.sectionLabel} id="new-head">
+      <h3 className={s.subhead} id="new-head">
         new user
       </h3>
       <label className={s.field}>
@@ -481,7 +486,7 @@ function Storage({ status }: { status: AdminStatus }) {
   const disk = status.host.disk
   return (
     <section aria-labelledby="disk-head">
-      <h2 className={lib.sectionLabel} id="disk-head">
+      <h2 className={cx('section-title', s.head)} id="disk-head">
         storage
       </h2>
       <dl className={s.pairs}>
@@ -490,9 +495,7 @@ function Storage({ status }: { status: AdminStatus }) {
           {img.ok ? (
             img.value.limit ? (
               <>
-                <span className={s.bar} aria-hidden>
-                  {textBar(img.value.bytes, img.value.limit, 10).padEnd(10, '░')}
-                </span>{' '}
+                <Meter of={img.value.bytes / img.value.limit} />
                 {size(img.value.bytes)} / {size(img.value.limit)} · {img.value.files} files
               </>
             ) : (
@@ -530,7 +533,7 @@ function Jobs({ status }: { status: AdminStatus }) {
   const scan = status.scan
   return (
     <section aria-labelledby="jobs-head">
-      <h2 className={lib.sectionLabel} id="jobs-head">
+      <h2 className={cx('section-title', s.head)} id="jobs-head">
         background jobs
       </h2>
       <dl className={s.pairs}>
@@ -538,8 +541,8 @@ function Jobs({ status }: { status: AdminStatus }) {
         <dd>
           {scan.ok ? (scan.value.scanning ? 'scanning…' : 'idle') : `unavailable (${scan.reason})`}
           {scan.ok && ` · last ${when(scan.value.lastScan)}`}{' '}
-          <button className="link-button" disabled={!!busy || (scan.ok && scan.value.scanning)} onClick={() => run('rescan', client.startScan, 'Rescan started. New albums show up once it finishes and the page reloads.')}>
-            [ rescan ]
+          <button className={cx('btn', s.inline)} disabled={!!busy || (scan.ok && scan.value.scanning)} onClick={() => run('rescan', client.startScan, 'Rescan started. New albums show up once it finishes and the page reloads.')}>
+            rescan
           </button>
         </dd>
       </dl>
@@ -574,7 +577,7 @@ function Browser({ users }: { users?: AdminStatus['users'] }) {
   }
   return (
     <section aria-labelledby="browser-head">
-      <h2 className={lib.sectionLabel} id="browser-head">
+      <h2 className={cx('section-title', s.head)} id="browser-head">
         this browser
       </h2>
       <dl className={s.pairs}>
@@ -584,8 +587,8 @@ function Browser({ users }: { users?: AdminStatus['users'] }) {
         <Row k="/rest" v={`p50 ${ms(p.rest.p50)} · p95 ${ms(p.rest.p95)} · ${p.rest.count} requests`} />
         <Row k="/niche" v={`p50 ${ms(p.niche.p50)} · p95 ${ms(p.niche.p95)} · ${p.niche.count} requests`} />
       </dl>
-      <button className="link-button" onClick={copy}>
-        [ copy as text ]
+      <button className={cx('btn', s.copy)} onClick={copy}>
+        copy as text
       </button>
     </section>
   )

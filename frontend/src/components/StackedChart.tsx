@@ -161,8 +161,8 @@ export function StackedChart({ starts, series, granularity, title }: { starts: n
           </button>
         ))}
         {zoom && (
-          <button className="link-button" onClick={() => setZoom(undefined)}>
-            [ reset zoom ]
+          <button className={cx('btn', s.resetZoom)} onClick={() => setZoom(undefined)}>
+            reset zoom
           </button>
         )}
       </div>
@@ -181,10 +181,19 @@ export function StackedChart({ starts, series, granularity, title }: { starts: n
         onKeyDown={onKey}
         onBlur={() => setHover(undefined)}
       >
+        {/* Faint rules at the top and the middle, so a height reads as a number. */}
+        {(max >= 4 ? [max, Math.round(max / 2)] : [max]).map((v) => (
+          <line key={v} x1={PAD.left} x2={PAD.left + plotW} y1={y(v)} y2={y(v)} className={s.gridLine} />
+        ))}
         <line x1={PAD.left} x2={PAD.left + plotW} y1={y(0)} y2={y(0)} className={s.axis} />
         <text x={PAD.left - 6} y={y(max) + 4} textAnchor="end" className={s.tick}>
           {max}
         </text>
+        {max >= 4 && (
+          <text x={PAD.left - 6} y={y(Math.round(max / 2)) + 4} textAnchor="end" className={s.tick}>
+            {Math.round(max / 2)}
+          </text>
+        )}
         <text x={PAD.left - 6} y={y(0)} textAnchor="end" className={s.tick}>
           0
         </text>

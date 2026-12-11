@@ -48,7 +48,7 @@ export function RecentScrobbles({ rows }: { rows: Scrobble[] }) {
 
   return (
     <section aria-labelledby="recent-head">
-      <h2 className={s.sectionLabel} id="recent-head">
+      <h2 className="section-title" id="recent-head">
         recently played
       </h2>
       {!rows.length && <p className={s.faint}>nothing played yet.</p>}
@@ -84,7 +84,7 @@ export function RecentScrobbles({ rows }: { rows: Scrobble[] }) {
         })}
       </ol>
       {rows.length > limit && (
-        <button className={cx('link-button', lf.more)} onClick={() => setLimit((n) => n + 50)}>
+        <button className={cx('btn', lf.more)} onClick={() => setLimit((n) => n + 50)}>
           show more
         </button>
       )}

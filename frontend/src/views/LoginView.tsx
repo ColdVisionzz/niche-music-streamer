@@ -35,32 +35,38 @@ export function LoginView({ notice, onSignedIn }: { notice?: string; onSignedIn:
 
   return (
     <div className={s.page}>
-      <div className={s.masthead}>
-        <h1 className={`${s.wordmark} cursor`}>niche music streamer</h1>
-        <p className={s.tagline}>invite only. you have to know the guy to get a seat.</p>
+      <div className={s.column}>
+        <div className={s.masthead}>
+          {/* The sidebar's mark (Shell.tsx): three level bars. */}
+          <svg className={s.mark} viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 16v-4M12 16V8M17 16v-6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+          </svg>
+          <h1 className={`${s.wordmark} cursor`}>niche music streamer</h1>
+          <p className={s.tagline}>invite only. you have to know the guy to get a seat.</p>
+        </div>
+        <form className={s.form} onSubmit={submit}>
+          <label className={s.field}>
+            <span className="label">Username</span>
+            <input autoComplete="username" autoFocus required value={username} onChange={(e) => setUsername(e.target.value)} />
+          </label>
+          <label className={s.field}>
+            <span className="label">Password</span>
+            <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          <label className={s.check}>
+            <input type="checkbox" checked={stay} onChange={(e) => setStay(e.target.checked)} />
+            Stay signed in on this device
+          </label>
+          {error && (
+            <p className={s.error} role="alert">
+              {error}
+            </p>
+          )}
+          <button className={`btn btn-primary ${s.submit}`} disabled={busy}>
+            {busy ? 'Checking the list…' : 'Sign in'}
+          </button>
+        </form>
       </div>
-      <form className={s.form} onSubmit={submit}>
-        <label className={s.field}>
-          <span className="label">Username</span>
-          <input autoComplete="username" autoFocus required value={username} onChange={(e) => setUsername(e.target.value)} />
-        </label>
-        <label className={s.field}>
-          <span className="label">Password</span>
-          <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        <label className={s.check}>
-          <input type="checkbox" checked={stay} onChange={(e) => setStay(e.target.checked)} />
-          Stay signed in on this device
-        </label>
-        {error && (
-          <p className={s.error} role="alert">
-            {error}
-          </p>
-        )}
-        <button className="btn btn-primary" disabled={busy}>
-          {busy ? 'Checking the list…' : 'Sign in'}
-        </button>
-      </form>
     </div>
   )
 }
