@@ -881,6 +881,11 @@ button.recentRow:hover {
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
+/* The album sheet's artist, under the title like a track's would be. */
+.sheetSub {
+  margin: -8px 0 0;
+  color: var(--faint);
+}
 .sheetActions {
   display: flex;
   flex-wrap: wrap;

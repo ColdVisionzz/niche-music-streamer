@@ -2,7 +2,6 @@
    rows (crumb trail, header bar, boxed posts in alternating rows, the archive and the reply box)
    share their borders. Only theme tokens, so the cover theme applies here too. */
 .board {
-  max-width: 960px;
   border: 1px solid var(--line);
   font-size: 14px;
 }
@@ -94,14 +93,20 @@
   content: ']';
   color: var(--faint);
 }
-/* A taller hit area on touch, without making the bar taller. */
+/* Touch: the mod tools on a line of their own, 44 px to press. Their ::after is the `]`,
+   so not the link-button's absolute hit area, which pulled it onto the line above. */
 @media (pointer: coarse) {
   .modTools {
+    flex-basis: 100%;
+    align-items: center;
     gap: 0 3ch;
+    margin-left: 0;
   }
   .modTools button {
-    padding: 8px 0;
-    margin: -8px 0;
+    min-height: 44px;
+  }
+  .modTools button::after {
+    position: static;
   }
 }
 
@@ -168,6 +173,8 @@
   color: var(--danger);
 }
 .message {
+  /* The board spans the page; a note keeps a readable line. */
+  max-width: 80ch;
   margin: 8px 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

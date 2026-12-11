@@ -92,7 +92,7 @@ function AdminPage() {
     <section className={s.page}>
       <header className={lib.pageHead}>
         <h1 className={lib.pageTitle}>admin</h1>
-        <span className={s.muted}>{status ? `updated ${new Date(status.at).toLocaleTimeString()} · every 5 s` : ''}</span>
+        <span className={s.muted}>{status ? `updated ${new Date(status.at).toLocaleTimeString('sv-SE')} · every 5 s` : ''}</span>
       </header>
       {!status ? (
         <Status error={error} loading={!error} onRetry={() => setError(undefined)} />
@@ -163,7 +163,7 @@ function Versions({ status }: { status: AdminStatus }) {
         <Row k="navidrome uptime" v={Number.isFinite(started) ? uptime(Date.now() / 1000 - started) : m.ok ? '–' : `unavailable (${m.reason})`} />
         <Row k="node" v={status.sidecar.node} />
         <Row k="navidrome" v={value(status.navidrome, (n) => n.version ?? '–')} />
-        <Row k="app build" v={`${__GIT_COMMIT__} · ${new Date(__BUILD_TIME__).toLocaleString()}`} />
+        <Row k="app build" v={`${__GIT_COMMIT__} · ${new Date(__BUILD_TIME__).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' })}`} />
         {m.ok && (
           <Row
             k="navidrome internals"
@@ -381,10 +381,10 @@ function Accounts({ seen }: { seen: AdminStatus['users'] }) {
         <section aria-label={picked.user}>
           <dl className={s.pairs}>
             <dt>last online</dt>
-            <dd title={picked.lastSeen && new Date(picked.lastSeen).toLocaleString()}>{picked.lastSeen ? when(picked.lastSeen) : 'not since the sidecar started counting'}</dd>
+            <dd title={picked.lastSeen && new Date(picked.lastSeen).toLocaleString('sv-SE')}>{picked.lastSeen ? when(picked.lastSeen) : 'not since the sidecar started counting'}</dd>
             <Row k="plays" v={picked.plays.toLocaleString()} />
             <dt>last played</dt>
-            <dd title={picked.lastUts ? new Date(picked.lastUts * 1000).toLocaleString() : undefined}>{picked.lastUts ? timeAgo(picked.lastUts) : '–'}</dd>
+            <dd title={picked.lastUts ? new Date(picked.lastUts * 1000).toLocaleString('sv-SE') : undefined}>{picked.lastUts ? timeAgo(picked.lastUts) : '–'}</dd>
           </dl>
           {picked.user !== me && (
             <Confirm

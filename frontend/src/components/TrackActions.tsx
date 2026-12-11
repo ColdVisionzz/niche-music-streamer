@@ -90,7 +90,7 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
           {busy && <span className={s.faint}> · loading…</span>}
         </p>
         <h2 className={s.sheetTitle}>{title}</h2>
-        {album && <p className={s.faint}>{album.artist}</p>}
+        {album && <p className={s.sheetSub}>{album.artist}</p>}
         <div className={s.sheetActions}>
           {album && (
             <button className="btn" disabled={busy} onClick={() => (playSongs(songs!), onClose())}>

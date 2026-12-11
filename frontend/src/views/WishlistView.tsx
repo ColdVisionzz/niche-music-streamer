@@ -11,7 +11,7 @@ import l from '../components/Library.module.css'
 import s from './Wishlist.module.css'
 
 const score = (w: Wish) => w.up - w.down
-const posted = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const posted = (iso: string) => new Date(iso).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' }) // 2026-11-04 15:00
 
 // "top" by score, then oldest first; "new" oldest first, like a thread.
 const ORDERS = {
