@@ -93,7 +93,7 @@ export function StatsView() {
         </div>
       </header>
       {problem && <p className={s.problem}>{problem}</p>}
-      {history.rows ? <Stats rows={history.rows} period={period} /> : !problem && <p className={s.faint}>Loading…</p>}
+      {history.rows ? <Stats rows={history.rows} period={period} /> : !problem && <p className={s.faint}>loading…</p>}
     </section>
   )
 }
@@ -248,7 +248,7 @@ function TopList({ dim, label, stats, active }: { dim: Dimension; label: string;
   return (
     <div className={cx(s.column, active && s.activeColumn)}>
       <h3 className={s.columnHead}>{label}</h3>
-      {!items.length && <p className={s.faint}>No scrobbles in this period.</p>}
+      {!items.length && <p className={s.faint}>no scrobbles in this period.</p>}
       <ol className={s.list}>{shown.map((item, i) => row(item, i + 1))}</ol>
       {items.length > 10 && (
         <button className="link-button" aria-expanded={more} onClick={() => setMore((m) => !m)}>
@@ -302,7 +302,7 @@ function OverTime({ rows, stats }: { rows: Scrobble[]; stats: PeriodStats }) {
       {chart.series.length && chart.starts.length ? (
         <StackedChart starts={chart.starts} series={chart.series} granularity={chart.g} title={`Top ${chart.series.length} ${noun} per ${chart.g}`} />
       ) : (
-        <p className={s.faint}>No scrobbles to chart.</p>
+        <p className={s.faint}>no scrobbles to chart.</p>
       )}
     </section>
   )
@@ -391,7 +391,7 @@ function Clock({ rows, stats }: { rows: Scrobble[]; stats: PeriodStats }) {
         <Choice label="range" options={[['period', `${stats.days}d`], ...years.map((y): [number, string] => [y, String(y)]), ['all', 'all']]} value={range} onChange={(v) => (setRange(v), setAt(undefined))} />
       </div>
       {!total ? (
-        <p className={s.faint}>No scrobbles in this range.</p>
+        <p className={s.faint}>no scrobbles in this range.</p>
       ) : (
         <div>
           <dl className={s.facts}>
@@ -569,7 +569,7 @@ function Year({ rows }: { rows: Scrobble[] }) {
     return (
       <section aria-labelledby="year-head">
         {head}
-        <p className={s.faint}>No scrobbles in the last 53 weeks.</p>
+        <p className={s.faint}>no scrobbles in the last 53 weeks.</p>
       </section>
     )
   const byMonth = new Map<string, CalendarDay[]>()

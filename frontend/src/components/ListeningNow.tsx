@@ -21,7 +21,7 @@ export function ListeningNow({ variant }: { variant: 'home' | 'sidebar' }) {
   if (variant === 'sidebar')
     return (
       <div className={s.side}>
-        <h2 className="label">listening</h2>
+        <h2 className="label">listening now</h2>
         <ul className={s.sideList}>
           {others.slice(0, SIDEBAR_MAX).map((e) => (
             <li key={e.username} className={s.sideItem}>

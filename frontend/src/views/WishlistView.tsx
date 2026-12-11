@@ -128,7 +128,7 @@ export function WishlistView() {
             ))}
           </div>
         </div>
-        {open.length ? open.map(post) : <p className={s.empty}>No open requests. Be the first to post one.</p>}
+        {open.length ? open.map(post) : <p className={s.empty}>no open requests. be the first to post one.</p>}
         {closed.length > 0 && (
           <details className={s.archive}>
             <summary>archive: {plural(closed.length, 'locked thread')}</summary>

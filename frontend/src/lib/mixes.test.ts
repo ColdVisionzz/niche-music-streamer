@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Album, Song } from '../api/subsonic'
 import { coPlayAffinity } from './radio'
-import { dayNumber, discoverySongs, discoveryStation, mixCovers, mixes, mixLine, mixSongs, mixStation } from './mixes'
+import { dayNumber, discoverySongs, discoveryStation, mixCovers, mixes, mixLine, mixSongs, nameMixes } from './mixes'
 import type { Scrobble } from './stats'
 
 const NOW = 1_800_000_000
@@ -19,7 +19,7 @@ describe('mixes', () => {
 
   it('groups the artists you play in the same sessions, each artist in one mix', () => {
     const out = run(rows)
-    expect(out.map((m) => m.name)).toEqual(['mix 1', 'mix 2', 'mix 3'])
+    expect(out.map((m) => m.name)).toEqual(out.map((m) => `${m.artists[0]} mix`))
     expect(out.map((m) => [...m.artists].sort())).toEqual(expect.arrayContaining([['A', 'B', 'C'], ['D', 'E'], ['F', 'G', 'H', 'I']]))
     expect(new Set(out.flatMap((m) => m.artists)).size).toBe(9)
   })
@@ -48,7 +48,20 @@ describe('mixes', () => {
   it('names and lines', () => {
     expect(mixLine({ name: 'mix 1', artists: ['A', 'B', 'C'] })).toBe('A, B and more')
     expect(mixLine({ name: 'mix 1', artists: ['A', 'B'] })).toBe('A and B')
-    expect(mixStation({ name: 'mix 2', artists: ['A', 'B', 'C'] })).toBe('mix 2 · A, B')
+  })
+
+  it('names a mix after a genre most of its albums share, else its lead artist, never twice', () => {
+    const al = (artist: string, genre?: string, genres?: string[]) => ({ artist, genre, genres: genres?.map((name) => ({ name })) }) as Album
+    const albums = [al('A', 'Shoegaze'), al('A', 'shoegaze'), al('B', 'Dream Pop', ['Dream Pop', 'Shoegaze']), al('C', 'Jazz'), al('D', 'Rock'), al('E', 'Shoegaze'), al('E')]
+    const list = [
+      { name: 'A mix', artists: ['A', 'B'] }, // 3 of 3: shoegaze
+      { name: 'C mix', artists: ['C', 'D'] }, // 1 of 2 each: under 60 %
+      { name: 'E mix', artists: ['E'] }, // 1 of 2, and shoegaze is taken anyway
+      { name: 'F mix', artists: ['F'] }, // no albums
+    ]
+    expect(nameMixes(list, albums).map((m) => m.name)).toEqual(['shoegaze mix', 'C mix', 'E mix', 'F mix'])
+    const taken = [al('G', 'Shoegaze'), ...albums]
+    expect(nameMixes([{ name: 'A mix', artists: ['A'] }, { name: 'G mix', artists: ['G'] }], taken).map((m) => m.name)).toEqual(['shoegaze mix', 'G mix'])
   })
 })
 

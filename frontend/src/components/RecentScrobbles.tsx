@@ -51,7 +51,7 @@ export function RecentScrobbles({ rows }: { rows: Scrobble[] }) {
       <h2 className={s.sectionLabel} id="recent-head">
         recently played
       </h2>
-      {!rows.length && <p className={s.faint}>Nothing played yet.</p>}
+      {!rows.length && <p className={s.faint}>nothing played yet.</p>}
       <ol className={s.recent}>
         {shown.map((row, i) => {
           const album = find(row.artist, row.album)

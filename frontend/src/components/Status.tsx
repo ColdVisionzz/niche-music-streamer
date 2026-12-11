@@ -8,7 +8,7 @@ export function Status({ error, loading, empty, onRetry }: { error?: Error; load
         <p>{error.message}</p>
         {onRetry && (
           <button className="btn" onClick={onRetry}>
-            Try again
+            try again
           </button>
         )}
       </div>

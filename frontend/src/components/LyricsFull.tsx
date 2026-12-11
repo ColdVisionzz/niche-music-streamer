@@ -69,7 +69,7 @@ function Overlay() {
         </button>
       </div>
       {!song ? (
-        <p className={s.fullNone}>Nothing is playing.</p>
+        <p className={s.fullNone}>nothing is playing.</p>
       ) : !lyrics ? null : lyrics.synced ? (
         <Synced key={song.id} lyrics={lyrics} />
       ) : (

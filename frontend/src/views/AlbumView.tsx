@@ -100,11 +100,11 @@ export function AlbumView({ id }: { id: string }) {
           )}
           <div className={s.heroActions}>
             <button className="btn btn-primary" onClick={() => playSongs(album.song)}>
-              <I.Play /> Play
+              <I.Play /> play
             </button>
             {album.song[0] && (
               <button className="btn" onClick={() => startRadio({ name: album.name, songs: [album.song[0]!], albumIds: [album.id] })}>
-                <I.Radio /> Radio
+                <I.Radio /> radio
               </button>
             )}
             <button className="icon-button" aria-label="More actions for this album" aria-haspopup="dialog" onClick={() => openAlbum(album)}>

@@ -59,16 +59,37 @@ export function mixes(rows: Scrobble[], affinity: (a: string, b: string) => numb
       .slice(0, NEIGHBOURS)
     if (!near.length && (n < MIN_PLAYS || n < total * SOLO_SHARE)) continue
     for (const { e } of near) left.splice(left.indexOf(e), 1)
-    out.push({ name: `mix ${out.length + 1}`, artists: [name, ...near.map((c) => c.e[1].name)] })
+    out.push({ name: `${name} mix`, artists: [name, ...near.map((c) => c.e[1].name)] })
   }
   return out
 }
 
+/** A genre names the mix when this share of its artists' albums has it. */
+const GENRE_SHARE = 0.6
+
+/**
+ * Names the mixes after what's in them: "shoegaze mix" when most of their artists' albums
+ * share a genre, else "<lead artist> mix". A genre an earlier mix took falls back to the lead
+ * artist, who is in one mix only, so the names stay apart.
+ */
+export function nameMixes(list: Mix[], albums: Album[]): Mix[] {
+  const taken = new Set<string>()
+  return list.map((mix) => {
+    const keys = new Set(mix.artists.map(artistKey))
+    const own = albums.filter((a) => keys.has(artistKey(a.artist)))
+    const count = new Map<string, number>()
+    for (const a of own)
+      for (const g of new Set((a.genres?.length ? a.genres.map((x) => x.name) : [a.genre ?? '']).map((x) => x.trim().toLowerCase())))
+        if (g) count.set(g, (count.get(g) ?? 0) + 1)
+    const [genre, n] = [...count].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))[0] ?? ['', 0]
+    const name = genre && n >= own.length * GENRE_SHARE && !taken.has(genre) ? genre : mix.artists[0]!
+    taken.add(name)
+    return { ...mix, name: `${name} mix` }
+  })
+}
+
 /** "A", "A and B", "A, B and more". */
 export const mixLine = ({ artists: [a, b, ...more] }: Mix) => (more.length ? `${a}, ${b} and more` : b ? `${a} and ${b}` : a!)
-
-/** The radio's name: "mix 1 · A, B". */
-export const mixStation = (mix: Mix) => `${mix.name} · ${mix.artists.slice(0, 2).join(', ')}`
 
 const newest = (x: Album, y: Album) => (y.year ?? 0) - (x.year ?? 0) || (y.created ?? '').localeCompare(x.created ?? '')
 

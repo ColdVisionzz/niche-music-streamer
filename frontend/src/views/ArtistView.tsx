@@ -119,13 +119,13 @@ export function ArtistView({ id }: { id: string }) {
         </div>
         <div className={cx(s.heroActions, s.artistActions)}>
           <button className="btn btn-primary" onClick={() => play(false)} disabled={!albums.length}>
-            <I.Play /> Play all
+            <I.Play /> play all
           </button>
           <button className="btn" onClick={() => play(true)} disabled={!albums.length}>
-            <I.Shuffle /> Shuffle
+            <I.Shuffle /> shuffle
           </button>
           <button className="btn" onClick={radio} disabled={!albums.length}>
-            <I.Radio /> Radio
+            <I.Radio /> radio
           </button>
         </div>
       </header>

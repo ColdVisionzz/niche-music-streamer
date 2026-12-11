@@ -5,7 +5,7 @@ import { cx } from '../lib/format'
 import { useLibrary } from '../lib/library'
 import { loadSongs } from '../lib/songs'
 import { useTrackPlays } from '../lib/playcounts'
-import { discoverySongs, discoveryStation, mixCovers, mixLine, mixSongs, mixStation, type Mix } from '../lib/mixes'
+import { discoverySongs, discoveryStation, mixCovers, mixLine, mixSongs, nameMixes, type Mix } from '../lib/mixes'
 import { startRadio } from './Radio'
 import { Cover, GRID_COVER } from './Cover'
 import * as I from './Icons'
@@ -16,12 +16,13 @@ import s from './MixCard.module.css'
  * Home's "your mixes" row: a card per mix, each starts a radio seeded by its artists,
  * then discovery, seeded by the unheard albums and the mixes' artists' least played tracks.
  */
-export function MixStrip({ mixes, unheard, day }: { mixes: Mix[]; unheard: Album[]; /** dayNumber, so the opening songs are the day's too. */ day: number }) {
+export function MixStrip({ mixes: found, unheard, day }: { mixes: Mix[]; unheard: Album[]; /** dayNumber, so the opening songs are the day's too. */ day: number }) {
   const { albums } = useLibrary()
   const playsOf = useTrackPlays()
   const { client, notify } = useApp()
   // Every song is a big download, so home doesn't load it: pointing at or focusing the row starts it.
   const warm = () => void loadSongs(client).catch(() => {}) // a click says what went wrong
+  const mixes = useMemo(() => nameMixes(found, albums ?? []), [found, albums])
   const covers = useMemo(() => mixes.map((m) => mixCovers(m, albums ?? [])), [mixes, albums])
   async function play(name: string, seedOf: (songs: Song[], playsOf: (s: Song) => number) => Song[], albumIds?: string[]) {
     let songs
@@ -50,7 +51,7 @@ export function MixStrip({ mixes, unheard, day }: { mixes: Mix[]; unheard: Album
             <button
               className={s.mix}
               aria-label={`Play ${mix.name}: ${mixLine(mix)}`}
-              onClick={() => void play(mixStation(mix), (songs, playsOf) => mixSongs(mix, songs, playsOf, day), covers[i]!.map((a) => a.id))}
+              onClick={() => void play(mix.name, (songs, playsOf) => mixSongs(mix, songs, playsOf, day), covers[i]!.map((a) => a.id))}
             >
               <span className={cx(lib.cardArt, s.collage)} data-one={covers[i]!.length < 4 || undefined}>
                 {covers[i]!.slice(0, covers[i]!.length < 4 ? 1 : 4).map((a) => (

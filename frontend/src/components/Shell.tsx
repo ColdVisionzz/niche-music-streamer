@@ -31,10 +31,10 @@ const ThemeDebugView = lazy(() => import('../views/ThemeDebugView').then((m) => 
 import lib from './Library.module.css'
 
 const NAV = [
-  { key: 'home', label: 'Home' },
-  { key: 'albums', label: 'Albums' },
-  { key: 'artists', label: 'Artists' },
-  { key: 'songs', label: 'Songs' },
+  { key: 'home', label: 'home' },
+  { key: 'albums', label: 'albums' },
+  { key: 'artists', label: 'artists' },
+  { key: 'songs', label: 'songs' },
   { key: 'stats', label: 'stats' },
   { key: 'wishlist', label: 'wishlist' },
 ]
