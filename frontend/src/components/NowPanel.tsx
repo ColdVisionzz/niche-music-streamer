@@ -36,6 +36,7 @@ export function NowPanel({ className }: { className?: string }) {
     <section className={cx(s.queue, className)} aria-label={showLyrics ? 'Lyrics' : 'Queue'}>
       <RadioTag />
       <QueueProgress
+        meta={!showLyrics}
         tabs={
           lyrics && (
             <>
@@ -77,14 +78,15 @@ export function Facts({ song, stat }: { song: Song; stat: TrackStat | undefined 
     stat?.first && `first played ${new Date(stat.first * 1000).toLocaleDateString('sv-SE')}`,
   ].filter(Boolean)
   // Each fact in one piece: a line breaks between them, never inside one.
-  return facts.length ? <p className={s.npPlays}>{facts.map((f, i) => <span key={i}>{i < facts.length - 1 ? `${f} ·` : f}</span>)}</p> : null
+  return facts.length ? <p className={cx('dots', s.npPlays)}>{facts.map((f, i) => <span key={i}>{f}</span>)}</p> : null
 }
 
 /**
  * Track N of M, time through the whole queue, and a bar for it; `tabs` takes the place of the
- * label when there are lyrics. Its own component: it re-renders on every timeupdate.
+ * label when there are lyrics, and the counts show on the queue tab only (`meta`). Its own
+ * component: it re-renders on every timeupdate.
  */
-function QueueProgress({ tabs }: { tabs?: ReactNode }) {
+function QueueProgress({ tabs, meta }: { tabs?: ReactNode; meta: boolean }) {
   const { queue, index } = usePlayer()
   const { position } = usePlaybackTime()
   const sum = (songs: typeof queue) => songs.reduce((t, x) => t + (x.duration || 0), 0)
@@ -92,12 +94,20 @@ function QueueProgress({ tabs }: { tabs?: ReactNode }) {
   const elapsed = Math.min(total, sum(queue.slice(0, index)) + position)
   return (
     <>
-      <h2 className={cx('label', s.queueHead)}>
-        {tabs || 'Queue'}
-        <span className={s.faint}>
-          track {index + 1} of {queue.length} · {formatTime(elapsed)} / {formatTime(total)} · {formatTime(total - elapsed)} left
-        </span>
-      </h2>
+      <div className={s.queueHead}>
+        <h2 className="label">{tabs || 'Queue'}</h2>
+        {meta && (
+          <p className={cx('dots', s.faint)}>
+            <span>
+              track {index + 1} of {queue.length}
+            </span>
+            <span>
+              {formatTime(elapsed)} / {formatTime(total)}
+            </span>
+            <span>{formatTime(total - elapsed)} left</span>
+          </p>
+        )}
+      </div>
       <div className={s.queueBar} aria-hidden>
         <div style={{ transform: `scaleX(${total ? elapsed / total : 0})` }} />
       </div>

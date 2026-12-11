@@ -135,6 +135,25 @@ kbd {
   color: var(--faint);
 }
 
+/* Facts in a line with dots between: it breaks between facts, never inside one, and the dot
+   before a fact that starts a line falls in a clipped margin, so no line starts or ends on a dot.
+   :root, so a module's `margin` shorthand on the same element keeps the offset. */
+:root .dots {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -3ch;
+  clip-path: inset(-8px -8px -8px 3ch);
+}
+.dots > * {
+  white-space: nowrap;
+}
+.dots > ::before {
+  content: '·';
+  display: inline-block;
+  width: 3ch;
+  text-align: center;
+}
+
 /* Blinking block cursor, used after the wordmarks. */
 .cursor::after {
   content: '▌';

@@ -88,7 +88,13 @@ export function AlbumView({ id }: { id: string }) {
           {ratings.albums && (
             <div className={s.heroRating}>
               {isRatable(album) && isAdmin && <Stars value={ratings.ratingOf(album.id)} onChange={(v) => ratings.rate(album, v)} label={`Rating for ${album.name}`} />}
-              <span>{[isRatable(album) && formatRating(ratings.ratingOf(album.id)), formatPlays(plays?.(album.id)), trackPlays && formatListened(listenedSeconds(album.song, trackPlays))].filter(Boolean).join(' · ')}</span>
+              <span className="dots">
+                {[isRatable(album) && formatRating(ratings.ratingOf(album.id)), formatPlays(plays?.(album.id)), trackPlays && formatListened(listenedSeconds(album.song, trackPlays))]
+                  .filter(Boolean)
+                  .map((x, i) => (
+                    <span key={i}>{x}</span>
+                  ))}
+              </span>
             </div>
           )}
           <div className={s.heroActions}>

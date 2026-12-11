@@ -34,6 +34,7 @@ export function PlayerBar() {
     <div
       ref={swipe}
       className={s.bar}
+      data-now={onNow || undefined}
       onClick={(e) => {
         if (!(e.target as Element).closest('a, button, input')) toggleNowPlaying(onNow)
       }}
@@ -66,6 +67,7 @@ export function PlayerBar() {
       </div>
 
       <div className={s.right}>
+        <SleepTimer />
         <VolumeControl />
         <button
           className={cx('icon-button', (onNow || (side && panel)) && 'is-on')}
@@ -83,7 +85,6 @@ export function PlayerBar() {
         )}
       </div>
       <MiniProgress />
-      <SleepTimer />
       <MiniPlayer />
     </div>
   )
@@ -104,7 +105,8 @@ function useTabTitle(song: Song | undefined, playing: boolean) {
   }, [song, playing])
 }
 
-/** The sleep timer's countdown, on the bar's top edge while a timer runs; a click cancels it. */
+/** The sleep timer's countdown while a timer runs, first in the bar's right cluster, on a
+ * phone a tab on its top edge; a click cancels it. */
 function SleepTimer() {
   const left = useSleepTimer(usePlayer())
   const timer = useSleep()

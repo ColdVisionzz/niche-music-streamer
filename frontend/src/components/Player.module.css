@@ -1,3 +1,7 @@
+/* Nothing loaded, no bar: the sidebar's border and the page run to the bottom. */
+:global(:root):not(:has(.bar)) {
+  --bar: 0px;
+}
 .bar {
   position: fixed;
   inset: auto 0 0 0;
@@ -130,15 +134,13 @@
   display: none;
 }
 
-/* The sleep timer's countdown, a tab on the bar's top edge. */
+/* The sleep timer's countdown, a chip in the right cluster; on a phone a tab on the bar's top edge. */
 .sleep {
-  position: absolute;
-  right: 24px;
-  bottom: 100%;
+  position: relative;
   padding: 3px 1ch 2px;
   border: 1px solid var(--accent-line);
-  border-bottom: 0;
   background: var(--bg);
+  white-space: nowrap;
   color: var(--accent);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -213,16 +215,10 @@
   color: var(--text);
 }
 .npPlays {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1ch;
   margin: 8px 0 0;
   font-size: 13px;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
-}
-.npPlays > span {
-  white-space: nowrap;
 }
 .npProgress {
   margin: 32px 0 18px;
@@ -261,15 +257,28 @@
   border-top: 1px solid var(--accent-line);
   padding-top: 18px;
 }
+/* "# queue [lyrics]", then the counts beside it when they fit, else under it. */
 .queueHead {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 12px;
+  gap: 4px 3ch;
   margin-bottom: 8px;
 }
-.queueHead > span:last-child {
-  margin-left: auto;
+.queueHead h2 {
+  display: flex;
+  align-items: baseline;
+}
+/* "# [queue] lyrics", and "# queue [lyrics]": an unchosen first tab's hidden bracket takes the space. */
+.queueHead h2 > :first-child {
+  margin-left: 0;
+}
+.queueHead h2 button:first-child[aria-pressed='false'] {
+  margin-left: -1ch;
+}
+.queueHead p {
+  margin: 0;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 /* "radio · seed" over the queue while a station is on. */
@@ -768,8 +777,29 @@
   .center .transport .secondary,
   .center .transport > :nth-child(2),
   .barProgress,
-  .right {
+  .right > :not(.sleep) {
     display: none;
+  }
+  .right {
+    display: contents;
+  }
+  .sleep {
+    position: absolute;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: 100%;
+    border-bottom: 0;
+  }
+  /* Now Playing has the full transport: the mini bar would say it twice. It stays mounted,
+     for the sleep timer, whose tab then sits on the tab bar. */
+  :global(:root):has(.bar[data-now]) {
+    --bar: 0px;
+  }
+  .bar[data-now] {
+    visibility: hidden;
+    border: 0;
+  }
+  .bar[data-now] .sleep {
+    visibility: visible;
   }
   .center .play {
     width: 44px;
