@@ -253,10 +253,16 @@ function isTextInput(el: EventTarget | null) {
   return el instanceof HTMLInputElement && !['range', 'checkbox', 'button'].includes(el.type)
 }
 
+// How focus last moved: a pointer press, or Tab. Not :focus-visible, which Chrome turns on for a
+// clicked button at the next key press (`\`, say), so Space would click it again.
+let viaPointer = false
+addEventListener('pointerdown', () => (viaPointer = true), true)
+addEventListener('keydown', (e) => e.key === 'Tab' && (viaPointer = false), true)
+
 // Keyboard-focused controls keep their native Space/arrow behaviour; mouse-focused ones don't,
 // so Space still toggles playback after clicking a button.
 function ownsKey(el: EventTarget | null, key: string) {
-  if (!(el instanceof HTMLElement) || !el.matches(':focus-visible')) return false
+  if (!(el instanceof HTMLElement) || viaPointer) return false
   if (el instanceof HTMLInputElement && el.type === 'range') return key !== ' '
   return key === ' ' && (el.tagName === 'BUTTON' || el.tagName === 'A' || el instanceof HTMLInputElement)
 }
