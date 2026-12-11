@@ -98,3 +98,37 @@
 .newsArtist {
   color: var(--accent);
 }
+
+/* Phones: request news and listening now as one line after "jump back in", open to show them. */
+.fold {
+  margin: 8px 0 32px;
+}
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  width: fit-content;
+  min-height: 32px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--accent);
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary::before {
+  content: '▸';
+  transition: rotate var(--t);
+}
+.fold[open] > summary {
+  margin-bottom: 16px;
+}
+.fold[open] > summary::before {
+  rotate: 90deg;
+}
+@media (pointer: coarse) {
+  .fold > summary {
+    min-height: 44px;
+  }
+}

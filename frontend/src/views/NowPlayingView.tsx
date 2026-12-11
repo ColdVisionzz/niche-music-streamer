@@ -10,6 +10,7 @@ import { Facts, NowPanel } from '../components/NowPanel'
 import { HeartButton } from '../components/TrackList'
 import { Visualizer } from '../components/Visualizer'
 import * as I from '../components/Icons'
+import { Resume } from '../components/Resume'
 import s from '../components/Player.module.css'
 
 export function NowPlayingView() {
@@ -27,9 +28,10 @@ export function NowPlayingView() {
   if (!song)
     return (
       <div className={s.npEmpty}>
-        <p>Nothing is playing.</p>
+        <p>nothing is playing.</p>
+        <Resume />
         <a className="btn" href={href('albums')}>
-          Browse albums
+          browse albums
         </a>
       </div>
     )

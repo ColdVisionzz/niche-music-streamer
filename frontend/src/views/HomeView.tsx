@@ -1,4 +1,4 @@
-import { Fragment, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { Fragment, useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useApp } from '../AppContext'
 import type { NicheClient, Wish } from '../api/niche'
 import type { Album } from '../api/subsonic'
@@ -16,6 +16,7 @@ import { useHearts } from '../lib/hearts'
 import { shuffled } from '../lib/sort'
 import { greeting, homeRows, lastWeek, resolvePlays, unheard, wishNews, type AlbumPlay } from '../lib/home'
 import { matchLibrary } from '../lib/matchLibrary'
+import { useNowPlaying } from '../lib/nowPlaying'
 import { offeredYear } from '../lib/wrapped'
 import { affinityOf, artistKey } from '../lib/radio'
 import { dayNumber, mixes } from '../lib/mixes'
@@ -26,16 +27,27 @@ import * as I from '../components/Icons'
 import { Status } from '../components/Status'
 import { ListeningNow } from '../components/ListeningNow'
 import { Tip } from '../components/Tip'
+import { Resume } from '../components/Resume'
 import lib from '../components/Library.module.css'
 import s from './Home.module.css'
 
 // The first covers of each row load at once; the rest when scrolled near (Cover).
 const EAGER = 6
 
+// Phones: "jump back in" right under the greeting, news and friends folded into a line after it.
+const PHONE = '(max-width: 600px)'
+const subscribePhone = (cb: () => void) => {
+  const m = matchMedia(PHONE)
+  m.addEventListener('change', cb)
+  return () => m.removeEventListener('change', cb)
+}
+const usePhone = () => useSyncExternalStore(subscribePhone, () => matchMedia(PHONE).matches)
+
 /** The first screen: a greeting, then rows of albums to put on next. */
 export function HomeView() {
   const { client } = useApp()
   const library = useLibrary()
+  const phone = usePhone()
   const history = usePlayHistory()
   // Once drawn, a background render behind the store: a new play re-counts the history after the
   // page has drawn it. The first plays are used at once, so the rows come with the greeting.
@@ -66,6 +78,9 @@ export function HomeView() {
   // After "jump back in", or first when that row is empty; drawn in the background render with the rest.
   const mixesAt = rows?.[0]?.key === 'recent' ? 0 : -1
   const after = later && plays && <Unheard rows={log} plays={plays} now={now} day={day} />
+  // On phones after "jump back in" when there is one.
+  const socialAt = phone && mixesAt === 0 ? 0 : -1
+  const social = <Social now={now} fold={phone} />
 
   const wrapYear = useMemo(() => log && offeredYear(log, new Date(now * 1000)), [log, now])
   const summary = week?.plays ? `${formatListenedShort(week.seconds) || plural(week.plays, 'play')} in the last 7 days · ${plural(week.albums, 'album')}` : ''
@@ -77,18 +92,19 @@ export function HomeView() {
           <h1 className={cx(lib.pageTitle, s.greeting, 'cursor')}>
             {greeting(new Date(now * 1000).getHours())}, {client.credentials.username}
           </h1>
+          <Resume />
           {summary && <p className={s.summary}>{summary}</p>}
           {wrapYear && <a className={s.wrapped} href={href('wrapped', String(wrapYear))}>{`> your ${wrapYear}, wrapped ▸`}</a>}
           <Liked />
           <Tip />
         </div>
       </header>
-      <RequestNews now={now} />
-      <ListeningNow variant="home" />
+      {socialAt < 0 && social}
       {mixesAt < 0 && after}
       {rows?.slice(0, later ? undefined : mixesAt + 1).map((row, i) => (
         <Fragment key={row.key}>
           <AlbumStrip id={`home-${row.key}`} label={row.label} items={row.items} eager={EAGER} />
+          {i === socialAt && social}
           {i === mixesAt && after}
         </Fragment>
       ))}
@@ -168,8 +184,31 @@ function savedSeen(user: string) {
   }
 }
 
+/** Request news and who else is listening; on phones one line that opens to show them. */
+function Social({ now, fold }: { now: number; fold: boolean }) {
+  const requests = useRequestNews(now)
+  const others = useNowPlaying()
+  const body = (
+    <>
+      <RequestNews {...requests} />
+      <ListeningNow variant="home" />
+    </>
+  )
+  if (!fold) return body
+  const n = requests.news.length
+  const line = [n && `${plural(n, 'request')} in`, others.length && `${others.length} listening now`].filter(Boolean).join(' · ')
+  return (
+    line && (
+      <details className={s.fold}>
+        <summary>{line}</summary>
+        {body}
+      </details>
+    )
+  )
+}
+
 /** Your requests an admin marked added since the last ×, each linking to the album when the library has it. */
-function RequestNews({ now }: { now: number }) {
+function useRequestNews(now: number) {
   const { client, niche } = useApp()
   const library = useLibrary()
   const user = client.credentials.username
@@ -186,7 +225,6 @@ function RequestNews({ now }: { now: number }) {
     const { pairs } = matchLibrary(news.map((w) => ({ artist: w.artist, title: w.name, id: w.id })), library.albums)
     return new Map(pairs.map(([album, w]) => [w.id, album]))
   }, [news, library.albums])
-  if (!news.length) return null
 
   // The latest resolve shown, not this device's clock: one marked a minute later still shows.
   function dismiss() {
@@ -198,6 +236,11 @@ function RequestNews({ now }: { now: number }) {
       /* storage blocked: hidden for this visit */
     }
   }
+  return { news, albumOf, dismiss }
+}
+
+function RequestNews({ news, albumOf, dismiss }: ReturnType<typeof useRequestNews>) {
+  if (!news.length) return null
   return (
     <section className={s.news} aria-labelledby="home-news">
       <div className={s.newsHead}>

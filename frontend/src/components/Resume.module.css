@@ -1,0 +1,40 @@
+/* Resume: the last session's track on one line: its cover, the button, the artist. */
+.resume {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  min-width: 0;
+  contain: inline-size; /* its content never widens the header (a flex item) past the screen */
+  margin: 14px 0 0;
+  font-size: 13px;
+}
+.art {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+/* A long title is cut short, not the time after it, and never widens the page. */
+.resume :global(.btn) {
+  min-width: 0;
+}
+.title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: none; /* the song's own spelling, inside the lowercase .btn */
+  color: var(--accent);
+}
+/* Gives way first, so a narrow screen keeps the title. */
+.artist {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+@media (pointer: coarse) {
+  .resume :global(.btn) {
+    height: 44px;
+  }
+}
