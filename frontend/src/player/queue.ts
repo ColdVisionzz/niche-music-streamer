@@ -15,5 +15,8 @@ export function moveInQueue<S extends { queue: unknown[]; index: number }>(state
   return { ...state, queue, index }
 }
 
-/** Where `moveInQueue` must put the entry at `from` so it plays right after the current track. */
-export const playNextTarget = (from: number, index: number) => (from < index ? index : index + 1)
+/**
+ * The queue rows drawn, [start, end): a queue can hold the whole library, so
+ * from `played` rows before the current track to `ahead` after it.
+ */
+export const queueWindow = (n: number, index: number, played: number, ahead: number) => ({ start: Math.max(0, index - played), end: Math.min(n, index + 1 + ahead) })

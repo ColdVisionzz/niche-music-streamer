@@ -7,8 +7,6 @@ const manual = new WeakSet<Song>()
 
 /** Queued by hand: play next or add to queue. */
 export const isManual = (song: Song) => manual.has(song)
-/** Marks an entry already in the queue, e.g. one the queue menu moves to play next. */
-export const markManual = (song: Song) => void manual.add(song)
 
 // Copies, so a song of the album playing, queued again, doesn't mark its album entry too.
 // An empty queue just plays the songs: they are the music, not an addition to it.

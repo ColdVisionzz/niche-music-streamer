@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { moveInQueue, playNextTarget } from './queue'
+import { moveInQueue, queueWindow } from './queue'
 
 const q = (index: number, original: string[] | null = null) => ({ queue: ['a', 'b', 'c', 'd', 'e'], index, original, loadId: 7 })
 const at = (s: { queue: string[]; index: number }) => s.queue[s.index]
@@ -53,12 +53,12 @@ describe('moveInQueue', () => {
   })
 })
 
-describe('playNextTarget', () => {
-  it('puts a played or upcoming track right after the current one', () => {
-    for (const from of [0, 4]) {
-      const s = moveInQueue(q(2), from, playNextTarget(from, 2))
-      expect(s.queue[s.index + 1]).toBe(q(2).queue[from])
-      expect(at(s)).toBe('c')
-    }
+describe('queueWindow', () => {
+  it('draws from the current track, or some played rows before it, to some rows after it', () => {
+    expect(queueWindow(6300, 0, 0, 150)).toEqual({ start: 0, end: 151 })
+    expect(queueWindow(6300, 500, 20, 150)).toEqual({ start: 480, end: 651 })
+    expect(queueWindow(6300, 6299, 20, 150)).toEqual({ start: 6279, end: 6300 })
+    expect(queueWindow(3, 1, 20, 150)).toEqual({ start: 0, end: 3 })
+    expect(queueWindow(0, 0, 20, 150)).toEqual({ start: 0, end: 0 })
   })
 })
