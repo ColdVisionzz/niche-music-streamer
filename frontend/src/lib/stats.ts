@@ -261,6 +261,25 @@ const pad2 = (n: number) => String(n).padStart(2, '0')
 export const isoDate = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
 
 /**
+ * isoDate of a play's local day. A history comes a day at a time, so this makes a Date per day,
+ * not per play (tens of thousands of them); any order still gives the right date.
+ */
+export function localDays(): (uts: number) => string {
+  let from = Infinity
+  let to = -Infinity
+  let date = ''
+  return (uts) => {
+    if (uts < from || uts >= to) {
+      const d = at(uts)
+      from = secs(new Date(d.getFullYear(), d.getMonth(), d.getDate()))
+      to = secs(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1))
+      date = isoDate(d)
+    }
+    return date
+  }
+}
+
+/**
  * The last 53 weeks in local time, day by day, like a contribution graph. A row has no duration,
  * so `secondsOf` says how long a play was (the song's length from the library). Days are stepped
  * as calendar dates and keyed by local date, so a DST day stays one cell.
@@ -275,9 +294,10 @@ export function calendarDays(rows: Scrobble[], now: number, secondsOf: (s: Scrob
     if (days.at(-1)!.date === today) break
   }
   const index = new Map(days.map((d) => [d.date, d]))
+  const dayOf = localDays()
   for (const s of rows) {
     if (s.uts < days[0]!.start || s.uts > now) continue
-    const day = index.get(isoDate(at(s.uts)))!
+    const day = index.get(dayOf(s.uts))!
     day.plays++
     day.minutes += secondsOf(s) / 60
   }

@@ -21,7 +21,17 @@ import {
   dayText,
   formatMinutes,
   streaks,
+  localDays,
+  isoDate,
 } from './stats'
+
+describe('localDays', () => {
+  it('gives each play its local date, in any order, across a DST change', () => {
+    const uts = [2026, 2025].flatMap((y) => [0, 1, 2, 3, 23, 24, 25].flatMap((h) => [new Date(y, 2, 29, h).getTime() / 1000, new Date(y, 9, 25, h, 30).getTime() / 1000]))
+    const dayOf = localDays()
+    for (const u of [...uts, ...uts.reverse()]) expect(dayOf(u)).toBe(isoDate(new Date(u * 1000)))
+  })
+})
 
 // Local time is the point of these tests: run them in a zone with DST.
 // Europe/Stockholm left summer time on 2026-10-25 at 03:00 (back to 02:00).

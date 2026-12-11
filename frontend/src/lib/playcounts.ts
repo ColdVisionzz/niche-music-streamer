@@ -198,13 +198,15 @@ export function songSeconds(songs: Pick<Song, 'artist' | 'title' | 'duration'>[]
     exact.set(k.exact, song.duration)
     if (!base.has(k.base)) base.set(k.base, song.duration)
   }
-  const seen = new Map<string, number>()
+  // By artist, then title: no key string per play.
+  const seen = new Map<string, Map<string, number>>()
   return (s) => {
-    const id = `${s.artist}\0${s.track}`
-    let n = seen.get(id)
+    let titles = seen.get(s.artist)
+    if (!titles) seen.set(s.artist, (titles = new Map()))
+    let n = titles.get(s.track)
     if (n === undefined) {
       const k = trackKeys(s.artist, s.track)
-      seen.set(id, (n = exact.get(k.exact) || base.get(k.base) || TYPICAL))
+      titles.set(s.track, (n = exact.get(k.exact) || base.get(k.base) || TYPICAL))
     }
     return n
   }
