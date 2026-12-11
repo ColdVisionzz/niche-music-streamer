@@ -34,6 +34,8 @@ export function PlayerBar() {
     <div
       ref={swipe}
       className={s.bar}
+      role="region"
+      aria-label="Player"
       data-now={onNow || undefined}
       onClick={(e) => {
         if (!(e.target as Element).closest('a, button, input')) toggleNowPlaying(onNow)
@@ -43,7 +45,7 @@ export function PlayerBar() {
         <a
           className={s.nowInfo}
           href={href('now')}
-          aria-label={onNow ? 'Close now playing' : 'Open now playing'}
+          aria-label={`${onNow ? 'Close' : 'Open'} now playing: ${song.title} by ${song.artist}`}
           aria-current={onNow ? 'page' : undefined}
           onClick={(e) => {
             e.preventDefault()
@@ -72,7 +74,8 @@ export function PlayerBar() {
         <button
           className={cx('icon-button', (onNow || (side && panel)) && 'is-on')}
           aria-label={side ? 'Side panel' : onNow ? 'Close queue' : 'Show queue'}
-          aria-pressed={side ? panel : onNow}
+          // Off the side panel the label says what it does; pressed would say it twice.
+          aria-pressed={side ? panel : undefined}
           aria-keyshortcuts="\"
           onClick={() => toggleQueue(onNow)}
         >
@@ -192,6 +195,7 @@ function VolumeControl() {
         value={p.volume}
         style={{ ['--pct' as string]: `${p.volume * 100}%` }}
         aria-label="Volume"
+        aria-valuetext={`${Math.round(p.volume * 100)}%`}
         onChange={(e) => p.setVolume(Number(e.target.value))}
       />
     </div>
