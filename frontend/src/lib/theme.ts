@@ -307,14 +307,18 @@ export function backgroundFit(main: LCH, theme: Theme): { dE: number; chroma: nu
  * Colours for the series of a stacked chart: steps of the accent hue in OKLCH
  * lightness. Each is at least 3:1 against `bg`, and neighbours (in order) are at least 0.08
  * apart in OKLab. When one hue can't fit `n` steps, the hues spread around the accent's, up to 6.
- * A neutral accent stays grey while one hue suffices; more hues need some chroma.
+ * A neutral accent stays grey while one hue suffices; more hues need some chroma. Past three
+ * series spread over as many hues as pass (up to 6): five steps of one green read as one colour.
  */
 export function seriesColors(accent: string, bg: string, n: number): string[] {
   const back = parseHex(bg)
   const dir = contrast([255, 255, 255], back) >= contrast([0, 0, 0], back) ? 1 : -1
   const base = lchOf(accent)
   let best: RGB[] = []
-  for (let hues = 1; hues <= 6; hues++) {
+  let most = 0
+  // Up to three series try one hue first; more try the most hues first.
+  const tries = [1, 2, 3, 4, 5, 6]
+  for (const hues of n <= 3 ? tries : tries.filter((h) => h <= n).reverse()) {
     const C = hues === 1 ? base.C : Math.max(base.C, 0.12)
     // The lightness band that clears 3:1, from the background's side to near white or black.
     const edge = reach({ L: lchOf(bg).L, C, h: base.h }, [back], 3, dir)
@@ -330,8 +334,9 @@ export function seriesColors(accent: string, bg: string, n: number): string[] {
       const rgb = lchToRgb(c)
       out.push(contrast(rgb, back) >= 3 ? rgb : (reach(c, [back], 3, dir) ?? rgb))
     }
-    best = out
-    if (out.every((c, i) => contrast(c, back) >= 3 && (i === 0 || dist(rgbToLab(c), rgbToLab(out[i - 1]!)) >= 0.08))) break
+    const ok = out.every((c, i) => contrast(c, back) >= 3 && (i === 0 || dist(rgbToLab(c), rgbToLab(out[i - 1]!)) >= 0.08))
+    if (ok || hues > most) [best, most] = [out, hues] // none passes: the most hues
+    if (ok) break
   }
   return best.map(hex)
 }

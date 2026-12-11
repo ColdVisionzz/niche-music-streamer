@@ -508,14 +508,18 @@ button.itemMain:hover {
 
 @media (max-width: 860px) {
   /* Two columns: three cut "vs previous" short on a phone. */
+  /* Scrobbles across the top, the other four two by two. */
   .summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .cell:nth-child(odd) {
+  .cell:first-child {
+    grid-column: 1 / -1;
+  }
+  .cell:nth-child(even) {
     border-left: 0;
     padding-left: 0;
   }
-  .cell:nth-child(n + 3) {
+  .cell:nth-child(n + 2) {
     border-top: 1px solid var(--line);
   }
   .page,

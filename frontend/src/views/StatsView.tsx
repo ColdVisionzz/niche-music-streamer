@@ -144,7 +144,7 @@ function Summary({ stats }: { stats: PeriodStats }) {
           <div key={k} className={s.cell}>
             <dt>{label}</dt>
             <dd className={s.big}>{k === 'perDay' ? perDay(stats.now.scrobbles, stats.days) : fmt(stats.now[k])}</dd>
-            <dd className={s.delta}>{formatChange(stats.delta[k]) && `${formatChange(stats.delta[k])} vs previous ${stats.days}d`}</dd>
+            <dd className={s.delta}>{formatChange(stats.delta[k]) && `${formatChange(stats.delta[k])} vs prev ${stats.days}d`}</dd>
           </div>
         ))}
       </dl>
@@ -558,6 +558,18 @@ function Year({ rows }: { rows: Scrobble[] }) {
     if (months.at(-1)?.month !== month && w < 52) months.push({ week: w, month })
   }
   if (months[1] && months[1].week - months[0]!.week < 3) months.shift()
+  const head = (
+    <h2 className={lib.sectionLabel} id="year-head">
+      a year of listening · last 53 weeks, any period
+    </h2>
+  )
+  if (!played.length)
+    return (
+      <section aria-labelledby="year-head">
+        {head}
+        <p className={s.faint}>No scrobbles in the last 53 weeks.</p>
+      </section>
+    )
   const byMonth = new Map<string, CalendarDay[]>()
   for (const d of cal.days) byMonth.set(d.date.slice(0, 7), [...(byMonth.get(d.date.slice(0, 7)) ?? []), d])
 
@@ -580,9 +592,7 @@ function Year({ rows }: { rows: Scrobble[] }) {
 
   return (
     <section aria-labelledby="year-head">
-      <h2 className={lib.sectionLabel} id="year-head">
-        a year of listening · last 53 weeks, any period
-      </h2>
+      {head}
       <div className={s.year}>
         <dl className={s.facts}>
           <div>

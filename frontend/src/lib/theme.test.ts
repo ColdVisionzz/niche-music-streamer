@@ -210,6 +210,11 @@ describe('seriesColors', () => {
     const colors = seriesColors('#7fd88f', '#0b0b0a', 3)
     for (const c of colors) expect(Math.abs(lchOf(c).h - lchOf('#7fd88f').h)).toBeLessThan(12)
   })
+  it('gives each of five series a hue of its own, the first the accent’s', () => {
+    const hues = seriesColors('#7fd88f', '#0b0b0a', 5).map((c) => lchOf(c).h)
+    expect(hueNear(hues[0]!, lchOf('#7fd88f').h, 12)).toBe(true)
+    for (const [i, h] of hues.entries()) for (const g of hues.slice(i + 1)) expect(hueNear(h, g, 40)).toBe(false)
+  })
 })
 
 describe('themeVars', () => {
