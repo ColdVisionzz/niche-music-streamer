@@ -124,3 +124,10 @@
     min-height: 44px;
   }
 }
+
+/* Phones: a shorter name, so the track keeps room beside the listen-along button. */
+@media (max-width: 600px) {
+  .line .user {
+    max-width: 10ch;
+  }
+}

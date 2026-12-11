@@ -183,7 +183,7 @@ function RequestNews({ now }: { now: number }) {
         <h2 id="home-news" className={lib.sectionLabel}>
           your request is in
         </h2>
-        <button className="icon-button" aria-label="Dismiss" title="dismiss" onClick={dismiss}>
+        <button className="icon-button" aria-label="Dismiss request news" title="dismiss" onClick={dismiss}>
           <I.Close />
         </button>
       </div>
