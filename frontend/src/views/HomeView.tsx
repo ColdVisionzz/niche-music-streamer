@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useApp } from '../AppContext'
 import type { NicheClient, Wish } from '../api/niche'
 import type { Album } from '../api/subsonic'
@@ -14,7 +14,7 @@ import { useIsAdmin } from '../lib/admin'
 import { useHearts } from '../lib/hearts'
 import { shuffled } from '../lib/sort'
 import { LIKED } from './SongsView'
-import { greeting, homeRows, lastWeek, resolvePlays, unheard, wishNews } from '../lib/home'
+import { greeting, homeRows, lastWeek, resolvePlays, unheard, wishNews, type AlbumPlay } from '../lib/home'
 import { matchLibrary } from '../lib/matchLibrary'
 import { offeredYear } from '../lib/wrapped'
 import { affinityOf, artistKey } from '../lib/radio'
@@ -44,32 +44,30 @@ export function HomeView() {
   const picks = picksStore.use()
   const [now] = useState(() => Date.now() / 1000)
   // Until the history answers (from IndexedDB, usually at once), draw nothing rather than rows that jump.
-  const ready = library.albums && (history.rows || history.error)
-  const { rows, week, plays } = useMemo(() => {
+  const ready = !!library.albums && !!(history.rows || history.error)
+  // the first render draws the greeting and "jump back in"; the rows under it follow in a
+  // background render (React yields between them), so a large history doesn't hold up the page.
+  const later = useDeferredValue(ready, false)
+  const { week, plays } = useMemo(() => {
     if (!ready) return {}
-    const plays = history.rows ? resolvePlays(history.rows, countsFor(history.rows, library.albums!).ids) : []
     const albums = library.albums!
-    return { plays, rows: homeRows(plays, albums, (isAdmin && ratings.albums) || {}, picks.albums ?? {}, now), week: lastWeek(plays, new Map(albums.map((a) => [a.id, a])), now) }
-  }, [ready, history.rows, library.albums, isAdmin, ratings.albums, picks.albums, now])
-
-  const day = dayNumber(new Date(now * 1000))
-  const mixRow = useMemo(() => {
-    if (!history.rows || !library.albums) return []
-    const have = new Set(library.albums.map((a) => artistKey(a.artist)))
-    return mixes(history.rows, affinityOf(history.rows), (k) => have.has(k), now, day)
-  }, [history.rows, library.albums, now, day])
-  // After "jump back in", or first when that row is empty.
-  const mixesAt = rows?.[0]?.key === 'recent' ? 0 : -1
-  const mixStrip = mixRow.length > 0 && <MixStrip mixes={mixRow} day={day} />
-  // unplayed albums near what you play, after the mixes.
-  const unheardRow = useMemo(() => (plays && history.rows ? unheard(plays, library.albums!, affinityOf(history.rows), now, day) : []), [plays, history.rows, library.albums, now, day])
-  const after = (
-    <>
-      {mixStrip}
-      {unheardRow.length > 0 && <AlbumStrip id="home-unheard" label="you haven't heard" items={unheardRow} />}
-    </>
+    const plays = history.rows ? resolvePlays(history.rows, countsFor(history.rows, albums).ids) : []
+    return { plays, week: lastWeek(plays, new Map(albums.map((a) => [a.id, a])), now) }
+  }, [ready, history.rows, library.albums, now])
+  const rows = useMemo(
+    () => plays && homeRows(plays, library.albums!, (isAdmin && ratings.albums) || {}, picks.albums ?? {}, now, later ? Infinity : 1),
+    [plays, library.albums, isAdmin, ratings.albums, picks.albums, now, later],
   )
 
+  const day = dayNumber(new Date(now * 1000))
+  // After "jump back in", or first when that row is empty; drawn in the background render with the rest.
+  const mixesAt = rows?.[0]?.key === 'recent' ? 0 : -1
+  const after = later && plays && (
+    <>
+      <Mixes now={now} day={day} />
+      <Unheard plays={plays} now={now} day={day} />
+    </>
+  )
   const wrapYear = useMemo(() => history.rows && offeredYear(history.rows, new Date(now * 1000)), [history.rows, now])
   const summary = week?.plays ? `${formatListenedShort(week.seconds) || plural(week.plays, 'play')} in the last 7 days · ${plural(week.albums, 'album')}` : ''
 
@@ -89,7 +87,7 @@ export function HomeView() {
       <RequestNews now={now} />
       <ListeningNow variant="home" />
       {mixesAt < 0 && after}
-      {rows?.map((row, i) => (
+      {rows?.slice(0, later ? undefined : mixesAt + 1).map((row, i) => (
         <Fragment key={row.key}>
           <AlbumStrip id={`home-${row.key}`} label={row.label} items={row.items} eager={EAGER} />
           {i === mixesAt && after}
@@ -106,6 +104,26 @@ export function HomeView() {
       <Status error={ready ? undefined : library.error} onRetry={library.retry} loading={!ready && !library.error} />
     </section>
   )
+}
+
+/** Home's mixes. Its own component, so the background render can yield before and after it. */
+function Mixes({ now, day }: { now: number; day: number }) {
+  const { albums } = useLibrary()
+  const { rows } = usePlayHistory()
+  const mixRow = useMemo(() => {
+    if (!rows || !albums) return []
+    const have = new Set(albums.map((a) => artistKey(a.artist)))
+    return mixes(rows, affinityOf(rows), (k) => have.has(k), now, day)
+  }, [rows, albums, now, day])
+  return mixRow.length > 0 && <MixStrip mixes={mixRow} day={day} />
+}
+
+/** unplayed albums near what you play, after the mixes. */
+function Unheard({ plays, now, day }: { plays: AlbumPlay[]; now: number; day: number }) {
+  const { albums } = useLibrary()
+  const { rows } = usePlayHistory()
+  const items = useMemo(() => (rows && albums ? unheard(plays, albums, affinityOf(rows), now, day) : []), [plays, rows, albums, now, day])
+  return items.length > 0 && <AlbumStrip id="home-unheard" label="you haven't heard" items={items} />
 }
 
 /** Hearted songs aren't albums, so not a row: one line under the greeting, while there are any. */

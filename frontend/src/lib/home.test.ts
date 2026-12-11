@@ -59,6 +59,7 @@ describe('home rows', () => {
   it('an empty play log leaves only the rows that need none', () => {
     const rows = homeRows([], [album('a', { created: '2026-12-08T00:00:00Z' })], {}, { a: { at: '2026-12-01' } }, NOW)
     expect(rows.map((r) => r.key)).toEqual(['fresh', 'picks'])
+    expect(homeRows([], [album('a', { created: '2026-12-08T00:00:00Z' })], {}, { a: { at: '2026-12-01' } }, NOW, 1).map((r) => r.key)).toEqual(['fresh'])
   })
 
   it('ago', () => {

@@ -139,8 +139,16 @@ export function onThisDay(plays: AlbumPlay[], byId: Map<string, Album>, now: num
   const month = today.getFullYear() * 12 + today.getMonth()
   const best = new Map<string, number>() // album id -> months ago
   const rank = (months: number) => (months % 12 === 0 ? months : 10_000 + months)
+  // Plays come a day at a time (newest first): one Date per day, not per play.
+  let from = Infinity
+  let to = -Infinity
+  let d = today
   for (const p of plays) {
-    const d = new Date(p.uts * 1000)
+    if (p.uts < from || p.uts >= to) {
+      d = new Date(p.uts * 1000)
+      from = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 1000
+      to = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() / 1000
+    }
     if (d.getDate() !== today.getDate()) continue
     const months = month - (d.getFullYear() * 12 + d.getMonth())
     if (months <= 0 || !byId.has(p.albumId)) continue
@@ -261,15 +269,22 @@ export function greeting(hour: number): string {
   return hour < 5 ? 'good night' : hour < 12 ? 'good morning' : hour < 18 ? 'good afternoon' : 'good evening'
 }
 
-export function homeRows(plays: AlbumPlay[], albums: Album[], ratings: Record<string, { rating: number }>, picks: Record<string, { at: string }>, now: number): HomeRow[] {
+/** The rows that have albums, in order; with `upTo`, only that many (the rest aren't worked out). */
+export function homeRows(plays: AlbumPlay[], albums: Album[], ratings: Record<string, { rating: number }>, picks: Record<string, { at: string }>, now: number, upTo = Infinity): HomeRow[] {
   const byId = new Map(albums.map((a) => [a.id, a]))
-  const rows: HomeRow[] = [
-    { key: 'recent', label: 'jump back in', items: jumpBackIn(plays, byId, now) },
-    { key: 'unfinished', label: 'unfinished', items: unfinished(plays, byId, now) },
-    { key: 'day', label: 'on this day', items: onThisDay(plays, byId, now) },
-    { key: 'fresh', label: 'new in the library', items: freshInLibrary(plays, albums, now) },
-    { key: 'rediscover', label: 'rediscover', items: rediscover(plays, albums, ratings, now) },
-    { key: 'picks', label: 'staff picks', items: staffPicks(picks, byId) },
+  const rows: Array<[key: string, label: string, items: () => HomeItem[]]> = [
+    ['recent', 'jump back in', () => jumpBackIn(plays, byId, now)],
+    ['unfinished', 'unfinished', () => unfinished(plays, byId, now)],
+    ['day', 'on this day', () => onThisDay(plays, byId, now)],
+    ['fresh', 'new in the library', () => freshInLibrary(plays, albums, now)],
+    ['rediscover', 'rediscover', () => rediscover(plays, albums, ratings, now)],
+    ['picks', 'staff picks', () => staffPicks(picks, byId)],
   ]
-  return rows.filter((r) => r.items.length)
+  const out: HomeRow[] = []
+  for (const [key, label, items] of rows) {
+    if (out.length >= upTo) break
+    const list = items()
+    if (list.length) out.push({ key, label, items: list })
+  }
+  return out
 }
