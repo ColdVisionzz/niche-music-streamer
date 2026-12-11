@@ -8,6 +8,7 @@ import { countsFor, songSeconds } from '../lib/playcounts'
 import { isoDate, textBar, type Scrobble } from '../lib/stats'
 import { wrapped, type Wrapped, type WrappedSong } from '../lib/wrapped'
 import { themeFromCover, themeVars } from '../lib/theme'
+import { saveImage, wrappedImage, type WrappedImage } from '../lib/wrappedImage'
 import { navigate } from '../lib/router'
 import { cx } from '../lib/format'
 import { Cover, coverPx, GRID_COVER } from '../components/Cover'
@@ -408,6 +409,7 @@ function Clock({ w }: { w: Wrapped }) {
 
 /** The last card: everything at once, sized to screenshot. */
 function Summary({ w, byId }: { w: Wrapped; byId: Map<string, Album> }) {
+  const { client } = useApp()
   const facts: Array<[string, string]> = [
     [`${fmt(w.hours)} h`, 'listened'],
     [fmt(w.plays), 'plays'],
@@ -421,6 +423,15 @@ function Summary({ w, byId }: { w: Wrapped; byId: Map<string, Album> }) {
     ['album', w.topAlbums[0]?.album ?? '–', w.topAlbums[0]?.artist, w.topAlbums[0]?.albumId],
     ['song', w.topSong?.track ?? '–', w.topSong?.artist, w.topSong?.albumId],
   ]
+  const image = (): WrappedImage => ({
+    year: w.year,
+    facts,
+    tops: tops.map(([label, title, by, albumId]) => ({ label, title, by, cover: client.coverArtUrl(albumId && byId.get(albumId)?.coverArt, coverPx(GRID_COVER)) })),
+    five: w.topArtists.map((a) => ({ name: a.name, plays: fmt(a.plays) })),
+    hours: w.clock.hours,
+    peakHour: w.clock.peakHour,
+    clockLine: clockLine(w.clock)[2],
+  })
   return (
     <div className={s.summary}>
       <Big value={String(w.year)} unit="wrapped" />
@@ -452,6 +463,31 @@ function Summary({ w, byId }: { w: Wrapped; byId: Map<string, Album> }) {
           </li>
         ))}
       </ol>
+      <SaveImage year={w.year} image={image} />
     </div>
+  )
+}
+
+/** Draws the summary to a PNG in the card's colours: shared on phones, downloaded elsewhere. */
+function SaveImage({ year, image }: { year: number; image: () => WrappedImage }) {
+  const { notify } = useApp()
+  const [busy, setBusy] = useState(false)
+  async function save(e: MouseEvent<HTMLButtonElement>) {
+    const card = e.currentTarget.closest('article')!
+    setBusy(true)
+    try {
+      await saveImage(await wrappedImage(image(), card), `wrapped-${year}.png`)
+    } catch (err) {
+      notify(`couldn’t save the image: ${(err as Error).message}`, 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <p className={s.save}>
+      <button className="btn" onClick={save} disabled={busy} aria-busy={busy}>
+        {busy ? 'saving…' : 'save image'}
+      </button>
+    </p>
   )
 }

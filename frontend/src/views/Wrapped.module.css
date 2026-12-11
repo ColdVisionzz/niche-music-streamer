@@ -382,6 +382,11 @@
   margin-left: auto;
 }
 
+.save {
+  margin: 0;
+  justify-self: end;
+}
+
 .hint {
   color: var(--faint);
   font-size: 12px;

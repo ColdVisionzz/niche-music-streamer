@@ -37,6 +37,7 @@
 //   @js:<expr>                   evaluate in the page and print the result
 //   @jsfile:<path>               evaluate a file's contents in the page and print the result
 //   @click:<sel>                 click the first match
+//   @download:<sel>              click and save the download it starts into the out dir, by its own name
 //   @rclick:<sel> / @srclick:<sel>  right-click / shift+right-click
 //   @hover:<sel>                 hover
 //   @tap:<sel>                   tap (touch contexts)
@@ -303,6 +304,11 @@ for (const step of routes) {
   if (step.startsWith('@vp:')) { const [w, h] = arg.split('x'); await page.setViewportSize({ width: +w, height: +h }); await page.waitForTimeout(400); continue }
   if (step.startsWith('@js:')) { console.log('js>', JSON.stringify(await page.evaluate(arg))); continue }
   if (step.startsWith('@jsfile:')) { console.log('js>', JSON.stringify(await page.evaluate(fs.readFileSync(arg, 'utf8')))); continue }
+  if (step.startsWith('@download:')) {
+    const [d] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.locator(arg).first().click({ timeout: 5000 })]).catch((e) => (fail('download')(e), []))
+    if (d) { await d.saveAs(`${out}/${d.suggestedFilename()}`); console.log('download>', d.suggestedFilename()) }
+    continue
+  }
   if (step.startsWith('@click:')) { await page.locator(arg).first().click({ timeout: 5000 }).catch(fail('click')); await page.waitForTimeout(600); continue }
   if (step.startsWith('@rclick:') || step.startsWith('@srclick:')) {
     await page.locator(arg).first().click({ button: 'right', modifiers: step.startsWith('@s') ? ['Shift'] : [], timeout: 5000 }).catch(fail('rclick'))
