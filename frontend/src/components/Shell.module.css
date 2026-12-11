@@ -218,6 +218,12 @@ button.tab {
   gap: 2ch;
   padding-block: 4px;
 }
+/* Hovering it holds it; on touch it stays see-through, not a dead strip over the queue's rows. */
+@media (hover: hover) and (pointer: fine) {
+  .toastWithAction {
+    pointer-events: auto;
+  }
+}
 .toastAction {
   flex: none;
   margin-left: auto;

@@ -70,10 +70,9 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
   const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), [])
   const notify = useCallback<AppContextValue['notify']>((message, tone = 'info', opts) => {
     const id = nextId.current++
-    setToasts((t) => [...t.filter((x) => x.message !== message), { id, message, tone, action: opts?.action }])
-    // A toast with a button stays a little longer, to reach it.
-    setTimeout(() => dismiss(id), opts?.action ? 6000 : 5000)
-  }, [dismiss])
+    // The same message twice shows once, unless each has its own button (two undos for one title).
+    setToasts((t) => [...t.filter((x) => x.action || opts?.action || x.message !== message), { id, message, tone, action: opts?.action }])
+  }, [])
 
   const value = useMemo<AppContextValue>(
     () => ({

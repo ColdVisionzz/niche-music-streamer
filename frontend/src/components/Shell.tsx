@@ -12,7 +12,7 @@ import { getHearts, setHeart } from '../lib/hearts'
 import { SearchOverlay } from './SearchOverlay'
 import { openShortcuts, PalettePicker, Shortcuts, shortcutsOpen } from './Shortcuts'
 import { ListeningNow } from './ListeningNow'
-import { Announcer, TrackAnnouncer, usePageFocus } from './Announce'
+import { announce, Announcer, TrackAnnouncer, usePageFocus } from './Announce'
 import { HomeView } from '../views/HomeView'
 import { AlbumsView } from '../views/AlbumsView'
 import { AlbumView } from '../views/AlbumView'
@@ -296,13 +296,15 @@ function useKeyboardShortcuts(openSearch?: (initial: string) => void) {
       // In an album grid or strip Space stays play/pause; the grid already took its arrows.
       if (ownsKey(e.target, e.key) && !(e.target as Element).closest('[data-roving]')) return
       // Shift+L likes or unlikes the playing track, Shift+Y shows its lyrics full screen;
-      // other capitals still start a search.
+      // other capitals, and these with nothing playing, still start a search.
       const letter = e.shiftKey ? e.key.toLowerCase() : ''
-      if (letter === 'l' || letter === 'y') {
+      if ((letter === 'l' || letter === 'y') && p.current) {
         e.preventDefault()
-        if (!p.current) return
-        if (letter === 'y') openLyrics()
-        else void setHeart(p.current, !getHearts().songs?.[p.current.id])
+        if (letter === 'y') return openLyrics()
+        const hearts = getHearts().songs // until they load, setHeart does nothing
+        const on = !hearts?.[p.current.id]
+        void setHeart(p.current, on)
+        if (hearts) announce(`${on ? 'liked' : 'unliked'} ${p.current.title}`)
         return
       }
       switch (e.key) {
