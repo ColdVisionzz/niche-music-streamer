@@ -1,23 +1,46 @@
 /* AlbumStrip: rows of covers that scroll sideways, on home and the album page. */
-.row h2 {
-  margin-top: 40px;
+.row {
+  margin-top: var(--s7);
 }
-.row:first-of-type h2 {
+.row:first-child {
   margin-top: 0;
 }
 
+/* The shelf's heading, and on the right the arrows that page it (pointers only). */
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  min-height: 36px;
+  margin-bottom: var(--s3);
+}
+.arrows {
+  display: flex;
+  gap: var(--s1);
+  margin-right: calc(-1 * var(--s2));
+}
+@media (hover: none) {
+  .arrows {
+    display: none;
+  }
+}
+
 /* One line of fixed-width cards. Each card's 8 px padding sits in the page's side padding, so the
-   covers line up with the labels. Phones bleed it to the screen's edge, 16 px. The scroller
-   starts 4 px higher and .lit pads 4 px back, so the hover light's half gaps above and below the
-   cards show, as in the grid, and the cards stay where they were. */
+   covers line up with the heading at both ends. Phones bleed it to the screen's edge, 16 px.
+   The scroller starts 4 px higher and .lit pads 4 px back, so the hover light's half gaps above and
+   below the cards show, as in the grid, and the cards stay where they were. */
 .scroller {
-  margin: -4px 0 0 -8px;
+  container-type: inline-size;
+  margin: -4px -8px 0;
   padding: 0 0 4px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: none;
+}
+.scroller::-webkit-scrollbar {
+  display: none;
 }
 /* The hover light's wrapper (with Library's .gridWrap) scrolls with the cards. Clipped, so the
    light's canvases, moved past the last card, never widen the row. */
@@ -26,20 +49,52 @@
   padding: 4px 0;
   overflow: clip;
 }
+/* Whole cards only on wide screens: as many as fit at about 180 px, sized to fill the row, so no
+   card is cut at the edge; the arrows show the rest. */
 .strip {
+  --n: 3;
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: clamp(152px, 12vw, 196px);
-  gap: 8px;
+  grid-auto-columns: calc((100cqi - (var(--n) - 1) * var(--s2)) / var(--n));
+  gap: var(--s2);
+}
+@container (min-width: 560px) {
+  .strip {
+    --n: 4;
+  }
+}
+@container (min-width: 760px) {
+  .strip {
+    --n: 5;
+  }
+}
+@container (min-width: 960px) {
+  .strip {
+    --n: 6;
+  }
+}
+@container (min-width: 1240px) {
+  .strip {
+    --n: 7;
+  }
+}
+@container (min-width: 1520px) {
+  .strip {
+    --n: 8;
+  }
 }
 
 .card {
   display: block;
-  padding: 8px;
+  padding: var(--s2);
   scroll-snap-align: start;
+}
+/* The ▶ on a cover: round, as on every shelf. */
+.play {
+  border-radius: 50%;
 }
 /* The text, and over it the same in the album's palette (Library's .cardTextLit), shown through the
    hover light; it sits on the text, not the card's foot, as cards in a row can differ in height. */
@@ -50,6 +105,7 @@
   color: var(--accent);
 }
 
+/* Narrow screens: fixed cards that run off the edge, so the next one peeks in, and a swipe snaps. */
 @media (max-width: 860px) {
   .scroller {
     margin: -4px -16px 0;
@@ -57,7 +113,7 @@
     scroll-padding-inline: 8px;
   }
   .strip {
-    grid-auto-columns: 40vw;
+    grid-auto-columns: clamp(144px, 40vw, 184px);
   }
 }
 

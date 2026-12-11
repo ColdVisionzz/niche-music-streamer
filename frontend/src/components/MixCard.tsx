@@ -58,10 +58,17 @@ export function MixStrip({ mixes: found, unheard, day }: { mixes: Mix[]; unheard
   )
   return (
     <section className={strip.row} aria-labelledby="home-mixes">
-      <h2 id="home-mixes" className={lib.sectionLabel}>
-        your mixes
-      </h2>
-      <Strip list={list} ids={ids} onPointerEnter={warm} onFocus={warm}>
+      <Strip
+        list={list}
+        ids={ids}
+        heading={
+          <h2 id="home-mixes" className="section-title">
+            your mixes
+          </h2>
+        }
+        onPointerEnter={warm}
+        onFocus={warm}
+      >
         {mixes.map((mix, i) => (
           <li key={mix.name} className={cx(lib.card, strip.card)} data-cover={covers[i]![0]?.coverArt}>
             <button

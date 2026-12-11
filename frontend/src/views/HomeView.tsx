@@ -1,10 +1,11 @@
-import { Fragment, useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { Fragment, useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useApp } from '../AppContext'
 import type { NicheClient, Wish } from '../api/niche'
 import type { Album } from '../api/subsonic'
 import { usePlayer } from '../player/PlayerContext'
+import { resume, useSavedQueue } from '../player/persist'
 import { href } from '../lib/router'
-import { cx, formatListenedShort, plural } from '../lib/format'
+import { cx, formatListenedShort, formatTime, plural } from '../lib/format'
 import { useLibrary } from '../lib/library'
 import { usePlayHistory } from '../lib/scrobbles'
 import type { Scrobble } from '../lib/stats'
@@ -14,7 +15,7 @@ import { picksStore } from '../lib/picks'
 import { useIsAdmin } from '../lib/admin'
 import { useHearts } from '../lib/hearts'
 import { shuffled } from '../lib/sort'
-import { greeting, homeRows, lastWeek, resolvePlays, unheard, wishNews, type AlbumPlay } from '../lib/home'
+import { greeting, homeRows, lastWeek, resolvePlays, unheard, wishNews, type AlbumPlay, type HomeItem } from '../lib/home'
 import { matchLibrary } from '../lib/matchLibrary'
 import { useNowPlaying } from '../lib/nowPlaying'
 import { offeredYear } from '../lib/wrapped'
@@ -27,8 +28,6 @@ import * as I from '../components/Icons'
 import { Status } from '../components/Status'
 import { ListeningNow } from '../components/ListeningNow'
 import { Tip } from '../components/Tip'
-import { Resume } from '../components/Resume'
-import lib from '../components/Library.module.css'
 import s from './Home.module.css'
 
 // The first covers of each row load at once; the rest when scrolled near (Cover).
@@ -78,41 +77,53 @@ export function HomeView() {
   // After "jump back in", or first when that row is empty; drawn in the background render with the rest.
   const mixesAt = rows?.[0]?.key === 'recent' ? 0 : -1
   const after = later && plays && <Unheard rows={log} plays={plays} now={now} day={day} />
-  // On phones after "jump back in" when there is one.
-  const socialAt = phone && mixesAt === 0 ? 0 : -1
+  // After "jump back in" when there is one: on phones folded into a line before the mixes, on
+  // wider screens, open, after them.
+  const socialAt = mixesAt
   const social = <Social now={now} fold={phone} />
+  // For new listeners: under the shortcuts, or on phones after the fold, so resume stays next to "jump back in".
+  const tip = <Tip />
 
   const wrapYear = useMemo(() => log && offeredYear(log, new Date(now * 1000)), [log, now])
+  // The latest albums lead the shortcuts on wide screens; at least the first three always show
+  // (beside resume, liked and wrapped at most), so "jump back in" starts after them unless that
+  // leaves it under four. Phones show one at most there: "jump back in" keeps them all.
+  const recent = rows?.[0]?.key === 'recent' ? rows[0].items : []
+  const jumpBack = !phone && recent.length >= 3 + 4 ? recent.slice(3) : recent
   const summary = week?.plays ? `${formatListenedShort(week.seconds) || plural(week.plays, 'play')} in the last 7 days · ${plural(week.albums, 'album')}` : ''
 
   return (
     <section>
-      <header className={lib.pageHead}>
-        <div>
-          <h1 className={cx(lib.pageTitle, s.greeting, 'cursor')}>
-            {greeting(new Date(now * 1000).getHours())}, {client.credentials.username}
-          </h1>
-          <Resume />
-          {summary && <p className={s.summary}>{summary}</p>}
-          {wrapYear && <a className={s.wrapped} href={href('wrapped', String(wrapYear))}>{`> your ${wrapYear}, wrapped ▸`}</a>}
-          <Liked />
-          <Tip />
-        </div>
+      <header className={s.head}>
+        <h1 className={s.greeting}>
+          {greeting(new Date(now * 1000).getHours())}, {client.credentials.username}
+        </h1>
+        {summary && (
+          <a className={s.summary} href={href('stats')}>
+            {summary}
+          </a>
+        )}
       </header>
+      <Shortcuts recent={recent} wrapYear={wrapYear} phone={phone} />
+      {!phone && tip}
       {socialAt < 0 && social}
+      {phone && socialAt < 0 && tip}
       {mixesAt < 0 && after}
       {rows?.slice(0, later ? undefined : mixesAt + 1).map((row, i) => (
         <Fragment key={row.key}>
-          <AlbumStrip id={`home-${row.key}`} label={row.label} items={row.items} eager={EAGER} />
-          {i === socialAt && social}
+          <AlbumStrip id={`home-${row.key}`} label={row.label} items={row.key === 'recent' ? jumpBack : row.items} eager={EAGER} />
+          {i === socialAt && phone && social}
+          {i === socialAt && phone && tip}
           {i === mixesAt && after}
+          {i === socialAt && !phone && social}
         </Fragment>
       ))}
       {rows && !rows.length && (
-        <div className={lib.status}>
-          <p>nothing played yet.</p>
-          <a className="btn" href={href('albums')}>
-            browse albums
+        <div className={s.empty}>
+          <h2 className="section-title">nothing played yet</h2>
+          <p>what you play shows up here, with mixes made from it.</p>
+          <a className="btn btn-primary" href={href('albums')}>
+            <I.Albums /> browse albums
           </a>
         </div>
       )}
@@ -120,6 +131,90 @@ export function HomeView() {
     </section>
   )
 }
+
+/**
+ * Shortcuts under the greeting (premium pass, Spotify's quick access): resume, liked songs and the
+ * year's wrapped, then the latest albums to two rows of four on wide screens (three across hide
+ * the last two); phones only round the shortcuts up to a pair, as "jump back in" comes right after.
+ * Its own component, so the player's changes re-render the tiles and not the shelves.
+ */
+function Shortcuts({ recent, wrapYear, phone }: { recent: HomeItem[]; wrapYear?: number | null; phone: boolean }) {
+  const player = usePlayer()
+  const { client, notify } = useApp()
+  const saved = useSavedQueue()
+  const song = saved?.songs[saved.index]
+  const liked = Object.values(useHearts().songs ?? {})
+  const tiles: ReactNode[] = []
+  if (saved && song)
+    tiles.push(
+      <li key="resume" className={s.tile} data-resume>
+        <button className={s.tileLink} onClick={() => resume(player, saved)}>
+          <Cover id={song.coverArt} albumId={song.albumId} size={64} className={s.tileArt} />
+          <TileText name={song.title} sub={`resume · ${formatTime(saved.position)}`} />
+          <span className={cx(s.tilePlay, s.tilePlayOn)} aria-hidden="true">
+            <I.Play />
+          </span>
+        </button>
+      </li>,
+    )
+  if (liked.length)
+    tiles.push(
+      <li key="liked" className={s.tile}>
+        <a className={s.tileLink} href={href('songs') + '?liked=1'}>
+          <span className={cx(s.tileArt, s.tileIcon, s.likedArt)}>
+            <I.Heart filled />
+          </span>
+          <TileText name="liked songs" sub={plural(liked.length, 'song')} />
+        </a>
+        <button className={cx(s.tilePlay, s.tilePlayOn)} aria-label="Shuffle liked songs" title="shuffle" onClick={() => player.playSongs(shuffled(liked))}>
+          <I.Shuffle />
+        </button>
+      </li>,
+    )
+  if (wrapYear)
+    tiles.push(
+      <li key="wrapped" className={s.tile}>
+        <a className={s.tileLink} href={href('wrapped', String(wrapYear))}>
+          <span className={cx(s.tileArt, s.tileIcon)}>
+            <I.Gift />
+          </span>
+          <TileText name={`your ${wrapYear} wrapped`} sub="your year in music" />
+        </a>
+      </li>,
+    )
+  async function play(album: Album) {
+    try {
+      player.playSongs((await client.getAlbum(album.id)).song)
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not load album', 'error')
+    }
+  }
+  for (const { album } of recent.slice(0, Math.max(0, (phone ? tiles.length + (tiles.length % 2) : 8) - tiles.length)))
+    tiles.push(
+      <li key={album.id} className={s.tile} data-album>
+        <a className={s.tileLink} href={href('album', album.id)}>
+          <Cover id={album.coverArt} albumId={album.id} size={64} eager className={s.tileArt} />
+          <TileText name={album.name} sub={album.artist} />
+        </a>
+        <button className={s.tilePlay} aria-label={`Play ${album.name}`} onClick={() => void play(album)}>
+          <I.Play />
+        </button>
+      </li>,
+    )
+  if (!tiles.length) return null
+  return (
+    <ul className={s.shortcuts} aria-label="Shortcuts">
+      {tiles}
+    </ul>
+  )
+}
+
+const TileText = ({ name, sub }: { name: string; sub: string }) => (
+  <span className={s.tileText}>
+    <span className={s.tileName}>{name}</span>{' '}
+    <span className={s.tileSub}>{sub}</span>
+  </span>
+)
 
 /** Home's mixes. Its own component, so the background render can yield before and after it. */
 function Mixes({ rows, unheard, now, day }: { rows?: Scrobble[]; unheard: Album[]; now: number; day: number }) {
@@ -142,24 +237,6 @@ function Unheard({ rows, plays, now, day }: { rows?: Scrobble[]; plays: AlbumPla
       <Mixes rows={rows} unheard={fresh} now={now} day={day} />
       {items.length > 0 && <AlbumStrip id="home-unheard" label="you haven't heard" items={items} />}
     </>
-  )
-}
-
-/** Hearted songs aren't albums, so not a row: one line under the greeting, while there are any. */
-function Liked() {
-  const { playSongs } = usePlayer()
-  const songs = Object.values(useHearts().songs ?? {})
-  if (!songs.length) return null
-  return (
-    <p className={s.liked}>
-      <a href={href('songs') + '?liked=1'}>
-        <span className={s.likedHeart}>♥</span> liked songs
-      </a>
-      <span className={s.likedCount}>· {songs.length} ·</span>
-      <button className="btn" onClick={() => playSongs(shuffled(songs))}>
-        <I.Shuffle /> shuffle
-      </button>
-    </p>
   )
 }
 
@@ -194,7 +271,7 @@ function Social({ now, fold }: { now: number; fold: boolean }) {
       <ListeningNow variant="home" />
     </>
   )
-  if (!fold) return body
+  if (!fold) return <div className={s.social}>{body}</div>
   const n = requests.news.length
   const line = [n && `${plural(n, 'request')} in`, others.length && `${others.length} listening now`].filter(Boolean).join(' · ')
   return (
@@ -244,24 +321,22 @@ function RequestNews({ news, albumOf, dismiss }: ReturnType<typeof useRequestNew
   return (
     <section className={s.news} aria-labelledby="home-news">
       <div className={s.newsHead}>
-        <h2 id="home-news" className={lib.sectionLabel}>
+        <h2 id="home-news" className="section-title">
           your request is in
         </h2>
         <button className="icon-button" aria-label="Dismiss request news" title="dismiss" onClick={dismiss}>
           <I.Close />
         </button>
       </div>
-      <ul className={s.newsList}>
+      {/* The shortcuts' tiles: the album when the library has it, else the wishlist. */}
+      <ul className={s.shortcuts}>
         {news.map((w) => {
           const album = albumOf.get(w.id)
-          const to = album ? href('album', album.id) : href('wishlist')
           return (
-            <li key={w.id} className={s.newsLine}>
-              <a href={to} tabIndex={-1} aria-hidden="true">
-                <Cover id={album?.coverArt} albumId={album?.id} size={40} className={s.newsArt} />
-              </a>
-              <a className={s.newsWhat} href={to}>
-                <span className={s.newsArtist}>{w.artist}</span> — {w.name}
+            <li key={w.id} className={s.tile}>
+              <a className={s.tileLink} href={album ? href('album', album.id) : href('wishlist')}>
+                <Cover id={album?.coverArt} albumId={album?.id} size={64} className={s.tileArt} />
+                <TileText name={w.name} sub={w.artist} />
               </a>
             </li>
           )
