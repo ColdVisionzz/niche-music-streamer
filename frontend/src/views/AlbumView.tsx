@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
-import type { Album, AlbumInfo } from '../api/subsonic'
+import type { Album, AlbumInfo, Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useAsync } from '../lib/useAsync'
@@ -34,7 +34,6 @@ export function AlbumView({ id }: { id: string }) {
   const picks = usePicks()
   const { albums } = useLibrary()
   const plays = useAlbumPlays(albums)
-  const trackPlays = useTrackPlays()
   const { data: album, error, loading, reload } = useAsync(() => client.getAlbum(id), [client, id])
   // Separate, so the tracks don't wait for Navidrome to ask Last.fm. A failure just hides the notes.
   const info = useAsync(() => client.getAlbumInfo2(id).then((i) => (infos.set(id, i), i)), [client, id])
@@ -90,11 +89,12 @@ export function AlbumView({ id }: { id: string }) {
             <div className={s.heroRating}>
               {isRatable(album) && isAdmin && <Stars value={ratings.ratingOf(album.id)} onChange={(v) => ratings.rate(album, v)} label={`Rating for ${album.name}`} />}
               <span className="dots">
-                {[isRatable(album) && formatRating(ratings.ratingOf(album.id)), formatPlays(plays?.(album.id)), trackPlays && formatListened(listenedSeconds(album.song, trackPlays))]
+                {[isRatable(album) && formatRating(ratings.ratingOf(album.id)), formatPlays(plays?.(album.id))]
                   .filter(Boolean)
                   .map((x, i) => (
                     <span key={i}>{x}</span>
                   ))}
+                <Listened songs={album.song} />
               </span>
             </div>
           )}
@@ -158,6 +158,13 @@ export function AlbumView({ id }: { id: string }) {
       )}
     </article>
   )
+}
+
+/** The album's listening time. A component of its own, so the background render can yield between the album's plays and its songs'. */
+function Listened({ songs }: { songs: Song[] }) {
+  const trackPlays = useTrackPlays()
+  const text = trackPlays && formatListened(listenedSeconds(songs, trackPlays))
+  return text ? <span>{text}</span> : null
 }
 
 /**

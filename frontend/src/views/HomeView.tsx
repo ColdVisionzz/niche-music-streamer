@@ -7,6 +7,7 @@ import { href } from '../lib/router'
 import { cx, formatListenedShort, plural } from '../lib/format'
 import { useLibrary } from '../lib/library'
 import { usePlayHistory } from '../lib/scrobbles'
+import type { Scrobble } from '../lib/stats'
 import { countsFor } from '../lib/playcounts'
 import { ratingsStore } from '../lib/ratings'
 import { picksStore } from '../lib/picks'
@@ -37,6 +38,9 @@ export function HomeView() {
   const { client } = useApp()
   const library = useLibrary()
   const history = usePlayHistory()
+  // Once drawn, a background render behind the store: a new play re-counts the history after the
+  // page has drawn it. The first plays are used at once, so the rows come with the greeting.
+  const log = useDeferredValue(history.rows) ?? history.rows
   // Ratings are the owner's (ratings.ts): rediscover counts them for the owner only, so other
   // listeners aren't shown albums they never heard.
   const isAdmin = useIsAdmin()
@@ -44,16 +48,16 @@ export function HomeView() {
   const picks = picksStore.use()
   const [now] = useState(() => Date.now() / 1000)
   // Until the history answers (from IndexedDB, usually at once), draw nothing rather than rows that jump.
-  const ready = !!library.albums && !!(history.rows || history.error)
+  const ready = !!library.albums && !!(log || history.error)
   // the first render draws the greeting and "jump back in"; the rows under it follow in a
   // background render (React yields between them), so a large history doesn't hold up the page.
   const later = useDeferredValue(ready, false)
   const { week, plays } = useMemo(() => {
     if (!ready) return {}
     const albums = library.albums!
-    const plays = history.rows ? resolvePlays(history.rows, countsFor(history.rows, albums).ids) : []
+    const plays = log ? resolvePlays(log, countsFor(log, albums).ids) : []
     return { plays, week: lastWeek(plays, new Map(albums.map((a) => [a.id, a])), now) }
-  }, [ready, history.rows, library.albums, now])
+  }, [ready, log, library.albums, now])
   const rows = useMemo(
     () => plays && homeRows(plays, library.albums!, (isAdmin && ratings.albums) || {}, picks.albums ?? {}, now, later ? Infinity : 1),
     [plays, library.albums, isAdmin, ratings.albums, picks.albums, now, later],
@@ -64,11 +68,11 @@ export function HomeView() {
   const mixesAt = rows?.[0]?.key === 'recent' ? 0 : -1
   const after = later && plays && (
     <>
-      <Mixes now={now} day={day} />
-      <Unheard plays={plays} now={now} day={day} />
+      <Mixes rows={log} now={now} day={day} />
+      <Unheard rows={log} plays={plays} now={now} day={day} />
     </>
   )
-  const wrapYear = useMemo(() => history.rows && offeredYear(history.rows, new Date(now * 1000)), [history.rows, now])
+  const wrapYear = useMemo(() => log && offeredYear(log, new Date(now * 1000)), [log, now])
   const summary = week?.plays ? `${formatListenedShort(week.seconds) || plural(week.plays, 'play')} in the last 7 days · ${plural(week.albums, 'album')}` : ''
 
   return (
@@ -107,9 +111,8 @@ export function HomeView() {
 }
 
 /** Home's mixes. Its own component, so the background render can yield before and after it. */
-function Mixes({ now, day }: { now: number; day: number }) {
+function Mixes({ rows, now, day }: { rows?: Scrobble[]; now: number; day: number }) {
   const { albums } = useLibrary()
-  const { rows } = usePlayHistory()
   const mixRow = useMemo(() => {
     if (!rows || !albums) return []
     const have = new Set(albums.map((a) => artistKey(a.artist)))
@@ -119,9 +122,8 @@ function Mixes({ now, day }: { now: number; day: number }) {
 }
 
 /** unplayed albums near what you play, after the mixes. */
-function Unheard({ plays, now, day }: { plays: AlbumPlay[]; now: number; day: number }) {
+function Unheard({ rows, plays, now, day }: { rows?: Scrobble[]; plays: AlbumPlay[]; now: number; day: number }) {
   const { albums } = useLibrary()
-  const { rows } = usePlayHistory()
   const items = useMemo(() => (rows && albums ? unheard(plays, albums, affinityOf(rows), now, day) : []), [plays, rows, albums, now, day])
   return items.length > 0 && <AlbumStrip id="home-unheard" label="you haven't heard" items={items} />
 }
