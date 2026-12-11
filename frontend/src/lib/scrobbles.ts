@@ -30,6 +30,10 @@ export function mergeHistory(cache: HistoryCache | undefined, page: Omit<PlayPag
     if (i === undefined) index[k].set(v, (i = dicts[k].push(v) - 1))
     return i
   }
+  // Each of the page's dictionary entries looked up once, on its first row (so the dictionaries
+  // come out in the same order), not three strings per row: a first sign-in brings tens of thousands of rows.
+  const seenAt = { artists: [] as number[], albums: [] as number[], tracks: [] as number[] }
+  const from = (k: keyof typeof dicts, i: number) => (seenAt[k][i] ??= at(k, page[k][i] ?? ''))
   const key = (uts: number, a: number, t: number) => `${uts}\0${a}\0${t}`
   // Only cached rows as new as the page's oldest can be in it (rows are newest first): a top-up
   // or a new play no longer keys the whole history.
@@ -41,7 +45,7 @@ export function mergeHistory(cache: HistoryCache | undefined, page: Omit<PlayPag
   }
   const added: HistoryCache['rows'] = []
   for (const [uts, a, al, t] of page.rows) {
-    const row: [number, number, number, number] = [uts, at('artists', page.artists[a] ?? ''), at('albums', page.albums[al] ?? ''), at('tracks', page.tracks[t] ?? '')]
+    const row: [number, number, number, number] = [uts, from('artists', a), from('albums', al), from('tracks', t)]
     const k = key(row[0], row[1], row[3])
     if (seen.has(k)) continue
     seen.add(k)
@@ -97,7 +101,8 @@ const keyFor = (user: string) => `plays.${user}`
 function store(cache: HistoryCache) {
   const grew = cache !== state.cache
   set({ cache, ...(grew && { rows: decodeHistory(cache) }) })
-  if (grew) void idbSet(keyFor(cache.user), cache)
+  // In a task of its own: copying tens of thousands of rows into IndexedDB isn't free either.
+  if (grew) setTimeout(() => void idbSet(keyFor(cache.user), cache))
 }
 
 /** Cache first, then the rows newer than it. */
@@ -112,7 +117,11 @@ async function load(niche: NicheClient, user: string) {
   try {
     const page = await niche.plays(sinceFor(state.cache))
     if (loadedFor !== niche) return
-    store(mergeHistory(state.cache, page, user))
+    const merged = mergeHistory(state.cache, page, user)
+    // The merge and the render of what it brings in separate tasks.
+    await new Promise((r) => setTimeout(r))
+    if (loadedFor !== niche) return
+    store(merged)
     synced = true
     set({ loading: false })
   } catch (error) {
