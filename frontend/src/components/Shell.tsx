@@ -6,6 +6,7 @@ import { cx } from '../lib/format'
 import { useIsAdmin } from '../lib/admin'
 import { PlayerBar } from './PlayerBar'
 import { SidePanel, toggleQueue } from './SidePanel'
+import { LyricsFull } from './LyricsFull'
 import { SearchOverlay } from './SearchOverlay'
 import { openShortcuts, PalettePicker, Shortcuts, shortcutsOpen } from './Shortcuts'
 import { ListeningNow } from './ListeningNow'
@@ -122,6 +123,7 @@ export function Shell() {
       </main>
 
       <SidePanel />
+      <LyricsFull />
       <PlayerBar />
 
       <nav className={s.tabs} aria-label="Library">

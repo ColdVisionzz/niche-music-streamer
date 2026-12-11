@@ -4,6 +4,7 @@ import { cx, formatPlays, formatTime } from '../lib/format'
 import type { TrackStat } from '../lib/playcounts'
 import type { Song } from '../api/subsonic'
 import { Lyrics, useLyrics } from './Lyrics'
+import { openLyrics } from './LyricsFull'
 import { QueueList } from './QueueList'
 import { RadioTag } from './Radio'
 import s from './Player.module.css'
@@ -37,20 +38,25 @@ export function NowPanel({ className }: { className?: string }) {
       <QueueProgress
         tabs={
           lyrics && (
-            <span className={l.segmented} role="group" aria-label="Show">
-              {['queue', 'lyrics'].map((t) => (
-                <button
-                  key={t}
-                  aria-pressed={(t === 'lyrics') === showLyrics}
-                  onClick={() => {
-                    localStorage.setItem('niche.npTab', t)
-                    setTab(t)
-                  }}
-                >
-                  {t}
-                </button>
-              ))}
-            </span>
+            <>
+              <span className={l.segmented} role="group" aria-label="Show">
+                {['queue', 'lyrics'].map((t) => (
+                  <button
+                    key={t}
+                    aria-pressed={(t === 'lyrics') === showLyrics}
+                    onClick={() => {
+                      localStorage.setItem('niche.npTab', t)
+                      setTab(t)
+                    }}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </span>
+              <button className="link-button" aria-haspopup="dialog" onClick={openLyrics}>
+                [ full ]
+              </button>
+            </>
           )
         }
       />

@@ -48,18 +48,13 @@ const PAUSE_MS = 4000 // after the listener scrolls the box, it's left alone thi
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
- * Lyrics in their own scroll box. Synced lines follow the song: the line playing is
- * in the accent colour and kept a third of the way down; clicking a line seeks to it.
+ * The synced line playing, -1 before the first and for plain lyrics. timeupdate comes about four
+ * times a second, too coarse for a line; while playing, the element is read every frame (the state
+ * only changes when the line does). Seeks while paused still show.
  */
-export function Lyrics({ lyrics }: { lyrics: LyricsData }) {
-  const { audio, playing, seek, trackStart } = usePlayer()
-  const box = useRef<HTMLOListElement>(null)
+export function useActiveLine(lyrics: LyricsData) {
+  const { audio, playing, trackStart } = usePlayer()
   const [active, setActive] = useState(-1)
-  const pausedUntil = useRef(0)
-  const scrolled = useRef(false)
-
-  // timeupdate comes about four times a second, too coarse for a line; while playing, read the
-  // element every frame (the state only changes when the line does). Seeks while paused still show.
   useEffect(() => {
     if (!audio || !lyrics.synced) return
     let raf = 0
@@ -78,6 +73,28 @@ export function Lyrics({ lyrics }: { lyrics: LyricsData }) {
       events.forEach((e) => audio.removeEventListener(e, update))
     }
   }, [audio, lyrics, playing, trackStart])
+  return active
+}
+
+/** A synced line as a button that seeks to it; an instrumental gap reads out as one. */
+export function LineButton({ line }: { line: LyricsData['lines'][number] }) {
+  const { seek } = usePlayer()
+  return (
+    <button aria-label={line.text === GAP ? 'instrumental' : undefined} onClick={() => seek(line.start! / 1000)}>
+      {line.text}
+    </button>
+  )
+}
+
+/**
+ * Lyrics in their own scroll box. Synced lines follow the song: the line playing is
+ * in the accent colour and kept a third of the way down; clicking a line seeks to it.
+ */
+export function Lyrics({ lyrics }: { lyrics: LyricsData }) {
+  const box = useRef<HTMLOListElement>(null)
+  const active = useActiveLine(lyrics)
+  const pausedUntil = useRef(0)
+  const scrolled = useRef(false)
 
   // Scrolls the box, never the page. Instantly the first time, so opening doesn't glide.
   useEffect(() => {
@@ -105,13 +122,7 @@ export function Lyrics({ lyrics }: { lyrics: LyricsData }) {
     >
       {lyrics.lines.map((line, i) => (
         <li key={i} className={cx(line.text === GAP && s.lyricGap, i === active && s.lyricNow, i < active && s.lyricPast)} aria-current={i === active || undefined}>
-          {line.start === undefined ? (
-            line.text
-          ) : (
-            <button aria-label={line.text === GAP ? 'instrumental' : undefined} onClick={() => seek(line.start! / 1000)}>
-              {line.text}
-            </button>
-          )}
+          {line.start === undefined ? line.text : <LineButton line={line} />}
         </li>
       ))}
     </ol>
