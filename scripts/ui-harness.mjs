@@ -165,6 +165,13 @@ function rest(endpoint, q) {
     case 'getArtists': return ok({ artists: { index: [{ name: 'B', artist: artists.slice(0, 6) }, { name: 'S', artist: artists.slice(6) }] } })
     case 'getArtist': { const ar = artists.find((a) => a.id === q.get('id')); return ok({ artist: { ...ar, album: albums.filter((a) => a.artistId === ar?.id) } }) }
     case 'getArtistInfo2': return ok({ artistInfo2: { biography: 'A band from somewhere. '.repeat(20) } })
+    // Album notes like Last.fm's, by id: al0, al3, … long with links; al1, al4, … one line; al2, al5, … none.
+    case 'getAlbumInfo2': {
+      const n = +(q.get('id') ?? '').slice(2), url = `https://www.last.fm/music/x/al${n}`
+      if (n % 3 === 2) return ok({ albumInfo: {} })
+      if (n % 3 === 1) return ok({ albumInfo: { notes: 'Recorded in one night &amp; mixed the next.' } })
+      return ok({ albumInfo: { notes: 'The <b>second</b> record, made in a cold flat over one winter. '.repeat(14) + `<a href="${url}">Read more on Last.fm</a>. User-contributed text is available under the Creative Commons By-SA License; additional terms may apply.`, musicBrainzId: '8a3f1c2e-1b2c-4d5e-9f00-0123456789ab', lastFmUrl: url + '?utm_source=navidrome' } })
+    }
     case 'getAlbum': { const al = albums.find((a) => a.id === q.get('id')); return al ? ok({ album: { ...al, song: songsOf(al) } }) : { 'subsonic-response': { status: 'failed', error: { code: 70, message: 'not found' } } } }
     case 'search3': {
       const s = q.get('query') ?? ''

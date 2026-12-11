@@ -85,6 +85,13 @@ export interface Artist {
   coverArt?: string
 }
 
+/** What Navidrome's agents (Last.fm, MusicBrainz) know about an album; notes are Last.fm HTML. */
+export interface AlbumInfo {
+  notes?: string
+  musicBrainzId?: string
+  lastFmUrl?: string
+}
+
 export interface ArtistWithAlbums extends Artist {
   album: Album[]
 }
@@ -221,6 +228,8 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
       const { album } = await call<{ album: AlbumWithSongs }>('getAlbum', { id })
       return { ...album, song: album.song ?? [] }
     },
+
+    getAlbumInfo2: async (id: string) => (await call<{ albumInfo?: AlbumInfo }>('getAlbumInfo2', { id })).albumInfo ?? {},
 
     getAlbumList: async (type: AlbumListType, size = 60, offset = 0) =>
       (await call<{ albumList2: { album?: Album[] } }>('getAlbumList2', { type, size, offset })).albumList2.album ?? [],

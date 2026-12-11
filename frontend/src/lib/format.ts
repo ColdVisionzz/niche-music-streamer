@@ -76,6 +76,18 @@ export function plainBiography(html: string | undefined): string {
     .trim()
 }
 
+/** A remote link fit for an href: http(s) only, without its query or fragment (tracking). */
+export function cleanLink(url: string | undefined): string | undefined {
+  try {
+    const u = new URL(url ?? '')
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return undefined
+    u.search = u.hash = ''
+    return u.href
+  } catch {
+    return undefined
+  }
+}
+
 export const cx = (...names: Array<string | false | null | undefined>) => names.filter(Boolean).join(' ')
 
 /** The tab's title: `▶ title · artist` while playing, `❚❚ …` paused, the app's name with nothing loaded. */

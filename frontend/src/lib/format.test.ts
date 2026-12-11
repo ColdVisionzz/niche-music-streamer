@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatListened, formatListenedShort, formatPlays, formatRating, plainBiography, tabTitle, timeAgo } from './format'
+import { cleanLink, formatListened, formatListenedShort, formatPlays, formatRating, plainBiography, tabTitle, timeAgo } from './format'
 
 describe('timeAgo', () => {
   const now = new Date(2026, 10, 28, 15, 0).getTime()
@@ -64,6 +64,15 @@ describe('plainBiography', () => {
 
   it('never lets markup through', () => {
     expect(plainBiography('<img src=x onerror=alert(1)>hi<script>x</script>')).toBe('hix')
+  })
+})
+
+describe('cleanLink', () => {
+  it('drops the query and fragment, and anything but http(s)', () => {
+    expect(cleanLink('https://www.last.fm/music/A/B?utm_source=x&ref=y#top')).toBe('https://www.last.fm/music/A/B')
+    expect(cleanLink('javascript:alert(1)')).toBeUndefined()
+    expect(cleanLink('/rest/x')).toBeUndefined()
+    expect(cleanLink(undefined)).toBeUndefined()
   })
 })
 

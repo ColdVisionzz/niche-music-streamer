@@ -1,10 +1,10 @@
-import { useEffect, useMemo } from 'react'
-import type { Album } from '../api/subsonic'
+import { useEffect, useMemo, useState } from 'react'
+import type { Album, AlbumInfo } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useAsync } from '../lib/useAsync'
 import { href } from '../lib/router'
-import { formatDuration, formatListened, formatPlays, formatRating, plural } from '../lib/format'
+import { cleanLink, cx, formatDuration, formatListened, formatPlays, formatRating, plainBiography, plural } from '../lib/format'
 import { useArtistIndex, useLibrary } from '../lib/library'
 import { listenedSeconds, useAlbumPlays, useTrackPlays } from '../lib/playcounts'
 import { Cover } from '../components/Cover'
@@ -22,6 +22,9 @@ import strip from '../components/AlbumStrip.module.css'
 import * as I from '../components/Icons'
 import s from '../components/Library.module.css'
 
+// What Last.fm said about each album this session, so Back to an album draws it at once.
+const infos = new Map<string, AlbumInfo>()
+
 export function AlbumView({ id }: { id: string }) {
   const { client, openAlbum } = useApp()
   const { playSongs, warm } = usePlayer()
@@ -35,6 +38,12 @@ export function AlbumView({ id }: { id: string }) {
   const { data: album, error, loading, reload } = useAsync(() => client.getAlbum(id), [client, id])
   const { index } = useArtistIndex()
   const history = usePlayHistory()
+  // Separate, so the tracks don't wait for Navidrome to ask Last.fm. A failure just hides the notes.
+  const info = useAsync(() => client.getAlbumInfo2(id).then((i) => (infos.set(id, i), i)), [client, id])
+  const about = info.data ?? infos.get(id)
+  const [notesOpen, setNotesOpen] = useState(false)
+  // Whether the clamp cut the notes; measured while clamped, as on the artist page.
+  const [notesCut, setNotesCut] = useState(false)
 
   // Where to go next, from the cached library and play history: nothing fetched but covers.
   const next = useMemo(() => {
@@ -71,6 +80,9 @@ export function AlbumView({ id }: { id: string }) {
 
   // Multi-disc albums restart track numbers; insert a disc label between groups.
   const discs = [...new Set(album.song.map((x) => x.discNumber ?? 1))]
+  const notes = plainBiography(about?.notes)
+  const lastFm = cleanLink(about?.lastFmUrl)
+  const musicBrainz = about?.musicBrainzId && /^[0-9a-f-]{36}$/i.test(about.musicBrainzId) ? `https://musicbrainz.org/release/${about.musicBrainzId}` : undefined
 
   return (
     <article>
@@ -132,6 +144,33 @@ export function AlbumView({ id }: { id: string }) {
           {next.more.length > 0 && <AlbumStrip id="album-more" label={`more by ${album.artist}`} items={next.more} />}
           {next.like.length > 0 && <AlbumStrip id="album-like" label="if you like this" items={next.like} />}
         </div>
+      )}
+      {notes && (
+        <section aria-label={`About ${album.name}`}>
+          <h2 className={s.sectionLabel}>about</h2>
+          <div className={s.artistText}>
+            <p ref={(el) => void (el && !notesOpen && setNotesCut(el.scrollHeight > el.clientHeight + 1))} className={cx(s.artistBio, s.albumNotes, !notesOpen && s.artistBioClamped)}>
+              {notes}
+            </p>
+            <p className={s.artistLinks}>
+              {notesCut && (
+                <button className="link-button" aria-expanded={notesOpen} onClick={() => setNotesOpen(!notesOpen)}>
+                  {notesOpen ? '[-] less' : '[+] more'}
+                </button>
+              )}
+              {lastFm && (
+                <a href={lastFm} target="_blank" rel="noopener noreferrer">
+                  last.fm ↗
+                </a>
+              )}
+              {musicBrainz && (
+                <a href={musicBrainz} target="_blank" rel="noopener noreferrer">
+                  musicbrainz ↗
+                </a>
+              )}
+            </p>
+          </div>
+        </section>
       )}
     </article>
   )

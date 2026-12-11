@@ -115,3 +115,19 @@ describe('getNowPlaying', () => {
     expect(await client.getNowPlaying()).toEqual([])
   })
 })
+
+describe('getAlbumInfo2', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const client = createClient(makeCredentials('u', 'p', 's'))
+  const reply = (o: object) => vi.stubGlobal('fetch', vi.fn(async () => Response.json({ 'subsonic-response': { status: 'ok', ...o } })))
+
+  it('asks by album id and returns the notes and links, or nothing', async () => {
+    const info = { notes: 'A record. <a href="https://www.last.fm/music/x/y">Read more on Last.fm</a>', musicBrainzId: 'm1', lastFmUrl: 'https://www.last.fm/music/x/y' }
+    reply({ albumInfo: info })
+    expect(await client.getAlbumInfo2('al1')).toEqual(info)
+    const url = new URL(vi.mocked(fetch).mock.calls[0]![0] as string, 'http://x')
+    expect([url.pathname, url.searchParams.get('id')]).toEqual(['/rest/getAlbumInfo2', 'al1'])
+    reply({})
+    expect(await client.getAlbumInfo2('al1')).toEqual({})
+  })
+})
