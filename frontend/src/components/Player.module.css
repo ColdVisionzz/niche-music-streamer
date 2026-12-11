@@ -276,6 +276,10 @@
 .queueHead h2 button:first-child[aria-pressed='false'] {
   margin-left: -1ch;
 }
+/* [ full ], set apart from the tabs. */
+.queueHead h2 > button {
+  margin-left: 2ch;
+}
 .queueHead p {
   margin: 0;
   font-size: 12px;

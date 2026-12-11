@@ -409,10 +409,13 @@
   align-items: center;
   gap: 10px;
 }
-/* A plain button's padding hangs before it, so one that wraps to a new line has its bracket at the
-   page's edge, under the cover. */
-.heroActions > :global(.btn:not(.btn-primary)) {
+/* The row hangs 1ch into the margin and its first (primary) button steps back in, so a plain
+   button that wraps to a new line has its bracket at the page's edge, under the cover. */
+.heroActions {
   margin-left: -1ch;
+}
+.heroActions > :first-child {
+  margin-left: 1ch;
 }
 
 .sectionLabel {

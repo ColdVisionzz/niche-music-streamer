@@ -10,7 +10,7 @@
    covers line up with the labels. Phones bleed it to the screen's edge, 16 px. */
 .strip {
   list-style: none;
-  margin: 0 -8px;
+  margin: 0 0 0 -8px;
   padding: 0 0 8px;
   display: grid;
   grid-auto-flow: column;
