@@ -48,6 +48,9 @@
 //   @swipe:<sel>:<dx>:<dy>:<ms>  drag from the element's centre (touch, or mouse on DESKTOP)
 //   @swipehold:<sel>:<dx>:<dy>:<ms>  the same, screenshot before lifting
 //   @drag:<from>|<to>            mouse drag from one element to another, vertically
+//   @aria:<sel>                  print the element's accessibility snapshot (Playwright ariaSnapshot)
+//   @unnamed                     list interactive accessibility nodes with no name
+//   @tabs:<n>                    press Tab n times, printing what takes focus and whether it shows
 import fs from 'fs'
 import zlib from 'zlib'
 import { createRequire } from 'module'
@@ -343,6 +346,35 @@ for (const step of routes) {
     for (let k = 1; k <= 12; k++) { await page.mouse.move(x, y0 + ((y1 - y0) * k) / 12); await page.waitForTimeout(30) }
     if (process.env.DRAGSHOT) { await page.waitForTimeout(300); await page.screenshot({ path: `${out}/drag-mid.png` }) }
     await page.mouse.up(); await page.waitForTimeout(600); continue
+  }
+  if (step.startsWith('@aria:')) { console.log(await page.locator(arg || 'body').first().ariaSnapshot().catch((e) => e.message.split('\n')[0])); continue }
+  if (step === '@unnamed') {
+    const ax = await ctx.newCDPSession(page)
+    const { nodes } = await ax.send('Accessibility.getFullAXTree')
+    const roles = ['button', 'link', 'checkbox', 'radio', 'slider', 'textbox', 'searchbox', 'combobox', 'tab', 'menuitem', 'switch', 'option', 'spinbutton', 'listbox', 'dialog', 'img', 'image']
+    const bad = nodes.filter((x) => !x.ignored && roles.includes(x.role?.value) && !x.name?.value?.trim())
+    for (const x of bad) {
+      const { node } = await ax.send('DOM.describeNode', { backendNodeId: x.backendDOMNodeId }).catch(() => ({ node: {} }))
+      console.log('unnamed', x.role.value, node.nodeName, (node.attributes ?? []).join(' ').slice(0, 120))
+    }
+    console.log('unnamed total', bad.length, 'of', nodes.filter((x) => !x.ignored && roles.includes(x.role?.value)).length)
+    await ax.detach(); continue
+  }
+  if (step.startsWith('@tabs:')) {
+    for (let k = 0; k < +arg; k++) {
+      await page.keyboard.press('Tab')
+      await page.waitForTimeout(60)
+      console.log('tab', k + 1, await page.evaluate(() => {
+        const e = document.activeElement
+        if (!e || e === document.body) return 'body'
+        const cs = getComputedStyle(e)
+        const ring = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0 ? 'ring' : cs.boxShadow !== 'none' ? 'shadow' : 'NO-RING'
+        const name = (e.getAttribute('aria-label') || e.textContent || e.getAttribute('title') || '').trim().replace(/\s+/g, ' ').slice(0, 50)
+        const r = e.getBoundingClientRect()
+        return `${e.tagName.toLowerCase()}${e.className ? '.' + String(e.className).split(' ')[0].slice(0, 24) : ''} "${name}" ${ring}${r.width ? '' : ' INVISIBLE'}${r.bottom < 0 || r.top > innerHeight ? ' offscreen' : ''}`
+      }))
+    }
+    continue
   }
   if (step.startsWith('@')) { console.log('unknown step', step); continue }
   await page.goto(BASE + '/#/' + step)
