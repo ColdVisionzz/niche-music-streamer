@@ -108,7 +108,8 @@ function Synced({ lyrics }: { lyrics: LyricsData }) {
   }, [at])
   return (
     <div className={s.fullStage} ref={stage}>
-      <ol ref={list} className={s.fullLines} aria-label="Lyrics">
+      {/* A clicked line takes no focus, so Space after it still plays and pauses. */}
+      <ol ref={list} className={s.fullLines} aria-label="Lyrics" onMouseDown={(e) => e.preventDefault()}>
         {lyrics.lines.map((line, i) => {
           const d = Math.abs(i - active)
           return (
