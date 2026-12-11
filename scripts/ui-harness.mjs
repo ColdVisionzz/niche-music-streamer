@@ -30,6 +30,7 @@
 //   DRAGSHOT=1      @drag also shoots drag-mid.png mid-drag
 //   BIG=1           a large library: 180 artists, 500 albums, several thousand songs, tens of thousands of plays over 3 years
 //   CPU=4           CPU throttling through CDP (a mid-range phone)
+//   HEADED=1        open a visible window and keep it open until you close it: a clickable preview on mocks
 //   PROFILE=1       each @perf step also writes <out>/<label>.cpuprofile (open in DevTools' Performance panel)
 //
 // steps (argv after the out dir):
@@ -365,7 +366,7 @@ function niche(path, q = new URLSearchParams()) {
 // --- browser
 const W = +(process.env.W ?? 390), H = +(process.env.H ?? 844)
 const reduced = process.env.REDUCED ? { reducedMotion: 'reduce' } : {}
-const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--autoplay-policy=no-user-gesture-required'] })
+const browser = await chromium.launch({ headless: !process.env.HEADED, executablePath: process.env.CHROME || undefined, args: ['--autoplay-policy=no-user-gesture-required'] })
 const ctx = await browser.newContext(process.env.DESKTOP
   ? { viewport: { width: W, height: H }, deviceScaleFactor: 2, serviceWorkers: 'block', ...reduced }
   : { ...devices['iPhone 13'], viewport: { width: W, height: H }, serviceWorkers: 'block', defaultBrowserType: undefined, ...reduced })
@@ -494,6 +495,7 @@ if (perf.length) {
   console.table(perf)
   fs.writeFileSync(`${out}/perf.json`, JSON.stringify(perf, null, 2))
 }
+if (process.env.HEADED) await page.waitForEvent('close', { timeout: 0 })
 await browser.close()
 
 async function runStep(step, measured) {
