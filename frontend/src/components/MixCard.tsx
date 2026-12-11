@@ -1,26 +1,29 @@
 import { useMemo } from 'react'
-import type { Album } from '../api/subsonic'
+import type { Album, Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { cx } from '../lib/format'
 import { useLibrary } from '../lib/library'
 import { loadSongs } from '../lib/songs'
 import { useTrackPlays } from '../lib/playcounts'
-import { mixCovers, mixLine, mixSongs, mixStation, type Mix } from '../lib/mixes'
+import { discoverySongs, discoveryStation, mixCovers, mixLine, mixSongs, mixStation, type Mix } from '../lib/mixes'
 import { startRadio } from './Radio'
 import { Cover, GRID_COVER } from './Cover'
 import * as I from './Icons'
 import lib from './Library.module.css'
 import s from './MixCard.module.css'
 
-/** Home's "your mixes" row: a card per mix, each starts a radio seeded by its artists. */
-export function MixStrip({ mixes, day }: { mixes: Mix[]; /** dayNumber, so the opening songs are the day's too. */ day: number }) {
+/**
+ * Home's "your mixes" row: a card per mix, each starts a radio seeded by its artists,
+ * then discovery, seeded by the unheard albums and the mixes' artists' least played tracks.
+ */
+export function MixStrip({ mixes, unheard, day }: { mixes: Mix[]; unheard: Album[]; /** dayNumber, so the opening songs are the day's too. */ day: number }) {
   const { albums } = useLibrary()
   const playsOf = useTrackPlays()
   const { client, notify } = useApp()
   // Every song is a big download, so home doesn't load it: pointing at or focusing the row starts it.
   const warm = () => void loadSongs(client).catch(() => {}) // a click says what went wrong
   const covers = useMemo(() => mixes.map((m) => mixCovers(m, albums ?? [])), [mixes, albums])
-  async function play(mix: Mix, art: Album[]) {
+  async function play(name: string, seedOf: (songs: Song[], playsOf: (s: Song) => number) => Song[], albumIds?: string[]) {
     let songs
     try {
       songs = await loadSongs(client)
@@ -28,10 +31,14 @@ export function MixStrip({ mixes, day }: { mixes: Mix[]; /** dayNumber, so the o
       return notify(`couldn't load the songs: ${(err as Error).message}`, 'error')
     }
     if (!songs || !playsOf) return notify('the library is still loading')
-    const seed = mixSongs(mix, songs, playsOf, day)
+    const seed = seedOf(songs, playsOf)
     if (!seed.length) return notify('no songs found for this mix', 'error')
-    startRadio({ name: mixStation(mix), songs: seed, albumIds: art.map((a) => a.id) })
+    startRadio({ name, songs: seed, albumIds })
   }
+  // shown with any mix (their artists' deep cuts) or unheard album; whether there are deep
+  // cuts is known once the songs load, on the click, which says so when there are none.
+  const artists = mixes.flatMap((m) => m.artists)
+  const art = unheard.slice(0, unheard.length < 4 ? 1 : 4)
   return (
     <section className={s.row} aria-labelledby="home-mixes">
       <h2 id="home-mixes" className={lib.sectionLabel}>
@@ -40,7 +47,11 @@ export function MixStrip({ mixes, day }: { mixes: Mix[]; /** dayNumber, so the o
       <ul className={s.strip} onPointerEnter={warm} onFocus={warm}>
         {mixes.map((mix, i) => (
           <li key={mix.name} className={cx(lib.card, s.card)}>
-            <button className={s.mix} aria-label={`Play ${mix.name}: ${mixLine(mix)}`} onClick={() => void play(mix, covers[i]!)}>
+            <button
+              className={s.mix}
+              aria-label={`Play ${mix.name}: ${mixLine(mix)}`}
+              onClick={() => void play(mixStation(mix), (songs, playsOf) => mixSongs(mix, songs, playsOf, day), covers[i]!.map((a) => a.id))}
+            >
               <span className={cx(lib.cardArt, s.collage)} data-one={covers[i]!.length < 4 || undefined}>
                 {covers[i]!.slice(0, covers[i]!.length < 4 ? 1 : 4).map((a) => (
                   <Cover key={a.id} id={a.coverArt} size={GRID_COVER} eager />
@@ -54,6 +65,27 @@ export function MixStrip({ mixes, day }: { mixes: Mix[]; /** dayNumber, so the o
             </button>
           </li>
         ))}
+        <li className={cx(lib.card, s.card)}>
+          <button
+            className={s.mix}
+            aria-label="Play discovery: unheard albums and deep cuts"
+            onClick={() => void play(discoveryStation(day), (songs, playsOf) => discoverySongs(unheard, artists, songs, playsOf, day))}
+          >
+            <span className={cx(lib.cardArt, s.collage)} data-one={art.length < 4 || undefined}>
+              {art.map((a) => (
+                <Cover key={a.id} id={a.coverArt} size={GRID_COVER} eager />
+              ))}
+              <span className={s.unknown} aria-hidden="true">
+                ?
+              </span>
+              <span className={cx(lib.cardPlay, s.play)} aria-hidden="true">
+                <I.Play />
+              </span>
+            </span>
+            <span className={cx(lib.cardTitle, s.title)}>discovery</span>
+            <span className={cx(lib.cardSub, s.sub)}>unheard albums and deep cuts</span>
+          </button>
+        </li>
       </ul>
     </section>
   )

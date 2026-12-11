@@ -72,6 +72,24 @@
   grid-template-columns: 1fr;
 }
 
+/* Discovery: the unheard covers behind a scrim, a dashed frame and a question mark. */
+.unknown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--accent);
+  background: var(--scrim);
+  font-size: 64px;
+  font-weight: 700;
+  color: var(--accent);
+  pointer-events: none;
+  transition: background-color var(--t);
+}
+.mix:is(:hover, :focus-visible) .unknown {
+  background: transparent;
+}
+
 .mix:focus-visible .play {
   opacity: 1;
   transform: none;

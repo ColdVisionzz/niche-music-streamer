@@ -108,3 +108,36 @@ export function mixSongs(mix: Mix, songs: Song[], playsOf: (s: Song) => number, 
     }
   return out
 }
+
+/**
+ * Discovery's opening songs: an unplayed track from each of the first three unheard albums,
+ * then the least played (at most once) tracks of `artists`, unplayed first; the day picks which,
+ * one copy of each title, at most six.
+ */
+export function discoverySongs(unheard: Album[], artists: string[], songs: Song[], playsOf: (s: Song) => number, day: number): Song[] {
+  const rng = seededRng(day)
+  const pick = (l: Song[]) => l.splice(Math.floor(rng() * l.length), 1)[0]!
+  const ids = unheard.slice(0, 3).map((a) => a.id)
+  const keys = new Set(artists.map(artistKey))
+  const fresh = ids.map(() => [] as Song[])
+  const cuts: [Song[], Song[]] = [[], []]
+  for (const s of songs) {
+    const i = ids.indexOf(s.albumId)
+    if (i < 0 && !keys.has(artistKey(s.artist))) continue
+    const n = playsOf(s)
+    if (i >= 0) n === 0 && fresh[i]!.push(s)
+    else if (n <= 1) cuts[n as 0 | 1].push(s)
+  }
+  const titles = new Set<string>()
+  const out: Song[] = []
+  const add = (s: Song) => {
+    const k = trackKeys(s.artist, s.title).base
+    if (!titles.has(k) && titles.add(k)) out.push(s)
+  }
+  for (const l of fresh) if (l.length) add(pick(l))
+  for (const l of cuts) while (l.length && out.length < 6) add(pick(l))
+  return out
+}
+
+/** The station's name, stable for the day: "discovery · 2026-12-11" (`day` is dayNumber, the local date). */
+export const discoveryStation = (day: number) => `discovery · ${String(day).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3')}`

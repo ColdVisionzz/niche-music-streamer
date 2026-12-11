@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Album, Song } from '../api/subsonic'
 import { coPlayAffinity } from './radio'
-import { dayNumber, mixCovers, mixes, mixLine, mixSongs, mixStation } from './mixes'
+import { dayNumber, discoverySongs, discoveryStation, mixCovers, mixes, mixLine, mixSongs, mixStation } from './mixes'
 import type { Scrobble } from './stats'
 
 const NOW = 1_800_000_000
@@ -74,5 +74,38 @@ describe('mix covers and songs', () => {
     // A second copy of a title (a compilation, a reissue) counts as the same song.
     const twice = mixSongs({ name: 'mix 1', artists: ['A'] }, [song('A', 0), { ...song('A', 1), title: 'A 0' }, song('A', 2)], () => 1, 1)
     expect(twice.map((s) => s.title).sort()).toEqual(['A 0', 'A 2'])
+  })
+})
+
+describe('discovery', () => {
+  const song = (id: string, artist: string, albumId: string): Song => ({ id, title: id, artist, albumId, album: albumId, duration: 200 })
+  const unheard = [{ id: 'u1' }, { id: 'u2' }] as Album[]
+  const songs = [
+    ...['a', 'b', 'c'].map((t) => song(`u1${t}`, 'New', 'u1')),
+    song('u2a', 'Newer', 'u2'),
+    song('u2b', 'Newer', 'u2'),
+    ...['x', 'y', 'z', 'w'].map((t) => song(`k${t}`, 'Known', 'k1')),
+    song('o1', 'Other', 'o1'),
+  ]
+  // u2a was played once on another release; kx twice, ky once.
+  const plays: Record<string, number> = { u2a: 1, kx: 2, ky: 1 }
+  const playsOf = (s: Song) => plays[s.id] ?? 0
+  const run = (day = 20261211) => discoverySongs(unheard, ['Known'], songs, playsOf, day)
+
+  it('opens with an unplayed track of each unheard album, then the deep cuts, unplayed first', () => {
+    const out = run()
+    expect(out.slice(0, 2).map((s) => s.albumId)).toEqual(['u1', 'u2'])
+    expect(out[1]!.id).toBe('u2b')
+    expect(out.slice(2, 4).map((s) => s.id).sort()).toEqual(['kw', 'kz'])
+    expect(out[4]!.id).toBe('ky')
+    expect(out).toHaveLength(5)
+  })
+
+  it('is the same all day, at most six, and named by the date', () => {
+    expect(run()).toEqual(run())
+    const more = [...songs, ...['p', 'q', 'r'].map((t) => song(t, 'New', 'n2'))]
+    expect(discoverySongs(unheard, ['Known', 'New'], more, playsOf, 1)).toHaveLength(6)
+    expect(discoverySongs([], [], songs, playsOf, 1)).toEqual([])
+    expect(discoveryStation(20261211)).toBe('discovery · 2026-12-11')
   })
 })

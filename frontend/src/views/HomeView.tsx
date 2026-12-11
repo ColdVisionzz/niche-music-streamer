@@ -66,12 +66,8 @@ export function HomeView() {
   const day = dayNumber(new Date(now * 1000))
   // After "jump back in", or first when that row is empty; drawn in the background render with the rest.
   const mixesAt = rows?.[0]?.key === 'recent' ? 0 : -1
-  const after = later && plays && (
-    <>
-      <Mixes rows={log} now={now} day={day} />
-      <Unheard rows={log} plays={plays} now={now} day={day} />
-    </>
-  )
+  const after = later && plays && <Unheard rows={log} plays={plays} now={now} day={day} />
+
   const wrapYear = useMemo(() => log && offeredYear(log, new Date(now * 1000)), [log, now])
   const summary = week?.plays ? `${formatListenedShort(week.seconds) || plural(week.plays, 'play')} in the last 7 days · ${plural(week.albums, 'album')}` : ''
 
@@ -111,21 +107,27 @@ export function HomeView() {
 }
 
 /** Home's mixes. Its own component, so the background render can yield before and after it. */
-function Mixes({ rows, now, day }: { rows?: Scrobble[]; now: number; day: number }) {
+function Mixes({ rows, unheard, now, day }: { rows?: Scrobble[]; unheard: Album[]; now: number; day: number }) {
   const { albums } = useLibrary()
   const mixRow = useMemo(() => {
     if (!rows || !albums) return []
     const have = new Set(albums.map((a) => artistKey(a.artist)))
     return mixes(rows, affinityOf(rows), (k) => have.has(k), now, day)
   }, [rows, albums, now, day])
-  return mixRow.length > 0 && <MixStrip mixes={mixRow} day={day} />
+  return (mixRow.length > 0 || unheard.length > 0) && <MixStrip mixes={mixRow} unheard={unheard} day={day} />
 }
 
-/** unplayed albums near what you play, after the mixes. */
+/** unplayed albums near what you play, worked out once for the mixes' discovery card and the row after them. */
 function Unheard({ rows, plays, now, day }: { rows?: Scrobble[]; plays: AlbumPlay[]; now: number; day: number }) {
   const { albums } = useLibrary()
   const items = useMemo(() => (rows && albums ? unheard(plays, albums, affinityOf(rows), now, day) : []), [plays, rows, albums, now, day])
-  return items.length > 0 && <AlbumStrip id="home-unheard" label="you haven't heard" items={items} />
+  const fresh = useMemo(() => items.map((i) => i.album), [items])
+  return (
+    <>
+      <Mixes rows={rows} unheard={fresh} now={now} day={day} />
+      {items.length > 0 && <AlbumStrip id="home-unheard" label="you haven't heard" items={items} />}
+    </>
+  )
 }
 
 /** Hearted songs aren't albums, so not a row: one line under the greeting, while there are any. */
