@@ -49,14 +49,15 @@ export function AlbumView({ id }: { id: string }) {
   }, [album, warm])
 
   // Enter plays the album. A text field, an open dialog and a keyboard-focused control keep
-  // Enter for themselves; a control that only has focus from a mouse click doesn't.
+  // Enter for themselves; a control that only has focus from a mouse click doesn't. A heading or
+  // the page focused after navigation (tabindex -1) isn't a control.
   useEffect(() => {
     if (!album) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
       const el = e.target instanceof HTMLElement ? e.target : null
       if (document.querySelector('dialog[open]') || el?.closest('input, textarea, select, [contenteditable]')) return
-      if (el?.matches(':focus-visible') && el.closest('a, button, [tabindex]')) return
+      if (el?.matches(':focus-visible') && el.closest('a, button, [tabindex]:not([tabindex="-1"])')) return
       e.preventDefault()
       playSongs(album.song)
     }
