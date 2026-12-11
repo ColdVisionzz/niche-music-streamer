@@ -87,7 +87,23 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
+.sideItem {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+/* Listen along: small beside the narrow sidebar line. */
+.sideItem :global(.icon-button) {
+  width: 24px;
+  height: 24px;
+}
+.sideItem :global(.icon-button) svg {
+  width: 12px;
+  height: 12px;
+}
 .sideLine {
+  flex: 1;
+  min-width: 0;
   display: block;
   padding: 2px 0;
   overflow: hidden;

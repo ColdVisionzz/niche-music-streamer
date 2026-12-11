@@ -125,6 +125,21 @@ function playedRecently(rows: Scrobble[], now: number): Set<string> {
 }
 
 const SIMILAR = 8
+
+/**
+ * How close album `a` is to `seed`, given the two artists' affinity: sessions, a shared genre,
+ * a close year, a nudge for plays and rating. `related` when they share sessions or a genre.
+ * Shared by similarAlbums and home's "you haven't heard".
+ */
+export function albumScore(seed: Album, a: Album, aff: number, plays = 0, rating = 0) {
+  const genres = new Set(genresOf(seed.genre))
+  const genre = genresOf(a.genre).some((g) => genres.has(g))
+  let score = 4 * aff + (genre ? 1.5 : 0)
+  if (seed.year && a.year) score += 1.5 * Math.max(0, 1 - Math.abs(a.year - seed.year) / 15)
+  if (plays) score += Math.min(0.5, Math.log2(1 + plays) / 8)
+  if (rating) score += ((rating - 2.5) / 2.5) * 0.5
+  return { score, related: aff > 0 || genre }
+}
 const PER_ARTIST = 2
 
 /**
@@ -140,20 +155,9 @@ export function similarAlbums(
   { playsOf = () => 0, ratingOf = () => 0, count = SIMILAR }: { playsOf?: (id: string) => number; ratingOf?: (id: string) => number; count?: number } = {},
 ): Album[] {
   const me = artistKey(seed.artist)
-  const genres = new Set(genresOf(seed.genre))
   const scored = albums
     .filter((a) => artistKey(a.artist) !== me && !(seed.artistId && a.artistId === seed.artistId))
-    .map((a) => {
-      const aff = affinity(me, artistKey(a.artist))
-      const genre = genresOf(a.genre).some((g) => genres.has(g))
-      const plays = playsOf(a.id)
-      const rating = ratingOf(a.id)
-      let score = 4 * aff + (genre ? 1.5 : 0)
-      if (seed.year && a.year) score += 1.5 * Math.max(0, 1 - Math.abs(a.year - seed.year) / 15)
-      if (plays) score += Math.min(0.5, Math.log2(1 + plays) / 8)
-      if (rating) score += ((rating - 2.5) / 2.5) * 0.5
-      return { a, score, related: aff > 0 || genre }
-    })
+    .map((a) => ({ a, ...albumScore(seed, a, affinity(me, artistKey(a.artist)), playsOf(a.id), ratingOf(a.id)) }))
     .filter((c) => c.related)
     .sort((x, y) => y.score - x.score || (x.a.id < y.a.id ? -1 : x.a.id > y.a.id ? 1 : 0))
   const out: Album[] = []

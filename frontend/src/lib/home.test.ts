@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Album } from '../api/subsonic'
-import { ago, freshInLibrary, homeRows, jumpBackIn, onThisDay, rediscover, resolvePlays, unfinished, type AlbumPlay } from './home'
+import type { Wish } from '../api/niche'
+import { ago, freshInLibrary, homeRows, jumpBackIn, onThisDay, rediscover, resolvePlays, unfinished, unheard, wishNews, type AlbumPlay } from './home'
 
 // Local noon, so the tests pass in any time zone.
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime() / 1000
@@ -62,5 +63,43 @@ describe('home rows', () => {
 
   it('ago', () => {
     expect([at(2026, 12, 5), at(2026, 11, 20), at(2026, 8, 10), at(2024, 11, 1)].map((u) => ago(u, NOW))).toEqual(['5 days ago', '3 weeks ago', '4 months ago', '2 years ago'])
+  })
+
+  it("you haven't heard: unplayed albums only, closest to what you play, the same through a day", () => {
+    const lib = [
+      album('p1', { artist: 'Seed', genre: 'Jazz' }),
+      album('p2', { artist: 'Old', genre: 'Rock' }),
+      album('same', { artist: 'Seed' }), // the seed's artist: full affinity
+      album('friend', { artist: 'Friend' }), // shares sessions with the seed's artist
+      album('jazz', { artist: 'Other', genre: 'Jazz' }),
+      album('counted', { artist: 'Seed', playCount: 3 }), // Navidrome has plays of it
+      album('far', { artist: 'Nobody', genre: 'Noise' }), // unrelated
+    ]
+    const affinity = (a: string, b: string) => ([a, b].sort().join() === 'friend,seed' ? 0.5 : 0)
+    // p1 played this month, p2 a year ago: only p1 seeds.
+    const plays = [play('p1', NOW - 100), play('p1', NOW - 200), play('p2', at(2025, 12, 1))]
+    const r = unheard(plays, lib, affinity, NOW, 20261210)
+    expect(ids(r)).toEqual(['same', 'friend', 'jazz'])
+    expect(r[0]!.note).toBe('like p1')
+    expect(unheard(plays, lib, affinity, NOW, 20261210)).toEqual(r)
+    // Nothing in 90 days: the all-time top seeds, p2 among them, so a rock album counts.
+    const lib2 = [...lib, album('rock', { artist: 'R', genre: 'Rock' })]
+    expect(ids(unheard([play('p1', at(2025, 1, 1)), play('p2', at(2025, 1, 3))], lib2, affinity, NOW, 1))).toContain('rock')
+    expect(unheard([], lib, affinity, NOW, 1)).toEqual([])
+  })
+
+  it('your request is in: yours, added, since the last ×; the last 14 days before any', () => {
+    const wish = (id: string, by: string, outcome: 'added' | 'declined' | null, at: string): Wish => ({ id, artist: 'A', name: id, by, at, up: 0, down: 0, mine: 0, ...(outcome && { resolved: { outcome, by: 'owner', at } }) })
+    const wishes = [
+      wish('old', 'owner', 'added', '2026-11-03T10:00:00Z'),
+      wish('new', 'Owner', 'added', '2026-12-08T10:00:00Z'),
+      wish('newer', 'owner', 'added', '2026-12-09T10:00:00Z'),
+      wish('theirs', 'alice', 'added', '2026-12-09T10:00:00Z'),
+      wish('no', 'owner', 'declined', '2026-12-09T10:00:00Z'),
+      wish('open', 'owner', null, '2026-12-09T10:00:00Z'),
+    ]
+    expect(wishNews(wishes, 'owner', null, NOW).map((w) => w.id)).toEqual(['newer', 'new'])
+    expect(wishNews(wishes, 'owner', Date.parse('2026-12-08T10:00:00Z'), NOW).map((w) => w.id)).toEqual(['newer'])
+    expect(wishNews(wishes, 'owner', Date.parse('2026-01-01T00:00:00Z'), NOW).map((w) => w.id)).toEqual(['newer', 'new', 'old'])
   })
 })

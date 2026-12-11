@@ -1,6 +1,9 @@
+import type { NowPlayingEntry } from '../api/subsonic'
 import { href } from '../lib/router'
 import { useNowPlaying } from '../lib/nowPlaying'
 import { Cover } from './Cover'
+import { startRadio } from './Radio'
+import * as I from './Icons'
 import lib from './Library.module.css'
 import s from './ListeningNow.module.css'
 
@@ -21,10 +24,11 @@ export function ListeningNow({ variant }: { variant: 'home' | 'sidebar' }) {
         <h2 className="label">listening</h2>
         <ul className={s.sideList}>
           {others.slice(0, SIDEBAR_MAX).map((e) => (
-            <li key={e.username}>
+            <li key={e.username} className={s.sideItem}>
               <a className={s.sideLine} href={href('album', e.albumId)} title={`${e.username}: ${e.title} · ${e.artist}`}>
                 <span className={s.user}>{e.username}</span> <Pulse /> {e.title}
               </a>
+              <Along entry={e} />
             </li>
           ))}
         </ul>
@@ -51,6 +55,7 @@ export function ListeningNow({ variant }: { variant: 'home' | 'sidebar' }) {
               {e.artistId ? <a href={href('artist', e.artistId)}>{e.artist}</a> : e.artist}
             </span>
             <span className={s.ago}>{e.minutesAgo > 0 ? `${e.minutesAgo} min ago` : 'now'}</span>
+            <Along entry={e} />
           </li>
         ))}
       </ul>
@@ -63,3 +68,14 @@ const Pulse = () => (
     ▶
   </span>
 )
+
+/** Listen along: their track now, and a radio from it after. */
+function Along({ entry }: { entry: NowPlayingEntry }) {
+  // the rest is the Song; the player fields would only ride along in the saved queue.
+  const { username, minutesAgo, playerId, playerName, ...song } = entry
+  return (
+    <button className="icon-button" aria-label={`Listen along with ${username}`} title="listen along" onClick={() => startRadio({ name: `${username}'s ${song.title}`, songs: [song] })}>
+      <I.Play />
+    </button>
+  )
+}

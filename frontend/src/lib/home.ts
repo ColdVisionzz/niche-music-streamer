@@ -3,7 +3,9 @@
 // Rows may share albums (an album you just started is in "jump back in" and "unfinished"): each
 // row answers its own question. Every row holds at most ROW albums and is left out when empty.
 import type { Album } from '../api/subsonic'
+import type { Wish } from '../api/niche'
 import { formatRating, plural } from './format'
+import { albumScore, artistKey, seededRng } from './radio'
 import { dayStart, type Scrobble } from './stats'
 
 /** One play of an album in the library. */
@@ -180,6 +182,69 @@ export function lastWeek(plays: AlbumPlay[], byId: Map<string, Album>, now: numb
     if (a) seconds += a.duration / Math.max(1, a.songCount)
   }
   return { plays: count, albums: albums.size, seconds }
+}
+
+const SEEDS = 5
+const SEED_DAYS = 90
+
+/**
+ * Albums you have no plays of (in the log or Navidrome's count), closest first to the albums you
+ * played most in the last 90 days (all time when those are empty): radio's albumScore summed
+ * over those five, an album by one of their artists counted as full affinity. Only albums
+ * related to one of them (sessions or genre); two per artist. `day` (mixes' dayNumber) seeds a
+ * small jitter, so near-ties change by the day and not by the visit.
+ */
+export function unheard(plays: AlbumPlay[], albums: Album[], affinity: (a: string, b: string) => number, now: number, day: number): HomeItem[] {
+  const byId = new Map(albums.map((a) => [a.id, a]))
+  const count = (from: AlbumPlay[]) => {
+    const n = new Map<string, number>()
+    for (const p of from) n.set(p.albumId, (n.get(p.albumId) ?? 0) + 1)
+    return [...n].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1)).flatMap(([id]) => byId.get(id) ?? []).slice(0, SEEDS)
+  }
+  const since = now - SEED_DAYS * DAY
+  let seeds = count(plays.filter((p) => p.uts >= since))
+  if (!seeds.length) seeds = count(plays)
+  const played = new Set(plays.map((p) => p.albumId))
+  const rng = seededRng(day)
+  const scored = albums
+    .filter((a) => !played.has(a.id) && !a.playCount)
+    .sort((x, y) => (x.id < y.id ? -1 : 1))
+    .flatMap((a) => {
+      let score = 0
+      let best: { seed: Album; score: number } | undefined
+      for (const seed of seeds) {
+        const me = artistKey(seed.artist)
+        const them = artistKey(a.artist)
+        const s = albumScore(seed, a, me === them ? 1 : affinity(me, them))
+        if (!s.related) continue
+        score += s.score
+        if (!best || s.score > best.score) best = { seed, score: s.score }
+      }
+      return best ? [{ album: a, score: score + rng() * 0.3, note: `like ${best.seed.name}` }] : []
+    })
+    .sort((x, y) => y.score - x.score)
+  const out: HomeItem[] = []
+  const perArtist = new Map<string, number>()
+  for (const { album, note } of scored) {
+    const k = artistKey(album.artist)
+    if ((perArtist.get(k) ?? 0) >= 2) continue
+    perArtist.set(k, (perArtist.get(k) ?? 0) + 1)
+    if (out.push({ album, note }) >= ROW) break
+  }
+  return out
+}
+
+const NEWS_DAYS = 14
+
+/**
+ * Your wishlist requests an admin marked added after `seen` (ms; null before the first ×: the
+ * last 14 days then), latest first.
+ */
+export function wishNews(wishes: Wish[], me: string, seen: number | null, now: number): Wish[] {
+  const after = seen ?? (now - NEWS_DAYS * DAY) * 1000
+  return wishes
+    .filter((w) => w.by.toLowerCase() === me.toLowerCase() && w.resolved?.outcome === 'added' && Date.parse(w.resolved.at) > after)
+    .sort((a, b) => b.resolved!.at.localeCompare(a.resolved!.at))
 }
 
 export function greeting(hour: number): string {
