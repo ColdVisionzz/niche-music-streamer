@@ -63,12 +63,20 @@ export function WrappedView({ year: param }: { year?: string }) {
   return <Cards key={year} data={data} byId={byId} />
 }
 
+// The cards remount for the new year, so the year just picked takes focus back.
+let picked = false
+
 function Years({ year, years }: { year: number; years: number[] }) {
   if (years.length < 2 && years[0] === year) return null
   return (
     <div className={lib.segmented} role="group" aria-label="year">
       {years.map((y) => (
-        <button key={y} aria-pressed={y === year} onClick={() => location.replace('#/wrapped/' + y)}>
+        <button
+          key={y}
+          aria-pressed={y === year}
+          ref={y === year && picked ? (b) => void (b && ((picked = false), b.focus({ preventScroll: true }))) : undefined}
+          onClick={() => ((picked = true), location.replace('#/wrapped/' + y))}
+        >
           {y}
         </button>
       ))}

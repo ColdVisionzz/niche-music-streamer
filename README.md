@@ -265,7 +265,7 @@ To restore a backup: stop `navidrome` and `niche`, copy the `.db` over `data/nav
 | Space / Enter, ↑ / ↓, Esc (on a queue row's `⋮⋮` handle) | Lift the row, move it, drop it or put it back. Seek and volume stay off while a row is lifted |
 | → / Space / Enter, ←, Esc (in wrapped) | Next card, previous card, leave. On a phone, tap the card's right or left half |
 
-Shortcuts are ignored while you type in a field. On a phone, the `search` tab opens search. A button or slider that Tab brought focus to keeps its native Space and arrow behaviour; after a click, Space stays play / pause.
+Shortcuts are ignored while you type in a field. On a phone, the `search` tab opens search. A button or slider that Tab brought focus to keeps its native Space and arrow behaviour; after a click, Space stays play / pause, except on a queue row's `⋮⋮` handle, which keeps Space for lift and drop.
 
 **Screen readers and keyboard.** The first Tab stop skips to the page. Opening a page moves focus to its heading (not on first load or when only its `?query` changes). A track that starts playing is announced once you stop skipping, from one polite live region (`components/Announce.tsx`). Sheets and overlays are native modal dialogs, named by their title; closing one, or acting in it, returns focus to the control that opened it.
 

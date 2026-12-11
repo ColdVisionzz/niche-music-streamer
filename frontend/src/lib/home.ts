@@ -36,6 +36,8 @@ const REDISCOVER_DAYS = 90
 const FRESH_DAYS = 90
 
 let resolved: { rows: Scrobble[]; ids: AlbumIds; plays: AlbumPlay[] } | null = null
+/** Drop the cached plays, for sign-out. */
+export const resetResolvedPlays = () => void (resolved = null)
 /**
  * The rows whose album matched the library (`ids`, from playcounts' countsFor), newest first.
  * Kept per history and match like countsFor: home and every artist page ask for it. Don't mutate it.

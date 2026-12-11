@@ -38,6 +38,12 @@ function swallowClick() {
 export function useLongPress(open: (target: Element) => boolean) {
   const latest = useRef(open)
   latest.current = open
+  // A press can focus a card's hidden cover link; the card's title takes focus instead, so the
+  // sheet hands it back to a named control.
+  const run = (el: Element) => {
+    el.closest('li')?.querySelector<HTMLElement>('[data-rove]')?.focus({ preventScroll: true })
+    return latest.current(el)
+  }
   const g = useRef<{ x: number; y: number; t: number; el: Element; timer: number } | null>(null)
   const fired = useRef(false)
   const cancel = () => {
@@ -48,7 +54,7 @@ export function useLongPress(open: (target: Element) => boolean) {
   const fire = () => {
     const el = g.current?.el
     cancel()
-    if (el && latest.current(el)) {
+    if (el && run(el)) {
       fired.current = true
       navigator.vibrate?.(10)
     }
@@ -80,7 +86,7 @@ export function useLongPress(open: (target: Element) => boolean) {
       if (fired.current) return e.preventDefault()
       const touch = !!g.current
       cancel()
-      if (!latest.current(e.target as Element)) return
+      if (!run(e.target as Element)) return
       e.preventDefault()
       fired.current = touch
     },

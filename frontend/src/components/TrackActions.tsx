@@ -52,6 +52,8 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
 
   useEffect(() => {
     ref.current?.showModal()
+    // The dialog first: an album's actions are disabled until its songs load.
+    ref.current?.focus()
   }, [])
   // The sheet opens at once; the songs follow, and the actions that need them wait for them.
   useEffect(() => {
@@ -85,8 +87,12 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
   }
 
   const busy = !songs?.length
+  // Once they have, the first action, if focus hasn't moved on.
+  useEffect(() => {
+    if (!busy && document.activeElement === ref.current) ref.current?.querySelector<HTMLElement>('.btn')?.focus()
+  }, [busy])
   return (
-    <dialog ref={ref} className={s.sheet} aria-labelledby={titleId} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
+    <dialog ref={ref} className={s.sheet} tabIndex={-1} aria-labelledby={titleId} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
       <div className={s.sheetBody} aria-busy={busy}>
         <p className="label">
           {album ? 'Album' : song ? 'Track' : 'Tracks'}

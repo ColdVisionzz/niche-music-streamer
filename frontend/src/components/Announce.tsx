@@ -47,7 +47,9 @@ export function TrackAnnouncer() {
  * gets focus when it shows, until you press a key or click, or 10 s pass; after 2 s without one,
  * main holds focus meanwhile. preventScroll keeps restoreScroll's place.
  */
-export function usePageFocus(path: string, main: RefObject<HTMLElement | null>) {
+export function usePageFocus(route: string, main: RefObject<HTMLElement | null>) {
+  // Wrapped's year picker swaps only the year: the same page, like a ?query change.
+  const path = route.split('/')[0] === 'wrapped' ? 'wrapped' : route
   const first = useRef<string | undefined>(path)
   useEffect(() => {
     // #/search becomes home under the search overlay: neither hop is a page to land on.

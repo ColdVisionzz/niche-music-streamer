@@ -8,6 +8,8 @@ import { resetSongs } from './lib/songs'
 import { resetHearts } from './lib/hearts'
 import { resetNowPlaying } from './lib/nowPlaying'
 import { resetPlayHistory } from './lib/scrobbles'
+import { resetPlayCounts } from './lib/playcounts'
+import { resetResolvedPlays } from './lib/home'
 import { resetAdmin } from './lib/admin'
 import { listenedStore } from './lib/listened'
 import { picksStore } from './lib/picks'
@@ -37,6 +39,8 @@ export function App() {
     ratingsStore.reset()
     picksStore.reset()
     resetPlayHistory()
+    resetPlayCounts()
+    resetResolvedPlays()
     resetAdmin()
     resetRekey()
     resetPlaceholders()

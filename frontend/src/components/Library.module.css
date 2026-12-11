@@ -919,6 +919,7 @@ button.recentRow:hover {
 .sheet {
   width: min(440px, calc(100vw - 32px));
   padding: 0;
+  outline: none;
   border: 1px solid var(--line-strong);
   background: var(--surface);
   color: var(--text);

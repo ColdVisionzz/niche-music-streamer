@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useBackCloses } from '../lib/router'
+import { usePlayer } from '../player/PlayerContext'
 import { cx } from '../lib/format'
 import { PALETTES, paletteState, setPalette, subscribePalette, type PaletteName } from '../lib/theme'
 import s from './Library.module.css'
@@ -72,9 +73,12 @@ export function Shortcuts() {
 
 function Sheet() {
   const ref = useRef<HTMLDialogElement>(null)
+  const { toggle } = usePlayer()
   useBackCloses(() => ref.current?.close())
   useEffect(() => {
     ref.current?.showModal()
+    // The dialog itself, not the close button, so Space plays and pauses.
+    ref.current?.focus()
   }, [])
   const list = (title: string, keys: typeof KEYS) => (
     <section>
@@ -97,7 +101,10 @@ function Sheet() {
     <dialog
       ref={ref}
       className={cx(s.sheet, s.keysSheet)}
+      tabIndex={-1}
       aria-label="Keyboard shortcuts"
+      // The global shortcuts step aside for the sheet; Space on the sheet itself still plays / pauses.
+      onKeyDown={(e) => e.key === ' ' && e.target === ref.current && (e.preventDefault(), toggle())}
       onClose={() => setOpen(false)}
       onClick={(e) => e.target === ref.current && ref.current.close()}
     >

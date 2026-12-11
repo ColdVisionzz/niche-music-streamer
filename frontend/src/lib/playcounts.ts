@@ -164,6 +164,10 @@ export function useAlbumPlays(albums: Album[] | undefined): ((id: string) => num
 }
 
 let stats: { rows: Scrobble[]; stat: ReturnType<typeof trackStats> } | null = null
+/** Drop the cached matches and stats, for sign-out: they hold the last user's history. */
+export function resetPlayCounts() {
+  matched = stats = null
+}
 function statsFor(rows: Scrobble[]) {
   if (stats?.rows !== rows) stats = { rows, stat: trackStats(aggregate(rows, 'track')) }
   return stats.stat
