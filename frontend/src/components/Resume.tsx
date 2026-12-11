@@ -5,7 +5,7 @@ import { Cover } from './Cover'
 import * as I from './Icons'
 import s from './Resume.module.css'
 
-/** `[ ▶ resume <title> · 2:31 ]` from the last session's queue, on home and Now Playing; nothing once something plays. */
+/** A `▶ resume <title> · 2:31` pill from the last session's queue, on home and Now Playing; nothing once something plays. */
 export function Resume() {
   const player = usePlayer()
   const saved = useSavedQueue()

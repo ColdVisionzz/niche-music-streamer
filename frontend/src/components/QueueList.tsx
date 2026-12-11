@@ -42,7 +42,7 @@ function dropIndex(d: Drag): number {
  * (Space/Enter lifts, arrows move, Space/Enter drops, Esc cancels), or from the row's menu
  * (play next, move to end). A row goes by its menu, Delete on it, or a swipe left on touch, each
  * with an undo toast. Quiet labels say where the upcoming tracks come from;
- * the played ones fold away under `# played (n)`. A queue can be the whole library (play on the
+ * the playing one sits under `now playing`, and the played ones fold away under `played (n)`. A queue can be the whole library (play on the
  * songs page), so only a window around the current track is drawn, and the rows are memoized:
  * a play/pause re-renders one row, not thousands. Rows carry their queue index in `data-i`.
  */
@@ -273,13 +273,13 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
   return (
     <>
       {p.index > 0 && (
-        <button className={cx('label', s.queueLabel, s.queueFold)} aria-expanded={unfolded} onClick={fold}>
-          played ({p.index}) {unfolded ? '▾' : '▸'}
+        <button className={s.queueFold} aria-expanded={unfolded} onClick={fold}>
+          played ({p.index}) <I.Down />
         </button>
       )}
       <ol className={cx(s.queueList, drag && s.queueDragging)} ref={listRef}>
         {unfolded && start > 0 && (
-          <li className={cx('label', s.queueLabel)} role="presentation">
+          <li className={s.queueLabel} role="presentation">
             … {start} earlier
           </li>
         )}
@@ -292,7 +292,7 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
               song={song}
               i={i}
               pos={pos}
-              label={labels.get(pos)}
+              label={labels.get(pos) ?? (pos === preview.index ? 'now playing' : undefined)}
               labelShift={shiftLabel(pos)}
               transform={drag && (drag.from === i ? `translateY(${drag.top - drag.tops[i]!}px)` : shift(i))}
               current={i === p.index}
@@ -307,7 +307,7 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
         })}
         {end < n && (
           <li role="presentation">
-            <button className={cx('label', s.queueLabel, s.queueFold)} onClick={() => setAhead((a) => a + AHEAD)}>
+            <button className={s.queueFold} onClick={() => setAhead((a) => a + AHEAD)}>
               + {n - end} more
             </button>
           </li>
@@ -428,27 +428,11 @@ const QueueItem = memo(function QueueItem({ song, i, pos, rowKey, label, labelSh
   return (
     <>
       {label && (
-        <li className={cx('label', s.queueLabel)} role="presentation" style={labelShift ? { transform: labelShift } : undefined}>
+        <li className={s.queueLabel} role="presentation" style={labelShift ? { transform: labelShift } : undefined}>
           {label}
         </li>
       )}
       <li ref={swipe} data-i={i} className={cx(s.queueItem, current && s.queueCurrent, played && s.queuePlayed, lifted && s.queueLifted)} style={transform ? { transform } : undefined}>
-        <button
-          className={s.queueHandle}
-          data-handle={pos}
-          data-noswipe
-          aria-label={`Reorder ${song.title}`}
-          title="Drag to reorder"
-          aria-pressed={pressed}
-          onPointerDown={(e) => act.down(e, i)}
-          onPointerMove={act.move}
-          onPointerUp={act.up}
-          onPointerCancel={act.cancel}
-          onKeyDown={(e) => act.key(e, i, song.title)}
-          onBlur={act.blur}
-        >
-          <I.Grip />
-        </button>
         <button
           className={s.queueMain}
           onClick={() => act.play(i)}
@@ -461,6 +445,22 @@ const QueueItem = memo(function QueueItem({ song, i, pos, rowKey, label, labelSh
           </span>
           <span className={s.queuePlays}>{formatPlays(plays)}</span>
           <span className={s.time}>{current && playing ? <Bars /> : formatTime(song.duration)}</span>
+        </button>
+        <button
+          className={s.queueHandle}
+          data-handle={pos}
+          data-noswipe
+          aria-label={`Reorder ${song.title}`}
+          title="drag to reorder"
+          aria-pressed={pressed}
+          onPointerDown={(e) => act.down(e, i)}
+          onPointerMove={act.move}
+          onPointerUp={act.up}
+          onPointerCancel={act.cancel}
+          onKeyDown={(e) => act.key(e, i, song.title)}
+          onBlur={act.blur}
+        >
+          <I.Grip />
         </button>
         <button className="icon-button" aria-label={`More actions for ${song.title}`} aria-haspopup="dialog" onClick={() => act.menu(rowKey)}>
           <I.More />

@@ -8,11 +8,18 @@ import { Lyrics, useLyrics } from './Lyrics'
 import { openLyrics } from './LyricsFull'
 import { QueueList } from './QueueList'
 import { RadioTag } from './Radio'
+import * as I from './Icons'
 import s from './Player.module.css'
-import l from './Library.module.css'
+
+/** Four corners: full screen. */
+const Expand = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+  </svg>
+)
 
 /**
- * The `[ queue ] [ lyrics ]` panel under the playing track: on Now Playing, and in the wide
+ * The queue / lyrics panel under the playing track: on Now Playing, and in the wide
  * screen's side panel. `className` sizes it for its place.
  */
 export function NowPanel({ className }: { className?: string }) {
@@ -28,7 +35,9 @@ export function NowPanel({ className }: { className?: string }) {
   useLayoutEffect(() => {
     const el = list.current
     const row = el?.querySelector<HTMLElement>(`:scope > [data-i="${p.index}"]`)
-    if (el && row) el.scrollTop = row.offsetTop
+    // From its "now playing" label, the row before it that isn't a track.
+    const label = row?.previousElementSibling as HTMLElement | null | undefined
+    if (el && row) el.scrollTop = (label && !label.dataset.i ? label : row).offsetTop
   }, [song?.id, showLyrics])
   if (!song) return null
 
@@ -42,22 +51,24 @@ export function NowPanel({ className }: { className?: string }) {
         tabs={
           lyrics && (
             <>
-              <span className={l.segmented} role="group" aria-label="Show">
+              <span className={s.tabs} role="group" aria-label="Show">
                 {['queue', 'lyrics'].map((t) => (
                   <button
                     key={t}
+                    className="chip"
                     aria-pressed={(t === 'lyrics') === showLyrics}
                     onClick={() => {
                       localStorage.setItem('niche.npTab', t)
                       setTab(t)
                     }}
                   >
+                    {t === 'queue' ? <I.Queue /> : <I.Lyrics />}
                     {t}
                   </button>
                 ))}
               </span>
-              <button className="link-button" aria-haspopup="dialog" aria-label="Full screen lyrics" onClick={openLyrics}>
-                [ full ]
+              <button className="icon-button" aria-haspopup="dialog" aria-label="Full screen lyrics" title="full screen" onClick={openLyrics}>
+                <Expand />
               </button>
             </>
           )
@@ -66,11 +77,11 @@ export function NowPanel({ className }: { className?: string }) {
       {showLyrics && <Lyrics key={song.id} lyrics={lyrics} />}
       <div className={s.queueBox} hidden={showLyrics}>
         {after === null ? (
-          <p className={s.faint}>the queue ends after this track.</p>
+          <p className={s.queueNote}>the queue ends after this track.</p>
         ) : after === p.index ? (
-          <p className={s.faint}>this track repeats.</p>
+          <p className={s.queueNote}>this track repeats.</p>
         ) : (
-          after === 0 && <p className={s.faint}>after this track, the queue plays again from the top.</p>
+          after === 0 && <p className={s.queueNote}>after this track, the queue plays again from the top.</p>
         )}
         <QueueList listRef={list} />
       </div>
@@ -104,11 +115,11 @@ function QueueProgress({ tabs, meta }: { tabs?: ReactNode; meta: boolean }) {
     <>
       <div className={s.queueHead}>
         {/* With tabs it's controls, not a heading: the section is already named. */}
-        <h2 className="label" role={tabs ? 'none' : undefined}>
-          {tabs || 'Queue'}
+        <h2 className={s.queueTitle} role={tabs ? 'none' : undefined}>
+          {tabs || 'queue'}
         </h2>
         {meta && (
-          <p className={cx('dots', s.faint)}>
+          <p className={cx('dots', s.queueMeta)}>
             <span>
               track {index + 1} of {queue.length}
             </span>

@@ -2,6 +2,7 @@
 :global(:root):not(:has(.bar)) {
   --bar: 0px;
 }
+/* Track on the left, transport and scrubber in the middle, the rest of the controls on the right. */
 .bar {
   position: fixed;
   inset: auto 0 0 0;
@@ -10,10 +11,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
   align-items: center;
-  gap: 24px;
-  padding: 0 24px;
+  gap: var(--s5);
+  padding: 0 var(--s4);
   background: var(--bg);
-  border-top: 1px solid var(--accent-line);
+  border-top: 1px solid var(--line);
   cursor: pointer;
 }
 
@@ -21,18 +22,18 @@
 .left {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s2);
   min-width: 0;
 }
 .nowInfo {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--s3);
   min-width: 0;
 }
 .barArt {
-  width: 52px;
-  height: 52px;
+  width: 56px;
+  height: 56px;
   flex: none;
 }
 .barText {
@@ -52,42 +53,68 @@
   text-overflow: ellipsis;
 }
 .barTitle {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 700;
 }
 .barArtist {
-  font-size: 13px;
+  font-size: var(--fs-xs);
   color: var(--muted);
+}
+.nowInfo:hover .barTitle {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .center {
   display: grid;
   justify-items: center;
-  gap: 2px;
+  gap: var(--s1);
 }
 
 .transport {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--s4);
 }
 .transport.compact {
-  gap: 6px;
+  gap: var(--s2);
+}
+/* Shuffle and repeat: the accent, and a dot under them, while on. */
+.secondary {
+  position: relative;
+}
+.secondary:global(.is-on)::after {
+  content: '';
+  position: absolute;
+  bottom: 1px;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
+/* Play and pause: a round button in the text colour, the icon cut out of it in the background's. */
 .play {
+  position: relative;
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
+  flex: none;
   border: 0;
-  background: var(--accent);
-  color: var(--on-accent);
-  transition: background-color var(--t), scale var(--press-t);
-}
-.play:hover {
+  border-radius: 50%;
   background: var(--text);
   color: var(--bg);
+  transition: background-color var(--t), scale var(--press-t);
+}
+.compact .play {
+  width: 36px;
+  height: 36px;
+}
+.compact .play svg {
+  width: 18px;
+  height: 18px;
 }
 .buffering {
   animation: breathe 1.2s ease-in-out infinite;
@@ -100,16 +127,16 @@
 
 .progress {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
   align-items: center;
-  gap: 10px;
+  gap: var(--s2);
   width: 100%;
 }
 .barProgress {
   max-width: 620px;
 }
 .time {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -119,12 +146,12 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 6px;
+  gap: var(--s1);
 }
 .volume {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--s1);
 }
 .volume input {
   width: 96px;
@@ -134,31 +161,40 @@
   display: none;
 }
 
-/* The sleep timer's countdown, a chip in the right cluster; on a phone a tab on the bar's top edge. */
+/* The sleep timer's countdown, a pill in the right cluster; on a phone a tab on the bar's top edge. */
 .sleep {
   position: relative;
-  padding: 3px 1ch 2px;
-  border: 1px solid var(--accent-line);
-  background: var(--bg);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  height: 32px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
   white-space: nowrap;
-  color: var(--accent);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
   animation: fade-up 200ms ease both;
 }
+.sleep svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
 .sleep:hover {
-  color: var(--text);
+  background: var(--hover);
 }
 .sleep:hover::after {
-  content: ' ×';
-  color: var(--faint);
+  content: '×';
+  color: var(--muted);
 }
 /* A 44 px target on touch, without a bigger tab. */
 @media (pointer: coarse) {
   .sleep::before {
     content: '';
     position: absolute;
-    inset: -14px -8px 0;
+    inset: -6px -4px;
   }
   /* Swipes: sideways is ours, up and down stay the page's scroll. */
   .bar,
@@ -167,132 +203,245 @@
   }
 }
 
-/* Now playing */
+/* Now playing: the hero (cover, track, controls) centred in the left column, the spectrum under
+   it, and the queue or lyrics in a panel on the right that stays in view. --hero sizes the cover
+   by the height, so the controls stay above the fold; svh, not dvh: a phone's collapsing URL bar
+   must not resize the cover while the page scrolls. */
 .np {
+  --hero: max(280px, min(calc(100svh - var(--bar) - 400px), 560px));
   display: grid;
-  grid-template-columns: auto minmax(300px, 1fr);
-  gap: clamp(32px, 5vw, 80px);
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 30vw, 440px);
+  gap: var(--s6) var(--s7);
   align-items: start;
 }
-/* Art is sized to the viewport height so title and controls stay above the fold. The cover
-   slides inside it on a swipe. The last term leaves the side column its 300 px in a narrow
-   window (5vw is the gap there; 20 px spare for a scrollbar). */
-.npArt {
-  width: min(calc(100dvh - var(--bar) - 96px), 46vw, 680px, calc(100vw - var(--sidebar) - 2 * var(--gutter) - 5vw - 320px));
-  overflow: hidden;
-}
-.npSide {
+.npHero {
   display: grid;
-  gap: 48px;
-  align-content: start;
+  gap: var(--s4);
+  width: min(100%, var(--hero));
+  justify-self: center;
   min-width: 0;
 }
-/* The title and its heart. */
+/* Close, where the music comes from, and the track's sheet. */
+.npTop {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0 calc(-1 * var(--s2));
+}
+.npContext {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+  line-height: 1.4;
+}
+.npContext > :last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.npContext a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.npArt {
+  width: 100%;
+  justify-self: center;
+  overflow: hidden;
+  border-radius: var(--r-md);
+}
+.npArt :global(.cover) {
+  border-radius: var(--r-md);
+}
+/* The title and artist, the heart beside them. */
 .npHead {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s3);
+  margin-top: var(--s2);
+}
+.npText {
+  display: grid;
+  gap: var(--s1);
+  flex: 1;
+  min-width: 0;
 }
 .npTitle {
-  color: var(--accent);
-  font-size: clamp(28px, 3.6vw, 52px);
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  margin: 12px 0 14px;
-  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--fs-2xl);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 .npBy {
   margin: 0;
-  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-md);
   color: var(--muted);
 }
 .npBy a:hover {
-  color: var(--accent);
-}
-.npBy em {
-  font-style: normal;
   color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
+/* Format, plays, first play: quiet, under the artist. */
 .npPlays {
-  margin: 8px 0 0;
-  font-size: 13px;
-  color: var(--accent);
+  margin-top: calc(-1 * var(--s2));
+  margin-bottom: 0;
+  font-size: var(--fs-xs);
+  color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
+/* The scrubber full width, its times under its ends. */
 .npProgress {
-  margin: 32px 0 18px;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
 }
-.npText .play {
-  width: 56px;
-  height: 56px;
+.npProgress input {
+  grid-row: 1;
+  grid-column: 1 / -1;
 }
-.npText .transport {
-  justify-content: flex-start;
-  gap: 18px;
+.npProgress .time {
+  grid-row: 2;
+  text-align: left;
 }
+.npProgress .time:last-child {
+  text-align: right;
+}
+.npHero .transport {
+  justify-content: space-between;
+  margin-top: calc(-1 * var(--s2));
+}
+.npHero .transport :global(.icon-button) {
+  width: 48px;
+  height: 48px;
+}
+.npHero .transport :global(.icon-button) svg {
+  width: 26px;
+  height: 26px;
+}
+.npHero .transport .secondary svg {
+  width: 22px;
+  height: 22px;
+}
+.npHero .play {
+  width: 64px;
+  height: 64px;
+}
+.npHero .play svg {
+  width: 28px;
+  height: 28px;
+}
+
+/* Nothing playing: a centred note with the ways in. */
 .npEmpty {
   display: grid;
-  justify-items: start;
-  gap: 16px;
-  padding: 80px 0;
-  font-size: 18px;
+  justify-items: center;
+  align-content: center;
+  gap: var(--s4);
+  min-height: calc(100svh - var(--bar) - var(--tabs) - 200px);
+  text-align: center;
 }
 .npEmpty p {
+  margin: 0;
+}
+.npEmptyIcon {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  margin-bottom: var(--s2);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.npEmptyIcon svg {
+  width: 48px;
+  height: 48px;
+}
+.npResume {
+  justify-self: stretch;
+}
+.npResume:empty {
+  display: none;
+}
+.npResume > p {
+  justify-content: center;
   margin: 0;
 }
 
 .viz {
   display: block;
-  width: 100%;
-  height: clamp(160px, 32dvh, 360px);
-  margin-top: 48px;
+  width: min(100%, var(--hero));
+  justify-self: center;
+  height: clamp(120px, 24svh, 260px);
   color: var(--accent);
 }
 
+/* The queue or lyrics panel: on Now Playing, in the side panel, under the hero on a narrow screen. */
 .queue {
-  /* Full width, under both the cover and the side column. */
-  grid-column: 1 / -1;
-  border-top: 1px solid var(--accent-line);
-  padding-top: 18px;
+  min-width: 0;
 }
-/* "# queue [lyrics]", then the counts beside it when they fit, else under it. */
+/* The title or the tabs, the full screen button at the end; the counts under them. */
 .queueHead {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 3ch;
-  margin-bottom: 8px;
+  align-items: center;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
 }
-.queueHead h2 {
+.queueTitle {
+  flex: 1;
   display: flex;
-  align-items: baseline;
-}
-/* "# [queue] lyrics", and "# queue [lyrics]": an unchosen first tab's hidden bracket takes the space. */
-.queueHead h2 > :first-child {
-  margin-left: 0;
-}
-.queueHead h2 button:first-child[aria-pressed='false'] {
-  margin-left: -1ch;
-}
-/* [ full ], set apart from the tabs. */
-.queueHead h2 > button {
-  margin-left: 2ch;
-}
-.queueHead p {
+  align-items: center;
+  gap: var(--s2);
+  min-height: 36px;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  text-transform: lowercase;
+}
+.queueTitle > :global(.icon-button) {
+  margin-left: auto;
+}
+.tabs {
+  display: flex;
+  gap: var(--s2);
+}
+.tabs svg {
+  width: 16px;
+  height: 16px;
+}
+.queueMeta {
+  width: 100%;
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
-/* "radio · seed" over the queue while a station is on. */
+.queueNote {
+  margin: 0;
+  padding: var(--s2) var(--s2) 0;
+  font-size: var(--fs-xs);
+  color: var(--faint);
+}
+/* "radio · seed ×" over the queue while a station is on. */
 .radio {
   display: flex;
   align-items: center;
   gap: 1ch;
   min-width: 0;
-  margin: -8px 0 4px;
-  font-size: 12px;
+  margin: 0 0 var(--s2);
+  font-size: var(--fs-xs);
 }
 .radioLabel {
   color: var(--accent);
@@ -307,8 +456,10 @@
 /* How far through the whole queue playback is. */
 .queueBar {
   height: 2px;
-  margin-bottom: 8px;
+  margin-bottom: var(--s1);
+  border-radius: var(--r-pill);
   background: var(--line);
+  overflow: hidden;
 }
 .queueBar > div {
   height: 100%;
@@ -319,7 +470,7 @@
 .queueList {
   /* Its own scroll box, so opening Now Playing can scroll played tracks out of view without moving the page. */
   position: relative;
-  max-height: min(60dvh, 600px);
+  max-height: min(60svh, 600px);
   overflow-y: auto;
   overscroll-behavior: contain;
   list-style: none;
@@ -329,37 +480,56 @@
 .queueItem {
   display: flex;
   align-items: center;
-  border-bottom: 1px solid var(--line);
+  gap: var(--s1);
+  padding-right: var(--s1);
+  border-radius: var(--r-md);
 }
-/* Played rows, folded under `# played (n)`: still in the list, so row positions stay queue indexes. */
+/* Played rows, folded under `played (n)`: still in the list, so row positions stay queue indexes. */
 .queueItem[hidden] {
   display: none;
 }
-/* Where the upcoming tracks come from: quiet labels lined up with the titles' covers. */
+/* `now playing`, then where the upcoming tracks come from: headings over their rows. */
 .queueLabel {
   overflow: hidden;
-  padding: 10px 0 4px 32px;
-  border-bottom: 1px solid var(--line);
+  padding: var(--s4) var(--s2) var(--s2);
   text-overflow: ellipsis;
-  text-transform: none;
   white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text);
+}
+.queueList > .queueLabel:first-child {
+  padding-top: var(--s1);
 }
 .queueDragging .queueLabel {
   transition: transform var(--t);
 }
 .queueFold {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
   width: 100%;
   border: 0;
-  border-bottom: 1px solid var(--line);
+  border-radius: var(--r-md);
   background: none;
-  padding: 8px 0 8px 32px;
+  padding: var(--s2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--muted);
   text-align: left;
   cursor: pointer;
   scale: none;
 }
+.queueFold svg {
+  width: 14px;
+  height: 14px;
+  transition: rotate var(--t);
+}
+.queueFold[aria-expanded='false'] svg {
+  rotate: -90deg;
+}
 .queueFold:hover {
-  color: var(--accent);
+  color: var(--text);
 }
 @media (pointer: coarse) {
   .queueFold {
@@ -371,8 +541,8 @@
 }
 .queueItem.queueCurrent {
   background: var(--accent-surface);
-  box-shadow: inset 2px 0 var(--accent);
 }
+/* The handle and the menu show on the row under the pointer or holding focus; always on touch. */
 .queueHandle {
   flex: none;
   align-self: stretch;
@@ -380,6 +550,7 @@
   place-items: center;
   width: 32px;
   border: 0;
+  border-radius: var(--r-sm);
   background: none;
   color: var(--muted);
   cursor: grab;
@@ -389,7 +560,19 @@
 }
 .queueHandle:hover,
 .queueHandle[aria-pressed='true'] {
-  color: var(--accent);
+  color: var(--text);
+}
+@media (hover: hover) {
+  .queueHandle,
+  .queueItem > :global(.icon-button) {
+    opacity: 0;
+    transition: opacity var(--t), color var(--t), background-color var(--t);
+  }
+  .queueItem:hover > *,
+  .queueItem:focus-within > *,
+  .queueLifted > * {
+    opacity: 1;
+  }
 }
 .queueDragging,
 .queueDragging .queueHandle {
@@ -412,13 +595,14 @@
   right: 0;
   height: 2px;
   margin-top: -1px;
+  border-radius: var(--r-pill);
   background: var(--accent);
   pointer-events: none;
 }
 .queueMenu {
   display: grid;
   justify-items: start;
-  gap: 4px;
+  gap: var(--s1);
 }
 .queueMain {
   flex: 1;
@@ -426,9 +610,10 @@
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 14px;
-  padding: 10px 0;
+  gap: var(--s3);
+  padding: var(--s2);
   border: 0;
+  border-radius: var(--r-md);
   background: none;
   text-align: left;
   scale: none;
@@ -440,15 +625,21 @@
 .queueText {
   display: grid;
   min-width: 0;
-  font-size: 14px;
+  font-size: var(--fs-md);
+  line-height: 1.4;
 }
 .queueText span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.queueText span + span {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
 .queueCurrent .queueText span:first-child {
   color: var(--accent);
+  font-weight: 700;
 }
 /* Played rows: faint text and a smaller, greyed cover. Not opacity, which would break the 4.5:1 contrast rule. */
 .queuePlayed .queueText span:first-child {
@@ -456,7 +647,7 @@
 }
 /* With collapsed tiers --faint is the text colour, so played rows are marked by size instead. */
 :global(:root[data-tiers='collapsed']) .queuePlayed .queueText {
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .queuePlayed .queueArt {
   width: 28px;
@@ -468,31 +659,31 @@
   color: var(--faint);
 }
 .queuePlays {
-  font-size: 12px;
-  color: var(--accent);
+  font-size: var(--fs-xs);
+  color: var(--faint);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.queuePlayed .queuePlays {
-  color: var(--faint);
+.queueMain .time {
+  min-width: 4ch;
+  text-align: right;
 }
 
 /* Lyrics: their own scroll box, the same height as the queue's. */
 .lyrics {
   position: relative;
-  max-height: min(60dvh, 600px);
+  max-height: min(60svh, 600px);
   overflow-y: auto;
   overscroll-behavior: contain;
   list-style: none;
   margin: 0;
-  padding: 8px 0;
-  font-size: 18px;
+  padding: var(--s2) var(--s2);
+  font-size: var(--fs-lg);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .lyrics li {
   position: relative;
-  padding-left: 2ch;
   transition: color var(--t);
 }
 .lyrics li:empty {
@@ -503,7 +694,7 @@
   scale: none;
   display: block;
   width: 100%;
-  padding: 4px 0;
+  padding: var(--s1) 0;
   border: 0;
   background: none;
   color: inherit;
@@ -524,13 +715,6 @@
 .lyricNow {
   color: var(--accent);
   font-weight: 700;
-}
-.lyricNow::before {
-  content: '>';
-  content: '>' / '';
-  position: absolute;
-  left: 0;
-  top: 4px;
 }
 
 /* Lyrics full screen: the whole viewport, the cover's colours behind big centred lines. */
@@ -572,7 +756,7 @@
 .fullHead {
   position: relative;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 2ch;
   font-size: 13px;
   line-height: 1.5;
@@ -659,7 +843,7 @@
   width: 100%;
   max-width: 36ch;
   margin: 24px auto 0;
-  padding: 0 0 25dvh;
+  padding: 0 0 25svh;
   overflow-y: auto;
   overscroll-behavior: contain;
   list-style: none;
@@ -671,13 +855,15 @@
   min-height: 1.45em;
 }
 
-/* In the side panel the queue or lyrics fill the rest of the column, scrolling inside it. */
+
+/* In the side panel, and beside the hero on Now Playing, the queue or lyrics fill the rest
+   of the column, scrolling inside it. */
 .sideQueue {
   flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding-top: 14px;
+  padding-top: var(--s3);
 }
 .sideQueue .lyrics,
 .sideQueue .queueBox:not([hidden]),
@@ -691,33 +877,96 @@
   flex-direction: column;
 }
 .sideQueue .lyrics {
-  font-size: 15px;
+  font-size: var(--fs-md);
 }
 /* Narrow rows: the titles keep the room, the play counts go. */
 .sideQueue .queueMain {
   grid-template-columns: 40px minmax(0, 1fr) auto;
-  gap: 10px;
+  gap: var(--s3);
 }
 .sideQueue .queuePlays {
   display: none;
 }
 
-@media (max-width: 1100px) {
-  .volume input {
+/* Wide enough for both: the panel is a card beside the hero, the height of the screen, that
+   stays put while the page scrolls to the spectrum. */
+@media (min-width: 1101px) {
+  .npPanel {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: var(--s5);
+    display: flex;
+    flex-direction: column;
+    height: max(360px, calc(100svh - var(--bar) - var(--s7) - var(--s5)));
+    padding: var(--s4) var(--s3) var(--s3);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+  }
+  .npPanel .lyrics,
+  .npPanel .queueBox:not([hidden]),
+  .npPanel .queueList {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+  .npPanel .queueBox:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+  }
+  .npPanel .queueHead,
+  .npPanel .radio {
+    padding: 0 var(--s2);
+  }
+  .npPanel .queueMain {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+  }
+  .npPanel .queuePlays {
     display: none;
   }
 }
 
+/* Too narrow for both: the panel goes under the hero and the spectrum. */
+@media (max-width: 1100px) {
+  .np {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .volume input {
+    display: none;
+  }
+}
+@media (min-width: 861px) and (max-width: 1100px) {
+  .npPanel {
+    width: min(100%, 720px);
+    justify-self: center;
+    padding: var(--s4) var(--s3) var(--s3);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+  }
+}
+
 @media (max-width: 860px) {
+  /* The mini bar: a rounded card floating just above the tab bar, inside the room --bar keeps for it. */
   .bar {
-    bottom: var(--tabs);
+    inset: auto max(var(--s2), env(safe-area-inset-right)) calc(var(--tabs) + var(--s1)) max(var(--s2), env(safe-area-inset-left));
+    height: calc(var(--bar) - var(--s2));
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 12px;
-    padding: 0 max(8px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+    gap: var(--s2);
+    padding: 0 var(--s1) 0 var(--s2);
+    border: 0;
+    border-radius: var(--r-md);
+    /* The progress line's faint track, under .mini. */
+    background: linear-gradient(var(--line), var(--line)) bottom / calc(100% - 2 * var(--s2)) 2px no-repeat, var(--surface-2);
   }
   .barArt {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
+  }
+  .nowInfo {
+    gap: var(--s3);
+  }
+  .left {
+    gap: 0;
   }
   .center .transport .secondary,
   .center .transport > :nth-child(2),
@@ -728,11 +977,13 @@
   .right {
     display: contents;
   }
+  .center .transport {
+    gap: 0;
+  }
   .sleep {
     position: absolute;
-    right: max(8px, env(safe-area-inset-right));
-    bottom: 100%;
-    border-bottom: 0;
+    right: var(--s2);
+    bottom: calc(100% + var(--s1));
   }
   /* Now Playing has the full transport: the mini bar would say it twice. It stays mounted,
      for the sleep timer, whose tab then sits on the tab bar. */
@@ -741,33 +992,39 @@
   }
   .bar[data-now] {
     visibility: hidden;
-    border: 0;
   }
   .bar[data-now] .sleep {
     visibility: visible;
   }
-  .center .play {
-    width: 44px;
-    height: 44px;
+  /* A 44 px target round the smaller circle. */
+  .center .play::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
   }
+  /* The progress, a thin line along the card's bottom edge. */
   .mini {
     display: block;
     position: absolute;
-    inset: -1px 0 auto 0;
+    inset: auto var(--s2) 0 var(--s2);
     height: 2px;
-    background: var(--accent);
+    border-radius: var(--r-pill);
+    background: var(--text);
     transform-origin: left;
     transition: transform 250ms linear;
   }
   .np {
-    /* minmax: a long radio name (RadioTag) ellipsises instead of widening the page. */
-    grid-template-columns: minmax(0, 1fr);
+    --hero: 100%;
+    gap: var(--s5);
   }
   /* Capped by the height, so the transport is on screen at load on a short phone; 400 px
-     is the text and controls, with two lines of facts. */
+     is the top bar, the text and the controls, with a line of facts. svh: see .np. */
   .npArt {
-    width: min(100%, calc(100dvh - var(--bar) - var(--tabs) - 400px));
+    width: min(100%, calc(100svh - var(--bar) - var(--tabs) - 400px));
     min-width: min(100%, 200px);
+  }
+  .npTitle {
+    font-size: var(--fs-xl);
   }
   /* One scroll on a phone: the queue scrolls with the page, not inside it. Lyrics keep their
      box, so following the song never moves the page. */
@@ -776,15 +1033,26 @@
     overflow: visible;
   }
   .lyrics {
-    max-height: 50dvh;
-    font-size: 16px;
+    max-height: 50svh;
+    font-size: var(--fs-lg);
   }
-  .npText .transport {
-    justify-content: space-between;
+  /* The rows' covers line up with the page edge; the titles keep the room, the play counts go. */
+  .npPanel {
+    margin-inline: calc(-1 * var(--s2));
+  }
+  .npPanel .queueHead,
+  .npPanel .radio {
+    padding-inline: var(--s2);
+  }
+  .queueMain {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+  }
+  .queuePlays {
+    display: none;
   }
 }
 
-/* Swipe a queue row left to remove it on touch: it slides off over `[ remove ]`, drawn just
+/* Swipe a queue row left to remove it on touch: it slides off over `remove`, drawn just
    past its right edge, which the list clips. The playing row only rubber-bands, so it shows none. */
 @media (pointer: coarse) {
   .queueList {
@@ -795,36 +1063,36 @@
     touch-action: pan-y;
   }
   .queueItem:not(.queueCurrent)::after {
-    content: '[ remove ]';
-    content: '[ remove ]' / '';
+    content: 'remove';
+    content: 'remove' / '';
     position: absolute;
     top: 0;
     bottom: 0;
     left: 100%;
     display: flex;
     align-items: center;
-    padding-left: 16px;
+    padding-left: var(--s4);
     color: var(--danger);
-    font-size: 14px;
+    font-size: var(--fs-md);
     white-space: nowrap;
   }
 }
 
 /* A phone on its side: cover beside the text, sized by the height left over. */
 @media (max-width: 860px) and (orientation: landscape) {
-  .np {
+  .npHero {
     grid-template-columns: auto minmax(0, 1fr);
-    gap: 24px;
+    column-gap: var(--s5);
+    align-content: start;
+  }
+  .npHero > * {
+    grid-column: 2;
   }
   .np .npArt {
-    width: calc(100dvh - var(--bar) - var(--tabs) - 56px);
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    width: calc(100svh - var(--bar) - var(--tabs) - 56px);
     min-width: 120px;
-  }
-  .npTitle {
-    font-size: 24px;
-  }
-  .npProgress {
-    margin: 16px 0 8px;
   }
 }
 

@@ -12,6 +12,8 @@ import { Cover } from './Cover'
 import { toggleQueue, usePanelOpen, useWide } from './SidePanel'
 import { HeartButton } from './TrackList'
 import { canMini, MiniPlayer, toggleMini, useMiniOpen } from './MiniPlayer'
+import { useLyrics } from './Lyrics'
+import { openLyrics } from './LyricsFull'
 import * as I from './Icons'
 import s from './Player.module.css'
 
@@ -71,19 +73,21 @@ export function PlayerBar() {
 
       <div className={s.right}>
         <SleepTimer />
+        <LyricsButton />
         <VolumeControl />
         <button
           className={cx('icon-button', (onNow || (side && panel)) && 'is-on')}
           aria-label={side ? 'Side panel' : onNow ? 'Close queue' : 'Show queue'}
           // Off the side panel the label says what it does; pressed would say it twice.
           aria-pressed={side ? panel : undefined}
+          title="queue"
           aria-keyshortcuts="\"
           onClick={() => toggleQueue(onNow)}
         >
           <I.Queue />
         </button>
         {canMini && (
-          <button className={cx('icon-button', mini && 'is-on')} aria-label="Mini player" aria-pressed={mini} onClick={() => void toggleMini()}>
+          <button className={cx('icon-button', mini && 'is-on')} aria-label="Mini player" title="mini player" aria-pressed={mini} onClick={() => void toggleMini()}>
             <I.Mini />
           </button>
         )}
@@ -110,8 +114,8 @@ function useTabTitle(song: Song | undefined, playing: boolean) {
 }
 
 /** The sleep timer's countdown while a timer runs, first in the bar's right cluster, on a
- * phone a tab on its top edge; a click cancels it. Without one, on a wide screen, `zz` opens the
- * track's sheet at its presets; a phone has ⋯ on Now Playing. */
+ * phone a tab on its top edge; a click cancels it. Without one, on a wide screen, the moon opens
+ * the track's sheet at its presets; a phone has ⋯ on Now Playing. */
 function SleepTimer() {
   const p = usePlayer()
   const left = useSleepTimer(p)
@@ -120,16 +124,30 @@ function SleepTimer() {
   if (left === null || !timer)
     return (
       p.current && (
-        <button className="link-button" aria-label="zz, sleep timer" aria-haspopup="dialog" onClick={() => openActions([p.current!], p.current!.title)}>
-          zz
+        <button className="icon-button" aria-label="Sleep timer" title="sleep timer" aria-haspopup="dialog" onClick={() => openActions([p.current!], p.current!.title)}>
+          <I.Moon />
         </button>
       )
     )
   const what = 'at' in timer ? formatTime(left) : `end of ${timer.end}`
   return (
-    <button className={cx('link-button', s.sleep)} aria-label={`Sleep timer, ${'at' in timer ? `${what} left` : what}: cancel`} onClick={cancelSleep}>
-      zz {what}
+    <button className={s.sleep} aria-label={`Sleep timer, ${'at' in timer ? `${what} left` : what}: cancel`} onClick={cancelSleep}>
+      <I.Moon />
+      {what}
     </button>
+  )
+}
+
+/** Full screen lyrics, when the track has them. */
+function LyricsButton() {
+  const p = usePlayer()
+  const lyrics = useLyrics(p.current, p.queue[p.index + 1])
+  return (
+    lyrics && (
+      <button className="icon-button" aria-label="Full screen lyrics" title="lyrics" aria-haspopup="dialog" onClick={openLyrics}>
+        <I.Lyrics />
+      </button>
+    )
   )
 }
 

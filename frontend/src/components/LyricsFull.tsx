@@ -5,10 +5,11 @@ import { commands } from '../lib/commands'
 import type { Lyrics as LyricsData } from '../lib/lrc'
 import { useBackCloses } from '../lib/router'
 import { Cover } from './Cover'
+import * as I from './Icons'
 import { LineButton, useActiveLine, useLyrics } from './Lyrics'
 import s from './Player.module.css'
 
-// Whether it's open: the `[ full ]` button by the lyrics tab and the `lyrics` command open it.
+// Whether it's open: the full screen buttons (by the lyrics tab, in the player bar) and the `lyrics` command open it.
 let open = false
 const subscribers = new Set<() => void>()
 const subscribe = (cb: () => void) => (subscribers.add(cb), () => void subscribers.delete(cb))
@@ -64,8 +65,8 @@ function Overlay() {
             </>
           )}
         </p>
-        <button className="link-button" onClick={() => ref.current?.close()}>
-          [esc] close
+        <button className="icon-button" aria-label="Close lyrics" title="close (esc)" onClick={() => ref.current?.close()}>
+          <I.Close />
         </button>
       </div>
       {!song ? (
