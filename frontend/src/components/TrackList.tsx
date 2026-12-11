@@ -82,7 +82,7 @@ export function TrackList({ songs, queue = songs, numbered, stats, noArtist }: {
             <span className={s.trackTime}>{formatTime(song.duration)}</span>
             <span className={s.trackEnd}>
               <HeartButton song={song} className={s.trackHeart} />
-              <button className="icon-button" aria-label={`More actions for ${song.title}`} onClick={() => openActions([song], song.title)}>
+              <button className="icon-button" aria-label={`More actions for ${song.title}`} aria-haspopup="dialog" onClick={() => openActions([song], song.title)}>
                 <I.More />
               </button>
             </span>

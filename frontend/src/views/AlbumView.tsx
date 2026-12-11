@@ -118,7 +118,7 @@ export function AlbumView({ id }: { id: string }) {
                 <I.Radio /> Radio
               </button>
             )}
-            <button className="icon-button" aria-label="More actions for this album" onClick={() => openAlbum(album)}>
+            <button className="icon-button" aria-label="More actions for this album" aria-haspopup="dialog" onClick={() => openAlbum(album)}>
               <I.More />
             </button>
             {isAdmin && picks.albums && (

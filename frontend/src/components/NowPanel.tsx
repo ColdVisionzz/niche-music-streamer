@@ -54,7 +54,7 @@ export function NowPanel({ className }: { className?: string }) {
                   </button>
                 ))}
               </span>
-              <button className="link-button" aria-haspopup="dialog" onClick={openLyrics}>
+              <button className="link-button" aria-haspopup="dialog" aria-label="Full screen lyrics" onClick={openLyrics}>
                 [ full ]
               </button>
             </>
@@ -95,7 +95,10 @@ function QueueProgress({ tabs, meta }: { tabs?: ReactNode; meta: boolean }) {
   return (
     <>
       <div className={s.queueHead}>
-        <h2 className="label">{tabs || 'Queue'}</h2>
+        {/* With tabs it's controls, not a heading: the section is already named. */}
+        <h2 className="label" role={tabs ? 'none' : undefined}>
+          {tabs || 'Queue'}
+        </h2>
         {meta && (
           <p className={cx('dots', s.faint)}>
             <span>

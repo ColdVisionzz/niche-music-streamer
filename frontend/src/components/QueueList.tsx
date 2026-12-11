@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import type { Song } from '../api/subsonic'
 import { usePlayer } from '../player/PlayerContext'
 import { moveInQueue, queueWindow } from '../player/queue'
@@ -279,17 +279,18 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
         {said}
       </p>
       {/* Outside the <ol>: its children are the rows and their labels; measure() and the open-scroll find rows by data-i. */}
-      {open && <QueueMenu song={open.song} i={open.i} say={say} onClose={() => setMenu(undefined)} />}
+      {open && <QueueMenu song={open.song} i={open.i} say={say} list={listRef} onClose={() => setMenu(undefined)} />}
     </>
   )
 }
 
 /** A queue row's actions, as the same <dialog> sheet as TrackActions. Reads the live index, so it stays right if a track ends while open. */
-function QueueMenu({ song, i, say, onClose }: { song: Song; i: number; say: (s: string) => void; onClose: () => void }) {
+function QueueMenu({ song, i, say, list, onClose }: { song: Song; i: number; say: (s: string) => void; list: RefObject<HTMLOListElement | null>; onClose: () => void }) {
   const p = usePlayer()
   const ref = useRef<HTMLDialogElement>(null)
   const n = p.queue.length
   const current = i === p.index
+  const titleId = useId()
   useEffect(() => {
     ref.current?.showModal()
   }, [])
@@ -302,11 +303,13 @@ function QueueMenu({ song, i, say, onClose }: { song: Song; i: number; say: (s: 
   }
 
   return (
-    <dialog ref={ref} className={l.sheet} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
+    <dialog ref={ref} className={l.sheet} aria-labelledby={titleId} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
       <div className={l.sheetBody}>
         <p className="label">{current ? 'Now playing' : `Queue · ${i + 1} of ${n}`}</p>
         <div>
-          <h2 className={l.sheetTitle}>{song.title}</h2>
+          <h2 className={l.sheetTitle} id={titleId}>
+            {song.title}
+          </h2>
           <p className={s.faint}>{song.artist}</p>
         </div>
         <div className={s.queueMenu}>
@@ -336,7 +339,16 @@ function QueueMenu({ song, i, say, onClose }: { song: Song; i: number; say: (s: 
             </a>
           )}
           {!current && (
-            <button className="btn" onClick={() => (p.removeAt(i), say(`Removed ${song.title}`), close())}>
+            <button
+              className="btn"
+              onClick={() => {
+                p.removeAt(i)
+                say(`Removed ${song.title}`)
+                close()
+                // Its row is gone: focus goes to the next row's button, or the one before at the end.
+                setTimeout(() => list.current?.querySelector<HTMLElement>(`[data-i="${Math.min(i, n - 2)}"] [aria-haspopup]`)?.focus())
+              }}
+            >
               Remove from queue
             </button>
           )}

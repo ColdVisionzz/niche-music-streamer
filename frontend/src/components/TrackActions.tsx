@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { Album, Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
@@ -40,7 +40,10 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
   const { playSongs } = player
   const hearts = useHearts()
   const ref = useRef<HTMLDialogElement>(null)
-  const leave = useBackCloses(() => ref.current?.close())
+  const titleId = useId()
+  // Closing the dialog, not unmounting it, hands focus back to the button that opened it.
+  const close = () => ref.current?.close()
+  const leave = useBackCloses(close)
   const album = 'album' in of ? of.album : undefined
   const [loaded, setLoaded] = useState<Song[]>()
   const songs = 'songs' in of ? of.songs : (album?.song ?? loaded)
@@ -73,27 +76,29 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
 
   function done(message: string) {
     notify(message)
-    onClose()
+    close()
   }
   async function copyLink() {
     const ok = await copy(location.origin + location.pathname + href('album', albumId!), ref.current!)
     notify(ok ? 'Link copied' : 'Could not copy the link', ok ? 'info' : 'error')
-    onClose()
+    close()
   }
 
   const busy = !songs?.length
   return (
-    <dialog ref={ref} className={s.sheet} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current.close()}>
+    <dialog ref={ref} className={s.sheet} aria-labelledby={titleId} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
       <div className={s.sheetBody} aria-busy={busy}>
         <p className="label">
           {album ? 'Album' : song ? 'Track' : 'Tracks'}
           {busy && <span className={s.faint}> · loading…</span>}
         </p>
-        <h2 className={s.sheetTitle}>{title}</h2>
+        <h2 className={s.sheetTitle} id={titleId}>
+          {title}
+        </h2>
         {album && <p className={s.sheetSub}>{album.artist}</p>}
         <div className={s.sheetActions}>
           {album && (
-            <button className="btn" disabled={busy} onClick={() => (playSongs(songs!), onClose())}>
+            <button className="btn" disabled={busy} onClick={() => (playSongs(songs!), close())}>
               Play
             </button>
           )}
@@ -104,7 +109,7 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
             Add to queue
           </button>
           {song && (
-            <button className="btn" onClick={() => (void hearts.toggle(song), onClose())}>
+            <button className="btn" onClick={() => (void hearts.toggle(song), close())}>
               {hearts.isHearted(song.id) ? '♥ Unlike' : '♡ Like'}
             </button>
           )}
@@ -113,7 +118,7 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
             <button
               className="btn"
               disabled={busy}
-              onClick={() => (startRadio(album ? { name: album.name, songs: [songs![0]!], albumIds: [album.id] } : { name: song!.title, songs: [song!] }), onClose())}
+              onClick={() => (startRadio(album ? { name: album.name, songs: [songs![0]!], albumIds: [album.id] } : { name: song!.title, songs: [song!] }), close())}
             >
               Start radio
             </button>
