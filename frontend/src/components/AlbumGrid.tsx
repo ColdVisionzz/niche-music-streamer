@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Album } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
@@ -18,6 +18,18 @@ import s from './Library.module.css'
 // Covers that are on screen right away load eagerly: lazy loading waits for layout of the
 // whole grid, which costs a few hundred ms with 500 cards. 24 covers a wide desktop window.
 const EAGER = 24
+// 500 cards took ~250 ms at 4x CPU to render and lay out in one task. The first FIRST draw at
+// once, then CHUNK more in each idle moment; the page grows under the user for a fraction of a second.
+const FIRST = 48
+const CHUNK = 96
+const idle = (cb: () => void) => {
+  if (!window.requestIdleCallback) {
+    const t = setTimeout(cb, 16) // Safari has no requestIdleCallback
+    return () => clearTimeout(t)
+  }
+  const id = requestIdleCallback(cb, { timeout: 250 })
+  return () => cancelIdleCallback(id)
+}
 
 export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; showArtist?: boolean }) {
   const { client, notify, openAlbum } = useApp()
@@ -31,6 +43,10 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
   useEffect(() => warmFirst(albums.flatMap((a) => (a.coverArt ? [a.coverArt] : []))), [albums])
   // Re-measured when the albums change, not on every new array of the same ones (ArtistView sorts per render).
   const ids = albums.map((a) => a.id).join()
+  // Never shrinks: a new sort or filter of a grid already drawn draws it whole again.
+  const [count, setCount] = useState(FIRST)
+  useEffect(() => (count < albums.length ? idle(() => setCount((c) => c + CHUNK)) : undefined), [count, albums.length])
+  const cards = count < albums.length ? albums.slice(0, count) : albums
   useEffect(() => {
     // The grid-size cover the card shows, so the theme is the one playing the album would apply.
     const themeOf = async (cover: string) => {
@@ -61,7 +77,7 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
     return !!album
   })
   // Arrows, Home/End, Shift+Enter and the context key across the cards.
-  const rove = useRovingGrid(grid, true, ids)
+  const rove = useRovingGrid(grid, true, cards.length < albums.length ? ids + cards.length : ids)
 
   async function play(album: Album) {
     try {
@@ -76,7 +92,7 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
       <canvas ref={behind} className={s.lightBehind} aria-hidden="true" />
       <canvas ref={over} className={s.lightOver} aria-hidden="true" />
       <ul ref={grid} className={s.grid} {...press} {...rove}>
-        {albums.map((a, i) => (
+        {cards.map((a, i) => (
           <li key={a.id} className={s.card} data-id={a.id} data-cover={a.coverArt}>
             <div className={s.cardArt}>
               <a href={href('album', a.id)} tabIndex={-1} aria-hidden="true">

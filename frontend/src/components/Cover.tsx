@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { useApp } from '../AppContext'
 import { cx } from '../lib/format'
 import { useSongCover } from '../lib/library'
@@ -52,8 +52,11 @@ function whenNear(el: Element, cb: () => void) {
   }
 }
 
-/** Pass `albumId` for a song's cover, so it reuses the album's cached image (see useSongCover). */
-export function Cover({ id: ownId, albumId, size, className, alt = '', eager = false }: { id?: string; albumId?: string; size: number; className?: string; alt?: string; eager?: boolean }) {
+/**
+ * Pass `albumId` for a song's cover, so it reuses the album's cached image (see useSongCover).
+ * Memoised: a grid of 500 re-renders when ratings or plays arrive, and the covers needn't.
+ */
+export const Cover = memo(function Cover({ id: ownId, albumId, size, className, alt = '', eager = false }: { id?: string; albumId?: string; size: number; className?: string; alt?: string; eager?: boolean }) {
   const { client } = useApp()
   const songCover = useSongCover({ albumId, coverArt: ownId })
   const id = songCover ?? undefined
@@ -118,4 +121,4 @@ export function Cover({ id: ownId, albumId, size, className, alt = '', eager = f
       onError={() => setFailedSrc(shown)}
     />
   )
-}
+})
