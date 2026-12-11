@@ -8,7 +8,9 @@ import { rekeyAll } from '../lib/albumState'
 import { useApp } from '../AppContext'
 import { ALBUM_SORTS, parseSort, sortAlbums, type AlbumSort } from '../lib/sort'
 import { facetAlbums, parseAlbumFilter, type AlbumFilter, type Facet } from '../lib/facets'
-import { setQuery, useQuery } from '../lib/router'
+import { navigate, setQuery, useQuery } from '../lib/router'
+import { openRandomAlbum } from '../lib/randomAlbum'
+import { usePlayer } from '../player/PlayerContext'
 import { cx } from '../lib/format'
 import { mark, measure } from '../lib/perf'
 import { AlbumGrid } from '../components/AlbumGrid'
@@ -35,6 +37,7 @@ export function AlbumsView() {
     <section>
       <header className={cx(s.pageHead, s.songsHead)}>
         <h1 className={s.pageTitle}>albums</h1>
+        <RandomAlbum />
         <div className={s.segmented} role="group" aria-label="Sort albums">
           {ALBUM_SORTS.map((key) => (
             <button
@@ -52,6 +55,24 @@ export function AlbumsView() {
       </header>
       <SortedAlbums key={sort} sort={sort} />
     </section>
+  )
+}
+
+/** opens a random album, weighted toward the unplayed and long unplayed; Shift+click plays it too. */
+function RandomAlbum() {
+  const { client, notify } = useApp()
+  const player = usePlayer()
+  return (
+    <button
+      className={cx('btn', s.randomAlbum)}
+      title="open a random album · shift+click plays it"
+      onClick={(e) => {
+        const said = openRandomAlbum(navigate, e.shiftKey ? { client, player } : undefined)
+        if (said) notify(said)
+      }}
+    >
+      random album
+    </button>
   )
 }
 

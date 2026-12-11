@@ -1,5 +1,6 @@
 // Command mode in the search overlay: `>` then a command, like a shell prompt.
 // Other features add theirs with `commands.push(...)`.
+import type { Client } from '../api/subsonic'
 import type { Player } from '../player/PlayerContext'
 import { fuzzy } from './fuzzy'
 import { cancelSleep, parseSleep, startSleep } from './sleep'
@@ -7,6 +8,7 @@ import { PALETTES, setPalette, type PaletteName } from './theme'
 
 export interface CommandContext {
   player: Player
+  client: Client
   /** Goes to a route, e.g. '/stats', from the overlay. */
   go: (path: string) => void
   openShortcuts: () => void

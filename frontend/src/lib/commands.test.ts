@@ -62,7 +62,7 @@ describe('run', () => {
     setVolume: (v: number) => calls.push(`volume ${v}`),
     toggleShuffle: () => calls.push('shuffle'),
   } as unknown as Player
-  const ctx: CommandContext = { player, go: (p) => void calls.push(`go ${p}`), openShortcuts: () => void calls.push('sheet') }
+  const ctx: CommandContext = { player, client: {} as CommandContext['client'], go: (p) => void calls.push(`go ${p}`), openShortcuts: () => void calls.push('sheet') }
   const run = (q: string) => {
     calls.length = 0
     const m = matchCommands(q)[0]!

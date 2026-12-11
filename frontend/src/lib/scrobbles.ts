@@ -151,6 +151,9 @@ export function usePlayHistory() {
   return { ...snapshot, reload: () => void load(niche, user) }
 }
 
+/** The history loaded so far, outside React (a command). */
+export const loadedHistory = () => state.rows
+
 /** Forget the in-memory copy, for sign-out. */
 export function resetPlayHistory() {
   loadedFor = null

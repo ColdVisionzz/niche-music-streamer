@@ -145,6 +145,9 @@ function useLoad() {
   return client
 }
 
+/** The albums loaded so far, outside React (a command). */
+export const loadedAlbums = () => state.albums
+
 export function useLibrary() {
   const client = useLoad()
   const snapshot = useSyncExternalStore(subscribe, () => state)

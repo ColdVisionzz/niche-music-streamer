@@ -187,6 +187,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     const said = c.run(
       {
         player,
+        client,
         go: (path) => {
           // The same hash fires no hashchange: replacing would leave a dead Back entry.
           if (location.hash !== '#' + path) leave(path)

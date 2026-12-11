@@ -563,6 +563,10 @@
 .songsHead :global(.label) {
   margin-bottom: 10px;
 }
+/* Albums' [ random album ]: beside the title, the sorts pushed to the right. */
+.randomAlbum {
+  margin-right: auto;
+}
 .songsTools {
   display: flex;
   flex-wrap: wrap;
