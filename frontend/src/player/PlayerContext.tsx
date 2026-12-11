@@ -457,18 +457,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const move = useCallback((from: number, to: number) => setQ((s) => moveInQueue(s, from, to)), [])
 
   const toggleShuffle = useCallback(() => {
-    setShuffle((on) => {
-      setQ((s) => {
-        const cur = s.queue[s.index]
-        if (!cur) return s
-        if (!on) {
-          const rest = s.queue.filter((_, i) => i !== s.index)
-          return { ...s, queue: [cur, ...shuffled(rest)], index: 0, original: s.queue }
-        }
-        const queue = s.original ?? s.queue
-        return { ...s, queue, original: null, index: Math.max(0, queue.findIndex((x) => x.id === cur.id)) }
-      })
-      return !on
+    // Both updates are decided here, not inside an updater: React may run an updater twice
+    // (StrictMode does), which shuffled twice and lost the order to restore.
+    const on = latest.current.shuffle
+    latest.current.shuffle = !on // a second press before the re-render sees this one
+    setShuffle(!on)
+    setQ((s) => {
+      const cur = s.queue[s.index]
+      if (!cur) return s
+      if (!on) {
+        const rest = s.queue.filter((_, i) => i !== s.index)
+        return { ...s, queue: [cur, ...shuffled(rest)], index: 0, original: s.queue }
+      }
+      const queue = s.original ?? s.queue
+      return { ...s, queue, original: null, index: Math.max(0, queue.findIndex((x) => x.id === cur.id)) }
     })
   }, [])
 
