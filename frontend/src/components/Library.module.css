@@ -975,7 +975,6 @@ button.recentRow:hover {
 .queryChip {
   padding: 2px 10px;
   border: 1px solid var(--accent-line);
-  border-radius: 999px;
   background: var(--surface-2);
   color: var(--muted);
   font: inherit;
@@ -1147,8 +1146,9 @@ button.recentRow:hover {
   color: var(--accent);
 }
 .overlayInput {
-  width: calc(100% - 16ch);
-  padding: 0;
+  /* Beside the floated prompt (2ch of the input's own font); the right padding keeps text clear of the close button. */
+  width: calc(100% - 2ch);
+  padding: 0 84px 0 0;
   border: 0;
   outline: none;
   background: transparent;
@@ -1160,6 +1160,26 @@ button.recentRow:hover {
 }
 .overlayInput::-webkit-search-cancel-button {
   display: none;
+}
+/* Touch: no Esc key to name, and a real 44 px box (the dialog clips a hit area at its top edge). */
+@media (pointer: coarse) {
+  .overlayClose {
+    top: 10px;
+    right: 4px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    text-align: center;
+  }
+  .overlayClose::after {
+    content: none;
+  }
+  .overlayInput {
+    padding-right: 60px;
+  }
+  .closeKey {
+    display: none;
+  }
 }
 .overlayBody {
   overflow-y: auto;
@@ -1200,7 +1220,6 @@ button.recentRow:hover {
   max-width: 26ch;
   padding: 4px 12px 4px 4px;
   border: 1px solid var(--line);
-  border-radius: 999px;
 }
 .chipArt {
   flex: none;
@@ -1293,6 +1312,12 @@ button.recentRow:hover {
   }
   .overlayHead {
     padding: 16px;
+  }
+  .overlayClose {
+    right: 4px;
+  }
+  .overlayEmpty {
+    padding-inline: 16px;
   }
   .grid {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));

@@ -304,7 +304,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
           onKeyDown={onKeyDown}
         />
         <button className={cx('link-button', s.overlayClose)} onClick={() => ref.current?.close()}>
-          [esc] close
+          <span className={s.closeKey}>[esc] </span>close
         </button>
         {command ? (
           <p className={cx(s.hint, s.overlayKeys)}>
@@ -454,7 +454,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
           </section>
         ))}
       </div>
-      {q && !hits.length && (text ? server?.q === text : parsed.filters.length > 0) && <p className={s.overlayEmpty}>Nothing matches “{q}”.</p>}
+      {q && !hits.length && (text ? server?.q === text : parsed.filters.length > 0) && <p className={s.overlayEmpty}>no matches for "{q}"</p>}
       {wish && (
         <ul id={`${listId}-list-wish`} role="listbox" aria-label="Not in the library" className={cx(s.overlay_command, s.overlayWish)}>
           <li
@@ -466,12 +466,12 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
             className={cx(s.overlayItem, active === hits.length && s.overlayActive)}
           >
             <span>
-              [ + request “<mark>{text}</mark>” on the wishlist ]
+              [&nbsp;+ request "<mark>{text}</mark>" on the wishlist&nbsp;]
             </span>
           </li>
         </ul>
       )}
-      {command && !commands.length && <p className={s.overlayEmpty}>No command matches “{query.slice(1).trim()}”.</p>}
+      {command && !commands.length && <p className={s.overlayEmpty}>no command matches "{query.slice(1).trim()}"</p>}
     </dialog>
   )
 }

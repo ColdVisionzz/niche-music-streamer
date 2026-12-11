@@ -94,7 +94,7 @@ function Sheet() {
       <div className={s.sheetBody}>
         <h2 className={s.sheetTitle}>&gt; shortcuts</h2>
         <button className={cx('link-button', s.overlayClose)} onClick={() => ref.current?.close()}>
-          [esc] close
+          <span className={s.closeKey}>[esc] </span>close
         </button>
         {list('anywhere', KEYS)}
         {list('in search', SEARCH)}

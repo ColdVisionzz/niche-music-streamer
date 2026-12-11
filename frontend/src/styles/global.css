@@ -319,7 +319,8 @@ img.cover[data-placeholder] {
 }
 
 /* Touch screens: what a finger presses is at least 44 px. A link-button keeps its look
-   and line, and gets the height as an invisible hit area. */
+   and line, and gets the rest as an invisible hit area: 44 px tall, and 44 px wide when the
+   label is narrower (a lone ×). Percent insets are of the button itself. */
 @media (pointer: coarse) {
   .icon-button {
     width: 44px;
@@ -337,7 +338,7 @@ img.cover[data-placeholder] {
   .link-button::after {
     content: '';
     position: absolute;
-    inset: -12px 0;
+    inset: min(-12px, calc(50% - 22px)) min(0px, calc(50% - 22px));
   }
 }
 

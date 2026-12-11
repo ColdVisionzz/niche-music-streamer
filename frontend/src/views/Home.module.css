@@ -33,6 +33,19 @@
 .liked a:hover {
   color: var(--accent);
 }
+/* Touch: 44 px to press, as an invisible hit area like a link-button's. */
+@media (pointer: coarse) {
+  .wrapped,
+  .liked a {
+    position: relative;
+  }
+  .wrapped::after,
+  .liked a::after {
+    content: '';
+    position: absolute;
+    inset: -12px 0;
+  }
+}
 .likedHeart {
   color: var(--accent);
 }
