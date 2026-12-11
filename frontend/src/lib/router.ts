@@ -84,14 +84,21 @@ export function restoreScroll(): () => void {
   // Sections that load late (above or below) would move the page: hold the place until the user
   // takes over or 2 s pass, with scroll anchoring off so the browser doesn't move it either.
   const root = document.documentElement
-  root.style.overflowAnchor = 'none'
+  root.style.overflowAnchor = document.body.style.overflowAnchor = 'none'
   const user = ['wheel', 'touchstart', 'keydown']
-  const grow = new ResizeObserver(() => scrollTo(0, y))
+  // A scrollbar drag or find-in-page fires none of `user`: a position that moved off where we
+  // last put it means the user took over.
+  let at = scrollY
+  const grow = new ResizeObserver(() => {
+    if (Math.abs(scrollY - at) > 1) return stop()
+    scrollTo(0, y)
+    at = scrollY
+  })
   const timer = setTimeout(() => stop(), 2000)
   function stop() {
     grow.disconnect()
     clearTimeout(timer)
-    root.style.overflowAnchor = ''
+    root.style.overflowAnchor = document.body.style.overflowAnchor = ''
     for (const e of user) removeEventListener(e, stop)
   }
   grow.observe(document.body)
