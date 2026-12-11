@@ -544,6 +544,8 @@ function Year({ rows }: { rows: Scrobble[] }) {
   const cal = useMemo(() => calendarDays(rows, Date.now() / 1000, secondsOf), [rows, secondsOf])
   const streak = useMemo(() => streaks(cal.days), [cal])
   const [at, setAt] = useState<number>()
+  // The readout is read out when arrow keys move it, not as a pointer crosses the days.
+  const [keyed, setKeyed] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (box.current) box.current.scrollLeft = box.current.scrollWidth
@@ -580,6 +582,7 @@ function Year({ rows }: { rows: Scrobble[] }) {
     const y = e.clientY - r.top - TOP + 1
     const i = Math.floor(x / STEP) * 7 + Math.floor(y / STEP)
     if (x >= 0 && y >= 0 && y < 7 * STEP && cal.days[i]) setAt(i)
+    setKeyed(false)
   }
   function key(e: KeyboardEvent) {
     const by = ({ ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 } as Record<string, number>)[e.key]
@@ -588,6 +591,7 @@ function Year({ rows }: { rows: Scrobble[] }) {
     if (next === undefined) return
     e.preventDefault()
     setAt(next)
+    setKeyed(true)
   }
 
   return (
@@ -614,7 +618,7 @@ function Year({ rows }: { rows: Scrobble[] }) {
             <dd>{formatMinutes(sum(played.map((d) => d.minutes)))}</dd>
           </div>
         </dl>
-        <p className={s.readout} aria-live="polite">
+        <p className={s.readout} aria-live={keyed ? 'polite' : 'off'}>
           {day ? dayText(day) : 'hover or tap a day'}
         </p>
         <div className={s.yearBox} ref={box}>

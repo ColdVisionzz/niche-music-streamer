@@ -54,6 +54,8 @@ export function StackedChart({ starts, series, granularity, title }: { starts: n
   const [width, setWidth] = useState(640)
   const [zoom, setZoom] = useState<[number, number]>()
   const [hover, setHover] = useState<number>()
+  // The tooltip is read out when keys move it, not on every mouse move.
+  const [keyed, setKeyed] = useState(false)
   const [only, setOnly] = useState<string>()
   const [drag, setDrag] = useState<[number, number]>()
   const theme = useThemeColors()
@@ -122,6 +124,7 @@ export function StackedChart({ starts, series, granularity, title }: { starts: n
   function onMove(e: PointerEvent) {
     const i = index(pointerX(e))
     setHover(i)
+    setKeyed(false)
     if (drag) setDrag([drag[0], i])
   }
   function onDown(e: PointerEvent) {
@@ -135,8 +138,10 @@ export function StackedChart({ starts, series, granularity, title }: { starts: n
     setDrag(undefined)
   }
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') setHover((h) => Math.max(z0, Math.min(z1, (h ?? (e.key === 'ArrowLeft' ? z1 + 1 : z0 - 1)) + (e.key === 'ArrowLeft' ? -1 : 1))))
-    else if (e.key === 'Escape') setHover(undefined)
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      setKeyed(true)
+      setHover((h) => Math.max(z0, Math.min(z1, (h ?? (e.key === 'ArrowLeft' ? z1 + 1 : z0 - 1)) + (e.key === 'ArrowLeft' ? -1 : 1))))
+    } else if (e.key === 'Escape') setHover(undefined)
     else return
     e.preventDefault() // keeps the global seek shortcuts out of it
   }
@@ -202,21 +207,23 @@ export function StackedChart({ starts, series, granularity, title }: { starts: n
         )}
         {tip !== undefined && <line x1={x(tip)} x2={x(tip)} y1={PAD.top} y2={y(0)} className={s.rule} />}
       </svg>
-      {tip !== undefined && (
-        <div className={s.tooltip} style={{ left: Math.min(x(tip) + 12, width - 220) }} role="status">
-          <strong>{periodLabel(starts[tip]!, granularity)}</strong>
-          {visible
-            .map((v) => ({ ...v, n: v.data[tip] ?? 0 }))
-            .filter((v) => v.n > 0)
-            .sort((a, b) => b.n - a.n)
-            .map((v) => (
-              <span key={v.name}>
-                <span className={s.swatch} style={{ background: v.color }} aria-hidden />
-                {v.label} <span className={s.num}>{v.n}</span>
-              </span>
-            ))}
-        </div>
-      )}
+      <div aria-live={keyed ? 'polite' : 'off'}>
+        {tip !== undefined && (
+          <div className={s.tooltip} style={{ left: Math.min(x(tip) + 12, width - 220) }}>
+            <strong>{periodLabel(starts[tip]!, granularity)}</strong>
+            {visible
+              .map((v) => ({ ...v, n: v.data[tip] ?? 0 }))
+              .filter((v) => v.n > 0)
+              .sort((a, b) => b.n - a.n)
+              .map((v) => (
+                <span key={v.name}>
+                  <span className={s.swatch} style={{ background: v.color }} aria-hidden />
+                  {v.label} <span className={s.num}>{v.n}</span>
+                </span>
+              ))}
+          </div>
+        )}
+      </div>
       {/* A table ignores width, so the clipped box is a wrapper; the table alone widened the page. */}
       <div className="sr-only">
         <table>
