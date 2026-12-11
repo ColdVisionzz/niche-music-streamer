@@ -84,6 +84,7 @@ function NoData({ year, years }: { year: number; years: number[] }) {
   return (
     <section className={s.page}>
       <div className={s.empty}>
+        <h1 className="sr-only">{year}, wrapped</h1>
         <p className={s.prompt}>wrapped --year {year}</p>
         <p>{years.length ? `no plays in ${year}. nothing to wrap.` : 'no plays yet. play something, then come back in december.'}</p>
         {years.length > 0 && (
@@ -144,6 +145,8 @@ function Cards({ data, byId }: { data: Wrapped; byId: Map<string, Album> }) {
   const pips = '■'.repeat(at + 1) + '□'.repeat(cards.length - at - 1)
   return (
     <section className={s.page} aria-roledescription="story" aria-label={`${data.year}, wrapped`}>
+      {/* The cards show no title; a page change focuses this one. */}
+      <h1 className="sr-only">{data.year}, wrapped</h1>
       <div className={s.bar}>
         <div className={s.pager}>
           <button className={s.arrow} onClick={() => step(-1)} disabled={at === 0} aria-label="previous card">

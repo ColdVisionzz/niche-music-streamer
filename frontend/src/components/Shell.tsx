@@ -11,6 +11,7 @@ import { LyricsFull } from './LyricsFull'
 import { SearchOverlay } from './SearchOverlay'
 import { openShortcuts, PalettePicker, Shortcuts, shortcutsOpen } from './Shortcuts'
 import { ListeningNow } from './ListeningNow'
+import { Announcer, TrackAnnouncer, usePageFocus } from './Announce'
 import { HomeView } from '../views/HomeView'
 import { AlbumsView } from '../views/AlbumsView'
 import { AlbumView } from '../views/AlbumView'
@@ -83,9 +84,15 @@ export function Shell() {
   }, [section])
 
   useEffect(() => restoreScroll(), [route.join('/')])
+  const main = useRef<HTMLElement>(null)
+  usePageFocus(route.join('/'), main)
 
   return (
     <div className={s.shell}>
+      {/* Not href="#main": the router would take it for a page. */}
+      <a className={s.skip} href="#main" onClick={(e) => (e.preventDefault(), main.current?.focus())}>
+        skip to main content
+      </a>
       <aside className={s.sidebar}>
         <a className={cx(s.wordmark, 'cursor')} href={href('home')}>
           niche music streamer
@@ -116,7 +123,7 @@ export function Shell() {
         </div>
       </aside>
 
-      <main className={s.main}>
+      <main className={s.main} id="main" tabIndex={-1} ref={main}>
         {!online && <div className={s.offline}>You are offline. Browsing and playback resume when the connection returns.</div>}
         <PageBoundary key={route.join('/')}>
           <Suspense fallback={null}>
@@ -144,6 +151,8 @@ export function Shell() {
       </nav>
       {search !== null && <SearchOverlay initial={search} onClose={() => setSearch(null)} />}
       {more && <MoreSheet section={section} isAdmin={isAdmin} onClose={() => setMore(false)} />}
+      <Announcer />
+      <TrackAnnouncer />
     </div>
   )
 }

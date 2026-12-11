@@ -63,6 +63,26 @@
   padding: 48px var(--gutter) calc(var(--bar) + 80px);
   animation: fade-up 220ms ease both;
 }
+/* Focused by the skip link, or after a page change with no heading: a ring round the page says nothing. */
+.main:focus {
+  outline: none;
+}
+
+/* The first Tab stop, off screen until it has focus. */
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 8px 12px;
+  background: var(--bg);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  translate: 0 calc(-100% - 16px);
+}
+.skip:focus {
+  translate: none;
+}
 
 /* The side panel: what's playing, beside the page on a wide screen. The page narrows for it. */
 .side {
