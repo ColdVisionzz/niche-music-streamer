@@ -23,6 +23,8 @@ const KEYS: [keys: string[], action: string][] = [
   [['←', '→'], 'seek back / forward 10 s'],
   [['Shift', '←', '→'], 'previous / next track'],
   [['↑', '↓'], 'volume up / down'],
+  [['Shift', 'L'], 'like / unlike the playing track'],
+  [['Shift', 'Y'], 'lyrics, full screen'],
   [['/'], 'search'],
   [['a–z', '0–9'], 'search, starting with that character'],
   [['>'], 'commands: sleep 30, shuffle on, go stats …'],

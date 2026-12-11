@@ -18,6 +18,7 @@ import { Status } from '../components/Status'
 import { useIsAdmin } from '../lib/admin'
 import { buildPlaceholders } from '../lib/placeholders'
 import s from '../components/Library.module.css'
+import shell from '../components/Shell.module.css'
 
 const LABELS: Record<AlbumSort, string> = {
   picks: 'staff picks',
@@ -37,6 +38,17 @@ export function AlbumsView() {
     <section>
       <header className={cx(s.pageHead, s.songsHead)}>
         <h1 className={s.pageTitle}>albums</h1>
+        {/* The first Tab stop after the heading, which a page change focuses: past the sorts and chips to the album focused last, like the shell's skip link. */}
+        <a
+          className={shell.skip}
+          href="#main"
+          onClick={(e) => {
+            e.preventDefault()
+            document.querySelector<HTMLElement>(`.${s.grid} [tabindex="0"]`)?.focus()
+          }}
+        >
+          skip to albums
+        </a>
         <RandomAlbum />
         <div className={s.segmented} role="group" aria-label="Sort albums">
           {ALBUM_SORTS.map((key) => (

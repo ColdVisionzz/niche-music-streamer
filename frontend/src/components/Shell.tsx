@@ -7,7 +7,8 @@ import { lazy } from '../lib/lazy'
 import { useIsAdmin } from '../lib/admin'
 import { PlayerBar } from './PlayerBar'
 import { SidePanel, toggleQueue } from './SidePanel'
-import { LyricsFull } from './LyricsFull'
+import { LyricsFull, openLyrics } from './LyricsFull'
+import { getHearts, setHeart } from '../lib/hearts'
 import { SearchOverlay } from './SearchOverlay'
 import { openShortcuts, PalettePicker, Shortcuts, shortcutsOpen } from './Shortcuts'
 import { ListeningNow } from './ListeningNow'
@@ -294,6 +295,16 @@ function useKeyboardShortcuts(openSearch?: (initial: string) => void) {
       }
       // In an album grid or strip Space stays play/pause; the grid already took its arrows.
       if (ownsKey(e.target, e.key) && !(e.target as Element).closest('[data-roving]')) return
+      // Shift+L likes or unlikes the playing track, Shift+Y shows its lyrics full screen;
+      // other capitals still start a search.
+      const letter = e.shiftKey ? e.key.toLowerCase() : ''
+      if (letter === 'l' || letter === 'y') {
+        e.preventDefault()
+        if (!p.current) return
+        if (letter === 'y') openLyrics()
+        else void setHeart(p.current, !getHearts().songs?.[p.current.id])
+        return
+      }
       switch (e.key) {
         case ' ':
           p.toggle()
