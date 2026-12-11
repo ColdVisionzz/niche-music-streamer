@@ -121,6 +121,15 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   const showRecent = !command && !q
   /** No album for the text, once the server has said so: a last row offers to request it. Its index is rows.length. */
   const wish = !command && text.length >= 3 && server?.q === text && !hits.some((h) => h.kind === 'album')
+  // Server hits landing above a row you arrowed or pointed to don't move you off it: Enter still
+  // picks what is highlighted. The top row stays "the best match", whichever that now is.
+  const [drawn, setDrawn] = useState(rows)
+  if (drawn !== rows) {
+    setDrawn(rows)
+    const was = active > 0 && !command && !showRecent ? drawn[active] : undefined
+    const j = was ? rows.findIndex((h, k) => k >= (top ? 1 : 0) && h.kind === was.kind && h.id === was.id) : -1
+    if (j > 0 && j !== active) setActive(j)
+  }
   useEffect(() => {
     setActive(0)
     setAdded(undefined)

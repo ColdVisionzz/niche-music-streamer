@@ -30,7 +30,7 @@
   text-transform: none; /* the song's own spelling, inside the lowercase .btn */
   color: var(--accent);
 }
-/* Gives way first, so a narrow screen keeps the title. */
+/* Gives way first, so a narrow screen keeps the title; a phone has no room for it at all. */
 .artist {
   flex: 0 100 auto;
   min-width: 0;
@@ -42,5 +42,10 @@
 @media (pointer: coarse) {
   .resume :global(.btn) {
     height: 44px;
+  }
+}
+@media (max-width: 860px) {
+  .artist {
+    display: none;
   }
 }

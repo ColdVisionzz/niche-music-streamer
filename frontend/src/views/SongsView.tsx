@@ -31,8 +31,11 @@ export function SongsView() {
   // Only hearted songs: #/songs?liked=1, so home can link to it and Back undoes it.
   const params = useQuery()
   const liked = params.get('liked') === '1'
-  // It used to stick in storage; the URL holds it now.
-  useEffect(() => localStorage.removeItem('niche.songsLiked'), [])
+  // It used to stick in storage; the URL holds it now, taken over once from there.
+  useEffect(() => {
+    if (localStorage.getItem('niche.songsLiked') === '1' && !params.has('liked')) setUrlQuery(new URLSearchParams([...params, ['liked', '1']]), false)
+    localStorage.removeItem('niche.songsLiked')
+  }, [])
   // "Recently liked" is only offered among liked songs; elsewhere a saved one reads as a–z.
   const by = sort === 'liked' && !liked ? 'title' : sort
   const hearts = useHearts().songs
