@@ -3,7 +3,7 @@ import type { Album } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
-import { formatPlays, formatRating } from '../lib/format'
+import { formatPlays } from '../lib/format'
 import { isRatable, ratingsStore } from '../lib/ratings'
 import { useLibrary, warmFirst } from '../lib/library'
 import { useAlbumPlays } from '../lib/playcounts'
@@ -62,12 +62,12 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
       {showArtist && a.year ? <span className={s.faint}> · {a.year}</span> : null}
     </span>
   )
-  const stats = (a: Album) =>
-    ratings.albums && (
-      <span className={s.cardStats}>
-        {[isRatable(a) && formatRating(ratings.albums[a.id]?.rating ?? 0), formatPlays(plays?.(a.id))].filter(Boolean).join(' · ')}
-      </span>
-    )
+  // Quiet: the rating only once rated, then the plays.
+  const stats = (a: Album) => {
+    const rating = isRatable(a) ? (ratings.albums?.[a.id]?.rating ?? 0) : 0
+    const text = [rating > 0 && `★ ${rating}`, formatPlays(plays?.(a.id))].filter(Boolean).join(' · ')
+    return text ? <span className={s.cardStats}>{text}</span> : null
+  }
 
   // Right-click or a long press on any card: the album's sheet. One set of handlers for the grid.
   const press = useLongPress((el) => {

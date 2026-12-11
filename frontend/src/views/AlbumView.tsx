@@ -78,13 +78,14 @@ export function AlbumView({ id }: { id: string }) {
       <header className={s.hero}>
         <Cover id={album.coverArt} size={320} className={s.heroArt} alt={`Cover of ${album.name}`} />
         <div className={s.heroText}>
-          <p className="label">Album{album.year ? ` · ${album.year}` : ''}{album.genre ? ` · ${album.genre}` : ''}{picks.isPicked(album.id) ? ' · staff pick' : ''}</p>
-          <h1 className={s.heroTitle}>{album.name}</h1>
-          <p className={s.heroBy}>
-            {album.artistId ? <a href={href('artist', album.artistId)}>{album.artist}</a> : album.artist}
-          </p>
-          <p className={s.heroMeta}>
-            {plural(album.songCount, 'track')} · {formatDuration(album.duration)}
+          <p className="label">album{picks.isPicked(album.id) ? ' · staff pick' : ''}</p>
+          <h1 className={cx(s.heroTitle, album.name.length > 28 && s.heroTitleLong)}>{album.name}</h1>
+          <p className={cx('dots', s.heroMeta)}>
+            <span className={s.heroBy}>{album.artistId ? <a href={href('artist', album.artistId)}>{album.artist}</a> : album.artist}</span>
+            {album.year ? <span>{album.year}</span> : null}
+            {album.genre ? <span>{album.genre.toLowerCase()}</span> : null}
+            <span>{plural(album.songCount, 'track')}</span>
+            <span>{formatDuration(album.duration)}</span>
           </p>
           {ratings.albums && (
             <div className={s.heroRating}>
@@ -99,30 +100,37 @@ export function AlbumView({ id }: { id: string }) {
               </span>
             </div>
           )}
-          <div className={s.heroActions}>
-            <button className="btn btn-primary" onClick={() => playSongs(album.song)}>
-              <I.Play /> play
-            </button>
-            {album.song[0] && (
-              <button className="btn" onClick={() => startRadio({ name: album.name, songs: [album.song[0]!], albumIds: [album.id] })}>
-                <I.Radio /> radio
-              </button>
-            )}
-            <button className="icon-button" aria-label="More actions for this album" aria-haspopup="dialog" onClick={() => openAlbum(album)}>
-              <I.More />
-            </button>
-            {isAdmin && picks.albums && (
-              <button className="btn" aria-pressed={picks.isPicked(album.id)} onClick={() => picks.toggle(album)}>
-                {picks.isPicked(album.id) ? 'Remove from staff picks' : 'Add to staff picks'}
-              </button>
-            )}
-          </div>
         </div>
       </header>
+      {/* Spotify's row: the round play button, then quieter icon buttons. On a phone the play button moves to the right edge. */}
+      <div className={s.actionRow}>
+        <button className="play-button" aria-label={`Play ${album.name}`} title="play · enter" onClick={() => playSongs(album.song)}>
+          <I.Play />
+        </button>
+        {album.song[0] && (
+          <button className="icon-button" aria-label="Start radio from this album" title="radio" onClick={() => startRadio({ name: album.name, songs: [album.song[0]!], albumIds: [album.id] })}>
+            <I.Radio />
+          </button>
+        )}
+        {isAdmin && picks.albums && (
+          <button
+            className={cx('icon-button', picks.isPicked(album.id) && 'is-on')}
+            aria-pressed={picks.isPicked(album.id)}
+            aria-label="Staff pick"
+            title={picks.isPicked(album.id) ? 'remove from staff picks' : 'add to staff picks'}
+            onClick={() => picks.toggle(album)}
+          >
+            {picks.isPicked(album.id) ? <I.Check /> : <I.Plus />}
+          </button>
+        )}
+        <button className="icon-button" aria-label="More actions for this album" aria-haspopup="dialog" title="more" onClick={() => openAlbum(album)}>
+          <I.More />
+        </button>
+      </div>
       {discs.length > 1 ? (
         discs.map((d) => (
           <section key={d}>
-            <h2 className={s.sectionLabel}>Disc {d}</h2>
+            <h2 className={s.discLabel}>disc {d}</h2>
             <TrackList songs={album.song.filter((x) => (x.discNumber ?? 1) === d)} numbered />
           </section>
         ))
@@ -132,7 +140,7 @@ export function AlbumView({ id }: { id: string }) {
       <Next album={album} plays={plays} />
       {notes && (
         <section aria-label={`About ${album.name}`}>
-          <h2 className={s.sectionLabel}>about</h2>
+          <h2 className={cx('section-title', s.shelfTitle)}>about</h2>
           <div className={s.artistText}>
             <p ref={(el) => void (el && !notesOpen && setNotesCut(el.scrollHeight > el.clientHeight + 1))} className={cx(s.artistBio, s.albumNotes, !notesOpen && s.artistBioClamped)}>
               {notes}
@@ -140,7 +148,7 @@ export function AlbumView({ id }: { id: string }) {
             <p className={s.artistLinks}>
               {notesCut && (
                 <button className="link-button" aria-expanded={notesOpen} onClick={() => setNotesOpen(!notesOpen)}>
-                  {notesOpen ? '[-] less' : '[+] more'}
+                  {notesOpen ? 'less' : 'more'}
                 </button>
               )}
               {lastFm && (

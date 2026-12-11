@@ -93,10 +93,10 @@ export function ArtistView({ id }: { id: string }) {
 
   return (
     <section>
-      <header className={s.artistHead}>
+      <header className={cx(s.hero, s.artistHead)}>
         {/* At the grid size, so it never waits on a large resize. Through getCoverArt: third-party image URLs are blocked by the CSP. */}
-        <Cover id={artist?.coverArt ?? `ar-${id}`} size={GRID_COVER} className={s.artistImage} alt={name} eager />
-        <div>
+        <Cover id={artist?.coverArt ?? `ar-${id}`} size={GRID_COVER} className={cx(s.heroArt, s.artistImage)} alt={name} eager />
+        <div className={s.heroText}>
           <p className="label">artist</p>
           <h1 className={s.heroTitle}>{name}</h1>
           <p className={cx('dots', s.heroMeta)}>
@@ -117,25 +117,25 @@ export function ArtistView({ id }: { id: string }) {
             </p>
           )}
         </div>
-        <div className={cx(s.heroActions, s.artistActions)}>
-          <button className="btn btn-primary" onClick={() => play(false)} disabled={!albums.length}>
-            <I.Play /> play all
-          </button>
-          <button className="btn" onClick={() => play(true)} disabled={!albums.length}>
-            <I.Shuffle /> shuffle
-          </button>
-          <button className="btn" onClick={radio} disabled={!albums.length}>
-            <I.Radio /> radio
-          </button>
-        </div>
       </header>
+      <div className={s.actionRow}>
+        <button className="play-button" aria-label={`Play all by ${name}`} title="play all" onClick={() => play(false)} disabled={!albums.length}>
+          <I.Play />
+        </button>
+        <button className="icon-button" aria-label={`Shuffle all by ${name}`} title="shuffle" onClick={() => play(true)} disabled={!albums.length}>
+          <I.Shuffle />
+        </button>
+        <button className="icon-button" aria-label={`Start radio from ${name}`} title="radio" onClick={radio} disabled={!albums.length}>
+          <I.Radio />
+        </button>
+      </div>
       <MostPlayed id={id} albums={albums} />
-      <h2 className={s.sectionLabel}>albums</h2>
+      <h2 className={cx('section-title', s.shelfTitle)}>albums</h2>
       <AlbumGrid albums={albums} showArtist={false} />
       {cached && <Close artist={cached} name={name} />}
       {(bio || about?.lastFmUrl) && (
         <section aria-label={`About ${name}`}>
-          <h2 className={s.sectionLabel}>about</h2>
+          <h2 className={cx('section-title', s.shelfTitle)}>about</h2>
           <div className={s.artistText}>
             {bio && (
               <p ref={(el) => void (el && !bioOpen && setBioCut(el.scrollHeight > el.clientHeight + 1))} className={cx(s.artistBio, !bioOpen && s.artistBioClamped)}>
@@ -145,7 +145,7 @@ export function ArtistView({ id }: { id: string }) {
             <p className={s.artistLinks}>
               {bioCut && (
                 <button className="link-button" aria-expanded={bioOpen} onClick={() => setBioOpen(!bioOpen)}>
-                  {bioOpen ? '[-] less' : '[+] more'}
+                  {bioOpen ? 'less' : 'more'}
                 </button>
               )}
               {about?.lastFmUrl && (
@@ -182,7 +182,7 @@ function MostPlayed({ id, albums }: { id: string; albums: Album[] }) {
   if (!top.length) return null
   return (
     <>
-      <h2 className={s.sectionLabel}>your most played</h2>
+      <h2 className={cx('section-title', s.shelfTitle)}>your most played</h2>
       <TrackList songs={top} stats noArtist />
     </>
   )
@@ -202,7 +202,7 @@ function Close({ artist, name }: { artist: LibraryArtist; name: string }) {
   if (!close.length) return null
   return (
     <>
-      <h2 className={s.sectionLabel}>close to {name}</h2>
+      <h2 className={cx('section-title', s.shelfTitle)}>close to {name}</h2>
       <ul className={s.closeList}>
         {close.map((a) => (
           <li key={a.id}>

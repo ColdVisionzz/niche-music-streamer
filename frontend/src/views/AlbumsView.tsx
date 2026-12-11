@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useLibrary } from '../lib/library'
 import { listenedStore } from '../lib/listened'
 import { picksStore } from '../lib/picks'
@@ -13,6 +13,7 @@ import { openRandomAlbum } from '../lib/randomAlbum'
 import { usePlayer } from '../player/PlayerContext'
 import { cx } from '../lib/format'
 import { mark, measure } from '../lib/perf'
+import * as I from '../components/Icons'
 import { AlbumGrid } from '../components/AlbumGrid'
 import { Status } from '../components/Status'
 import { useIsAdmin } from '../lib/admin'
@@ -32,43 +33,12 @@ const LABELS: Record<AlbumSort, string> = {
   title: 'a–z',
 }
 
-export function AlbumsView() {
-  const [sort, setSort] = useState(() => parseSort(localStorage.getItem('niche.albumSort')))
-  return (
-    <section>
-      <header className={cx(s.pageHead, s.songsHead)}>
-        <h1 className={s.pageTitle}>albums</h1>
-        {/* The first Tab stop after the heading, which a page change focuses: past the sorts and chips to the album focused last, like the shell's skip link. */}
-        <a
-          className={shell.skip}
-          href="#main"
-          onClick={(e) => {
-            e.preventDefault()
-            document.querySelector<HTMLElement>(`.${s.grid} [tabindex="0"]`)?.focus()
-          }}
-        >
-          skip to albums
-        </a>
-        <RandomAlbum />
-        <div className={s.segmented} role="group" aria-label="Sort albums">
-          {ALBUM_SORTS.map((key) => (
-            <button
-              key={key}
-              aria-pressed={sort === key}
-              onClick={() => {
-                localStorage.setItem('niche.albumSort', key)
-                setSort(key)
-              }}
-            >
-              {LABELS[key]}
-            </button>
-          ))}
-        </div>
-      </header>
-      <SortedAlbums key={sort} sort={sort} />
-    </section>
-  )
-}
+/** Lines shortening downwards: the sort picker's mark, drawn like Icons.tsx. */
+export const SortIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+    <path d="M4 7h16M4 12h11M4 17h6" />
+  </svg>
+)
 
 /** opens a random album, weighted toward the unplayed and long unplayed; Shift+click plays it too. */
 function RandomAlbum() {
@@ -76,20 +46,22 @@ function RandomAlbum() {
   const player = usePlayer()
   return (
     <button
-      className={cx('btn', s.randomAlbum)}
+      className="btn"
       title="open a random album · shift+click plays it"
       onClick={(e) => {
         const said = openRandomAlbum(navigate, e.shiftKey ? { client, player } : undefined)
         if (said) notify(said)
       }}
     >
-      random album
+      <I.Shuffle /> random album
     </button>
   )
 }
 
-function SortedAlbums({ sort }: { sort: AlbumSort }) {
-  useState(() => mark('grid:enter')) // once, on mount, before the first render
+export function AlbumsView() {
+  const [sort, setSort] = useState(() => parseSort(localStorage.getItem('niche.albumSort')))
+  // a mark per sort, taken in render so it lands before the grid's first draw.
+  useMemo(() => mark('grid:enter'), [sort])
   const { niche } = useApp()
   const isAdmin = useIsAdmin()
   const library = useLibrary()
@@ -138,12 +110,32 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
     const loads = onScreen.map((img) => img.decode().catch(() => {}))
     void Promise.race(loads).then(() => measure('grid: enter → first cover', 'grid:enter'))
     void Promise.all(loads).then(() => measure('grid: enter → visible covers', 'grid:enter'))
-  }, [shown])
+  }, [shown, sort])
+  const total = sorted?.length
   return (
-    <>
+    <section>
+      <header className={s.pageHead}>
+        <div>
+          <h1 className={s.pageTitle}>albums</h1>
+          <p className={s.pageSub}>{faceted && total !== undefined ? `${filtering ? `${faceted.albums.length.toLocaleString()} of ` : ''}${total.toLocaleString()} albums` : '\u00a0'}</p>
+        </div>
+        {/* The first Tab stop after the heading, which a page change focuses: past the toolbar to the album focused last, like the shell's skip link. */}
+        <a
+          className={shell.skip}
+          href="#main"
+          onClick={(e) => {
+            e.preventDefault()
+            document.querySelector<HTMLElement>(`.${s.grid} [tabindex="0"]`)?.focus()
+          }}
+        >
+          skip to albums
+        </a>
+        <RandomAlbum />
+      </header>
       {plays && (plays.note || plays.unmatched.length > 0) && <PlaysNote plays={plays} />}
-      <AlbumFilters filter={filter} faceted={faceted} total={sorted?.length} />
-      {faceted && faceted.albums.length > 0 && <AlbumGrid albums={faceted.albums} />}
+      <AlbumFilters filter={filter} faceted={faceted} sort={sort} setSort={setSort} />
+      {/* Keyed: a new sort draws its grid afresh, in chunks; a new filter keeps it. */}
+      {faceted && faceted.albums.length > 0 && <AlbumGrid key={sort} albums={faceted.albums} />}
       {faceted && !faceted.albums.length && sorted?.length && filtering ? (
         <div className={s.status}>
           <p>
@@ -160,16 +152,15 @@ function SortedAlbums({ sort }: { sort: AlbumSort }) {
         loading={!sorted && !error}
         empty={sorted && !sorted.length ? (sort === 'unlistened' ? 'Nothing left: every album with 2 or more tracks has a rating.' : sort === 'picks' ? 'No staff picks yet. An admin can add one from any album page.' : 'No albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.') : undefined}
       />
-    </>
+    </section>
   )
 }
 
-const TOP_GENRES = 12
-
-/** The filter field and the genre and decade chips; each chip is a history entry, typing is not. */
-function AlbumFilters({ filter, faceted, total }: { filter: AlbumFilter; faceted?: ReturnType<typeof facetAlbums>; total?: number }) {
+/**
+ * The toolbar: the filter field, then sort, genre and decade as chips that open a native picker. A chosen genre or decade is a history entry, typing is not.
+ */
+function AlbumFilters({ filter, faceted, sort, setSort }: { filter: AlbumFilter; faceted?: ReturnType<typeof facetAlbums>; sort: AlbumSort; setSort: (sort: AlbumSort) => void }) {
   const params = useQuery()
-  const [more, setMore] = useState(false)
   const set = (key: string, value: string, push: boolean) => {
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
@@ -177,48 +168,58 @@ function AlbumFilters({ filter, faceted, total }: { filter: AlbumFilter; faceted
     setQuery(next, push)
   }
   const active = !!(filter.q || filter.genre || filter.decade !== undefined)
-  const genres = faceted?.genres ?? []
-  // A chosen genre past the top ones still shows, so a shared link doesn't look unfiltered.
-  const shownGenres = more ? genres : genres.filter((g, i) => i < TOP_GENRES || g.key === filter.genre)
-  const chips = <K extends string | number>(name: string, facets: Facet<K>[], chosen: K | undefined, extra?: ReactNode) =>
-    facets.length > 0 && (
-      <div className={s.chipRow}>
-        <span className="label">{name}</span>
-        <div className={s.segmented} role="group" aria-label={`Filter by ${name}`}>
+  // The first option is the chip's name, so an unset picker reads "genre ▾"; a chosen one is filled.
+  const picker = <K extends string | number>(name: string, facets: Facet<K>[], chosen: K | undefined) =>
+    (facets.length > 0 || chosen !== undefined) && (
+      <label className={cx(s.select, chosen !== undefined && s.selectOn)}>
+        <span className="sr-only">Filter by {name}</span>
+        <select value={chosen ?? ''} onChange={(e) => set(name, e.target.value, true)}>
+          <option value="">{chosen === undefined ? name : `any ${name}`}</option>
+          {/* A chosen value the facets no longer list (a shared link) still shows. */}
+          {chosen !== undefined && !facets.some((f) => f.key === chosen) && <option value={chosen}>{chosen}</option>}
           {facets.map((f) => (
-            <button key={f.key} aria-pressed={f.key === chosen} onClick={() => set(name, f.key === chosen ? '' : String(f.key), true)}>
-              {f.label} <span className={s.chipCount}>{f.count}</span>
-            </button>
+            <option key={f.key} value={f.key}>
+              {f.label} · {f.count}
+            </option>
           ))}
-          {extra}
-        </div>
-      </div>
+        </select>
+        <I.Down />
+      </label>
     )
   return (
-    <div className={s.albumFilters}>
-      <div className={s.filterRow}>
-        <label className={s.songsFilter}>
-          <span className="label">filter</span>
-          <input type="search" value={filter.q} onChange={(e) => set('q', e.target.value, false)} placeholder="album, artist…" autoComplete="off" spellCheck={false} />
+    <div className={s.toolbar}>
+      <label className={s.search}>
+        <I.Search />
+        <input type="search" aria-label="Filter albums" value={filter.q} onChange={(e) => set('q', e.target.value, false)} placeholder="filter by album or artist" autoComplete="off" spellCheck={false} />
+      </label>
+      <div className={s.toolbarChips}>
+        <label className={s.select}>
+          <SortIcon />
+          <span className="sr-only">Sort albums</span>
+          <select
+            value={sort}
+            onChange={(e) => {
+              const key = e.target.value as AlbumSort
+              localStorage.setItem('niche.albumSort', key)
+              setSort(key)
+            }}
+          >
+            {ALBUM_SORTS.map((key) => (
+              <option key={key} value={key}>
+                {LABELS[key]}
+              </option>
+            ))}
+          </select>
+          <I.Down />
         </label>
-        <span className={s.filterCount}>{faceted && total !== undefined ? `${active ? `${faceted.albums.length.toLocaleString()} of ` : ''}${total.toLocaleString()} albums` : '\u00a0'}</span>
+        {picker('genre', faceted?.genres ?? [], filter.genre || undefined)}
+        {picker('decade', faceted?.decades ?? [], filter.decade)}
         {active && (
-          <button className={cx('icon-button', s.filterClear)} aria-label="Clear filters" title="clear filters" onClick={() => setQuery(new URLSearchParams(), true)}>
-            ×
+          <button className="chip" onClick={() => setQuery(new URLSearchParams(), true)}>
+            <I.Close /> clear
           </button>
         )}
       </div>
-      {chips(
-        'genre',
-        shownGenres,
-        filter.genre || undefined,
-        (more || genres.length > shownGenres.length) && (
-          <button aria-expanded={more} onClick={() => setMore(!more)}>
-            {more ? 'fewer' : `+${genres.length - shownGenres.length} more`}
-          </button>
-        ),
-      )}
-      {chips('decade', faceted?.decades ?? [], filter.decade)}
     </div>
   )
 }

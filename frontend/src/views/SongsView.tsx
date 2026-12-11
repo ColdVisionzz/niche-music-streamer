@@ -6,16 +6,17 @@ import { useHearts } from '../lib/hearts'
 import { useTrackPlays } from '../lib/playcounts'
 import { parseSongSort, shuffled, SONG_SORTS, sortSongs, type SongSort } from '../lib/sort'
 import { fuzzy } from '../lib/fuzzy'
-import { cx, formatListenedShort } from '../lib/format'
+import { formatListenedShort } from '../lib/format'
 import { usePlayer } from '../player/PlayerContext'
 import { TrackList } from '../components/TrackList'
 import { Status } from '../components/Status'
 import * as I from '../components/Icons'
+import { SortIcon } from './AlbumsView'
 import s from '../components/Library.module.css'
 
 const LABELS: Record<SongSort, string> = {
   title: 'a–z',
-  added: 'added',
+  added: 'recently added',
   listened: 'listened',
   scrobbles: 'scrobbles',
   length: 'length',
@@ -60,54 +61,55 @@ export function SongsView() {
 
   return (
     <section>
-      <header className={cx(s.pageHead, s.songsHead)}>
-        <h1 className={s.pageTitle}>songs</h1>
-        <div className={s.songsTools}>
-          {/* The whole sorted, filtered list, not only the rows rendered so far. */}
-          <button className="btn btn-primary" disabled={!list?.length} onClick={() => list && p.playSongs(shuffled(list))}>
-            <I.Shuffle /> Shuffle all
-          </button>
-          {/* The sorts and "liked" in one row, on a phone one that scrolls sideways. */}
-          <div className={s.songsSort}>
-            <div className={s.segmented} role="group" aria-label="Sort songs">
-              {SONG_SORTS.filter((key) => key !== 'liked' || liked).map((key) => (
-                <button
-                  key={key}
-                  aria-pressed={by === key}
-                  onClick={() => {
-                    localStorage.setItem('niche.songSort', key)
-                    setSort(key)
-                  }}
-                >
-                  {LABELS[key]}
-                </button>
-              ))}
-            </div>
-            <div className={s.segmented}>
-              <button
-                aria-pressed={liked}
-                onClick={() => {
-                  const next = new URLSearchParams(params)
-                  if (liked) next.delete('liked')
-                  else next.set('liked', '1')
-                  setUrlQuery(next, true)
-                }}
-              >
-                ♥ liked
-              </button>
-            </div>
-          </div>
+      <header className={s.pageHead}>
+        <div>
+          <h1 className={s.pageTitle}>songs</h1>
+          <p className={s.pageSub}>
+            {songs && list ? [`${q || liked ? `${num(list.length)} of ` : ''}${num(songs.length)} songs`, formatListenedShort(seconds)].filter(Boolean).join(' · ') : '\u00a0'}
+          </p>
         </div>
+        {/* The whole sorted, filtered list, not only the rows rendered so far. */}
+        <button className="btn btn-primary" disabled={!list?.length} onClick={() => list && p.playSongs(shuffled(list))}>
+          <I.Shuffle /> shuffle all
+        </button>
       </header>
-      {/* The count beside the filter, as on albums. */}
-      <div className={s.filterRow}>
-        <label className={s.songsFilter}>
-          <span className="label">filter</span>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="title, artist…" autoComplete="off" spellCheck={false} />
+      <div className={s.toolbar}>
+        <label className={s.search}>
+          <I.Search />
+          <input type="search" aria-label="Filter songs" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="filter by title, artist or album" autoComplete="off" spellCheck={false} />
         </label>
-        <span className={s.filterCount}>
-          {songs && list ? [`${q || liked ? `${num(list.length)} of ` : ''}${num(songs.length)} songs`, formatListenedShort(seconds)].filter(Boolean).join(' · ') : '\u00a0'}
-        </span>
+        <div className={s.toolbarChips}>
+          <label className={s.select}>
+            <SortIcon />
+            <span className="sr-only">Sort songs</span>
+            <select
+              value={by}
+              onChange={(e) => {
+                localStorage.setItem('niche.songSort', e.target.value)
+                setSort(e.target.value as SongSort)
+              }}
+            >
+              {SONG_SORTS.filter((key) => key !== 'liked' || liked).map((key) => (
+                <option key={key} value={key}>
+                  {LABELS[key]}
+                </option>
+              ))}
+            </select>
+            <I.Down />
+          </label>
+          <button
+            className="chip"
+            aria-pressed={liked}
+            onClick={() => {
+              const next = new URLSearchParams(params)
+              if (liked) next.delete('liked')
+              else next.set('liked', '1')
+              setUrlQuery(next, true)
+            }}
+          >
+            <I.Heart filled={liked} /> liked
+          </button>
+        </div>
       </div>
       {list && <SongRows key={`${by}\n${q}\n${liked}`} songs={list} />}
       <Status

@@ -17,6 +17,13 @@
 .pageHead .label {
   margin-bottom: 10px;
 }
+/* The quiet line under a page title: "588 songs · 41.1 h". */
+.pageSub {
+  margin: var(--s2) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 
 /* A row of chips; the chosen one is filled. */
 .segmented {
@@ -61,7 +68,7 @@
   /* Tiles grow past 176 px on wide monitors (9vw is 176 px at about 1950 px) instead of only
      adding more columns of small covers. */
   grid-template-columns: repeat(auto-fill, minmax(clamp(176px, 9vw, 240px), 1fr));
-  gap: 44px 28px;
+  gap: var(--s6) var(--s5);
 }
 .card {
   min-width: 0;
@@ -145,15 +152,17 @@
 .cardArt :global(.cover) {
   transition: opacity var(--t);
 }
+/* Spotify's round play button, rising onto the cover on hover. */
 .cardPlay {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
+  right: var(--s2);
+  bottom: var(--s2);
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 48px;
+  height: 48px;
   border: 0;
+  border-radius: 50%;
   z-index: 2;
   /* The album's own pair once its theme has resolved (gridLight.ts); the ring parts it from a
      cover of the same colour. */
@@ -161,7 +170,7 @@
   color: var(--card-on-accent, var(--on-accent));
   box-shadow: 0 0 0 1px var(--bg);
   opacity: 0;
-  transform: translateY(4px);
+  transform: translateY(var(--s2));
   transition: opacity var(--t), transform var(--t), scale var(--press-t);
 }
 .card:hover .cardPlay,
@@ -173,21 +182,21 @@
 /* Touch has no hover to show it: a smaller ▶, always there, with a 44 px hit area. */
 @media (hover: none) {
   .cardPlay {
-    right: 8px;
-    bottom: 8px;
-    width: 32px;
-    height: 32px;
+    right: var(--s2);
+    bottom: var(--s2);
+    width: 36px;
+    height: 36px;
     opacity: 1;
     transform: none;
   }
   .cardPlay svg {
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
   }
   .cardPlay::after {
     content: '';
     position: absolute;
-    inset: -6px;
+    inset: -4px;
   }
 }
 .cardTitle,
@@ -199,7 +208,7 @@
   text-overflow: ellipsis;
 }
 .cardTitle {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 700;
 }
 .cardTitle:hover {
@@ -216,47 +225,121 @@
 }
 .cardSub,
 .cardStats {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
+/* Rating and plays: there, but quieter than the artist. */
 .cardStats {
-  color: var(--accent);
+  color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
 .faint {
   color: var(--faint);
 }
 
-/* Album header */
+/* Album and artist header (Spotify's): the art, then a small label, the big title and the facts,
+   bottom-aligned beside it. The actions are a row of their own under both. */
 .hero {
   display: grid;
-  grid-template-columns: minmax(200px, 320px) minmax(0, 1fr);
+  grid-template-columns: clamp(192px, 18vw, 256px) minmax(0, 1fr);
   align-items: end;
-  gap: clamp(28px, 4vw, 56px);
-  margin-bottom: 48px;
+  gap: var(--s6);
 }
-/* Artist page: a compact header (photo at the grid size, name, meta, actions), the biography last */
-.artistHead {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  grid-template-rows: 1fr auto;
-  align-items: end;
-  column-gap: clamp(24px, 3vw, 40px);
-  padding-bottom: 28px;
-  border-bottom: 1px solid var(--accent-line);
+.heroArt {
+  border-radius: var(--r-md);
 }
+.heroText {
+  min-width: 0;
+}
+.heroTitle {
+  margin: var(--s2) 0 var(--s3);
+  color: var(--text);
+  font-size: var(--fs-display);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* A long album title steps down a size, so it stays two or three lines, not five. */
+.heroTitleLong {
+  font-size: clamp(28px, 3.2vw, 40px);
+}
+.heroMeta {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.heroBy {
+  color: var(--text);
+  font-weight: 700;
+}
+.heroBy a:hover {
+  text-decoration: underline;
+}
+.heroRating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  margin: var(--s3) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.stars {
+  display: inline-flex;
+  margin: 0 0 0 -2px;
+  font-size: var(--fs-xl);
+  line-height: 1;
+  color: var(--faint);
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+/* Fixed cells: ★, ½ and ☆ can come from different fallback fonts with different widths,
+   and a star must not move under the pointer when its glyph changes. */
+.stars > span {
+  display: inline-block;
+  width: 1.2em;
+  padding: 4px 0;
+  text-align: center;
+}
+.starOn {
+  color: var(--accent);
+}
+/* Play first and biggest, then the quieter icon buttons at the size of Spotify's. */
+.actionRow {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin: var(--s5) 0;
+}
+.actionRow :global(.icon-button) {
+  width: 48px;
+  height: 48px;
+}
+.actionRow :global(.icon-button) svg {
+  width: 24px;
+  height: 24px;
+}
+/* Artist page: the same header with a round photo; the biography comes last. */
 .artistImage {
-  grid-row: span 2;
+  border-radius: 50%;
 }
-.artistHead .heroMeta {
-  margin-bottom: 20px;
+/* Plays per month over two years, one bar a character wide each, in eighths like ▁ to █; empty
+   months a faint ▁. Drawn, not typed: the font's web subsets have no block characters. */
+.spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 14px;
+  margin: var(--s3) 0 0;
+  font-size: 14px;
+  color: var(--accent);
 }
-.artistActions {
-  grid-column: 2;
-}
-/* The same distance as under a page title. */
-.artistHead + .sectionLabel {
-  margin-top: 40px;
+.spark span {
+  width: 1ch;
+  background: currentColor;
 }
 .artistText {
   max-width: 72ch;
@@ -279,33 +362,18 @@
 .artistLinks {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 2ch;
-  margin: 12px 0 0;
-  font-size: 13px;
+  gap: var(--s1) var(--s4);
+  margin: var(--s3) 0 0;
+  font-size: var(--fs-sm);
 }
 .artistLinks a {
   color: var(--accent);
 }
-/* Plays per month over two years, one bar a character wide each, in eighths like ▁ to █; empty
-   months a faint ▁. Drawn, not typed: the font's web subsets have no block characters. */
-.spark {
-  display: flex;
-  align-items: flex-end;
-  gap: 1px;
-  height: 14px;
-  margin: -14px 0 20px;
-  font-size: 14px;
-  color: var(--accent);
-}
-.spark span {
-  width: 1ch;
-  background: currentColor;
-}
-/* Close artists: a small cover and the name, in columns (two on a phone); a long name takes two lines. */
+/* Close artists: a round thumb and the name, in columns (two on a phone); a long name takes two lines. */
 .closeList {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px 16px;
+  gap: var(--s2) var(--s4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -313,7 +381,7 @@
 .closeList a {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--s3);
   min-height: 44px;
   min-width: 0;
 }
@@ -327,97 +395,51 @@
   transition: color var(--t);
 }
 .closeList a:hover .closeName {
-  color: var(--accent);
+  text-decoration: underline;
 }
-/* Phones: a small photo beside the name, the actions on their own row under both. */
+/* Phones (Spotify's app): the art centred, the text under it, play at the row's right end. */
 @media (max-width: 860px) {
-  .artistHead {
-    grid-template-columns: 104px minmax(0, 1fr);
-    grid-template-rows: auto auto;
-    column-gap: 16px;
-    padding-bottom: 20px;
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--s5);
+  }
+  .heroArt {
+    justify-self: center;
+    width: min(70%, 320px);
   }
   .artistImage {
-    grid-row: auto;
+    width: min(56%, 240px);
   }
-  .artistHead .heroMeta {
-    margin-bottom: 0;
+  .actionRow {
+    gap: var(--s1);
+    margin: var(--s4) 0 var(--s5);
   }
-  .spark {
-    margin: 8px 0 0;
+  .actionRow > :global(.play-button) {
+    order: 1;
+    margin-left: auto;
   }
-  .artistActions {
-    grid-column: 1 / -1;
-    margin-top: 20px;
+  /* The icons line up with the text's left edge; their round hover sits in the gutter. */
+  .actionRow > :global(.icon-button):first-of-type {
+    margin-left: calc(-1 * var(--s3));
   }
-}
-.heroTitle {
-  margin: 10px 0 12px;
-  color: var(--accent);
-  font-size: clamp(28px, 3.6vw, 56px);
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-.heroBy {
-  margin: 0;
-  font-size: 16px;
-}
-.heroBy a:hover {
-  color: var(--accent);
-}
-.heroMeta {
-  margin: 6px 0 24px;
-  font-size: 14px;
-  color: var(--muted);
-}
-.heroRating {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 14px;
-  margin: 0 0 20px;
-  font-size: 14px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.stars {
-  display: inline-flex;
-  margin: 0 0 0 -2px;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--faint);
-  cursor: pointer;
-  user-select: none;
-  touch-action: manipulation;
-}
-/* Fixed cells: ★, ½ and ☆ can come from different fallback fonts with different widths,
-   and a star must not move under the pointer when its glyph changes. */
-.stars > span {
-  display: inline-block;
-  width: 1.2em;
-  padding: 4px 0;
-  text-align: center;
-}
-.starOn {
-  color: var(--accent);
-}
-.heroActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-/* The row hangs 1ch into the margin and its first (primary) button steps back in, so a plain
-   button that wraps to a new line has its bracket at the page's edge, under the cover. */
-.heroActions {
-  margin-left: -1ch;
-}
-.heroActions > :first-child {
-  margin-left: 1ch;
 }
 
+/* A shelf's heading on the album and artist pages (.section-title is the look). */
+.shelfTitle {
+  margin: var(--s7) 0 var(--s4);
+}
+.actionRow + .shelfTitle {
+  margin-top: var(--s5);
+}
+/* "disc 2" between an album's groups of tracks. */
+.discLabel {
+  margin: var(--s5) 0 var(--s2);
+  padding-left: var(--s3);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--muted);
+}
 .sectionLabel {
   margin: 56px 0 16px;
   font-size: 12px;
@@ -425,26 +447,22 @@
   text-transform: lowercase;
   color: var(--muted);
 }
-.sectionLabel::before {
-  content: '# ';
-  content: '# ' / '';
-  color: var(--faint);
-}
 
-/* Track list */
-.tracks {
+/* Track list: rows without rules that light up rounded under the pointer, a row of column names
+   over the long lists. */
+.trackRows {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--accent-line);
 }
 .track {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.5fr) minmax(0, 0.5fr) 52px auto;
   align-items: center;
-  gap: 16px;
+  gap: var(--s4);
   min-height: 56px;
-  border-bottom: 1px solid var(--line);
+  padding: 0 var(--s3);
+  border-radius: var(--r-md);
   transition: background-color var(--t);
 }
 .numbered .track {
@@ -461,26 +479,83 @@
 .track:hover {
   background: var(--hover);
 }
+.trackHead {
+  min-height: 36px;
+  margin-bottom: var(--s2);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.trackHead:hover {
+  background: none;
+}
+.trackHead .trackMain {
+  padding: 0;
+}
+.trackHead .trackArt {
+  height: 0;
+}
+.trackHead .trackTime {
+  display: flex;
+  justify-content: flex-end;
+}
+.trackHead svg {
+  width: 16px;
+  height: 16px;
+}
+/* As wide as a row's heart and ⋯, so the columns above line up with the rows'. */
+.trackHead .trackEnd {
+  width: 72px;
+}
 .trackMain {
   display: flex;
   align-items: center;
   /* The whole row's height plays, not just the text's. */
   align-self: stretch;
-  gap: 16px;
+  gap: var(--s4);
   min-width: 0;
-  padding: 8px 0;
+  padding: var(--s2) 0;
   border: 0;
   background: none;
   text-align: left;
   scale: none;
 }
+/* The number and the play icon share one cell; hover or focus shows the icon instead. */
 .trackNo {
+  display: grid;
+  justify-items: end;
+  align-items: center;
   width: 28px;
   flex: none;
-  text-align: right;
-  font-size: 13px;
-  color: var(--faint);
+  font-size: var(--fs-sm);
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+.trackNo > * {
+  grid-area: 1 / 1;
+}
+.trackNoIcon {
+  display: grid;
+  visibility: hidden;
+  color: var(--text);
+}
+.trackNoIcon svg {
+  width: 16px;
+  height: 16px;
+}
+@media (hover: hover) {
+  .track:hover .trackNoText,
+  .trackMain:focus-visible .trackNoText {
+    visibility: hidden;
+  }
+  .track:hover .trackNoIcon,
+  .trackMain:focus-visible .trackNoIcon {
+    visibility: visible;
+  }
+}
+.current .trackNo {
+  color: var(--accent);
 }
 .trackArt {
   width: 40px;
@@ -503,19 +578,20 @@
   color: var(--accent);
 }
 .trackMeta {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .trackMeta[href]:hover {
-  color: var(--accent);
+  color: var(--text);
+  text-decoration: underline;
 }
 .trackPlays {
   text-align: right;
-  font-size: 13px;
-  color: var(--accent);
+  font-size: var(--fs-sm);
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -525,107 +601,187 @@
 }
 .trackTime {
   text-align: right;
-  font-size: 13px;
-  color: var(--faint);
+  font-size: var(--fs-sm);
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 .trackEnd {
   display: flex;
   align-items: center;
 }
-/* Hearts. A row's shows on hover or focus, and stays once hearted. Opacity, not visibility,
-   so the keyboard still reaches it. On touch it shows only when hearted; the sheet hearts. */
-.trackHeart:not([aria-pressed='true']) {
-  opacity: 0;
-  transition: opacity var(--t), color var(--t), background-color var(--t);
-}
-.track:hover .trackHeart,
-.track:focus-within .trackHeart {
-  opacity: 1;
+/* Hearts and ⋯ show on a row's hover or focus; a heart stays once hearted. Opacity, not
+   visibility, so the keyboard still reaches them. On touch ⋯ is always there and a heart shows
+   only when hearted; the sheet hearts. */
+@media (hover: hover) {
+  .trackEnd > :global(.icon-button):not([aria-pressed='true']) {
+    opacity: 0;
+    transition: opacity var(--t), color var(--t), background-color var(--t), scale var(--press-t);
+  }
+  .track:hover .trackEnd > :global(.icon-button),
+  .track:focus-within .trackEnd > :global(.icon-button) {
+    opacity: 1;
+  }
 }
 @media (hover: none) {
   .trackHeart:not([aria-pressed='true']) {
     display: none;
   }
 }
+@media (pointer: coarse) {
+  .trackHead .trackEnd {
+    width: 88px;
+  }
+}
 
-/* Songs page: the filter sits between the header's rule and the list's, with no empty gap. */
-.songsHead {
-  margin-bottom: 0;
-}
-.songsHead :global(.label) {
-  margin-bottom: 10px;
-}
-/* Albums' [ random album ]: beside the title, the sorts pushed to the right. */
-.randomAlbum {
-  margin-right: auto;
-}
-.songsTools {
+/* The toolbar over the albums grid and the songs list: a rounded filter field, then the
+   pickers as chips. */
+.toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 32px;
-  min-width: 0;
+  gap: var(--s3);
+  margin-bottom: var(--s6);
 }
-/* The row hangs its first bracket instead, so a scroll doesn't clip it. */
-.songsSort {
+.search {
   display: flex;
-  gap: 0 2ch;
-  min-width: 0;
-  margin-left: -1ch;
+  align-items: center;
+  gap: var(--s2);
+  flex: 1 1 240px;
+  max-width: 360px;
+  height: 40px;
+  padding: 0 var(--s4);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  transition: box-shadow var(--t);
 }
-.songsSort .segmented {
-  flex-wrap: nowrap;
-  margin-left: 0;
+.search:hover {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
-.songsSort button {
+.search:focus-within {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+.search svg {
+  width: 16px;
+  height: 16px;
   flex: none;
-  white-space: nowrap; /* "recently liked" */
 }
-/* Phones: to the screen's edge, where "liked" peeks in. */
-@media (max-width: 860px) {
-  .songsSort {
-    margin-right: -16px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-}
-.songsFilter {
-  display: flex;
-  align-items: baseline;
-  gap: 1ch;
-  padding: 14px 0;
-}
-.songsFilter input {
+.search input {
   flex: 1;
   min-width: 0;
+  height: 100%;
   padding: 0;
   border: 0;
   outline: none;
   background: transparent;
   color: var(--text);
   font: inherit;
+  font-size: var(--fs-sm);
   text-overflow: ellipsis;
   appearance: none;
 }
-.songsFilter input::placeholder {
-  color: var(--faint);
+.search input::placeholder {
+  color: var(--muted);
 }
-.songsFilter input::-webkit-search-cancel-button {
+.search input::-webkit-search-cancel-button {
   display: none;
 }
-/* The block caret marks focus; the label lights up too, since the field has no outline. */
-.songsFilter:focus-within :global(.label) {
-  color: var(--accent);
+.toolbarChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.toolbarChips :global(.chip) svg {
+  width: 16px;
+  height: 16px;
+}
+/* A native picker dressed as a chip: the select fills it, so the whole chip opens it, and the
+   icons sit over it. Chromium sizes it to the chosen option; elsewhere to the longest. */
+.select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  transition: background-color var(--t), color var(--t);
+}
+.select:hover {
+  background: var(--hover);
+}
+.select:has(select:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.select select {
+  field-sizing: content;
+  max-width: 240px;
+  height: 100%;
+  padding: 0 32px 0 14px;
+  border: 0;
+  border-radius: inherit;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: lowercase;
+  appearance: none;
+  cursor: pointer;
+}
+.select:has(> svg:first-child) select {
+  padding-left: 36px;
+}
+.select option {
+  background: var(--surface);
+  color: var(--text);
+}
+.select > svg {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+.select > svg:first-child {
+  left: 14px;
+}
+.select > svg:last-child {
+  right: 12px;
+}
+.selectOn {
+  background: var(--text);
+  color: var(--bg);
+}
+.selectOn:hover {
+  background: var(--text);
 }
 /* iOS zooms the page into a field under 16 px, and stays zoomed. 44 px to tap into. */
 @media (pointer: coarse) {
-  .songsFilter {
-    padding-block: 5px;
-  }
-  .songsFilter input {
+  .search {
     height: 44px;
+  }
+  .search input {
     font-size: max(16px, 1em);
+  }
+  .select {
+    height: 36px;
+  }
+}
+/* Phones: sort, genre and decade fit one line at 390 px. */
+@media (max-width: 860px) {
+  .select select {
+    padding: 0 28px 0 12px;
+  }
+  .select:has(> svg:first-child) select {
+    padding-left: 32px;
+  }
+  .select > svg:first-child {
+    left: 12px;
+  }
+  .select > svg:last-child {
+    right: 10px;
   }
 }
 
@@ -687,11 +843,11 @@
   top: 0;
   z-index: 3;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(24px, 1fr));
-  margin: -40px 0 8px;
+  grid-template-columns: repeat(auto-fit, minmax(20px, 1fr));
+  margin: calc(-1 * var(--s5)) 0 var(--s2);
   border-bottom: 1px solid var(--line);
   background: var(--bg);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--faint);
 }
 .letters > * {
@@ -699,7 +855,9 @@
   text-align: center;
 }
 .letters a {
-  color: var(--muted);
+  border-radius: var(--r-sm);
+  color: var(--text);
+  font-weight: 700;
 }
 .letters a:hover {
   color: var(--accent);
@@ -712,29 +870,41 @@
     min-height: 44px;
     padding-block: 11px;
   }
-  .letters {
-    gap: 0 4px;
-  }
-  .letters a {
-    padding: 11px 8px;
-  }
 }
-/* Phones: one row that scrolls sideways. Wrapped, the 44 px letters took three sticky rows,
-   a fifth of the screen with the tab bar. The cut-off letter at the edge shows there's more. */
+/* Phones: a column down the right edge, as in a phone's contacts, which a finger slides along
+   (ArtistsView). Wrapped across, 44 px letters took a fifth of the screen. */
 @media (max-width: 860px) {
   .letters {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(28px, auto);
-    overflow-x: auto;
-    scrollbar-width: none;
+    position: fixed;
+    top: calc(env(safe-area-inset-top) + var(--s7));
+    bottom: calc(var(--bar) + var(--tabs) + var(--s2));
+    right: max(0px, env(safe-area-inset-right));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 32px;
+    margin: 0;
+    border: 0;
+    background: none;
+    font-size: 11px;
+    touch-action: none;
+  }
+  .letters > * {
+    flex: 0 1 22px;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+  .indexGroup {
+    padding-right: var(--s6);
   }
 }
 .indexGroup {
   display: grid;
   grid-template-columns: 120px minmax(0, 1fr);
-  gap: 24px;
-  padding: 24px 0;
+  gap: var(--s5);
+  padding: var(--s5) 0;
   border-top: 1px solid var(--line);
   scroll-margin-top: 96px;
 }
@@ -760,28 +930,39 @@
 .indexList a {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 4px 0;
-  font-size: 13px;
+  gap: var(--s3);
+  margin-inline: calc(-1 * var(--s2));
+  padding: var(--s2);
+  border-radius: var(--r-md);
+  transition: background-color var(--t);
 }
-/* Square, like the artist page's image; 40 px like a track row's art. */
+.indexList a:hover {
+  background: var(--hover);
+}
+/* Round, like the artist page's photo: an artist, not a record. 40 px like a track row's art. */
 .artistThumb {
   width: 40px;
   height: 40px;
   flex: none;
+  border-radius: 50%;
 }
-/* No picture: the plain cover background, not a disc (an artist isn't a record). */
+/* No picture: the plain cover background, not a disc. */
 .artistThumb svg {
   display: none;
 }
-.indexName {
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.4;
-  transition: color var(--t);
+.indexText {
+  display: grid;
+  min-width: 0;
 }
-.indexList a:hover .indexName {
-  color: var(--accent);
+.indexName {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.indexText > :last-child {
+  font-size: var(--fs-sm);
+  color: var(--muted);
 }
 
 /* Search */
@@ -909,12 +1090,13 @@ button.recentRow:hover {
   margin-top: 12px;
 }
 
-/* Action sheet */
+/* Action sheet: a card in the middle; on phones it rises from the bottom with a grab handle. */
 .sheet {
   width: min(440px, calc(100vw - 32px));
   padding: 0;
   outline: none;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
   background: var(--surface);
   color: var(--text);
 }
@@ -946,31 +1128,138 @@ button.recentRow:hover {
   gap: 10px;
   margin-bottom: 14px;
 }
+/* Track and album actions (TrackActions.tsx) as a menu: the cover and title, then groups of
+   icon-and-label rows with a rule between. At the pointer on desktop, a bottom sheet on phones. */
+.menu {
+  width: 300px;
+  padding-bottom: var(--s1);
+  border-radius: var(--r-md);
+}
+.menuHead {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3);
+}
+.menuHead :global(.cover) {
+  border-radius: var(--r-sm);
+}
+.menuHeadText {
+  min-width: 0;
+}
+.menuTitle {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.menuSub {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.menuGroup,
+.menuSleep {
+  border-top: 1px solid var(--line);
+}
+.menuGroup {
+  display: grid;
+  padding: var(--s1);
+}
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-md);
+  text-align: left;
+  text-transform: lowercase;
+  scale: none;
+  transition: background-color var(--t);
+}
+.menuItem svg {
+  flex: none;
+  color: var(--muted);
+}
+.menuItem:hover:not(:disabled),
+.menuItem:focus-visible {
+  background: var(--hover);
+}
+.menuItem:focus-visible {
+  outline-offset: -2px;
+}
+.menuItem:hover:not(:disabled) svg {
+  color: var(--text);
+}
+.menuSleep {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3) var(--s3) var(--s2);
+}
+.menuSleep .segmented {
+  gap: var(--s1);
+}
 /* The shortcut sheet */
 .keysSheet {
   width: min(560px, calc(100vw - 32px));
   max-height: min(86dvh, 760px);
   overflow-y: auto;
 }
+/* Each shortcut a row: what it does on the left, its keys as chips on the right. dense, so each
+   dd (placed in the first column) goes back up beside its dt. */
 .keys {
   display: grid;
-  grid-template-columns: minmax(14ch, max-content) minmax(0, 1fr);
-  gap: 6px 2ch;
-  margin: 8px 0 0;
-  font-size: 13px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-auto-flow: dense;
+  margin: var(--s1) 0 0;
+  font-size: var(--fs-sm);
+}
+.keys dt,
+.keys dd {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
 }
 .keys dt {
+  grid-column: 2;
   display: flex;
   flex-wrap: wrap;
-  align-items: start;
-  gap: 4px;
+  justify-content: end;
+  align-content: start;
+  gap: var(--s1);
+  padding-left: var(--s4);
 }
 .keys dd {
+  grid-column: 1;
   margin: 0;
-  color: var(--muted);
+  color: var(--text);
+}
+.keysSheet h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text);
 }
 .keysSheet .sheetBody {
   position: relative;
+}
+/* The shortcut sheet's round close, in the corner beside the title. */
+.keysClose {
+  position: absolute;
+  top: var(--s4);
+  right: var(--s4);
 }
 /* Wide screens: two columns, so the palette picker isn't below the fold. */
 @media (min-width: 1100px) {
@@ -988,7 +1277,7 @@ button.recentRow:hover {
   }
   .keysSheet .sheetBody > .sheetTitle {
     column-span: all;
-    margin-bottom: 20px;
+    margin-bottom: var(--s3);
   }
 }
 /* ← and → as a turned ↑ (Shortcuts.tsx). */
@@ -1010,158 +1299,6 @@ button.recentRow:hover {
 }
 .followCover {
   margin-top: 4px;
-}
-/* Command mode in the search overlay: the typed `>` is the prompt. */
-.overlayHead.overlayCommand::before {
-  content: none;
-}
-.overlay_command {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.overlay_command .overlayItem {
-  display: flex;
-  align-items: center;
-  gap: 1ch;
-  min-height: 32px;
-  padding: 2px 24px;
-  font-size: 14px;
-}
-.overlay_command mark {
-  background: none;
-  color: var(--accent);
-}
-.commandArgs {
-  color: var(--faint);
-}
-/* Search to wishlist: under the results, which scroll above it. */
-.overlayWish {
-  flex: none;
-  padding: 6px 0;
-  border-top: 1px solid var(--line);
-}
-.overlayWish span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-@media (pointer: coarse) {
-  .overlay_command .overlayItem {
-    min-height: 44px;
-  }
-}
-/* Typed filters: a chip per recognised filter, and the keys to type. */
-.queryRow {
-  clear: both;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  padding-top: 10px;
-  font-size: 12px;
-}
-.queryChip {
-  padding: 2px 10px;
-  border: 1px solid var(--accent-line);
-  background: var(--surface-2);
-  color: var(--muted);
-  font: inherit;
-  cursor: pointer;
-  transition: border-color 150ms ease;
-}
-.queryChip b {
-  color: var(--accent);
-}
-.queryChip:hover,
-.queryChip:focus-visible {
-  border-color: var(--accent);
-  color: var(--text);
-}
-.queryKeys {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 2ch;
-  margin: 0;
-  color: var(--faint);
-}
-.queryKeys button {
-  font-size: 12px;
-  color: var(--faint);
-}
-.queryKeys b {
-  margin-right: 1ch;
-  color: var(--accent);
-}
-/* Recent picks: the songs list's rows, with a kind and a remove button. */
-.recentHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding-right: 24px;
-}
-.recentHead button {
-  font-size: 12px;
-}
-.overlay_song.recentList .overlayItem {
-  grid-template-columns: 40px minmax(0, 1fr) auto auto;
-  padding-right: 12px;
-}
-.recentArt {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-}
-/* The top result: the songs' row, larger, with what kind it is where a song's length goes. */
-.overlay_song.overlayTop .overlayItem {
-  grid-template-columns: 64px minmax(0, 1fr) auto;
-  gap: 16px;
-}
-.overlayTop .recentArt {
-  width: 64px;
-  height: 64px;
-}
-.overlayTop .overlayTitle {
-  font-size: 16px;
-  font-weight: 700;
-}
-.recentRemove {
-  width: 28px;
-  height: 28px;
-  font-size: 16px;
-  color: var(--faint);
-}
-.recentRemove:hover {
-  color: var(--accent);
-}
-/* Touch: 44 px to press; the chips keep their look and get an invisible hit area. */
-@media (pointer: coarse) {
-  .queryChip {
-    position: relative;
-  }
-  .queryChip::after {
-    content: '';
-    position: absolute;
-    inset: -12px 0;
-  }
-  .recentRemove {
-    width: 44px;
-    height: 44px;
-  }
-}
-@media (max-width: 860px) {
-  .recentHead {
-    padding-right: 16px;
-  }
-  .overlay_song.recentList .overlayItem {
-    padding-right: 4px;
-  }
-}
-.overlayProblem {
-  margin: 0;
-  padding: 8px 24px 0;
-  color: var(--danger);
-  font-size: 13px;
 }
 /* Where the "Most played" counts come from */
 .playsNote {
@@ -1210,13 +1347,15 @@ button.recentRow:hover {
   color: var(--accent);
 }
 
-/* Search overlay */
+/* Search overlay: a rounded field on top, the results under section titles, the keys
+   in a quiet footer. A phone gets the whole screen. */
 .overlay {
-  width: min(760px, calc(100vw - 32px));
-  max-height: min(80dvh, 720px);
-  margin: 10dvh auto auto;
+  width: min(800px, calc(100vw - 32px));
+  max-height: min(84dvh, 760px);
+  margin: 8dvh auto auto;
   padding: 0;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
   background: var(--surface);
   color: var(--text);
   overflow: hidden;
@@ -1230,142 +1369,165 @@ button.recentRow:hover {
   background: var(--scrim);
 }
 .overlayHead {
-  position: relative;
-  padding: 20px 24px 14px;
-  border-bottom: 1px solid var(--accent-line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) var(--s4);
+  padding: var(--s4) var(--s5);
+  border-bottom: 1px solid var(--line);
 }
-.overlayClose {
-  position: absolute;
-  top: 8px;
-  right: 12px;
+/* The field: a pill with the search icon (or the commands chip) before the text and a clear button after. */
+.overlayField {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  height: 48px;
+  padding: 0 var(--s1) 0 var(--s4);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: box-shadow var(--t);
 }
-.overlayHead::before {
-  content: '>';
-  content: '>' / '';
-  float: left;
-  margin-right: 1ch;
-  font: 700 24px / 1.3 var(--font);
-  color: var(--accent);
+.overlayField:focus-within {
+  box-shadow: inset 0 0 0 2px var(--line-strong);
+}
+.overlayField > svg {
+  flex: none;
+}
+.modeChip {
+  flex: none;
+  padding: 2px var(--s2);
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-xs);
+  font-weight: 700;
 }
 .overlayInput {
-  /* Beside the floated prompt (2ch of the input's own font); the right padding keeps text clear of the close button. */
-  width: calc(100% - 2ch);
-  padding: 0 84px 0 0;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
   border: 0;
   outline: none;
   background: transparent;
   color: var(--text);
-  font: 700 24px / 1.3 var(--font);
+  font: 500 var(--fs-lg) / 1 var(--font);
 }
 .overlayInput::placeholder {
   color: var(--faint);
 }
-.overlayInput::-webkit-search-cancel-button {
-  display: none;
+.overlayClear {
+  width: 40px;
+  height: 40px;
 }
-/* Touch: no Esc key to name, and a real 44 px box (the dialog clips a hit area at its top edge). */
-@media (pointer: coarse) {
-  .overlayClose {
-    top: 10px;
-    right: 4px;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0 12px;
-    text-align: center;
-  }
-  .overlayClose::after {
-    content: none;
-  }
-  .overlayInput {
-    padding-right: 60px;
-  }
-  .closeKey {
-    display: none;
-  }
+.overlayClear svg {
+  width: 18px;
+  height: 18px;
+}
+.overlayClose {
+  flex: none;
+  font-size: var(--fs-md);
+}
+/* Typed filters: a chip per recognised filter, and the keys to type. */
+.queryRow {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--fs-xs);
+}
+.queryChip,
+.queryKey {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  height: 28px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  transition: background-color var(--t), color var(--t), box-shadow var(--t), scale var(--press-t);
+}
+.queryChip {
+  padding-right: var(--s2);
+  background: var(--accent-surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+.queryChip svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.queryChip:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.queryKey:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.queryChip b,
+.queryKey b {
+  color: var(--text);
+}
+.queryKey b {
+  margin-right: 1ch;
+}
+.queryKeys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  color: var(--muted);
+}
+.queryKeys :global(.label) {
+  margin-right: var(--s1);
+}
+.overlayProblem {
+  margin: 0;
+  padding: var(--s3) var(--s5) 0;
+  color: var(--danger);
+  font-size: var(--fs-sm);
 }
 .overlayBody {
   overflow-y: auto;
-  padding: 4px 0 12px;
+  padding: 0 var(--s3) var(--s4);
 }
 .overlaySection {
-  padding-top: 12px;
+  padding-top: var(--s4);
 }
 .overlayLabel {
-  margin: 0 24px 6px;
-}
-/* Artists and albums: horizontal rows that scroll sideways on narrow screens. */
-.overlay_artist,
-.overlay_album {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  list-style: none;
-  margin: 0;
-  padding: 4px 24px 8px;
-  scrollbar-width: thin;
-}
-.overlay_song {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  margin: 0 var(--s3) var(--s2);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+  text-transform: lowercase;
 }
 .overlayItem {
   min-width: 0;
+  border-radius: var(--r-md);
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--fs-md);
+  transition: background-color var(--t);
 }
-.overlay_artist .overlayItem {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 26ch;
-  padding: 4px 12px 4px 4px;
-  border: 1px solid var(--line);
-}
-.chipArt {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-}
-.chipInitial {
-  display: grid;
-  place-items: center;
-  background: var(--surface-2);
-  color: var(--muted);
-  font-weight: 700;
-}
-.overlay_album .overlayItem {
-  flex: none;
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  width: 112px;
-  padding: 6px;
-}
-.overlay_song .overlayItem {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 24px;
+/* The row the keys are on (or the pointer is over): Enter picks it. */
+.overlayActive {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 .overlayText {
   display: grid;
   min-width: 0;
-}
-.overlayTime {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.overlayActive {
-  background: var(--hover);
-  box-shadow: inset 2px 0 var(--accent);
-}
-.overlay_artist .overlayActive,
-.overlay_album .overlayActive {
-  box-shadow: inset 0 0 0 1px var(--accent);
+  line-height: 1.4;
 }
 .overlayTitle,
 .overlaySub {
@@ -1373,19 +1535,289 @@ button.recentRow:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.overlayTitle mark {
+.overlayTitle mark,
+.overlay_command mark,
+.overlayWish mark {
   background: none;
   color: var(--accent);
 }
 .overlaySub {
+  font-size: var(--fs-sm);
   color: var(--muted);
+}
+.overlayTime {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+/* The top result: a card with a big cover, its kind as a tag and a round play button. */
+.overlayTop {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.overlayTop .overlayItem {
+  position: relative;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s5);
+  padding: var(--s5);
+  background: var(--surface-2);
+}
+.overlayTop .overlayActive {
+  background: var(--hover);
+}
+.overlayTop .recentArt {
+  width: 96px;
+  height: 96px;
+  font-size: var(--fs-2xl);
+}
+.overlayTop .overlayText {
+  gap: var(--s2);
+  padding-right: 64px;
+}
+.overlayTop .overlayTitle {
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  /* Two lines before it cuts: a long name still reads. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.kind {
+  display: inline-block;
+  margin-right: var(--s2);
+  padding: 1px var(--s2);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.topPlay {
+  position: absolute;
+  right: var(--s5);
+  bottom: var(--s5);
+  width: 48px;
+  height: 48px;
+  opacity: 0;
+  translate: 0 var(--s2);
+  transition: opacity var(--t), translate var(--t), background-color var(--t), scale var(--press-t);
+}
+.overlayActive .topPlay,
+.overlayTop .overlayItem:hover .topPlay {
+  opacity: 1;
+  translate: none;
+}
+@media (hover: none) {
+  .topPlay {
+    opacity: 1;
+    translate: none;
+  }
+}
+/* Artists and albums: rows of cards that scroll sideways; artists round, as everywhere. */
+.overlay_artist,
+.overlay_album {
+  display: flex;
+  gap: var(--s1);
+  overflow-x: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 var(--s1);
+  scrollbar-width: thin;
+}
+.overlay_artist .overlayItem,
+.overlay_album .overlayItem {
+  flex: none;
+  display: grid;
+  align-content: start;
+  gap: var(--s2);
+  width: 136px;
+  padding: var(--s3);
+}
+.overlay_artist .overlayText {
+  text-align: center;
+}
+.chipArt {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+}
+.chipInitial {
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+}
+.overlay_album :global(.cover) {
+  border-radius: var(--r-md);
+}
+/* Songs, recent searches and commands: rows. */
+.overlay_song,
+.overlay_command {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.overlay_song .overlayItem {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+}
+.overlay_command .overlayItem {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  min-height: 40px;
+  padding: var(--s1) var(--s3);
+}
+.commandArgs {
+  color: var(--faint);
+}
+/* Recent searches: the songs' rows, the kind before the line under the title, and a remove button. */
+.recentHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-right: var(--s3);
+}
+.recentHead .overlayLabel {
+  margin-right: 0;
+}
+.overlay_song.recentList .overlayItem {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  padding-right: var(--s1);
+}
+.recentArt {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.recentRemove {
+  width: 32px;
+  height: 32px;
+  color: var(--faint);
+}
+.recentRemove svg {
+  width: 16px;
+  height: 16px;
+}
+/* Nothing typed and nothing recent: say what the field does. */
+.overlayHello {
+  display: grid;
+  justify-items: center;
+  gap: var(--s3);
+  padding: var(--s7) var(--s5) var(--s6);
+  color: var(--muted);
+  text-align: center;
+}
+.overlayHello > svg {
+  width: 32px;
+  height: 32px;
+}
+.overlayHello p {
+  max-width: 44ch;
+  margin: 0;
+}
+.overlayHello .chip svg {
+  width: 16px;
+  height: 16px;
 }
 .overlayEmpty {
   margin: 0;
-  padding: 20px 24px;
+  padding: var(--s6) var(--s3);
+  color: var(--muted);
+  text-align: center;
+}
+/* Search to wishlist: under the results, which scroll above it. */
+.overlayWish {
+  flex: none;
+  padding: var(--s2) var(--s3);
+  border-top: 1px solid var(--line);
+}
+.overlayWish .overlayItem {
   color: var(--muted);
 }
-
+.overlayWish svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.overlayWish span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The keys, as a footer. */
+.overlayKeys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  margin: 0;
+  padding: var(--s3) var(--s5);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.queryKeys .overlayKeys {
+  padding: 0;
+  border: 0;
+}
+.overlayKeys > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  white-space: nowrap;
+}
+.overlayKeys kbd,
+.keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  box-shadow: inset 0 -1px 0 var(--line-strong);
+  color: var(--text);
+  font-size: 11px;
+}
+/* Touch: 44 px to press; the chips keep their look and get an invisible hit area. */
+@media (pointer: coarse) {
+  .overlayClear,
+  .recentRemove {
+    width: 44px;
+    height: 44px;
+  }
+  .overlayClose {
+    min-height: 44px;
+  }
+  .overlayClose::after {
+    content: none;
+  }
+  .queryChip,
+  .queryKey {
+    position: relative;
+  }
+  .queryChip::after,
+  .queryKey::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
+  }
+  .overlay_command .overlayItem {
+    min-height: 44px;
+  }
+}
 @media (max-width: 860px) {
   .overlay {
     width: 100%;
@@ -1394,49 +1826,65 @@ button.recentRow:hover {
     max-height: none;
     margin: 0;
     border: 0;
+    border-radius: 0;
   }
-  .overlay_artist,
-  .overlay_album {
-    padding-inline: 16px;
+  .overlayHead {
+    padding: var(--s3) var(--s4);
   }
-  .overlay_song .overlayItem,
-  .overlay_command .overlayItem {
-    padding: 8px 16px;
+  .overlayBody {
+    padding-inline: var(--s1);
   }
   .overlayProblem {
-    padding-inline: 16px;
-  }
-  .overlayLabel {
-    margin-inline: 16px;
+    padding-inline: var(--s4);
   }
   .overlayKeys {
     display: none;
   }
-  .overlayHead {
-    padding: 16px;
+  .overlayTop .overlayItem {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: var(--s4);
+    padding: var(--s4);
   }
-  .overlayClose {
-    right: 4px;
+  .overlayTop .recentArt {
+    width: 72px;
+    height: 72px;
   }
-  .overlayEmpty {
-    padding-inline: 16px;
+  .overlayTop .overlayTitle {
+    font-size: var(--fs-xl);
   }
+  .topPlay {
+    right: var(--s4);
+    bottom: var(--s4);
+  }
+  .overlay_artist .overlayItem,
+  .overlay_album .overlayItem {
+    width: 120px;
+    padding: var(--s2);
+  }
+  .chipArt {
+    width: 104px;
+    height: 104px;
+  }
+}
+@media (max-width: 860px) {
   .grid {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 28px 16px;
+    gap: var(--s5) var(--s4);
   }
-  .hero {
-    grid-template-columns: 1fr;
-    align-items: start;
+  .track {
+    padding: 0;
   }
-  .heroArt {
-    width: min(72vw, 320px);
+  .trackHead,
+  .numbered .trackPlays {
+    display: none;
   }
   .track,
-  .numbered .track,
   .withStats .track,
   .noArtist .track {
     grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .numbered .track {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .trackMeta,
   .trackTime {
@@ -1468,9 +1916,6 @@ button.recentRow:hover {
   .indexLetter {
     font-size: 28px;
   }
-  .indexName {
-    font-size: 16px;
-  }
   .row {
     grid-template-columns: 56px minmax(0, 1fr);
   }
@@ -1486,68 +1931,42 @@ button.recentRow:hover {
     max-width: none;
     margin: auto 0 0;
     padding-bottom: env(safe-area-inset-bottom);
+    border-width: 1px 0 0;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
   }
-}
-
-/* Albums filter: the songs page's field (.songsHead, .songsFilter), then a genre and a
-   decade row of chips. The labels share a width so the field and the chips line up. */
-.albumFilters {
-  margin-bottom: 40px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--accent-line);
-}
-.albumFilters :global(.label) {
-  flex: none;
-  min-width: 8ch;
-}
-.filterRow {
-  display: flex;
-  align-items: baseline;
-  gap: 2ch;
-}
-.filterRow .songsFilter {
-  flex: 1;
-  min-width: 0;
-}
-.filterCount {
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.filterClear {
-  align-self: center;
-  font-size: 16px;
-}
-.filterClear:hover {
-  color: var(--accent);
-}
-.chipRow {
-  display: flex;
-  align-items: baseline;
-  gap: 1ch;
-  padding: 4px 0;
-}
-.chipRow .segmented {
-  min-width: 0;
-}
-.chipCount {
-  color: var(--faint);
-  font-variant-numeric: tabular-nums;
-}
-.segmented button[aria-pressed='true'] .chipCount {
-  color: inherit;
-  opacity: 0.7;
-}
-/* Phones: each row is one line that scrolls sideways, like the artists' letters. */
-@media (max-width: 860px) {
-  .chipRow .segmented {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
+  /* The grab handle: says it is a sheet; the scrim or Back closes it. */
+  .sheet::before {
+    content: '';
+    display: block;
+    width: 36px;
+    height: 4px;
+    margin: var(--s2) auto 0;
+    border-radius: var(--r-pill);
+    background: var(--line-strong);
   }
-  .chipRow .segmented button {
-    flex: none;
-    white-space: nowrap;
+  .menuHead {
+    grid-template-columns: 56px minmax(0, 1fr);
+    padding: var(--s3) var(--s4) var(--s4);
+  }
+  .menuTitle {
+    font-size: var(--fs-lg);
+  }
+  .menuSub {
+    font-size: var(--fs-sm);
+  }
+  .menuGroup {
+    padding: var(--s1) var(--s2);
+  }
+  .menuItem {
+    height: 52px;
+    gap: var(--s4);
+    font-size: var(--fs-lg);
+  }
+  .menuItem svg {
+    width: 22px;
+    height: 22px;
+  }
+  .menuSleep {
+    padding: var(--s3) var(--s4) var(--s4);
   }
 }

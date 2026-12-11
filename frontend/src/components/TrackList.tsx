@@ -26,70 +26,99 @@ export function TrackList({ songs, queue = songs, numbered, stats, noArtist }: {
     if (song) openActions([song], song.title)
     return !!song
   })
+  // Column names over the long lists (an album, the songs page), not over a short shelf of five.
+  const head = numbered || (stats && !noArtist)
   return (
-    <ol className={cx(s.tracks, numbered && s.numbered, !numbered && stats && s.withStats, noArtist && s.noArtist)} {...press}>
-      {songs.map((song, i) => {
-        const isCurrent = p.current?.id === song.id
-        return (
-          <li key={`${song.id}-${i}`} className={cx(s.track, isCurrent && s.current)} data-i={i}>
-            <button
-              className={s.trackMain}
-              onClick={() => (isCurrent ? p.toggle() : p.playSongs(queue, i))}
-              // A press is ~100 ms ahead of its click; a hover or focus earlier still.
-              onPointerDown={() => p.warm(song)}
-              onPointerEnter={() => p.warm(song, true)}
-              onFocus={() => p.warm(song, true)}
-              aria-label={`Play ${song.title}`}
-            >
-              {numbered ? (
-                <span className={s.trackNo}>{isCurrent && p.playing ? <Bars /> : (song.track ?? i + 1)}</span>
-              ) : (
-                <Cover id={song.coverArt} albumId={song.albumId} size={40} className={s.trackArt} />
-              )}
-              {numbered ? (
-                <span className={s.trackTitle}>{song.title}</span>
-              ) : (
-                <span className={s.trackText}>
+    <div className={cx(s.tracks, numbered && s.numbered, !numbered && stats && s.withStats, noArtist && s.noArtist)}>
+      {head && (
+        // Visual only: each row's button already says what it plays.
+        <div className={cx(s.track, s.trackHead)} aria-hidden="true">
+          <span className={s.trackMain}>
+            {numbered ? <span className={s.trackNo}>#</span> : <span className={s.trackArt} />}
+            <span>title</span>
+          </span>
+          {!numbered && (
+            <>
+              {!noArtist && <span className={s.trackMeta}>artist</span>}
+              <span className={s.trackMeta}>album</span>
+            </>
+          )}
+          {(numbered || stats) && <span className={s.trackPlays}>plays</span>}
+          <span className={s.trackTime}>
+            <I.Clock />
+          </span>
+          <span className={s.trackEnd} />
+        </div>
+      )}
+      <ol className={s.trackRows} {...press}>
+        {songs.map((song, i) => {
+          const isCurrent = p.current?.id === song.id
+          return (
+            <li key={`${song.id}-${i}`} className={cx(s.track, isCurrent && s.current)} data-i={i}>
+              <button
+                className={s.trackMain}
+                onClick={() => (isCurrent ? p.toggle() : p.playSongs(queue, i))}
+                // A press is ~100 ms ahead of its click; a hover or focus earlier still.
+                onPointerDown={() => p.warm(song)}
+                onPointerEnter={() => p.warm(song, true)}
+                onFocus={() => p.warm(song, true)}
+                aria-label={`Play ${song.title}`}
+              >
+                {numbered ? (
+                  // The number, or the equaliser on the playing row; hover swaps either for play or pause.
+                  <span className={s.trackNo}>
+                    <span className={s.trackNoText}>{isCurrent && p.playing ? <Bars /> : (song.track ?? i + 1)}</span>
+                    <span className={s.trackNoIcon}>{isCurrent && p.playing ? <I.Pause /> : <I.Play />}</span>
+                  </span>
+                ) : (
+                  <Cover id={song.coverArt} albumId={song.albumId} size={40} className={s.trackArt} />
+                )}
+                {numbered ? (
                   <span className={s.trackTitle}>{song.title}</span>
-                  {/* Phones only, where the linked meta column is hidden; the sheet links instead. */}
-                  <span className={s.trackSub}>{noArtist ? song.album : `${song.artist} · ${song.album}`}</span>
+                ) : (
+                  <span className={s.trackText}>
+                    <span className={s.trackTitle}>{song.title}</span>
+                    {/* Phones only, where the linked meta column is hidden; the sheet links instead. */}
+                    <span className={s.trackSub}>{noArtist ? song.album : `${song.artist} · ${song.album}`}</span>
+                  </span>
+                )}
+              </button>
+              {/* Artist and album are cells of their own, so each column starts at one x on every row. */}
+              {!numbered && (
+                <>
+                  {!noArtist && (
+                    <a className={s.trackMeta} href={song.artistId ? href('artist', song.artistId) : undefined}>
+                      {song.artist}
+                    </a>
+                  )}
+                  <a className={s.trackMeta} href={href('album', song.albumId)}>
+                    {song.album}
+                  </a>
+                </>
+              )}
+              {/* A bare count: the column says what it counts. */}
+              {numbered && <span className={s.trackPlays}>{plays?.(song) || ''}</span>}
+              {!numbered && stats && (
+                <span className={cx(s.trackPlays, s.trackStats)}>
+                  {[formatPlays(plays?.(song)), formatListenedShort((plays?.(song) ?? 0) * song.duration)]
+                    .filter(Boolean)
+                    .map((x, k) => (
+                      <span key={k}>{x}</span>
+                    ))}
                 </span>
               )}
-            </button>
-            {/* Artist and album are cells of their own, so each column starts at one x on every row. */}
-            {!numbered && (
-              <>
-                {!noArtist && (
-                  <a className={s.trackMeta} href={song.artistId ? href('artist', song.artistId) : undefined}>
-                    {song.artist}
-                  </a>
-                )}
-                <a className={s.trackMeta} href={href('album', song.albumId)}>
-                  {song.album}
-                </a>
-              </>
-            )}
-            {numbered && <span className={s.trackPlays}>{formatPlays(plays?.(song))}</span>}
-            {!numbered && stats && (
-              <span className={cx(s.trackPlays, s.trackStats)}>
-                {[formatPlays(plays?.(song)), formatListenedShort((plays?.(song) ?? 0) * song.duration)]
-                  .filter(Boolean)
-                  .map((x, k) => (
-                    <span key={k}>{x}</span>
-                  ))}
+              <span className={s.trackTime}>{formatTime(song.duration)}</span>
+              <span className={s.trackEnd}>
+                <HeartButton song={song} className={s.trackHeart} />
+                <button className="icon-button" aria-label={`More actions for ${song.title}`} aria-haspopup="dialog" onClick={() => openActions([song], song.title)}>
+                  <I.More />
+                </button>
               </span>
-            )}
-            <span className={s.trackTime}>{formatTime(song.duration)}</span>
-            <span className={s.trackEnd}>
-              <HeartButton song={song} className={s.trackHeart} />
-              <button className="icon-button" aria-label={`More actions for ${song.title}`} aria-haspopup="dialog" onClick={() => openActions([song], song.title)}>
-                <I.More />
-              </button>
-            </span>
-          </li>
-        )
-      })}
-    </ol>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
   )
 }
 
