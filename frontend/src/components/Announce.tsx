@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { usePlayer } from '../player/PlayerContext'
 
-// One polite live region for the app: a page change nothing else reads out, and
+// One polite live region for the app: the page you open, and
 // the track that starts playing.
 let say: (text: string) => void = () => {}
 
@@ -41,39 +41,39 @@ export function TrackAnnouncer() {
 }
 
 /**
- * After a page change, focus moves to the page's heading, so a screen reader reads it and Tab
- * starts from the page, not the link left behind. Not on the first load, nor while a dialog is
- * open (then the heading is announced instead). A page whose heading waits for its data gets
- * it when it shows, for 2 s or until you press a key or click; without one, main takes focus.
- * preventScroll keeps restoreScroll's place.
+ * After a page change, focus moves to the page's heading and its text is announced, so a screen
+ * reader says where you are and Tab starts from the page, not the link left behind. Not on the
+ * first load; under an open dialog, only the announcement. A heading that waits for its data
+ * gets focus when it shows, until you press a key or click, or 10 s pass; after 2 s without one,
+ * main holds focus meanwhile. preventScroll keeps restoreScroll's place.
  */
 export function usePageFocus(path: string, main: RefObject<HTMLElement | null>) {
   const first = useRef<string | undefined>(path)
   useEffect(() => {
-    if (path === first.current) return
+    // #/search becomes home under the search overlay: neither hop is a page to land on.
+    if (path === first.current || path === 'search') return void (first.current = path)
+    if (first.current === 'search') return void (first.current = path)
     first.current = undefined
     const root = main.current
     if (!root) return
     const user = ['keydown', 'pointerdown']
+    const focus = (el: HTMLElement) => !document.querySelector('dialog[open]') && el.focus({ preventScroll: true })
     // A lazy page shows after a pause; meanwhile Suspense keeps the old one, hidden.
-    const heading = () => [...root.querySelectorAll('h1')].find((h) => h.getClientRects().length)
-    const land = (el: HTMLElement) => {
-      stop()
-      const dialog = document.querySelector('dialog[open]')
-      if (dialog && el !== root) announce(el.textContent ?? '')
-      if (dialog) return
-      if (el !== root) el.tabIndex = -1
-      el.focus({ preventScroll: true })
-    }
     const check = () => {
-      const h = heading()
-      if (h) land(h)
+      const h = [...root.querySelectorAll('h1')].find((h) => h.getClientRects().length)
+      if (!h) return
+      stop()
+      announce(h.textContent ?? '')
+      h.tabIndex = -1
+      focus(h)
     }
     const watch = new MutationObserver(check)
-    const timer = setTimeout(() => land(root), 2000)
+    const hold = setTimeout(() => focus(root), 2000)
+    const cap = setTimeout(stop, 10000)
     function stop() {
       watch.disconnect()
-      clearTimeout(timer)
+      clearTimeout(hold)
+      clearTimeout(cap)
       for (const e of user) removeEventListener(e, stop, true)
     }
     watch.observe(root, { childList: true, subtree: true })

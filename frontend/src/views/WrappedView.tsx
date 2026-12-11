@@ -13,6 +13,7 @@ import { navigate } from '../lib/router'
 import { cx } from '../lib/format'
 import { Cover, coverPx, GRID_COVER } from '../components/Cover'
 import { Arrow } from '../components/Shortcuts'
+import { focusedByPointer } from '../components/Shell'
 import lib from '../components/Library.module.css'
 import s from './Wrapped.module.css'
 
@@ -124,7 +125,7 @@ function Cards({ data, byId }: { data: Wrapped; byId: Map<string, Album> }) {
       if (t.closest('input, textarea, select, [contenteditable]')) return
       // Enter and Space keep pressing a keyboard-focused button (the year picker, back and next);
       // after a click they step on, as the shell would otherwise take Space for play / pause.
-      const onControl = t.closest('button, a')?.matches(':focus-visible')
+      const onControl = !!t.closest('button, a') && !focusedByPointer()
       if (e.key === 'ArrowRight' || (!onControl && (e.key === ' ' || e.key === 'Enter'))) step(1)
       else if (e.key === 'ArrowLeft') step(-1)
       else if (e.key === 'Escape') leave()

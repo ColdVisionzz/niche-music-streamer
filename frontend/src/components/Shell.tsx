@@ -267,11 +267,13 @@ function isTextInput(el: EventTarget | null) {
 let viaPointer = false
 addEventListener('pointerdown', () => (viaPointer = true), true)
 addEventListener('keydown', (e) => e.key === 'Tab' && (viaPointer = false), true)
+/** Whether focus last moved by a pointer press rather than Tab: then Space is play / pause, not a click. */
+export const focusedByPointer = () => viaPointer
 
 // Keyboard-focused controls keep their native Space/arrow behaviour; mouse-focused ones don't,
 // so Space still toggles playback after clicking a button.
 function ownsKey(el: EventTarget | null, key: string) {
-  if (!(el instanceof HTMLElement) || viaPointer) return false
+  if (!(el instanceof HTMLElement) || focusedByPointer()) return false
   if (el instanceof HTMLInputElement && el.type === 'range') return key !== ' '
   return key === ' ' && (el.tagName === 'BUTTON' || el.tagName === 'A' || el instanceof HTMLInputElement)
 }
