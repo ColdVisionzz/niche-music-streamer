@@ -587,6 +587,7 @@
 }
 .songsSort button {
   flex: none;
+  white-space: nowrap; /* "recently liked" */
 }
 /* Phones: to the screen's edge, where "liked" peeks in. */
 @media (max-width: 860px) {
