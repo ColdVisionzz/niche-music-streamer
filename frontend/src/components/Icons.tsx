@@ -103,3 +103,110 @@ export const Down = () => (
     <path d="M6 9l6 6 6-6" />
   </Svg>
 )
+
+// Navigation and page icons (premium pass). Same grid and line as above.
+export const Home = () => (
+  <Svg>
+    <path d="M4 10.5L12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
+  </Svg>
+)
+/** Two records leaning on each other: the album shelf. */
+export const Albums = () => (
+  <Svg>
+    <rect x="3.5" y="6.5" width="13" height="13" rx="1.5" />
+    <path d="M7.5 3.5h11a2 2 0 0 1 2 2v11" />
+    <circle cx="10" cy="13" r="2" />
+  </Svg>
+)
+export const Artists = () => (
+  <Svg>
+    <circle cx="12" cy="8.5" r="4" />
+    <path d="M4.5 20c.8-3.8 3.8-6 7.5-6s6.7 2.2 7.5 6" />
+  </Svg>
+)
+export const Songs = () => (
+  <Svg>
+    <path d="M9 18V5.5l10-2V16" />
+    <circle cx="6.5" cy="18" r="2.5" />
+    <circle cx="16.5" cy="16" r="2.5" />
+  </Svg>
+)
+export const Stats = () => (
+  <Svg>
+    <path d="M5 20V12M10 20V5M15 20v-9M20 20v-5" />
+  </Svg>
+)
+/** A bookmark: albums someone asked to have added. */
+export const Wishlist = () => (
+  <Svg>
+    <path d="M6.5 4h11a1 1 0 0 1 1 1v15.5L12 16l-6.5 4.5V5a1 1 0 0 1 1-1z" />
+  </Svg>
+)
+export const Settings = () => (
+  <Svg>
+    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="17" r="2" />
+  </Svg>
+)
+export const Lyrics = () => (
+  <Svg>
+    <path d="M4.5 5.5h15v10h-9l-4 3.5v-3.5h-2z" />
+    <path d="M8 9h8M8 12h5" />
+  </Svg>
+)
+export const Back = () => (
+  <Svg>
+    <path d="M15 5l-7 7 7 7" />
+  </Svg>
+)
+export const Forward = () => (
+  <Svg>
+    <path d="M9 5l7 7-7 7" />
+  </Svg>
+)
+/** Sleep timer. */
+export const Moon = () => (
+  <Svg>
+    <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" />
+  </Svg>
+)
+export const Plus = () => (
+  <Svg>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+)
+export const Check = () => (
+  <Svg>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </Svg>
+)
+export const SignOut = () => (
+  <Svg>
+    <path d="M10 4.5H5.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1H10M15 8l4 4-4 4M19 12H9.5" />
+  </Svg>
+)
+export const Keyboard = () => (
+  <Svg>
+    <rect x="3" y="6" width="18" height="12" rx="1.5" />
+    <path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" />
+  </Svg>
+)
+export const Upload = () => (
+  <Svg>
+    <path d="M12 15V4.5M7.5 9L12 4.5 16.5 9M5 15v3.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V15" />
+  </Svg>
+)
+export const Clock = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="8" />
+    <path d="M12 7.5V12l3 2" />
+  </Svg>
+)
+/** Gift box: wrapped, the year in review. */
+export const Gift = () => (
+  <Svg>
+    <rect x="4" y="9" width="16" height="11" rx="1" />
+    <path d="M3 9h18M12 9v11M12 9c-1.5-3.5-5-4-5-1.5S10 9 12 9zM12 9c1.5-3.5 5-4 5-1.5S14 9 12 9z" />
+  </Svg>
+)

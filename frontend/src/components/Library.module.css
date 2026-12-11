@@ -3,70 +3,48 @@
   align-items: flex-end;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 20px 32px;
-  padding-bottom: 20px;
-  margin-bottom: 40px;
-  border-bottom: 1px solid var(--accent-line);
+  gap: var(--s4) var(--s6);
+  margin-bottom: var(--s6);
 }
 .pageTitle {
   margin: 0;
-  color: var(--accent);
-  font-size: clamp(28px, 4vw, 48px);
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+  color: var(--text);
+  font-size: var(--fs-display);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
   overflow-wrap: anywhere;
-}
-.pageTitle::before {
-  content: '> ';
-  content: '> ' / '';
-  color: var(--accent);
 }
 .pageHead .label {
   margin-bottom: 10px;
 }
 
-/* Options in brackets; the chosen one shows its brackets: [by artist]. */
+/* A row of chips; the chosen one is filled. */
 .segmented {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 1ch;
-}
-/* Starting a row (not after an inline label), the first bracket hangs in the margin, so the words
-   start at the page's edge, under the text above. */
-.segmented:first-child,
-.pageHead > .segmented,
-:is(h2, h3, p, .segmented) + .segmented {
-  margin-left: -1ch;
+  gap: var(--s2);
 }
 .segmented button {
-  padding: 4px 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
   border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 13px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
   text-transform: lowercase;
-  transition: color var(--t), scale var(--press-t);
-}
-.segmented button::before {
-  content: '[';
-  content: '[' / '';
-  color: transparent;
-}
-.segmented button::after {
-  content: ']';
-  content: ']' / '';
-  color: transparent;
+  transition: background-color var(--t), color var(--t), scale var(--press-t);
 }
 .segmented button:hover {
-  color: var(--text);
+  background: var(--hover);
 }
 .segmented button[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.segmented button[aria-pressed='true']::before,
-.segmented button[aria-pressed='true']::after {
-  color: var(--on-accent);
+  background: var(--text);
+  color: var(--bg);
 }
 
 /* Album grid */
