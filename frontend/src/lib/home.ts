@@ -20,6 +20,8 @@ export interface HomeItem {
   album: Album
   /** A short line under the artist: "2 days ago", "3/12 tracks". */
   note: string
+  /** "unfinished": the titles played (trackKey), so ▶ starts at the first one that wasn't (firstUnplayed). */
+  played?: Set<string>
 }
 
 export interface HomeRow {
@@ -98,10 +100,15 @@ export function unfinished(plays: AlbumPlay[], byId: Map<string, Album>, now: nu
   for (const [id, tracks] of played) {
     const album = byId.get(id)
     if (!album || album.songCount < 4 || tracks.size < 2 || tracks.size >= album.songCount * UNFINISHED_SHARE) continue
-    out.push({ album, note: `${tracks.size}/${album.songCount} tracks` })
+    out.push({ album, note: `${tracks.size}/${album.songCount} tracks`, played: tracks })
     if (out.length >= ROW) break
   }
   return out
+}
+
+/** Where "unfinished" picks up: the album's first song not among the titles played, else the first. */
+export function firstUnplayed(songs: { title: string }[], played: Set<string>): number {
+  return Math.max(0, songs.findIndex((s) => !played.has(trackKey(s.title))))
 }
 
 /**

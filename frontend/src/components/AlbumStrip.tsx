@@ -3,7 +3,7 @@ import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
 import { cx } from '../lib/format'
-import type { HomeItem } from '../lib/home'
+import { firstUnplayed, type HomeItem } from '../lib/home'
 import { themeFromCover, themeVars } from '../lib/theme'
 import { useLongPress } from '../lib/useLongPress'
 import { useRovingGrid } from '../lib/useRovingGrid'
@@ -31,7 +31,7 @@ export function AlbumStrip({ id, label, items, eager = 0 }: { id: string; label:
   )
 }
 
-function AlbumCard({ item: { album, note }, eager }: { item: HomeItem; eager: boolean }) {
+function AlbumCard({ item: { album, note, played }, eager }: { item: HomeItem; eager: boolean }) {
   const { client, notify, openAlbum } = useApp()
   const { playSongs } = usePlayer()
   // Right-click or a long press: the album's sheet. Scrolling the row lets a press go.
@@ -48,7 +48,8 @@ function AlbumCard({ item: { album, note }, eager }: { item: HomeItem; eager: bo
   }
   async function play() {
     try {
-      playSongs((await client.getAlbum(album.id)).song)
+      const songs = (await client.getAlbum(album.id)).song
+      playSongs(songs, played ? firstUnplayed(songs, played) : 0)
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Could not load album', 'error')
     }

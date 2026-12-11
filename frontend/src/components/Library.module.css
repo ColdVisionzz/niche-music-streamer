@@ -192,9 +192,24 @@
   opacity: 1;
   transform: none;
 }
+/* Touch has no hover to show it: a smaller ▶, always there, with a 44 px hit area. */
 @media (hover: none) {
   .cardPlay {
-    display: none;
+    right: 8px;
+    bottom: 8px;
+    width: 32px;
+    height: 32px;
+    opacity: 1;
+    transform: none;
+  }
+  .cardPlay svg {
+    width: 14px;
+    height: 14px;
+  }
+  .cardPlay::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
   }
 }
 .cardTitle,

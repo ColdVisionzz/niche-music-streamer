@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Album } from '../api/subsonic'
 import type { Wish } from '../api/niche'
-import { ago, freshInLibrary, homeRows, jumpBackIn, onThisDay, rediscover, resolvePlays, unfinished, unheard, wishNews, type AlbumPlay } from './home'
+import { ago, firstUnplayed, freshInLibrary, homeRows, jumpBackIn, onThisDay, rediscover, resolvePlays, unfinished, unheard, wishNews, type AlbumPlay } from './home'
 
 // Local noon, so the tests pass in any time zone.
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime() / 1000
@@ -31,7 +31,13 @@ describe('home rows', () => {
   it('unfinished: 2+ but under 60 % of the tracks in the last 14 days', () => {
     const tracks = (id: string, n: number, uts: number) => Array.from({ length: n }, (_, i) => play(id, uts - i, 'song ' + i))
     const plays = [...tracks('a', 3, NOW - 100), ...tracks('b', 6, NOW - 200), ...tracks('c', 1, NOW - 300), ...tracks('d', 3, NOW - 15 * 86400)]
-    expect(unfinished(plays, byId, NOW)).toEqual([{ album: byId.get('a'), note: '3/10 tracks' }])
+    expect(unfinished(plays, byId, NOW)).toEqual([{ album: byId.get('a'), note: '3/10 tracks', played: new Set(['song 0', 'song 1', 'song 2']) }])
+  })
+
+  it('unfinished picks up at the first song not played, by title', () => {
+    const songs = ['Intro', 'Two', 'Three'].map((title) => ({ title }))
+    expect(firstUnplayed(songs, new Set(['intro', 'three']))).toBe(1)
+    expect(firstUnplayed(songs, new Set(['intro', 'two', 'three']))).toBe(0)
   })
 
   it('rediscover: played a lot or rated 4+, not in the last 90 days', () => {
