@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { moveInQueue, queueWindow, restoreAt } from './queue'
+import { moveInQueue, queueWindow, restoreAt, undoAt } from './queue'
 
 const q = (index: number, original: string[] | null = null) => ({ queue: ['a', 'b', 'c', 'd', 'e'], index, original, loadId: 7 })
 const at = (s: { queue: string[]; index: number }) => s.queue[s.index]
@@ -82,5 +82,31 @@ describe('restoreAt', () => {
     expect(restoreAt(3, 1, 4)).toBe(4)
     expect(restoreAt(3, 2, 4)).toBe(4)
     expect(restoreAt(0, -3, 4)).toBe(0)
+  })
+})
+
+describe('undoAt', () => {
+  const [a, b, c, d, e] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }]
+  // Undo as the queue list does: append the removed entry, then move it to undoAt's place.
+  const undo = (queue: { id: string }[], index: number, song: { id: string }, next: { id: string } | undefined, offset: number) => {
+    const s = moveInQueue({ queue: [...queue, song], index }, queue.length, undoAt(queue, index, next, offset))
+    return { order: s.queue.map((x) => x.id).join(''), at: s.queue[s.index]!.id }
+  }
+
+  it('goes back before the entry that followed it, wherever that went', () => {
+    // a [b] c d e, d removed; then e moved up front: d still goes before e.
+    expect(undo([e, a, b, c], 2, d, e, 2)).toEqual({ order: 'deabc', at: 'b' })
+  })
+  it('goes back before the current track when that followed it, which keeps playing', () => {
+    expect(undo([a, c, d, e], 1, b, c, -1)).toEqual({ order: 'abcde', at: 'c' })
+  })
+  it('falls back to its place from the current track without a neighbour', () => {
+    // the last row removed, then the track moved on
+    expect(undo([a, b, c, d], 3, e, undefined, 2)).toEqual({ order: 'abcde', at: 'd' })
+    // its neighbour removed as well
+    expect(undo([a, b, c], 0, e, d, 2)).toEqual({ order: 'abec', at: 'a' })
+  })
+  it('picks the nearest copy of a neighbour queued twice', () => {
+    expect(undoAt([a, b, d, c, d], 1, d, 3)).toBe(4)
   })
 })

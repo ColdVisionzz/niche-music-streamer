@@ -95,13 +95,18 @@ export function resume(player: Player, saved: SavedQueue) {
   player.playSongs(saved.songs, saved.index)
 }
 
+/** The player as of PersistQueue's last render: it is always mounted, so this never goes stale. */
+let live: Player | null = null
+/** The player now, for work done seconds later from a component that may be gone (an undo). */
+export const latestPlayer = () => live
+
 /** Saves the queue while it changes and restores it once after sign-in. Renders nothing. */
 export function PersistQueue(): null {
   const player = usePlayer()
   const user = useApp().client.credentials.username
   const key = QUEUE_KEY + user
   const latest = useRef(player)
-  latest.current = player
+  latest.current = live = player
   /** The restored track and position, until it plays: its element may not have seeked yet. */
   const pending = useRef<{ id: string; position: number } | null>(null)
   const tried = useRef(false)

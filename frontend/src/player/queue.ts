@@ -27,3 +27,14 @@ export const queueWindow = (n: number, index: number, played: number, ahead: num
  * ended meanwhile doesn't misplace it. Removing a played row moved `index` up one, hence the +1.
  */
 export const restoreAt = (index: number, offset: number, n: number) => Math.max(0, Math.min(n, index + offset + (offset < 0 ? 1 : 0)))
+
+/**
+ * Where an undone removal goes back in: before the entry that followed it, if that is still
+ * in `queue` (the occurrence nearest the fallback, for a song queued twice), else `restoreAt`'s place.
+ */
+export function undoAt<T>(queue: T[], index: number, next: T | undefined, offset: number): number {
+  const at = restoreAt(index, offset, queue.length)
+  let best = -1
+  queue.forEach((x, j) => x === next && (best < 0 || Math.abs(j - at) < Math.abs(best - at)) && (best = j))
+  return best < 0 ? at : best
+}

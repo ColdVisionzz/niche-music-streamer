@@ -2,7 +2,8 @@ import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, typ
 import type { Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
-import { moveInQueue, queueWindow, restoreAt } from '../player/queue'
+import { moveInQueue, queueWindow, undoAt } from '../player/queue'
+import { latestPlayer } from '../player/persist'
 import { cx, formatPlays, formatTime } from '../lib/format'
 import { href } from '../lib/router'
 import { useSwipe } from '../lib/useSwipe'
@@ -48,10 +49,6 @@ function dropIndex(d: Drag): number {
 export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | null> }) {
   const p = usePlayer()
   const { notify } = useApp()
-  // The player as it is when an undo is pressed, seconds later.
-  // frozen if this list unmounts first; then the row returns at its old place from the then-current track.
-  const player = useRef(p)
-  player.current = p
   const plays = useTrackPlays()
   const [drag, setDrag] = useState<Drag>()
   const [lift, setLift] = useState<{ from: number; at: number }>()
@@ -167,24 +164,27 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
   }
 
   /**
-   * Removes row i, with `removed x [ undo ]`; undo puts the same entry back as many places from
-   * the current track as it was. `focus`: the control to focus in the row that takes its place.
+   * Removes row i, with `removed x [ undo ]`; undo puts the same entry back before the one that
+   * followed it, or, if that is gone too, as many places from the current track as it was.
+   * `focus`: the control to focus in the row that takes its place.
    */
   function remove(i: number, focus?: string) {
     const song = p.queue[i]
     if (!song || i === p.index) return
     const offset = i - p.index
+    const next = p.queue[i + 1]
     p.removeAt(i)
     say(`Removed ${song.title}`)
     notify(`removed ${song.title}`, 'info', {
       action: {
         label: 'undo',
         run: () => {
-          const q = player.current
+          // This list may be gone by now (the side panel closed, another page): ask the always-mounted one.
+          const q = latestPlayer() ?? p
           const n = q.queue.length
           // Appended, then moved: both apply to the latest queue, in order.
           q.enqueue([song])
-          q.move(n, restoreAt(q.index, offset, n))
+          q.move(n, undoAt(q.queue, q.index, next, offset))
         },
       },
     })
