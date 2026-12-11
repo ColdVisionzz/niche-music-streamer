@@ -261,7 +261,8 @@ function ownsKey(el: EventTarget | null, key: string) {
   return key === ' ' && (el.tagName === 'BUTTON' || el.tagName === 'A' || el instanceof HTMLInputElement)
 }
 
-const sheetOpen = () => !!document.querySelector('dialog[open]')
+// The action sheets (album or track, more, a queue menu); full-screen lyrics keep Space as play/pause.
+const sheetOpen = () => !!document.querySelector(`dialog[open].${lib.sheet}`)
 
 /** Shortcuts outside text fields. `openSearch` is undefined while the search overlay is open. */
 function useKeyboardShortcuts(openSearch?: (initial: string) => void) {
