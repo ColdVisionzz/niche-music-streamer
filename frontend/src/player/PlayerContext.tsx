@@ -721,6 +721,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     onError: active((el) => {
       setBuffering(false)
       setAudioLoading(false) // never leave the cover warm-up paused
+      if (feed && seg.current) {
+        // The MediaSource itself failed: a CSP still without `blob:` in media-src (a Caddy that
+        // kept its old config), or a browser that won't decode it. The plain path never needed
+        // it, so drop the feed for this session; the start effect reloads the song from here.
+        resumeAt.current = position(el) || null
+        feed.stop()
+        seg.current = null
+        setTrackStart(0)
+        setFeed(null)
+        return
+      }
       void handleError(el)
     }),
   }

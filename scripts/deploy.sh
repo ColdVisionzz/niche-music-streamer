@@ -20,4 +20,8 @@ data=/srv/niche/data
 # .backup, not cp: the live DB is in WAL mode.
 [ ! -f $data/navidrome/navidrome.db ] || sqlite3 $data/navidrome/navidrome.db ".backup /srv/backups/navidrome-$ts.db"
 tar czf /srv/backups/niche-$ts.tgz -C $data niche
-cd /srv/niche && ./up.sh /srv/music'
+cd /srv/niche && ./up.sh /srv/music
+# ./Caddyfile is a single-file bind mount: the push replaced the file (a new inode) and the
+# running container still reads the old one. Recreate it so a CSP or route change goes live.
+# every deploy, about a second of downtime; diff the Caddyfile first if that matters.
+MUSIC_DIR=/srv/music docker compose up -d --no-deps --force-recreate caddy'
