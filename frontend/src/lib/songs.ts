@@ -34,12 +34,13 @@ async function fetchAll(client: Client) {
 
 async function refresh(client: Client) {
   loadedFor = client
+  // Cleared before any await, so a second loadSongs meanwhile waits on this refresh instead of starting one.
+  if (state.error) set({ songs: state.songs })
   const key = 'songs:' + client.credentials.username
   if (!state.songs) {
     const cached = await idbGet<Song[]>(key)
     if (cached && loadedFor === client && !state.songs) set({ songs: cached })
   }
-  if (state.error) set({ songs: state.songs })
   try {
     const songs = await fetchAll(client)
     if (loadedFor !== client) return
@@ -62,10 +63,17 @@ export function useAllSongs() {
   return { ...snapshot, retry: () => void refresh(client) }
 }
 
-/** Every song, for code that needs them once (a click) without keeping a page subscribed. */
+/**
+ * Every song, for code that needs them once (a click) without keeping a page subscribed. A failed
+ * load is tried again; it rejects with the error when there are no songs, not even cached ones.
+ */
 export function loadSongs(client: Client): Promise<Song[] | undefined> {
-  if (loadedFor !== client) pending = refresh(client)
-  return state.songs ? Promise.resolve(state.songs) : pending.then(() => state.songs)
+  if (loadedFor !== client || state.error) pending = refresh(client)
+  if (state.songs) return Promise.resolve(state.songs)
+  return pending.then(() => {
+    if (!state.songs && state.error) throw state.error
+    return state.songs
+  })
 }
 
 /** Forget the in-memory list, for sign-out. (session.ts clears the IndexedDB copy.) */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Song } from '../api/subsonic'
-import { FADE, fadeStep, parseSleep, sleepLeft } from './sleep'
+import { FADE, fadeStep, parseSleep, playedOut, sleepLeft } from './sleep'
 
 const song = (id: string, albumId: string) => ({ id, albumId }) as Song
 
@@ -22,6 +22,19 @@ describe('sleepLeft', () => {
     expect(sleepLeft(a, 0, { song: song('s2', 'a'), next: song('s3', 'b'), left: 12 })).toBe(12)
     expect(sleepLeft(a, 0, { song: song('s2', 'a'), left: 3 })).toBe(3)
     expect(sleepLeft(a, 0, { song: song('s3', 'b'), left: 200 })).toBe(0)
+  })
+})
+
+describe('playedOut', () => {
+  const queue = [song('s1', 'a'), song('s2', 'a'), song('s3', 'b')]
+  it("is the album's end when the last tick was on its final track and the queue moved one on", () => {
+    // A throttled phone tab: the last tick came 30 s before the end, the next on the next album.
+    expect(playedOut({ left: 30, index: 1, id: 's2' }, queue, 2)).toBe(true)
+  })
+  it('is the listener choosing other music otherwise', () => {
+    expect(playedOut({ left: Infinity, index: 0, id: 's1' }, queue, 1)).toBe(false) // not on the final track
+    expect(playedOut({ left: 30, index: 1, id: 's2' }, queue, 0)).toBe(false) // jumped elsewhere
+    expect(playedOut({ left: 30, index: 1, id: 's2' }, [song('x', 'c'), song('y', 'c'), song('z', 'c')], 2)).toBe(false) // a new queue
   })
 })
 

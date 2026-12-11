@@ -73,6 +73,13 @@ function watch(client: Client) {
   }
 }
 
+/** Forget the last account's list, for sign-out; a poll still in flight is dropped. */
+export function resetNowPlaying() {
+  current = null
+  lastOk = 0
+  set(EMPTY)
+}
+
 /** The other users playing something now; empty while nobody is (or until the first answer). */
 export function useNowPlaying(): NowPlayingEntry[] {
   const { client } = useApp()

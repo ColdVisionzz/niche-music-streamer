@@ -6,6 +6,7 @@ import { clearCaches, clearSession, loadSession, saveSession } from './session'
 import { resetLibrary } from './lib/library'
 import { resetSongs } from './lib/songs'
 import { resetHearts } from './lib/hearts'
+import { resetNowPlaying } from './lib/nowPlaying'
 import { resetPlayHistory } from './lib/scrobbles'
 import { resetAdmin } from './lib/admin'
 import { listenedStore } from './lib/listened'
@@ -31,6 +32,7 @@ export function App() {
     resetLibrary()
     resetSongs()
     resetHearts()
+    resetNowPlaying()
     listenedStore.reset()
     ratingsStore.reset()
     picksStore.reset()

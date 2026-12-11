@@ -56,8 +56,15 @@ export function fadeStep(f: Fade | null, left: number, volume: number, playing: 
 
 /** Pause this close to the end of a track, before the next one starts. */
 const EDGE = 0.4
-/** An album left with more than this still to play was left by the listener, not by its end. */
-const CHOSEN = 2
+
+/**
+ * An album timer that finds another album playing: whether its album played out on its own
+ * (pause) rather than the listener choosing other music (cancel). `last` is the previous tick:
+ * its seconds left (finite on the album's final track), queue index and song. Decided by the
+ * queue, not the time: a phone throttles the ticks to seconds apart.
+ */
+export const playedOut = (last: { left: number; index: number; id?: string }, queue: Song[], index: number) =>
+  Number.isFinite(last.left) && index === last.index + 1 && queue[last.index]?.id === last.id
 
 /**
  * Runs the timer against the player and returns the whole seconds left (Infinity while unknown),
@@ -73,7 +80,7 @@ export function useSleepTimer(p: Player): number | null {
 
   useEffect(() => {
     if (!sleep) return
-    let prev = Infinity
+    let prev: { left: number; index: number; id?: string } = { left: Infinity, index: -1 }
     const tick = () => {
       const { audio, trackStart, current, queue, index, playing, volume, setVolume, toggle } = latest.current
       // The song's own length: on a gapless run the element's duration spans several tracks.
@@ -84,13 +91,13 @@ export function useSleepTimer(p: Player): number | null {
       // throttled tab) the next track plays for up to a quarter second before the pause.
       if (l < EDGE) {
         // Other music chosen before the album ended: the timer ends without pausing it.
-        const chosen = 'end' in sleep && sleep.end === 'album' && current && current.albumId !== sleep.id && prev > CHOSEN
+        const chosen = 'end' in sleep && sleep.end === 'album' && current && current.albumId !== sleep.id && !playedOut(prev, queue, index)
         if (chosen) notify('Sleep timer cancelled')
         else if (playing) toggle()
         cancelSleep() // the cleanup below puts the volume back
         return
       }
-      prev = l
+      prev = { left: l, index, id: current?.id }
       const step = fadeStep(fade.current, l, volume, playing)
       fade.current = step.fade
       if (step.volume !== undefined) setVolume(step.volume)

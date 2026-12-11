@@ -34,12 +34,20 @@ const UNFINISHED_SHARE = 0.6
 const REDISCOVER_DAYS = 90
 const FRESH_DAYS = 90
 
-/** The rows whose album matched the library (`ids`, from playcounts' countsFor), newest first. */
+let resolved: { rows: Scrobble[]; ids: Map<string, string>; plays: AlbumPlay[] } | null = null
+/**
+ * The rows whose album matched the library (`ids`, from playcounts' countsFor), newest first.
+ * Kept per history and match like countsFor: home and every artist page ask for it. Don't mutate it.
+ */
 export function resolvePlays(rows: Scrobble[], ids: Map<string, string>): AlbumPlay[] {
-  return rows.flatMap((r) => {
-    const albumId = r.album ? ids.get(JSON.stringify([r.artist, r.album])) : undefined
-    return albumId ? [{ uts: r.uts, albumId, track: r.track }] : []
-  })
+  if (resolved?.rows !== rows || resolved.ids !== ids) {
+    const plays = rows.flatMap((r) => {
+      const albumId = r.album ? ids.get(JSON.stringify([r.artist, r.album])) : undefined
+      return albumId ? [{ uts: r.uts, albumId, track: r.track }] : []
+    })
+    resolved = { rows, ids, plays }
+  }
+  return resolved.plays
 }
 
 /** "today", "yesterday", "5 days ago", "3 weeks ago", "4 months ago", "2 years ago". By local days. */

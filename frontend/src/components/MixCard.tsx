@@ -18,10 +18,15 @@ export function MixStrip({ mixes, day }: { mixes: Mix[]; /** dayNumber, so the o
   const playsOf = useTrackPlays()
   const { client, notify } = useApp()
   // Every song is a big download, so home doesn't load it: pointing at or focusing the row starts it.
-  const warm = () => void loadSongs(client)
+  const warm = () => void loadSongs(client).catch(() => {}) // a click says what went wrong
   const covers = useMemo(() => mixes.map((m) => mixCovers(m, albums ?? [])), [mixes, albums])
   async function play(mix: Mix, art: Album[]) {
-    const songs = await loadSongs(client)
+    let songs
+    try {
+      songs = await loadSongs(client)
+    } catch (err) {
+      return notify(`couldn't load the songs: ${(err as Error).message}`, 'error')
+    }
     if (!songs || !playsOf) return notify('the library is still loading')
     const seed = mixSongs(mix, songs, playsOf, day)
     if (!seed.length) return notify('no songs found for this mix', 'error')

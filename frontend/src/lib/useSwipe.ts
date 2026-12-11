@@ -115,6 +115,8 @@ export function useSwipe(opts: SwipeOptions) {
       if (g) return
       drop = false
       if (e.pointerType !== 'touch' || !matchMedia('(pointer: coarse)').matches) return
+      // The bar's seek and volume sliders (a tablet shows them) drag on their own.
+      if ((e.target as Element).closest?.('input, [data-noswipe]')) return
       const a = stop()
       g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, atTop: scrollY <= 0, axis: null, far: 0, base: 0, el: null, trail: [] }
       // Caught mid-flight: carry on from where it is, on its axis.
