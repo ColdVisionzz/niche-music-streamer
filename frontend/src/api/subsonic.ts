@@ -172,6 +172,7 @@ export function buildUrl(creds: Credentials, endpoint: string, params: Params = 
 }
 
 export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicError) => void) {
+  const coverUrls = new Map<string, string>()
   async function call<T>(endpoint: string, params: Params = {}): Promise<T> {
     let res: Response
     try {
@@ -280,8 +281,14 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
      * Navidrome passes an original that already fits through as is (PNGs of 300+ KB); with it,
      * every one is re-encoded as WebP. A non-square cover gets transparent padding.
      */
-    coverArtUrl: (id: string | undefined, size: number) =>
-      id ? buildUrl(creds, 'getCoverArt', { id, size, ...(size > 0 && { square: true }), rev: COVER_REV }) : undefined,
+    // Each cover asks twice per render: a grid of 500 built 1,000 query strings every time.
+    coverArtUrl: (id: string | undefined, size: number) => {
+      if (!id) return undefined
+      const k = `${id}\0${size}`
+      let url = coverUrls.get(k)
+      if (url === undefined) coverUrls.set(k, (url = buildUrl(creds, 'getCoverArt', { id, size, ...(size > 0 && { square: true }), rev: COVER_REV })))
+      return url
+    },
   }
 }
 
