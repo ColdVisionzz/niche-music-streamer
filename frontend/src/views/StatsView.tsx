@@ -251,7 +251,7 @@ function TopList({ dim, label, stats, active }: { dim: Dimension; label: string;
       {!items.length && <p className={s.faint}>No scrobbles in this period.</p>}
       <ol className={s.list}>{shown.map((item, i) => row(item, i + 1))}</ol>
       {items.length > 10 && (
-        <button className="link-button" onClick={() => setMore((m) => !m)}>
+        <button className="link-button" aria-expanded={more} onClick={() => setMore((m) => !m)}>
           {more ? '[ less ]' : '[ more ]'}
         </button>
       )}
