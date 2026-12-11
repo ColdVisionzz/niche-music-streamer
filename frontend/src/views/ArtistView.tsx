@@ -86,10 +86,7 @@ export function ArtistView({ id }: { id: string }) {
     formatPlays(plays),
     // Non-breaking hyphens: a phone wrapped the date after "2025-".
     yours && `first played ${new Date(yours.first * 1000).toLocaleDateString('sv-SE').replace(/-/g, '\u2011')}`,
-  ]
-    .filter(Boolean)
-    .map((part) => String(part).replace(/ /g, '\u00a0')) // "75 plays" never splits over two lines
-    .join(' · ')
+  ].filter(Boolean)
 
   async function play(shuffle: boolean) {
     try {
@@ -118,7 +115,11 @@ export function ArtistView({ id }: { id: string }) {
         <div>
           <p className="label">artist</p>
           <h1 className={s.heroTitle}>{name}</h1>
-          <p className={s.heroMeta}>{meta}</p>
+          <p className={cx('dots', s.heroMeta)}>
+            {meta.map((part, i) => (
+              <span key={i}>{part}</span>
+            ))}
+          </p>
           {yours?.months && (
             <p
               className={s.spark}
@@ -147,7 +148,7 @@ export function ArtistView({ id }: { id: string }) {
       {mostPlayed.length > 0 && (
         <>
           <h2 className={s.sectionLabel}>your most played</h2>
-          <TrackList songs={mostPlayed} stats />
+          <TrackList songs={mostPlayed} stats noArtist />
         </>
       )}
       <h2 className={s.sectionLabel}>albums</h2>

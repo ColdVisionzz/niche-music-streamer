@@ -51,48 +51,52 @@ export function SongsView() {
   return (
     <section>
       <header className={cx(s.pageHead, s.songsHead)}>
-        <div>
-          <p className="label">
-            {songs && list ? [`${q || liked ? `${num(list.length)} of ` : ''}${num(songs.length)} songs`, formatListenedShort(seconds)].filter(Boolean).join(' · ') : '\u00a0'}
-          </p>
-          <h1 className={s.pageTitle}>songs</h1>
-        </div>
+        <h1 className={s.pageTitle}>songs</h1>
         <div className={s.songsTools}>
           {/* The whole sorted, filtered list, not only the rows rendered so far. */}
           <button className="btn btn-primary" disabled={!list?.length} onClick={() => list && p.playSongs(shuffled(list))}>
             <I.Shuffle /> Shuffle all
           </button>
-          <div className={s.segmented} role="group" aria-label="Sort songs">
-            {SONG_SORTS.map((key) => (
+          {/* The sorts and "liked" in one row, on a phone one that scrolls sideways. */}
+          <div className={s.songsSort}>
+            <div className={s.segmented} role="group" aria-label="Sort songs">
+              {SONG_SORTS.map((key) => (
+                <button
+                  key={key}
+                  aria-pressed={sort === key}
+                  onClick={() => {
+                    localStorage.setItem('niche.songSort', key)
+                    setSort(key)
+                  }}
+                >
+                  {LABELS[key]}
+                </button>
+              ))}
+            </div>
+            <div className={s.segmented}>
               <button
-                key={key}
-                aria-pressed={sort === key}
+                aria-pressed={liked}
                 onClick={() => {
-                  localStorage.setItem('niche.songSort', key)
-                  setSort(key)
+                  localStorage.setItem(LIKED, liked ? '0' : '1')
+                  setLiked(!liked)
                 }}
               >
-                {LABELS[key]}
+                ♥ liked
               </button>
-            ))}
-          </div>
-          <div className={s.segmented}>
-            <button
-              aria-pressed={liked}
-              onClick={() => {
-                localStorage.setItem(LIKED, liked ? '0' : '1')
-                setLiked(!liked)
-              }}
-            >
-              ♥ liked
-            </button>
+            </div>
           </div>
         </div>
       </header>
-      <label className={s.songsFilter}>
-        <span className="label">filter</span>
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="title, artist or album" autoComplete="off" spellCheck={false} />
-      </label>
+      {/* The count beside the filter, as on albums. */}
+      <div className={s.filterRow}>
+        <label className={s.songsFilter}>
+          <span className="label">filter</span>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="title, artist…" autoComplete="off" spellCheck={false} />
+        </label>
+        <span className={s.filterCount}>
+          {songs && list ? [`${q || liked ? `${num(list.length)} of ` : ''}${num(songs.length)} songs`, formatListenedShort(seconds)].filter(Boolean).join(' · ') : '\u00a0'}
+        </span>
+      </div>
       {list && <SongRows key={`${sort}\n${q}\n${liked}`} songs={list} />}
       <Status
         error={list ? undefined : error}

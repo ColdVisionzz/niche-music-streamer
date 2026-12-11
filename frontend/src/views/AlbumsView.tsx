@@ -166,7 +166,7 @@ function AlbumFilters({ filter, faceted, total }: { filter: AlbumFilter; faceted
       <div className={s.filterRow}>
         <label className={s.songsFilter}>
           <span className="label">filter</span>
-          <input type="search" value={filter.q} onChange={(e) => set('q', e.target.value, false)} placeholder="album, artist or genre" autoComplete="off" spellCheck={false} />
+          <input type="search" value={filter.q} onChange={(e) => set('q', e.target.value, false)} placeholder="album, artist…" autoComplete="off" spellCheck={false} />
         </label>
         <span className={s.filterCount}>{faceted && total !== undefined ? `${active ? `${faceted.albums.length.toLocaleString()} of ` : ''}${total.toLocaleString()} albums` : '\u00a0'}</span>
         {active && (

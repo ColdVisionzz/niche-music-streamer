@@ -6,12 +6,12 @@
   margin-top: 0;
 }
 
-/* One line of fixed-width cards. It bleeds 16 px into the page's side padding (at least 16 px at
-   every width), and each card's 8 px padding brings the covers back in line with the labels. */
+/* One line of fixed-width cards. Each card's 8 px padding sits in the page's side padding, so the
+   covers line up with the labels. Phones bleed it to the screen's edge, 16 px. */
 .strip {
   list-style: none;
-  margin: 0 -16px;
-  padding: 0 8px 8px;
+  margin: 0 -8px;
+  padding: 0 0 8px;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: clamp(152px, 12vw, 196px);
@@ -19,7 +19,6 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
-  scroll-padding-inline: 8px;
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
@@ -43,6 +42,9 @@
 
 @media (max-width: 860px) {
   .strip {
+    margin: 0 -16px;
+    padding: 0 8px 8px;
+    scroll-padding-inline: 8px;
     grid-auto-columns: 40vw;
   }
 }

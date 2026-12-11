@@ -9,8 +9,8 @@
 
 .strip {
   list-style: none;
-  margin: 0 -16px;
-  padding: 0 8px 8px;
+  margin: 0 -8px;
+  padding: 0 0 8px;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: clamp(152px, 12vw, 196px);
@@ -18,12 +18,14 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
-  scroll-padding-inline: 8px;
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
 @media (max-width: 860px) {
   .strip {
+    margin: 0 -16px;
+    padding: 0 8px 8px;
+    scroll-padding-inline: 8px;
     grid-auto-columns: 40vw;
   }
 }
@@ -47,8 +49,16 @@
   text-align: left;
   scale: none;
 }
+/* Focus as on an album card: the ring round the cover, inside the strip's clip. */
 .mix:focus-visible {
-  outline-offset: 10px;
+  outline: none;
+}
+.mix:focus-visible .collage {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.mix:focus-visible .title {
+  color: var(--accent);
 }
 
 .collage {

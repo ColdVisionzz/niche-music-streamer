@@ -14,8 +14,9 @@ import s from './Library.module.css'
  * `numbered` shows track numbers and scrobble counts (album view); otherwise rows show art, artist
  * and album, and with `stats` also scrobbles and listened time (songs page). A row plays `queue`
  * from its index when given (the songs page: the whole list, of which `songs` are the first rows).
+ * `noArtist` leaves the artist out where it is the page's own (the artist page).
  */
-export function TrackList({ songs, queue = songs, numbered, stats }: { songs: Song[]; queue?: Song[]; numbered?: boolean; stats?: boolean }) {
+export function TrackList({ songs, queue = songs, numbered, stats, noArtist }: { songs: Song[]; queue?: Song[]; numbered?: boolean; stats?: boolean; noArtist?: boolean }) {
   const { openActions } = useApp()
   const p = usePlayer()
   const plays = useTrackPlays()
@@ -26,7 +27,7 @@ export function TrackList({ songs, queue = songs, numbered, stats }: { songs: So
     return !!song
   })
   return (
-    <ol className={cx(s.tracks, numbered && s.numbered, !numbered && stats && s.withStats)} {...press}>
+    <ol className={cx(s.tracks, numbered && s.numbered, !numbered && stats && s.withStats, noArtist && s.noArtist)} {...press}>
       {songs.map((song, i) => {
         const isCurrent = p.current?.id === song.id
         return (
@@ -51,18 +52,18 @@ export function TrackList({ songs, queue = songs, numbered, stats }: { songs: So
                 <span className={s.trackText}>
                   <span className={s.trackTitle}>{song.title}</span>
                   {/* Phones only, where the linked meta column is hidden; the sheet links instead. */}
-                  <span className={s.trackSub}>
-                    {song.artist} · {song.album}
-                  </span>
+                  <span className={s.trackSub}>{noArtist ? song.album : `${song.artist} · ${song.album}`}</span>
                 </span>
               )}
             </button>
             {/* Artist and album are cells of their own, so each column starts at one x on every row. */}
             {!numbered && (
               <>
-                <a className={s.trackMeta} href={song.artistId ? href('artist', song.artistId) : undefined}>
-                  {song.artist}
-                </a>
+                {!noArtist && (
+                  <a className={s.trackMeta} href={song.artistId ? href('artist', song.artistId) : undefined}>
+                    {song.artist}
+                  </a>
+                )}
                 <a className={s.trackMeta} href={href('album', song.albumId)}>
                   {song.album}
                 </a>

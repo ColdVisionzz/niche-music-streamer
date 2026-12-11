@@ -30,6 +30,13 @@
   flex-wrap: wrap;
   gap: 4px 1ch;
 }
+/* Starting a row (not after an inline label), the first bracket hangs in the margin, so the words
+   start at the page's edge, under the text above. */
+.segmented:first-child,
+.pageHead > .segmented,
+:is(h2, h3, p, .segmented) + .segmented {
+  margin-left: -1ch;
+}
 .segmented button {
   padding: 4px 0;
   border: 0;
@@ -402,6 +409,11 @@
   align-items: center;
   gap: 10px;
 }
+/* A plain button's padding hangs before it, so one that wraps to a new line has its bracket at the
+   page's edge, under the cover. */
+.heroActions > :global(.btn:not(.btn-primary)) {
+  margin-left: -1ch;
+}
 
 .sectionLabel {
   margin: 56px 0 16px;
@@ -438,6 +450,9 @@
    160 px fits "1234 plays · 102.8 h". */
 .withStats .track {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 160px 52px auto;
+}
+.noArtist .track {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 160px 52px auto;
 }
 .track:hover {
   background: var(--hover);
@@ -542,6 +557,29 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 32px;
+  min-width: 0;
+}
+/* The row hangs its first bracket instead, so a scroll doesn't clip it. */
+.songsSort {
+  display: flex;
+  gap: 0 2ch;
+  min-width: 0;
+  margin-left: -1ch;
+}
+.songsSort .segmented {
+  flex-wrap: nowrap;
+  margin-left: 0;
+}
+.songsSort button {
+  flex: none;
+}
+/* Phones: to the screen's edge, where "liked" peeks in. */
+@media (max-width: 860px) {
+  .songsSort {
+    margin-right: -16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
 }
 .songsFilter {
   display: flex;
@@ -558,6 +596,7 @@
   background: transparent;
   color: var(--text);
   font: inherit;
+  text-overflow: ellipsis;
   appearance: none;
 }
 .songsFilter input::placeholder {
@@ -570,9 +609,13 @@
 .songsFilter:focus-within :global(.label) {
   color: var(--accent);
 }
-/* iOS zooms the page into a field under 16 px, and stays zoomed. */
+/* iOS zooms the page into a field under 16 px, and stays zoomed. 44 px to tap into. */
 @media (pointer: coarse) {
+  .songsFilter {
+    padding-block: 5px;
+  }
   .songsFilter input {
+    height: 44px;
     font-size: max(16px, 1em);
   }
 }
@@ -657,6 +700,7 @@
     row-gap: 0;
   }
   .segmented button {
+    min-height: 44px;
     padding-block: 11px;
   }
   .letters {
@@ -1366,7 +1410,8 @@ button.recentRow:hover {
   }
   .track,
   .numbered .track,
-  .withStats .track {
+  .withStats .track,
+  .noArtist .track {
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
   .trackMeta,
