@@ -127,7 +127,7 @@ button:disabled {
 }
 /* Headings and main take focus after a page change (Announce.tsx) for screen readers only; a box
    around the page title on every visit reads as a glitch. */
-[tabindex='-1']:focus-visible {
+:is(h1, h2, h3, main, dialog)[tabindex='-1']:focus-visible {
   outline: none;
 }
 

@@ -599,11 +599,6 @@
   background: var(--accent);
   pointer-events: none;
 }
-.queueMenu {
-  display: grid;
-  justify-items: start;
-  gap: var(--s1);
-}
 .queueMain {
   flex: 1;
   min-width: 0;

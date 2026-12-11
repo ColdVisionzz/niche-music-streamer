@@ -342,49 +342,62 @@ function QueueMenu({ song, i, say, remove, onClose }: { song: Song; i: number; s
   }
 
   return (
-    <dialog ref={ref} className={l.sheet} aria-labelledby={titleId} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
-      <div className={l.sheetBody}>
-        <p className="label">{current ? 'Now playing' : `Queue · ${i + 1} of ${n}`}</p>
-        <div>
-          <h2 className={l.sheetTitle} id={titleId}>
+    // The same rows as the track menu (TrackActions), so both sheets read alike.
+    <dialog ref={ref} className={cx(l.sheet, l.menu)} aria-labelledby={titleId} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
+      <div className={l.menuHead}>
+        <Cover id={song.coverArt} albumId={song.albumId} size={56} />
+        <div className={l.menuHeadText}>
+          <h2 className={l.menuTitle} id={titleId}>
             {song.title}
           </h2>
-          <p className={s.faint}>{song.artist}</p>
-        </div>
-        <div className={s.queueMenu}>
-          {!current && (
-            <button className="btn" onClick={() => (p.playAt(i), close())}>
-              Play now
-            </button>
-          )}
-          {!current && i !== p.index + 1 && (
-            // Out, and back in as a marked copy (labelled next up); marking the entry itself would
-            // mark the library's song object, next up in every later queue too.
-            <button className="btn" onClick={() => (p.removeAt(i), playNextFrom(p, [song]), say(`${song.title} plays next`), close())}>
-              Play next
-            </button>
-          )}
-          {!current && i !== n - 1 && (
-            <button className="btn" onClick={moveTo(n - 1, `Moved ${song.title} to the end of the queue`)}>
-              Move to end
-            </button>
-          )}
-          <a className="btn" href={href('album', song.albumId)} onClick={close}>
-            Go to album
-          </a>
-          {song.artistId && (
-            <a className="btn" href={href('artist', song.artistId)} onClick={close}>
-              Go to artist
-            </a>
-          )}
-          {!current && (
-            // Its row is gone: focus goes to the next row's button, or the one before at the end.
-            <button className="btn" onClick={() => (remove(i, '[aria-haspopup]'), close())}>
-              Remove from queue
-            </button>
-          )}
+          <p className={l.menuSub}>
+            {song.artist} · {current ? 'now playing' : `${i + 1} of ${n}`}
+          </p>
         </div>
       </div>
+      {!current && (
+        <div className={l.menuGroup}>
+          <button className={l.menuItem} onClick={() => (p.playAt(i), close())}>
+            <I.Play />
+            <span>play now</span>
+          </button>
+          {i !== p.index + 1 && (
+            // Out, and back in as a marked copy (labelled next up); marking the entry itself would
+            // mark the library's song object, next up in every later queue too.
+            <button className={l.menuItem} onClick={() => (p.removeAt(i), playNextFrom(p, [song]), say(`${song.title} plays next`), close())}>
+              <I.Next />
+              <span>play next</span>
+            </button>
+          )}
+          {i !== n - 1 && (
+            <button className={l.menuItem} onClick={moveTo(n - 1, `Moved ${song.title} to the end of the queue`)}>
+              <I.Down />
+              <span>move to end</span>
+            </button>
+          )}
+        </div>
+      )}
+      <div className={l.menuGroup}>
+        <a className={l.menuItem} href={href('album', song.albumId)} onClick={close}>
+          <I.Albums />
+          <span>go to album</span>
+        </a>
+        {song.artistId && (
+          <a className={l.menuItem} href={href('artist', song.artistId)} onClick={close}>
+            <I.Artists />
+            <span>go to artist</span>
+          </a>
+        )}
+      </div>
+      {!current && (
+        <div className={l.menuGroup}>
+          {/* Its row is gone: focus goes to the next row's button, or the one before at the end. */}
+          <button className={l.menuItem} onClick={() => (remove(i, '[aria-haspopup]'), close())}>
+            <I.Close />
+            <span>remove from queue</span>
+          </button>
+        </div>
+      )}
     </dialog>
   )
 }
