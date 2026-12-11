@@ -7,6 +7,7 @@ import { cx, formatTime, tabTitle } from '../lib/format'
 import { toggleMute } from '../lib/commands'
 import { cancelSleep, useSleep, useSleepTimer } from '../lib/sleep'
 import { useSwipe, type Dir } from '../lib/useSwipe'
+import { useApp } from '../AppContext'
 import { Cover } from './Cover'
 import { toggleQueue, usePanelOpen, useWide } from './SidePanel'
 import { HeartButton } from './TrackList'
@@ -109,11 +110,21 @@ function useTabTitle(song: Song | undefined, playing: boolean) {
 }
 
 /** The sleep timer's countdown while a timer runs, first in the bar's right cluster, on a
- * phone a tab on its top edge; a click cancels it. */
+ * phone a tab on its top edge; a click cancels it. Without one, on a wide screen, `zz` opens the
+ * track's sheet at its presets; a phone has ⋯ on Now Playing. */
 function SleepTimer() {
-  const left = useSleepTimer(usePlayer())
+  const p = usePlayer()
+  const left = useSleepTimer(p)
   const timer = useSleep()
-  if (left === null || !timer) return null
+  const { openActions } = useApp()
+  if (left === null || !timer)
+    return (
+      p.current && (
+        <button className="link-button" aria-label="Sleep timer" aria-haspopup="dialog" onClick={() => openActions([p.current!], p.current!.title)}>
+          zz
+        </button>
+      )
+    )
   const what = 'at' in timer ? formatTime(left) : `end of ${timer.end}`
   return (
     <button className={cx('link-button', s.sleep)} aria-label={`Sleep timer, ${'at' in timer ? `${what} left` : what}: cancel`} onClick={cancelSleep}>

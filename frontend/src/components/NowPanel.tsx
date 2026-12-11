@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { usePlaybackTime, usePlayer } from '../player/PlayerContext'
+import { nextIndex } from '../player/schedule'
 import { cx, formatPlays, formatTime } from '../lib/format'
 import type { TrackStat } from '../lib/playcounts'
 import type { Song } from '../api/subsonic'
@@ -31,7 +32,8 @@ export function NowPanel({ className }: { className?: string }) {
   }, [song?.id, showLyrics])
   if (!song) return null
 
-  const upNext = p.queue.length - p.index - 1
+  // After this track, as the player sees it: repeat-all loops, repeat-one plays it again.
+  const after = nextIndex(p.queue.length, p.index, p.repeat, true)
   return (
     <section className={cx(s.queue, className)} aria-label={showLyrics ? 'Lyrics' : 'Queue'}>
       <RadioTag />
@@ -63,7 +65,13 @@ export function NowPanel({ className }: { className?: string }) {
       />
       {showLyrics && <Lyrics key={song.id} lyrics={lyrics} />}
       <div className={s.queueBox} hidden={showLyrics}>
-        {upNext === 0 && <p className={s.faint}>The queue ends after this track.</p>}
+        {after === null ? (
+          <p className={s.faint}>the queue ends after this track.</p>
+        ) : after === p.index ? (
+          <p className={s.faint}>this track repeats.</p>
+        ) : (
+          after === 0 && <p className={s.faint}>after this track, the queue plays again from the top.</p>
+        )}
         <QueueList listRef={list} />
       </div>
     </section>

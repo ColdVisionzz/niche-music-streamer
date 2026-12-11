@@ -7,6 +7,7 @@ import { enqueueFrom, playNextFrom } from '../lib/queueOrigin'
 import { href, useBackCloses } from '../lib/router'
 import { startRadio } from './Radio'
 import { useHearts } from '../lib/hearts'
+import { cancelSleep, parseSleep, startSleep, useSleep } from '../lib/sleep'
 import s from './Library.module.css'
 
 /** What the sheet is for: some songs, or an album whose songs it loads when it opens. */
@@ -95,7 +96,7 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
     <dialog ref={ref} className={s.sheet} tabIndex={-1} aria-labelledby={titleId} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
       <div className={s.sheetBody} aria-busy={busy}>
         <p className="label">
-          {album ? 'Album' : song ? 'Track' : 'Tracks'}
+          {album ? 'album' : song ? 'track' : 'tracks'}
           {busy && <span className={s.faint}> · loading…</span>}
         </p>
         <h2 className={s.sheetTitle} id={titleId}>
@@ -105,18 +106,18 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
         <div className={s.sheetActions}>
           {album && (
             <button className="btn" disabled={busy} onClick={() => (playSongs(songs!), close())}>
-              Play
+              play
             </button>
           )}
           <button className="btn" disabled={busy} onClick={() => (playNextFrom(player, songs!), done(`${what} plays next`))}>
-            Play next
+            play next
           </button>
           <button className="btn" disabled={busy} onClick={() => (enqueueFrom(player, songs!), done(`Added ${what} to the queue`))}>
-            Add to queue
+            add to queue
           </button>
           {song && (
             <button className="btn" onClick={() => (void hearts.toggle(song), close())}>
-              {hearts.isHearted(song.id) ? '♥ Unlike' : '♡ Like'}
+              {hearts.isHearted(song.id) ? '♥ unlike' : '♡ like'}
             </button>
           )}
           {(song || album) && (
@@ -126,26 +127,64 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
               disabled={busy}
               onClick={() => (startRadio(album ? { name: album.name, songs: [songs![0]!], albumIds: [album.id] } : { name: song!.title, songs: [song!] }), close())}
             >
-              Start radio
+              start radio
             </button>
           )}
           {song && (
             <a className="btn" href={href('album', song.albumId)} onClick={go(`/album/${song.albumId}`)}>
-              Go to album
+              go to album
             </a>
           )}
           {(song || album) && artistId && (
             <a className="btn" href={href('artist', artistId)} onClick={go(`/artist/${artistId}`)}>
-              Go to artist
+              go to artist
             </a>
           )}
           {albumId && (
             <button className="btn" onClick={() => void copyLink()}>
-              Copy link
+              copy link
             </button>
           )}
         </div>
+        {song && song.id === player.current?.id && <SleepPresets current={song} close={close} />}
       </div>
     </dialog>
+  )
+}
+
+const PRESETS = ['15', '30', '45', '60', 'end of track', 'end of album', 'off']
+
+/**
+ * The sleep timer's presets on the playing track's sheet; the bar's countdown runs the
+ * timer. One that stops at a time says the time; one at the end of the track or album is pressed.
+ */
+function SleepPresets({ current, close }: { current: Song; close: () => void }) {
+  const timer = useSleep()
+  const id = useId()
+  const on = (label: string) => (timer ? 'end' in timer && label === `end of ${timer.end}` : label === 'off')
+  return (
+    <div>
+      <p className="label" id={id}>
+        sleep
+        {timer && 'at' in timer && <span className={s.faint}> · until {new Date(timer.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</span>}
+      </p>
+      <div className={s.segmented} role="group" aria-labelledby={id}>
+        {PRESETS.map((label) => {
+          const sleep = parseSleep(label, current)
+          return (
+            sleep && (
+              <button
+                key={label}
+                aria-pressed={on(label)}
+                aria-label={/^\d+$/.test(label) ? `${label} minutes` : undefined}
+                onClick={() => (sleep === 'cancel' ? cancelSleep() : startSleep(sleep), close())}
+              >
+                {label}
+              </button>
+            )
+          )
+        })}
+      </div>
+    </div>
   )
 }

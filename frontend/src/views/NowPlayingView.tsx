@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { usePlayer } from '../player/PlayerContext'
+import { useApp } from '../AppContext'
 import { href, toggleNowPlaying } from '../lib/router'
 import { useSwipe } from '../lib/useSwipe'
 import { useTrackStats } from '../lib/playcounts'
@@ -8,12 +9,14 @@ import { Progress, Transport, skipSwipe } from '../components/PlayerBar'
 import { Facts, NowPanel } from '../components/NowPanel'
 import { HeartButton } from '../components/TrackList'
 import { Visualizer } from '../components/Visualizer'
+import * as I from '../components/Icons'
 import s from '../components/Player.module.css'
 
 export function NowPlayingView() {
   const p = usePlayer()
   const song = p.current
   const stats = useTrackStats()
+  const { openActions } = useApp()
   // On a phone the cover swipes sideways to skip and down to close.
   const view = useRef<HTMLDivElement>(null)
   const slide = useRef<HTMLDivElement>(null) // not Cover's own element: it fades itself in on load
@@ -44,6 +47,10 @@ export function NowPlayingView() {
           <div className={s.npHead}>
             <h1 className={s.npTitle}>{song.title}</h1>
             <HeartButton song={song} />
+            {/* The track's sheet, with the sleep presets. */}
+            <button className="icon-button" aria-label={`More actions for ${song.title}`} aria-haspopup="dialog" onClick={() => openActions([song], song.title)}>
+              <I.More />
+            </button>
           </div>
           <p className={s.npBy}>
             {song.artistId ? <a href={href('artist', song.artistId)}>{song.artist}</a> : song.artist}
