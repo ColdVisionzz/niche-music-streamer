@@ -1,9 +1,10 @@
 /* Listening now: who else is playing what, on home and in the desktop sidebar. */
 .home {
-  margin-bottom: 40px;
+  margin-bottom: var(--s7);
 }
+/* Spaced like home's other shelf headings. */
 .home h2 {
-  margin-top: 0;
+  margin-bottom: var(--s3);
 }
 
 .list {
@@ -57,11 +58,15 @@
   vertical-align: bottom;
   color: var(--accent);
 }
-/* The ▶ breathes, like a light on a stereo. */
+/* A dot that breathes, like a light on a stereo. */
 .pulse {
   display: inline-block;
-  font-size: 0.8em;
-  color: var(--accent);
+  width: 6px;
+  height: 6px;
+  margin-bottom: 0.15em;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
 }
 @media (prefers-reduced-motion: no-preference) {
   .pulse {
@@ -74,14 +79,17 @@
   }
 }
 
-/* The sidebar's compact version, under the nav. */
+/* The sidebar's compact version, under the nav: a name over a title, both quiet. */
 .side {
-  margin-top: 28px;
+  margin-top: var(--s5);
   min-width: 0;
+}
+.side h2 {
+  padding: 0 var(--s3);
 }
 .sideList {
   list-style: none;
-  margin: 8px 0 0;
+  margin: var(--s1) 0 0;
   padding: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -91,37 +99,58 @@
   display: flex;
   align-items: center;
   min-width: 0;
+  border-radius: var(--r-md);
+  transition: background-color var(--t);
 }
-/* Listen along: small beside the narrow sidebar line. */
+.sideItem:hover {
+  background: var(--hover);
+}
+/* Listen along: small beside the narrow sidebar line; 44 px again on touch (below). */
 .sideItem :global(.icon-button) {
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
+  margin-right: var(--s1);
 }
 .sideItem :global(.icon-button) svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
 }
 .sideLine {
   flex: 1;
   min-width: 0;
-  display: block;
-  padding: 2px 0;
+  display: grid;
+  padding: var(--s1) var(--s3);
+  border-radius: var(--r-md);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+.sideLine:focus-visible {
+  outline-offset: -2px;
+}
+.sideWho,
+.sideTitle {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+}
+.sideTitle {
   color: var(--muted);
 }
 .sideLine .user {
-  max-width: 10ch;
+  display: inline;
+  max-width: none;
 }
-.sideLine:hover {
+.sideLine:hover .sideTitle {
   color: var(--text);
 }
 
 @media (pointer: coarse) {
   .line {
     min-height: 44px;
+  }
+  .sideItem :global(.icon-button) {
+    width: 44px;
+    height: 44px;
   }
 }
 

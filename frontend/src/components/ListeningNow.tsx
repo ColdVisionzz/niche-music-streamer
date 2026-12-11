@@ -4,7 +4,6 @@ import { useNowPlaying } from '../lib/nowPlaying'
 import { Cover } from './Cover'
 import { startRadio } from './Radio'
 import * as I from './Icons'
-import lib from './Library.module.css'
 import s from './ListeningNow.module.css'
 
 // The sidebar is narrow; more than this and the account links get pushed down.
@@ -26,7 +25,10 @@ export function ListeningNow({ variant }: { variant: 'home' | 'sidebar' }) {
           {others.slice(0, SIDEBAR_MAX).map((e) => (
             <li key={e.username} className={s.sideItem}>
               <a className={s.sideLine} href={href('album', e.albumId)} title={`${e.username}: ${e.title} · ${e.artist}`}>
-                <span className={s.user}>{e.username}</span> <Pulse /> {e.title}
+                <span className={s.sideWho}>
+                  <Pulse /> <span className={s.user}>{e.username}</span>
+                </span>
+                <span className={s.sideTitle}>{e.title}</span>
               </a>
               <Along entry={e} />
             </li>
@@ -37,7 +39,7 @@ export function ListeningNow({ variant }: { variant: 'home' | 'sidebar' }) {
 
   return (
     <div className={s.home}>
-      <h2 id="home-listening" className={lib.sectionLabel}>
+      <h2 id="home-listening" className="section-title">
         listening now
       </h2>
       <ul className={s.list} aria-labelledby="home-listening">
@@ -63,11 +65,8 @@ export function ListeningNow({ variant }: { variant: 'home' | 'sidebar' }) {
   )
 }
 
-const Pulse = () => (
-  <span className={s.pulse} aria-hidden="true">
-    ▶
-  </span>
-)
+/** A small live light beside a name. */
+const Pulse = () => <span className={s.pulse} aria-hidden="true" />
 
 /** Listen along: their track now, and a radio from it after. */
 function Along({ entry }: { entry: NowPlayingEntry }) {

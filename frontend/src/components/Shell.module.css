@@ -4,58 +4,152 @@
   width: var(--sidebar);
   display: flex;
   flex-direction: column;
-  padding: 36px 28px 28px;
+  gap: var(--s4);
+  padding: var(--s5) var(--s3) var(--s3);
   border-right: 1px solid var(--line);
 }
 
+/* One line: the mark, then the name. */
 .wordmark {
-  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0 var(--s2);
+  font-size: var(--fs-sm);
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.2;
+  white-space: nowrap;
 }
-.wordmark::before {
-  content: '> ';
-  content: '> ' / '';
-  color: var(--accent);
+.mark {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: var(--r-md);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
+/* Looks like a search field, opens the search overlay. */
 .searchButton {
-  align-self: flex-start;
-  margin: 28px 0 0 -1ch;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--s2) 0 var(--s3);
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
   color: var(--muted);
+  font-size: var(--fs-sm);
+  text-align: left;
+  transition: border-color var(--t), color var(--t);
+  scale: none;
+}
+.searchButton:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.searchButton svg {
+  flex: none;
+}
+.searchButton kbd {
+  margin-left: auto;
+  border-color: var(--line);
+  border-radius: var(--r-sm);
+}
+
+.sideScroll {
+  flex: 1;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--s3));
+  padding: 0 var(--s3);
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .nav {
   display: grid;
   gap: 2px;
-  margin-top: 28px;
+}
+.navGroup {
+  margin: var(--s4) 0 var(--s1);
+  padding: 0 var(--s3);
 }
 
 .navLink {
-  position: relative;
-  padding: 4px 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  height: 40px;
+  padding: 0 var(--s3);
+  border-radius: var(--r-md);
   color: var(--muted);
+  font-weight: 500;
   text-transform: lowercase;
+  transition: background-color var(--t), color var(--t);
 }
-.navLink:hover,
+.navLink svg {
+  flex: none;
+}
+/* Inside a scroller, so the ring is drawn inside the row. */
+.navLink:focus-visible {
+  outline-offset: -2px;
+}
+.navLink:hover {
+  color: var(--text);
+  background: var(--hover);
+}
 .navLink.active {
-  color: var(--accent);
+  color: var(--text);
+  background: var(--hover);
+  font-weight: 700;
 }
-/* A prompt marks the current section instead of a filled pill. */
-.navLink.active::before {
-  content: '>';
-  content: '>' / '';
-  position: absolute;
-  left: -2ch;
+.navLink.active svg {
   color: var(--accent);
 }
 
+/* Touch tablets get the sidebar too: rows a finger can hit. */
+@media (pointer: coarse) {
+  .navLink,
+  .searchButton {
+    height: 44px;
+  }
+}
+
+/* The account: who is signed in, then shortcuts and sign out. */
 .account {
-  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex: 1;
+  min-width: 0;
+  padding-left: var(--s1);
+  font-size: var(--fs-sm);
+}
+.avatar {
   display: grid;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--faint);
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 700;
+  text-transform: lowercase;
+}
+.whoName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .main {
@@ -74,10 +168,11 @@
   top: 8px;
   left: 8px;
   z-index: 100;
-  padding: 8px 12px;
-  background: var(--bg);
-  color: var(--accent);
-  border: 1px solid var(--accent);
+  padding: var(--s2) var(--s4);
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
   translate: 0 calc(-100% - 16px);
 }
 .skip:focus {
@@ -142,12 +237,23 @@
 }
 
 .offline {
-  margin-bottom: 32px;
-  padding: 12px 16px;
-  border: 1px solid var(--line-strong);
-  border-left: 2px solid var(--danger);
-  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-bottom: var(--s6);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
   color: var(--muted);
+}
+.offline::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--danger);
 }
 
 .tabs {
@@ -156,67 +262,66 @@
 button.tab {
   border: 0;
   background: none;
+  padding: 0;
   scale: none;
 }
 
-/* The phone's "more" sheet. */
+/* The phone's "more" sheet: the sidebar's rows, a little taller for a finger. */
 .moreNav {
   display: grid;
+  gap: 2px;
+  /* Rows hang their rounded fill past the sheet's text edge, so icons line up with it. */
+  margin-inline: calc(-1 * var(--s3));
 }
-.moreLink {
-  display: flex;
-  align-items: center;
-  min-height: 48px;
-  border-bottom: 1px solid var(--line);
-  font-size: 16px;
-  text-transform: lowercase;
-}
-.moreLink.active,
-.moreLink:hover {
-  color: var(--accent);
-}
-.moreLink.active::before {
-  content: '> ';
-  content: '> ' / '';
-  white-space: pre;
+.moreNav .navLink {
+  height: 48px;
+  font-size: var(--fs-lg);
 }
 .moreAccount {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin: 8px 0 0;
-  font-size: 13px;
-  color: var(--faint);
+  gap: var(--s4);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
 }
 
+/* A rounded card over the player bar; errors carry a red dot. */
 .toasts {
   position: fixed;
-  right: 24px;
-  bottom: calc(var(--bar) + var(--tabs) + 20px);
+  right: var(--s5);
+  bottom: calc(var(--bar) + var(--tabs) + var(--s4));
   z-index: 60;
   display: grid;
-  gap: 8px;
+  gap: var(--s2);
   justify-items: end;
   pointer-events: none;
 }
 .toast {
-  max-width: 380px;
-  padding: 12px 16px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface-2);
-  font-size: 14px;
-  animation: fade-up 200ms ease both;
-}
-.toastError {
-  border-left: 2px solid var(--danger);
-}
-/* `removed x [ undo ]`: the button sits at the end of the line, inside the padding. */
-.toastWithAction {
   display: flex;
   align-items: center;
-  gap: 2ch;
-  padding-block: 4px;
+  gap: var(--s3);
+  max-width: 400px;
+  min-height: 48px;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  box-shadow: 0 8px 24px color-mix(in oklab, var(--bg) 60%, transparent);
+  font-size: var(--fs-md);
+  animation: fade-up 200ms ease both;
+}
+.toastError::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--danger);
+}
+/* `removed x  undo`: the button sits at the end of the line. */
+.toastWithAction {
+  padding-block: var(--s1);
+  padding-right: var(--s2);
 }
 /* Hovering it holds it; on touch it stays see-through, not a dead strip over the queue's rows. */
 @media (hover: hover) and (pointer: fine) {
@@ -227,9 +332,25 @@ button.tab {
 .toastAction {
   flex: none;
   margin-left: auto;
-  margin-right: -1ch;
+  min-height: 36px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
   color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-transform: lowercase;
   pointer-events: auto;
+  transition: background-color var(--t);
+}
+.toastAction:hover {
+  background: var(--hover);
+}
+@media (pointer: coarse) {
+  .toastAction {
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 860px) {
@@ -250,7 +371,7 @@ button.tab {
     inset: auto 0 0 0;
     z-index: 45;
     display: grid;
-    /* One column per tab: 6, or 7 with the admin tab. */
+    /* One column per tab: always six. */
     grid-auto-flow: column;
     grid-auto-columns: 1fr;
     height: var(--tabs);
@@ -258,25 +379,34 @@ button.tab {
     background: var(--bg);
     border-top: 1px solid var(--line);
   }
+  /* Icon over label, like a native tab bar. Six tabs leave 53 px each at 320 px; "artists" needs 50 at 12 px. */
   .tab {
-    display: grid;
-    place-items: center;
-    /* Six tabs leave 60 px each at 360 px; "artists" fits at 13 px, and at 12 px on a 320 px phone. */
-    font-size: clamp(12px, 3.6vw, 14px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    font-size: var(--fs-xs);
+    line-height: 1.2;
     color: var(--muted);
     text-transform: lowercase;
-    position: relative;
+    transition: color var(--t);
+  }
+  .tab svg {
+    width: 24px;
+    height: 24px;
+  }
+  .tab:focus-visible {
+    outline-offset: -2px;
   }
   .tab.active {
-    color: var(--accent);
+    color: var(--text);
+    font-weight: 700;
   }
-  .tab.active::before {
-    content: '';
-    position: absolute;
-    top: -1px;
-    width: 4ch;
-    height: 1px;
-    background: var(--accent);
+  .tab.active svg {
+    color: var(--accent);
+    stroke-width: 2.2;
   }
   .toasts {
     left: 16px;

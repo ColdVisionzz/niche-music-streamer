@@ -4,6 +4,7 @@ import { useBackCloses } from '../lib/router'
 import { usePlayer } from '../player/PlayerContext'
 import { cx } from '../lib/format'
 import { PALETTES, paletteState, setPalette, subscribePalette, type PaletteName } from '../lib/theme'
+import * as I from './Icons'
 import s from './Library.module.css'
 
 // Whether the sheet is open: `?`, the `shortcuts` command and the sidebar button all open it.
@@ -59,15 +60,15 @@ export const Arrow = ({ to }: { to: 'left' | 'right' }) => (
 export const Key = ({ k }: { k: string }) => <kbd>{k === '←' ? <Arrow to="left" /> : k === '→' ? <Arrow to="right" /> : k}</kbd>
 
 /**
- * The shortcut sheet, and its `? shortcuts` button for the sidebar. The dialog
+ * The shortcut sheet, and its keyboard button for the sidebar's account row. The dialog
  * renders into the body: the sidebar is hidden on phones, and so would be anything inside it.
  */
 export function Shortcuts() {
   const isOpen = useSyncExternalStore(subscribe, () => open)
   return (
     <>
-      <button className="link-button" aria-keyshortcuts="?" aria-haspopup="dialog" onClick={openShortcuts}>
-        ? shortcuts
+      <button className="icon-button" aria-label="keyboard shortcuts" title="shortcuts (?)" aria-keyshortcuts="?" aria-haspopup="dialog" onClick={openShortcuts}>
+        <I.Keyboard />
       </button>
       {isOpen && createPortal(<Sheet />, document.body)}
     </>
@@ -112,9 +113,9 @@ function Sheet() {
       onClick={(e) => e.target === ref.current && ref.current.close()}
     >
       <div className={s.sheetBody}>
-        <h2 className={s.sheetTitle}>&gt; shortcuts</h2>
-        <button className={cx('link-button', s.overlayClose)} onClick={() => ref.current?.close()}>
-          <span className={s.closeKey}>[esc] </span>close
+        <h2 className={s.sheetTitle}>shortcuts</h2>
+        <button className={cx('icon-button', s.keysClose)} aria-label="close" title="close (esc)" onClick={() => ref.current?.close()}>
+          <I.Close />
         </button>
         {list('anywhere', KEYS)}
         {list('in search', SEARCH)}

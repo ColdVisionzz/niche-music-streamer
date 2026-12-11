@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { cx } from '../lib/format'
 import s from './Shell.module.css'
 
-/** A toast's one button, e.g. `[ undo ]`. */
+/** A toast's one button, e.g. undo. */
 export interface ToastAction {
   label: string
   run: () => void
@@ -45,7 +45,7 @@ function ToastItem({ t, dismiss }: { t: Toast; dismiss: (id: number) => void }) 
     >
       {t.message}
       {t.action && (
-        <button className={cx('btn', s.toastAction)} onClick={() => (t.action!.run(), dismiss(t.id))}>
+        <button className={s.toastAction} onClick={() => (t.action!.run(), dismiss(t.id))}>
           {t.action.label}
         </button>
       )}

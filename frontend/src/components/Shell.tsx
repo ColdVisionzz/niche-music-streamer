@@ -12,6 +12,7 @@ import { getHearts, setHeart } from '../lib/hearts'
 import { SearchOverlay } from './SearchOverlay'
 import { openShortcuts, PalettePicker, Shortcuts, shortcutsOpen } from './Shortcuts'
 import { ListeningNow } from './ListeningNow'
+import * as I from './Icons'
 import { announce, Announcer, TrackAnnouncer, usePageFocus } from './Announce'
 import { HomeView } from '../views/HomeView'
 import { AlbumsView } from '../views/AlbumsView'
@@ -31,19 +32,52 @@ const WrappedView = lazy(() => import('../views/WrappedView').then((m) => ({ def
 const ThemeDebugView = lazy(() => import('../views/ThemeDebugView').then((m) => ({ default: m.ThemeDebugView })))
 import lib from './Library.module.css'
 
-const NAV = [
-  { key: 'home', label: 'home' },
-  { key: 'albums', label: 'albums' },
-  { key: 'artists', label: 'artists' },
-  { key: 'songs', label: 'songs' },
-  { key: 'stats', label: 'stats' },
-  { key: 'wishlist', label: 'wishlist' },
+type NavItem = { key: string; label: string; icon: () => ReactNode }
+const NAV: NavItem[] = [
+  { key: 'home', label: 'home', icon: I.Home },
+  { key: 'albums', label: 'albums', icon: I.Albums },
+  { key: 'artists', label: 'artists', icon: I.Artists },
+  { key: 'songs', label: 'songs', icon: I.Songs },
+]
+// The sidebar's second group, and the phone's "more" sheet: the same sections in both.
+const EXTRA: NavItem[] = [
+  { key: 'stats', label: 'stats', icon: I.Stats },
+  { key: 'wishlist', label: 'wishlist', icon: I.Wishlist },
+]
+// Ratings are the owner's; the sidecar refuses writes from other accounts anyway.
+const ADMIN: NavItem[] = [
+  { key: 'admin', label: 'admin', icon: I.Settings },
+  { key: 'import', label: 'import ratings', icon: I.Upload },
 ]
 
 // The phone tab bar's links; search and "more" follow them. "more" holds the sections below.
 // Home took the first tab and stats moved into "more", so the bar keeps six.
-const TABS = ['home', 'albums', 'artists', 'songs']
+const TABS = NAV
 const MORE = ['stats', 'wishlist', 'admin', 'import']
+
+/** The wordmark's mark: three level bars, the app's one logo. */
+const Mark = () => (
+  <svg className={s.mark} viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M7 16v-4M12 16V8M17 16v-6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+  </svg>
+)
+
+/** The signed-in user as an initial in a circle, then the name. */
+const Who = ({ name }: { name: string }) => (
+  <span className={s.who}>
+    <span className={s.avatar} aria-hidden="true">
+      {name.slice(0, 1)}
+    </span>
+    <span className={s.whoName}>{name}</span>
+  </span>
+)
+
+const navLink = (n: NavItem, section: string) => (
+  <a key={n.key} href={href(n.key)} className={cx(s.navLink, section === n.key && s.active)} aria-current={section === n.key ? 'page' : undefined}>
+    <n.icon />
+    {n.label}
+  </a>
+)
 
 const subscribeOnline = (cb: () => void) => {
   window.addEventListener('online', cb)
@@ -62,9 +96,9 @@ export function Shell() {
   // The search overlay's starting text, or null when it is closed.
   const [search, setSearch] = useState<string | null>(null)
   useKeyboardShortcuts(search === null ? setSearch : undefined)
-  // The admin tab is appended for admins only; the sidecar enforces it anyway.
+  // The admin sections are listed for admins only; the sidecar enforces it anyway.
   const isAdmin = useIsAdmin()
-  const nav = isAdmin ? [...NAV, { key: 'admin', label: 'admin' }] : NAV
+  const extra = isAdmin ? [...EXTRA, ...ADMIN] : EXTRA
   // Phones: the tab bar keeps the main sections; the rest of the sidebar sits behind "more".
   const [more, setMore] = useState(false)
   const inMore = MORE.includes(section)
@@ -95,37 +129,35 @@ export function Shell() {
         skip to main content
       </a>
       <aside className={s.sidebar}>
-        <a className={cx(s.wordmark, 'cursor')} href={href('home')}>
+        <a className={s.wordmark} href={href('home')}>
+          <Mark />
           niche music streamer
         </a>
-        <button className={cx('btn', s.searchButton)} onClick={() => setSearch('')} aria-keyshortcuts="/">
-          / search
+        <button className={s.searchButton} onClick={() => setSearch('')} aria-keyshortcuts="/">
+          <I.Search />
+          search
+          <kbd aria-hidden="true">/</kbd>
         </button>
-        <nav className={s.nav} aria-label="Library">
-          {nav.map((n) => (
-            <a key={n.key} href={href(n.key)} className={cx(s.navLink, section === n.key && s.active)} aria-current={section === n.key ? 'page' : undefined}>
-              {n.label}
-            </a>
-          ))}
-        </nav>
-        <ListeningNow variant="sidebar" />
+        {/* Scrolls on its own in a short window, so the account row stays put. */}
+        <div className={s.sideScroll}>
+          <nav className={s.nav} aria-label="Library">
+            {NAV.map((n) => navLink(n, section))}
+            <h2 className={cx('label', s.navGroup)}>more</h2>
+            {extra.map((n) => navLink(n, section))}
+          </nav>
+          <ListeningNow variant="sidebar" />
+        </div>
         <div className={s.account}>
+          <Who name={client.credentials.username} />
           <Shortcuts />
-          {/* Ratings are the owner's; the sidecar refuses writes from other accounts. */}
-          {isAdmin && (
-            <a className="link-button" href={href('import')}>
-              import ratings
-            </a>
-          )}
-          <span>{client.credentials.username}</span>
-          <button className="link-button" onClick={() => signOut()}>
-            Sign out
+          <button className="icon-button" aria-label="sign out" title="sign out" onClick={() => signOut()}>
+            <I.SignOut />
           </button>
         </div>
       </aside>
 
       <main className={s.main} id="main" tabIndex={-1} ref={main}>
-        {!online && <div className={s.offline}>You are offline. Browsing and playback resume when the connection returns.</div>}
+        {!online && <div className={s.offline}>you're offline. browsing and playback resume when the connection returns.</div>}
         <PageBoundary key={route.join('/')}>
           <Suspense fallback={null}>
             <RouteView route={route} />
@@ -138,15 +170,18 @@ export function Shell() {
       <PlayerBar />
 
       <nav className={s.tabs} aria-label="Library">
-        {TABS.map((key) => (
-          <a key={key} href={href(key)} className={cx(s.tab, section === key && s.active)} aria-current={section === key ? 'page' : undefined}>
-            {key}
+        {TABS.map((n) => (
+          <a key={n.key} href={href(n.key)} className={cx(s.tab, section === n.key && s.active)} aria-current={section === n.key ? 'page' : undefined}>
+            <n.icon />
+            {n.label}
           </a>
         ))}
         <button className={s.tab} onClick={() => setSearch('')}>
+          <I.Search />
           search
         </button>
         <button className={cx(s.tab, inMore && s.active)} aria-haspopup="dialog" onClick={() => setMore(true)}>
+          <I.More />
           more
         </button>
       </nav>
@@ -166,7 +201,7 @@ function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: b
   useEffect(() => {
     ref.current?.showModal()
   }, [])
-  const links = [{ key: 'stats', label: 'stats' }, { key: 'wishlist', label: 'wishlist' }, ...(isAdmin ? [{ key: 'admin', label: 'admin' }, { key: 'import', label: 'import ratings' }] : [])]
+  const links = isAdmin ? [...EXTRA, ...ADMIN] : EXTRA
   return (
     <dialog ref={ref} className={lib.sheet} aria-label="More" onClose={onClose} onClick={(e) => e.target === ref.current && ref.current.close()}>
       <div className={lib.sheetBody}>
@@ -175,7 +210,7 @@ function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: b
             <a
               key={n.key}
               href={href(n.key)}
-              className={cx(s.moreLink, section === n.key && s.active)}
+              className={cx(s.navLink, section === n.key && s.active)}
               aria-current={section === n.key ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault()
@@ -184,17 +219,19 @@ function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: b
                 ref.current?.close()
               }}
             >
+              <n.icon />
               {n.label}
             </a>
           ))}
         </nav>
         <PalettePicker />
-        <p className={s.moreAccount}>
-          <span>signed in as {client.credentials.username}</span>
+        <div className={s.moreAccount}>
+          <Who name={client.credentials.username} />
           <button className="btn" onClick={() => signOut()}>
+            <I.SignOut />
             sign out
           </button>
-        </p>
+        </div>
       </div>
     </dialog>
   )
