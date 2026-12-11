@@ -131,7 +131,7 @@ export function Shell() {
       <aside className={s.sidebar}>
         <a className={s.wordmark} href={href('home')}>
           <Mark />
-          niche music streamer
+          <span className="cursor">niche music streamer</span>
         </a>
         <button className={s.searchButton} onClick={() => setSearch('')} aria-keyshortcuts="/">
           <I.Search />

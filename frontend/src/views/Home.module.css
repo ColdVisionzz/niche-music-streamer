@@ -11,6 +11,14 @@
   color: var(--text);
   overflow-wrap: anywhere;
 }
+/* The greeting at a prompt, with the block cursor (global .cursor) after it. */
+.greeting::before {
+  content: '>';
+  content: '>' / '';
+  margin-right: 1ch;
+  color: var(--accent);
+  font-weight: 400;
+}
 /* The last 7 days, a quiet line that opens the stats. */
 .summary {
   display: inline-block;

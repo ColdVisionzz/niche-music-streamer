@@ -257,6 +257,15 @@
   border-radius: var(--r-md);
 }
 /* The title and artist, the heart beside them. */
+/* ⋯ beside the heart where the top row is hidden (wide screens). */
+.npMore {
+  display: none;
+}
+@media (min-width: 1101px) {
+  .npMore {
+    display: inline-grid;
+  }
+}
 .npHead {
   display: flex;
   align-items: center;
@@ -711,6 +720,17 @@
   color: var(--accent);
   font-weight: 700;
 }
+.lyrics li {
+  padding-left: 2ch;
+}
+/* Terminal cue: the sung line at a prompt. */
+.lyricNow::before {
+  content: '>';
+  content: '>' / '';
+  position: absolute;
+  left: 0;
+  top: var(--s1);
+}
 
 /* Lyrics full screen: the whole viewport, the cover's colours behind big centred lines. */
 .full {
@@ -886,6 +906,18 @@
 /* Wide enough for both: the panel is a card beside the hero, the height of the screen, that
    stays put while the page scrolls to the spectrum. */
 @media (min-width: 1101px) {
+  /* The sidebar and the bar already close Now Playing and say what plays, so the top row goes and
+     the spectrum gets its height: the cover gives way until the spectrum shows at load. 390 px is
+     the page's top padding, the hero's text and controls, the gaps and a margin above the bar. */
+  .np {
+    --hero: max(320px, min(calc(100svh - var(--bar) - 390px - 120px), 560px));
+  }
+  .npTop {
+    display: none;
+  }
+  .viz {
+    height: clamp(64px, calc(100svh - var(--bar) - 390px - var(--hero)), 240px);
+  }
   .npPanel {
     grid-column: 2;
     grid-row: 1 / span 2;

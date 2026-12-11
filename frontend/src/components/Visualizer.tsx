@@ -32,6 +32,16 @@ export function Visualizer() {
     }
   }, [analyser])
 
+  // Paused, or before the loop starts: only the resting floor, so the grid never reads as an empty box.
+  useEffect(() => {
+    const canvas = ref.current
+    const g = canvas?.getContext('2d')
+    if (!canvas || !g || playing) return
+    const { w, h } = fit(canvas, g)
+    g.clearRect(0, 0, w, h)
+    floor(g, w, h, getComputedStyle(canvas).color)
+  }, [analyser, playing])
+
   useEffect(() => {
     const canvas = ref.current
     const g = canvas?.getContext('2d')
@@ -47,16 +57,10 @@ export function Visualizer() {
       // 30 fps is plenty for a character grid; reduced motion redraws twice a second.
       if (t - last < (reduced ? 500 : 33)) return
       last = t
-      const dpr = devicePixelRatio || 1
-      const w = canvas.clientWidth
-      const h = canvas.clientHeight
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr)
-        canvas.height = Math.round(h * dpr)
-      }
+      const { w, h } = fit(canvas, g)
       if (frame++ % 30 === 0) color = getComputedStyle(canvas).color // follows the cover theme
-      g.setTransform(dpr, 0, 0, dpr, 0, 0)
       g.clearRect(0, 0, w, h)
+      floor(g, w, h, color)
       g.fillStyle = color
       analyser.getByteFrequencyData(bins)
       const cols = Math.floor(w / CELL.w)
@@ -86,4 +90,27 @@ export function Visualizer() {
 
   if (!analyser) return null
   return <canvas ref={ref} className={s.viz} aria-hidden="true" />
+}
+
+/** Sizes the canvas to its box at the device's pixel ratio and returns the box in CSS pixels. */
+function fit(canvas: HTMLCanvasElement, g: CanvasRenderingContext2D) {
+  const dpr = devicePixelRatio || 1
+  const w = canvas.clientWidth
+  const h = canvas.clientHeight
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr)
+    canvas.height = Math.round(h * dpr)
+  }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0)
+  return { w, h }
+}
+
+/** The bottom row of cells, dim: the grid at rest, under the bars while they play. */
+function floor(g: CanvasRenderingContext2D, w: number, h: number, color: string) {
+  const rows = Math.floor(h / CELL.h)
+  const y = rows * CELL.h - CELL.h
+  g.globalAlpha = 0.25
+  g.fillStyle = color
+  for (let x = 0; x + CELL.w - CELL.gap <= w; x += CELL.w) g.fillRect(x, y, CELL.w - CELL.gap, CELL.h - CELL.gap)
+  g.globalAlpha = 1
 }

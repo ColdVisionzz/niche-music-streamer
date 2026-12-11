@@ -3,6 +3,7 @@ import { usePlayer } from '../player/PlayerContext'
 import { useApp } from '../AppContext'
 import { href, toggleNowPlaying } from '../lib/router'
 import { useSwipe } from '../lib/useSwipe'
+import { cx } from '../lib/format'
 import { useTrackStats } from '../lib/playcounts'
 import { Cover } from '../components/Cover'
 import { Progress, Transport, skipSwipe } from '../components/PlayerBar'
@@ -77,6 +78,9 @@ export function NowPlayingView() {
             <p className={s.npBy}>{song.artistId ? <a href={href('artist', song.artistId)}>{song.artist}</a> : song.artist}</p>
           </div>
           <HeartButton song={song} />
+          <button className={cx('icon-button', s.npMore)} aria-label={`More actions for ${song.title}`} aria-haspopup="dialog" onClick={() => openActions([song], song.title)}>
+            <I.More />
+          </button>
         </div>
         <Facts song={song} stat={stats?.(song)} />
         <Progress className={s.npProgress} />

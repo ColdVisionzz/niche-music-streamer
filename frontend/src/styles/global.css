@@ -169,6 +169,14 @@ kbd {
   color: var(--text);
   text-transform: lowercase;
 }
+/* Terminal cue: shelves read like comments in a listing. */
+.section-title::before {
+  content: '# ';
+  content: '# ' / '';
+  white-space: pre;
+  color: var(--faint);
+  font-weight: 400;
+}
 
 /* Facts in a line with dots between: it breaks between facts, never inside one, and the dot
    before a fact that starts a line falls in a clipped margin, so no line starts or ends on a dot.

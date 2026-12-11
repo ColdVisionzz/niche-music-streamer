@@ -14,6 +14,14 @@
   letter-spacing: -0.04em;
   overflow-wrap: anywhere;
 }
+/* Terminal cue: the page's name typed at a prompt. */
+.pageTitle::before {
+  content: '>';
+  content: '>' / '';
+  margin-right: 0.5ch;
+  color: var(--accent);
+  font-weight: 400;
+}
 .pageHead .label {
   margin-bottom: 10px;
 }
