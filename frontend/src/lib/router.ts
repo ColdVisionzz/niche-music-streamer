@@ -74,22 +74,24 @@ addEventListener('popstate', () => {
 
 /**
  * Scroll to where this history entry was left (the top for a new one). A page whose data is
- * still loading is too short at first, so keep trying as it grows, until it gets there, the
- * user scrolls, or 2 s pass. Returns a function that stops trying.
+ * still loading changes height as it fills in, so keep putting it back as it grows, until the
+ * user scrolls or 2 s pass. Returns a function that stops trying.
  */
 export function restoreScroll(): () => void {
   const y = scrollByKey.get(current) ?? 0
   scrollTo(0, y)
-  if (scrollY >= y) return () => {}
+  if (!y) return () => {}
+  // Sections that load late (above or below) would move the page: hold the place until the user
+  // takes over or 2 s pass, with scroll anchoring off so the browser doesn't move it either.
+  const root = document.documentElement
+  root.style.overflowAnchor = 'none'
   const user = ['wheel', 'touchstart', 'keydown']
-  const grow = new ResizeObserver(() => {
-    scrollTo(0, y)
-    if (scrollY >= y - 1) stop()
-  })
+  const grow = new ResizeObserver(() => scrollTo(0, y))
   const timer = setTimeout(() => stop(), 2000)
   function stop() {
     grow.disconnect()
     clearTimeout(timer)
+    root.style.overflowAnchor = ''
     for (const e of user) removeEventListener(e, stop)
   }
   grow.observe(document.body)
