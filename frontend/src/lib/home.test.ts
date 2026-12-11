@@ -14,7 +14,7 @@ const ids = (items: { album: Album }[]) => items.map((i) => i.album.id)
 
 describe('home rows', () => {
   it('resolves rows through the matched ids, dropping the rest', () => {
-    const ids = new Map([[JSON.stringify(['A', 'x']), 'a']])
+    const ids = new Map([['A', new Map([['x', 'a']])]])
     const rows = [{ uts: 2, artist: 'A', album: 'x', track: 't' }, { uts: 1, artist: 'B', album: 'x', track: 't' }]
     expect(resolvePlays(rows, ids)).toEqual([{ uts: 2, albumId: 'a', track: 't' }])
   })

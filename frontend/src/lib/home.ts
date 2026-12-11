@@ -5,6 +5,7 @@
 import type { Album } from '../api/subsonic'
 import type { Wish } from '../api/niche'
 import { formatRating, plural } from './format'
+import type { AlbumIds } from './playcounts'
 import { albumScore, artistKey, seededRng } from './radio'
 import { dayStart, type Scrobble } from './stats'
 
@@ -34,17 +35,18 @@ const UNFINISHED_SHARE = 0.6
 const REDISCOVER_DAYS = 90
 const FRESH_DAYS = 90
 
-let resolved: { rows: Scrobble[]; ids: Map<string, string>; plays: AlbumPlay[] } | null = null
+let resolved: { rows: Scrobble[]; ids: AlbumIds; plays: AlbumPlay[] } | null = null
 /**
  * The rows whose album matched the library (`ids`, from playcounts' countsFor), newest first.
  * Kept per history and match like countsFor: home and every artist page ask for it. Don't mutate it.
  */
-export function resolvePlays(rows: Scrobble[], ids: Map<string, string>): AlbumPlay[] {
+export function resolvePlays(rows: Scrobble[], ids: AlbumIds): AlbumPlay[] {
   if (resolved?.rows !== rows || resolved.ids !== ids) {
-    const plays = rows.flatMap((r) => {
-      const albumId = r.album ? ids.get(JSON.stringify([r.artist, r.album])) : undefined
-      return albumId ? [{ uts: r.uts, albumId, track: r.track }] : []
-    })
+    const plays: AlbumPlay[] = []
+    for (const r of rows) {
+      const albumId = r.album ? ids.get(r.artist)?.get(r.album) : undefined
+      if (albumId) plays.push({ uts: r.uts, albumId, track: r.track })
+    }
     resolved = { rows, ids, plays }
   }
   return resolved.plays

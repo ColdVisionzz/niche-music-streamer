@@ -31,34 +31,45 @@ export interface PlayCounts {
 
 /** Plays added up per artist and album, or per artist and track. Rows without one are skipped. */
 export function aggregate(rows: Scrobble[], field: 'album' | 'track'): CountRow[] {
-  const out = new Map<string, CountRow>()
+  // By artist, then name: no key string per row (tens of thousands of them). `out` keeps first-seen order.
+  const by = new Map<string, Map<string, CountRow>>()
+  const out: CountRow[] = []
   for (const r of rows) {
     const name = r[field]
     if (!name) continue
-    const k = JSON.stringify([r.artist, name])
-    const hit = out.get(k)
+    let names = by.get(r.artist)
+    if (!names) by.set(r.artist, (names = new Map()))
+    const hit = names.get(name)
     if (hit) {
       hit.playcount++
       hit.first = Math.min(hit.first!, r.uts)
-    } else out.set(k, { artist: r.artist, name, playcount: 1, first: r.uts })
+    } else {
+      const row = { artist: r.artist, name, playcount: 1, first: r.uts }
+      names.set(name, row)
+      out.push(row)
+    }
   }
-  return [...out.values()]
+  return out
 }
 
+/** A history row's artist, then album -> the album id it matched. */
+export type AlbumIds = Map<string, Map<string, string>>
+
 type Matched = Pick<PlayCounts, 'counts' | 'unmatched'> & {
-  /** JSON [artist, album] of a history row -> the album id it matched (the first, for duplicates). */
-  ids: Map<string, string>
+  /** By a history row's artist and album: the album id it matched (the first, for duplicates). */
+  ids: AlbumIds
 }
 
 export function countsFromRows(rows: CountRow[], albums: Album[]): Matched {
   const items = rows.map((r) => ({ artist: r.artist, title: r.name, mbid: r.mbid, r }))
   const { pairs, unmatched } = matchLibrary(items, albums, true)
   const counts = new Map<string, number>()
-  const ids = new Map<string, string>()
+  const ids: AlbumIds = new Map()
   for (const [album, { r }] of pairs) {
     counts.set(album.id, (counts.get(album.id) ?? 0) + r.playcount)
-    const k = JSON.stringify([r.artist, r.name])
-    if (!ids.has(k)) ids.set(k, album.id)
+    let names = ids.get(r.artist)
+    if (!names) ids.set(r.artist, (names = new Map()))
+    if (!names.has(r.name)) names.set(r.name, album.id)
   }
   return { counts, unmatched: unmatched.map((u) => u.r), ids }
 }
@@ -160,8 +171,9 @@ export function useTrackStats(): ((song: Song) => TrackStat) | undefined {
   const { rows, error } = usePlayHistory()
   return useMemo(() => {
     if (!rows) return error ? (song: Song) => ({ plays: song.playCount ?? 0 }) : undefined
-    const stat = statsFor(rows)
-    return (song: Song) => stat(song) ?? { plays: 0 }
+    // Built on the first song asked about: home's mixes need it only when one is played.
+    let stat: ReturnType<typeof trackStats> | undefined
+    return (song: Song) => (stat ??= statsFor(rows))(song) ?? { plays: 0 }
   }, [rows, error])
 }
 

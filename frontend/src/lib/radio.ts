@@ -80,7 +80,10 @@ export function coPlayAffinity(rows: Scrobble[]): (a: string, b: string) => numb
     }
     return id
   }
-  const pair = (a: number, b: number) => (a < b ? a * 2 ** 26 + b : b * 2 ** 26 + a)
+  const of = rows.map((r) => idOf(r.artist))
+  // Pair keys stay small integers (a fast Map key) while the artists are fewer than 46,341.
+  const m = ids.size <= 46340 ? ids.size : 2 ** 26
+  const pair = (a: number, b: number) => (a < b ? a * m + b : b * m + a)
   const sessions: number[] = []
   const pairs = new Map<number, number>()
   const close = (artists: Set<number>) => {
@@ -94,11 +97,11 @@ export function coPlayAffinity(rows: Scrobble[]): (a: string, b: string) => numb
   }
   let current = new Set<number>()
   let prev: number | undefined
-  for (const r of rows) {
+  rows.forEach((r, i) => {
     if (prev !== undefined && Math.abs(prev - r.uts) > SESSION_GAP) close(current), (current = new Set())
-    current.add(idOf(r.artist))
+    current.add(of[i]!)
     prev = r.uts
-  }
+  })
   close(current)
   return (a, b) => {
     const x = ids.get(a)

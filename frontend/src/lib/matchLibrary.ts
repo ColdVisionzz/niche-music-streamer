@@ -9,15 +9,29 @@ export interface Outside {
   mbid?: string
 }
 
-/** Edit distance, for the last, spelling-tolerant pass. */
-function levenshtein(a: string, b: string): number {
+/**
+ * Edit distance, for the last, spelling-tolerant pass. Past `max` it stops early and answers
+ * max + 1: once a whole row is over `max`, the distance can only be too.
+ */
+export function levenshtein(a: string, b: string, max = Infinity): number {
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
   for (let i = 1; i <= a.length; i++) {
     const cur = [i]
-    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
+    let low = i
+    for (let j = 1; j <= b.length; j++) low = Math.min(low, (cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))))
+    if (low > max) return max + 1
     prev = cur
   }
   return prev[b.length]!
+}
+
+/** levenshtein(a, b) <= 1, without the table: skip the common start, then the rest must match past one edit. */
+export function oneEdit(a: string, b: string): boolean {
+  if (a.length > b.length) [a, b] = [b, a]
+  if (b.length - a.length > 1) return false
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  return a.length === b.length ? a.slice(i + 1) === b.slice(i + 1) : a.slice(i) === b.slice(i + 1)
 }
 
 // Separators between credited artists: "A / B", "A, B & C", "A x B", "A feat. B", "A • B".
@@ -35,10 +49,17 @@ function outsideNames(e: Outside) {
   return { artists: unique(artists.flatMap((a) => [a, outsideBrackets(a), ...insideBrackets(a)])), titles: unique([e.title, outsideBrackets(e.title), withoutEdition(e.title), ...insideBrackets(e.title)]) }
 }
 
+// Every pass asks for every album's names, on every match (play counts, home's news): once per album.
+const names = new WeakMap<Album, { artists: string[]; titles: string[] }>()
+
 /** Library names: every credited artist; the title with any trailing "(...)", "[...]" or " - ..." dropped. */
 function libraryNames(a: Album) {
-  const credited = [a.artist, a.displayArtist ?? '', ...(a.artists ?? []).map((x) => x.name)]
-  return { artists: unique(credited.flatMap((x) => [x, ...x.split(SPLIT)])), titles: unique([a.name, withoutEdition(a.name)]) }
+  let n = names.get(a)
+  if (!n) {
+    const credited = [a.artist, a.displayArtist ?? '', ...(a.artists ?? []).map((x) => x.name)]
+    names.set(a, (n = { artists: unique(credited.flatMap((x) => [x, ...x.split(SPLIT)])), titles: unique([a.name, withoutEdition(a.name)]) }))
+  }
+  return n
 }
 
 /** Pairs where the item (and, unless `share`, also the album) takes part in exactly one pair. */
@@ -109,8 +130,10 @@ export function matchLibrary<T extends Outside>(items: T[], albums: Album[], sha
       return keys(n.artists, n.titles).flatMap((k) => {
         const [ar, ti] = split(k)
         if (ti.length < 4) return []
+        const most = Math.max(1, Math.floor(ti.length * 0.15))
+        // Edits can't bridge a bigger length gap.
         return freeKeys
-          .filter(([, fa, ft]) => Math.abs(ar.length - fa.length) <= 1 && levenshtein(ar, fa) <= 1 && levenshtein(ti, ft) <= Math.max(1, Math.floor(ti.length * 0.15)))
+          .filter(([, fa, ft]) => oneEdit(ar, fa) && Math.abs(ti.length - ft.length) <= most && levenshtein(ti, ft, most) <= most)
           .map(([a]): [Album, T] => [a, e])
       })
     }),

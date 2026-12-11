@@ -25,6 +25,11 @@ describe('mergeHistory', () => {
     expect(mergeHistory(a, page([[1, 'x', 'y', 'z']]), 'me').rows).toBe(a.rows)
     expect(mergeHistory(a, page([[2, 'q', 'r', 's']]), 'someone').rows).toHaveLength(1)
   })
+  it('finds duplicates among cached rows newer than the page, not only its own span', () => {
+    const a = mergeHistory(undefined, page([[300, 'x', 'y', 'a'], [200, 'x', 'y', 'b'], [100, 'x', 'y', 'c']]), 'me')
+    const b = mergeHistory(a, page([[200, 'x', 'y', 'b'], [150, 'x', 'y', 'd'], [150, 'x', 'y', 'd']]), 'me')
+    expect(decodeHistory(b).map((r) => r.track)).toEqual(['a', 'b', 'd', 'c'])
+  })
 })
 
 describe('sinceFor', () => {

@@ -31,7 +31,14 @@ export function mergeHistory(cache: HistoryCache | undefined, page: Omit<PlayPag
     return i
   }
   const key = (uts: number, a: number, t: number) => `${uts}\0${a}\0${t}`
-  const seen = new Set(base.rows.map(([uts, a, , t]) => key(uts, a, t)))
+  // Only cached rows as new as the page's oldest can be in it (rows are newest first): a top-up
+  // or a new play no longer keys the whole history.
+  const oldest = page.rows.reduce((m, r) => Math.min(m, r[0]), Infinity)
+  const seen = new Set<string>()
+  for (const [uts, a, , t] of base.rows) {
+    if (uts < oldest) break
+    seen.add(key(uts, a, t))
+  }
   const added: HistoryCache['rows'] = []
   for (const [uts, a, al, t] of page.rows) {
     const row: [number, number, number, number] = [uts, at('artists', page.artists[a] ?? ''), at('albums', page.albums[al] ?? ''), at('tracks', page.tracks[t] ?? '')]

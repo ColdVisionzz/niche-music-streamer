@@ -27,10 +27,19 @@ function stripQualifiers(name: string): string {
   }
 }
 
+// Every match pass, play count and radio pick normalises the same few thousand names again: once each.
+// grows with every distinct name seen (library and history, some 10k strings); never cleared.
+const keyMemo = [new Map<string, string>(), new Map<string, string>()]
+
 /** Normalised form of a name. Names made only of symbols (♡, ✝) keep their symbols, so they never collapse to "". */
 function key(s: string, album = false): string {
-  const k = clean(album ? stripQualifiers(s) : s)
-  return k || s.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
+  const memo = keyMemo[+album]!
+  let k = memo.get(s)
+  if (k === undefined) {
+    k = clean(album ? stripQualifiers(s) : s) || s.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
+    memo.set(s, k)
+  }
+  return k
 }
 
 const tight = (s: string) => s.replace(/ /g, '')
@@ -125,10 +134,17 @@ function stripVersion(title: string): string {
  * back to the studio one when the other side has no live take.
  */
 export function trackKeys(artist: string, title: string): { exact: string; base: string } {
-  const a = tight(key(stripFeat(artist)))
-  const t = stripFeat(title)
-  return { exact: `${a}\u0000${tight(key(t))}`, base: `${a}\u0000${tight(key(stripVersion(t)))}` }
+  const id = `${artist}\u0000${title}`
+  let k = trackMemo.get(id)
+  if (!k) {
+    const a = tight(key(stripFeat(artist)))
+    const t = stripFeat(title)
+    trackMemo.set(id, (k = { exact: `${a}\u0000${tight(key(t))}`, base: `${a}\u0000${tight(key(stripVersion(t)))}` }))
+  }
+  return k
 }
+// like keyMemo, an entry per distinct artist and title seen; the objects are shared, so never changed.
+const trackMemo = new Map<string, { exact: string; base: string }>()
 
 /** The artists credited in "A & B", "A, B", "A x B", "A / B" (the whole name first). */
 export function creditedArtists(artist: string): string[] {

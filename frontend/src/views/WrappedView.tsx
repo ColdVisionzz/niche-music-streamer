@@ -4,7 +4,7 @@ import type { Album } from '../api/subsonic'
 import { useLibrary } from '../lib/library'
 import { usePlayHistory } from '../lib/scrobbles'
 import { useAllSongs } from '../lib/songs'
-import { countsFor, songSeconds } from '../lib/playcounts'
+import { countsFor, songSeconds, type AlbumIds } from '../lib/playcounts'
 import { isoDate, textBar, type Scrobble } from '../lib/stats'
 import { wrapped, type Wrapped, type WrappedSong } from '../lib/wrapped'
 import { themeFromCover, themeVars } from '../lib/theme'
@@ -48,8 +48,8 @@ export function WrappedView({ year: param }: { year?: string }) {
   const byId = useMemo(() => new Map((albums ?? []).map((a) => [a.id, a])), [albums])
   const data = useMemo(() => {
     if (!history.rows) return undefined
-    const ids = albums ? countsFor(history.rows, albums).ids : new Map<string, string>()
-    const albumOf = (r: Scrobble) => (r.album ? ids.get(JSON.stringify([r.artist, r.album])) : undefined)
+    const ids: AlbumIds = albums ? countsFor(history.rows, albums).ids : new Map()
+    const albumOf = (r: Scrobble) => (r.album ? ids.get(r.artist)?.get(r.album) : undefined)
     return wrapped(history.rows, year, albumOf, secondsOf)
   }, [history.rows, albums, year, secondsOf])
 
