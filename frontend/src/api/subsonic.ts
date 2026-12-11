@@ -30,6 +30,8 @@ export interface Song {
   playCount?: number
   /** ISO date the song was added to the library. */
   created?: string
+  /** ISO date the user starred (liked) it, when they have. */
+  starred?: string
   /** OpenSubsonic: the album artist as tagged. */
   displayAlbumArtist?: string
 }

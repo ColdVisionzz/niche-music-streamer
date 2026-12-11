@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { Song } from '../api/subsonic'
 import { useAllSongs } from '../lib/songs'
+import { setQuery as setUrlQuery, useQuery } from '../lib/router'
 import { useHearts } from '../lib/hearts'
 import { useTrackPlays } from '../lib/playcounts'
 import { parseSongSort, shuffled, SONG_SORTS, sortSongs, type SongSort } from '../lib/sort'
@@ -18,28 +19,34 @@ const LABELS: Record<SongSort, string> = {
   listened: 'listened',
   scrobbles: 'scrobbles',
   length: 'length',
+  liked: 'recently liked',
 }
 
 const num = (n: number) => n.toLocaleString()
-export const LIKED = 'niche.songsLiked'
-
 // The whole library, sorted in memory, filtered as you type and shuffled whole.
 export function SongsView() {
   const p = usePlayer()
   const [sort, setSort] = useState(() => parseSongSort(localStorage.getItem('niche.songSort')))
   const [query, setQuery] = useState('')
-  // Only hearted songs, kept like the sort.
-  const [liked, setLiked] = useState(() => localStorage.getItem(LIKED) === '1')
+  // Only hearted songs: #/songs?liked=1, so home can link to it and Back undoes it.
+  const params = useQuery()
+  const liked = params.get('liked') === '1'
+  // It used to stick in storage; the URL holds it now.
+  useEffect(() => localStorage.removeItem('niche.songsLiked'), [])
+  // "Recently liked" is only offered among liked songs; elsewhere a saved one reads as a–z.
+  const by = sort === 'liked' && !liked ? 'title' : sort
   const hearts = useHearts().songs
   const q = useDeferredValue(query.trim()) // the field stays responsive; matching 6,000 songs takes ~45 ms
   const { songs, error, retry } = useAllSongs()
   const plays = useTrackPlays()
   // Title and added order need no counts; the other modes wait for them rather than jump once they load.
-  const countless = sort === 'title' || sort === 'added'
+  const countless = by === 'title' || by === 'added' || by === 'liked'
   const counts = countless ? undefined : plays
+  // Liked order sorts the hearts themselves: they carry when each was liked, the library's copies may not.
+  const base = useMemo(() => (by === 'liked' ? hearts && Object.values(hearts) : songs), [by, hearts, songs])
   const sorted = useMemo(
-    () => (songs && (countless || counts) ? sortSongs(songs, sort, counts ?? (() => 0)) : undefined),
-    [songs, sort, countless, counts],
+    () => (base && (countless || counts) ? sortSongs(base, by, counts ?? (() => 0)) : undefined),
+    [base, by, countless, counts],
   )
   // The search overlay's matcher, over the same text a row shows.
   const list = useMemo(
@@ -60,10 +67,10 @@ export function SongsView() {
           {/* The sorts and "liked" in one row, on a phone one that scrolls sideways. */}
           <div className={s.songsSort}>
             <div className={s.segmented} role="group" aria-label="Sort songs">
-              {SONG_SORTS.map((key) => (
+              {SONG_SORTS.filter((key) => key !== 'liked' || liked).map((key) => (
                 <button
                   key={key}
-                  aria-pressed={sort === key}
+                  aria-pressed={by === key}
                   onClick={() => {
                     localStorage.setItem('niche.songSort', key)
                     setSort(key)
@@ -77,8 +84,10 @@ export function SongsView() {
               <button
                 aria-pressed={liked}
                 onClick={() => {
-                  localStorage.setItem(LIKED, liked ? '0' : '1')
-                  setLiked(!liked)
+                  const next = new URLSearchParams(params)
+                  if (liked) next.delete('liked')
+                  else next.set('liked', '1')
+                  setUrlQuery(next, true)
                 }}
               >
                 ♥ liked
@@ -97,7 +106,7 @@ export function SongsView() {
           {songs && list ? [`${q || liked ? `${num(list.length)} of ` : ''}${num(songs.length)} songs`, formatListenedShort(seconds)].filter(Boolean).join(' · ') : '\u00a0'}
         </span>
       </div>
-      {list && <SongRows key={`${sort}\n${q}\n${liked}`} songs={list} />}
+      {list && <SongRows key={`${by}\n${q}\n${liked}`} songs={list} />}
       <Status
         error={list ? undefined : error}
         onRetry={retry}

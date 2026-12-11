@@ -14,7 +14,6 @@ import { picksStore } from '../lib/picks'
 import { useIsAdmin } from '../lib/admin'
 import { useHearts } from '../lib/hearts'
 import { shuffled } from '../lib/sort'
-import { LIKED } from './SongsView'
 import { greeting, homeRows, lastWeek, resolvePlays, unheard, wishNews, type AlbumPlay } from '../lib/home'
 import { matchLibrary } from '../lib/matchLibrary'
 import { offeredYear } from '../lib/wrapped'
@@ -137,7 +136,7 @@ function Liked() {
   if (!songs.length) return null
   return (
     <p className={s.liked}>
-      <a href={href('songs')} onClick={() => localStorage.setItem(LIKED, '1')}>
+      <a href={href('songs') + '?liked=1'}>
         <span className={s.likedHeart}>♥</span> liked songs
       </a>
       <span className={s.likedCount}>· {songs.length} ·</span>

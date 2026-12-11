@@ -70,7 +70,7 @@ export function sortAlbums(albums: Album[], sort: AlbumSort, plays?: Map<string,
 }
 
 /** The song sort modes, in the order the songs page's control shows them. */
-export const SONG_SORTS = ['title', 'added', 'listened', 'scrobbles', 'length'] as const
+export const SONG_SORTS = ['title', 'added', 'listened', 'scrobbles', 'length', 'liked'] as const
 export type SongSort = (typeof SONG_SORTS)[number]
 
 /** The song sort mode for a saved value; anything unknown is title. */
@@ -82,14 +82,14 @@ const bySongTitle = (a: Song, b: Song) => collator.compare(a.title, b.title) || 
 
 /**
  * A sorted copy of `songs`: title A→Z (then artist), newest added first (undated last), or
- * largest first by listened time (scrobbles × duration), scrobbles or length. Ties fall back to
- * title. `count` is a song's scrobbles.
+ * largest first by listened time (scrobbles × duration), scrobbles or length, or most recently
+ * liked first (never liked last). Ties fall back to title. `count` is a song's scrobbles.
  */
 export function sortSongs(songs: Song[], sort: SongSort, count: (s: Song) => number): Song[] {
   if (sort === 'title') return [...songs].sort(bySongTitle)
-  if (sort === 'added') {
+  if (sort === 'added' || sort === 'liked') {
     // Plain comparison, not localeCompare: the keys are ISO dates, and '' sorts last.
-    const at = (s: Song) => s.created ?? ''
+    const at = (s: Song) => (sort === 'added' ? s.created : s.starred) ?? ''
     return [...songs].sort((a, b) => (at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : bySongTitle(a, b)))
   }
   const key = { listened: (s: Song) => count(s) * (s.duration || 0), scrobbles: count, length: (s: Song) => s.duration || 0 }[sort]

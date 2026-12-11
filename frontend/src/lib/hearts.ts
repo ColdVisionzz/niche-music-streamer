@@ -24,7 +24,8 @@ function set(next: HeartsState) {
 }
 function put(song: Song, on: boolean) {
   const songs = { ...state.songs }
-  if (on) songs[song.id] = song
+  // Liked now, for the songs page's "recently liked" order.
+  if (on) songs[song.id] = { ...song, starred: new Date().toISOString() }
   else delete songs[song.id]
   set({ ...state, songs })
 }

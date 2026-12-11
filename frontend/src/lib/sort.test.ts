@@ -197,6 +197,11 @@ describe('sortSongs', () => {
     expect(ids(sortSongs(dated, 'added', count))).toEqual(['Y/A', 'X/a', 'X/b', 'X/c', 'Z/d'])
   })
 
+  it('liked: most recently starred first, never starred last', () => {
+    const starred = songs.map((s, i) => ({ ...s, starred: [undefined, '2026-01-01T00:00:00Z', '2026-06-01T00:00:00Z', undefined, '2026-02-01T00:00:00Z'][i] }))
+    expect(ids(sortSongs(starred, 'liked', count))).toEqual(['X/c', 'Z/d', 'Y/A', 'X/a', 'X/b'])
+  })
+
   it('does not change the input', () => {
     const copy = [...songs]
     sortSongs(songs, 'length', count)
