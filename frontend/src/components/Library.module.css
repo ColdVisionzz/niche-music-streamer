@@ -440,14 +440,6 @@
   font-weight: 500;
   color: var(--muted);
 }
-.sectionLabel {
-  margin: 56px 0 16px;
-  font-size: 12px;
-  font-weight: 400;
-  text-transform: lowercase;
-  color: var(--muted);
-}
-
 /* Track list: rows without rules that light up rounded under the pointer, a row of column names
    over the long lists. */
 .trackRows {
