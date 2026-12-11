@@ -26,6 +26,9 @@
 //   SLOW=ms         delay getArtist, getArtistInfo2 and artist covers
 //   KEYWAIT=ms      wait after @key and @tapxy (default 250)
 //   DRAGSHOT=1      @drag also shoots drag-mid.png mid-drag
+//   BIG=1           a large library: 180 artists, 500 albums, several thousand songs, tens of thousands of plays over 3 years
+//   CPU=4           CPU throttling through CDP (a mid-range phone)
+//   PROFILE=1       each @perf step also writes <out>/<label>.cpuprofile (open in DevTools' Performance panel)
 //
 // steps (argv after the out dir):
 //   <route>                      goto #/<route>, log overflow, screenshot
@@ -51,6 +54,11 @@
 //   @aria:<sel>                  print the element's accessibility snapshot (Playwright ariaSnapshot)
 //   @unnamed                     list interactive accessibility nodes with no name
 //   @tabs:<n>                    press Tab n times, printing what takes focus and whether it shows
+//   @cold                        reload as a first visit: IndexedDB and localStorage emptied
+//   @perf:<label>                measure the next step: longest long task, total blocking time, long tasks,
+//                                time to first content (a measured route skips its overflow log and screenshot);
+//                                a table at the end and <out>/perf.json
+//   e.g. BIG=1 CPU=4 START=home ... /tmp/out @perf:home-cold @cold @perf:home-warm @reload @perf:albums albums
 import fs from 'fs'
 import zlib from 'zlib'
 import { createRequire } from 'module'
@@ -73,21 +81,22 @@ const out = process.argv[2] ?? 'out'
 const routes = process.argv.slice(3)
 fs.mkdirSync(out, { recursive: true })
 
-// --- fake library: 13 artists, 49 albums (al36..al48 never played), 12 songs each
+// --- fake library: 13 artists, 49 albums (al36..al48 never played), 12 songs each; BIG=1 swaps in big() below
+const BIG = process.env.BIG ? big() : null
 const words = ['Blue', 'Night', 'Glass', 'Static', 'Ocean', 'Velvet', 'Iron', 'Paper', 'Silent', 'Golden', 'Hollow', 'Electric']
-const artists = Array.from({ length: 12 }, (_, i) => ({ id: 'ar' + i, name: `${words[i]} ${['Band', 'Collective', 'Orchestra'][i % 3]}`, albumCount: 4 }))
-// Varied genres: some multi-genre (OpenSubsonic genres[] and a ';' string), some empty, one odd casing.
+const artists = BIG?.artists ?? Array.from({ length: 12 }, (_, i) => ({ id: 'ar' + i, name: `${words[i]} ${['Band', 'Collective', 'Orchestra'][i % 3]}`, albumCount: 4 }))
 const G = ['Shoegaze', 'Hip-Hop', 'Electronic', 'Rock', 'Jazz', 'Ambient', 'Shoegaze', 'Electronic', 'Rock', 'Shoegaze', 'Jazz', 'Rock', 'Krautrock', 'Post-Punk', 'Folk', 'Dub', 'Trip-Hop', 'IDM', 'Noise', 'Soul']
 const genreOf = (i) => i % 11 === 5 ? {} : i % 9 === 4 ? { genre: 'Shoegaze', genres: [{ name: 'Shoegaze' }, { name: 'Dream Pop' }] } : i % 13 === 7 ? { genre: 'electronic; Ambient' } : { genre: G[i % G.length] }
-const albums = Array.from({ length: 48 }, (_, i) => {
+const albums = BIG?.albums ?? Array.from({ length: 48 }, (_, i) => {
   const ar = artists[i % 12]
   return { id: 'al' + i, name: `${words[(i * 5) % 12]} ${words[(i * 7 + 3 + Math.floor(i / 12)) % 12]}${i % 4 === 0 ? ' and the Very Long Album Title That Wraps' : ''}`, artist: ar.name, artistId: ar.id, coverArt: 'al' + i, songCount: 10, duration: 2400, year: 1970 + i, ...genreOf(i), created: i >= 30 && i < 36 ? new Date(Date.now() - (i - 29) * 2 * 86400e3).toISOString() : '2025-01-01T00:00:00Z', playCount: i >= 30 ? 0 : i }
 })
 // An artist with a single album.
-artists.push({ id: 'ar12', name: 'Lone Drone', albumCount: 1 })
-albums.push({ id: 'al48', name: 'Only One', artist: 'Lone Drone', artistId: 'ar12', coverArt: 'al48', songCount: 10, duration: 2400, genre: 'Noise', created: '2025-01-01T00:00:00Z', playCount: 0 })
-const songsOf = (al) => Array.from({ length: 12 }, (_, t) => ({ id: `${al.id}-s${t}`, title: ['Arcade', 'Lowlight', 'Morning Static', 'Hum', 'Zero Weather', 'Kite', 'Undertow', 'Fever Dream', 'Cold Open', 'Paper Moon', 'Exit Signs', 'Velvet Hour'][(t * 5 + +al.id.slice(2)) % 12] + (t === 3 ? ' (extended mix featuring someone with a long name)' : ''), album: al.name, albumId: al.id, artist: al.artist, artistId: al.artistId, track: t + 1, discNumber: 1, year: al.year, duration: 180 + t * 13, coverArt: al.coverArt, suffix: 'flac', bitRate: 1411 }))
+if (!BIG) artists.push({ id: 'ar12', name: 'Lone Drone', albumCount: 1 })
+if (!BIG) albums.push({ id: 'al48', name: 'Only One', artist: 'Lone Drone', artistId: 'ar12', coverArt: 'al48', songCount: 10, duration: 2400, genre: 'Noise', created: '2025-01-01T00:00:00Z', playCount: 0 })
+const songsOf = BIG ? (al) => BIG.songs.get(al.id) ?? [] : (al) => Array.from({ length: 12 }, (_, t) => ({ id: `${al.id}-s${t}`, title: ['Arcade', 'Lowlight', 'Morning Static', 'Hum', 'Zero Weather', 'Kite', 'Undertow', 'Fever Dream', 'Cold Open', 'Paper Moon', 'Exit Signs', 'Velvet Hour'][(t * 5 + +al.id.slice(2)) % 12] + (t === 3 ? ' (extended mix featuring someone with a long name)' : ''), album: al.name, albumId: al.id, artist: al.artist, artistId: al.artistId, track: t + 1, discNumber: 1, year: al.year, duration: 180 + t * 13, coverArt: al.coverArt, suffix: 'flac', bitRate: 1411 }))
 const allSongs = albums.flatMap(songsOf)
+if (BIG) console.log(`BIG: ${artists.length} artists, ${albums.length} albums, ${allSongs.length} songs, ${BIG.page.rows.length} plays`)
 
 // A 64 px diagonal gradient per id, so covers differ and the theme has colour to pick.
 function png(id) {
@@ -165,7 +174,7 @@ function rest(endpoint, q) {
       return ok({ nowPlaying: { entry: [at(0, 0, 'owner', 0, 1), ...friends.slice(0, n === 0 ? 0 : n === 1 ? 2 : 3)] } })
     }
     case 'getUser': return ok({ user: { username: 'owner', adminRole: ADMIN } })
-    case 'getAlbumList2': return ok({ albumList2: { album: +q.get('offset') > 0 ? [] : albums } })
+    case 'getAlbumList2': { const off = +(q.get('offset') ?? 0); return ok({ albumList2: { album: albums.slice(off, off + Math.min(500, +(q.get('size') ?? 10))) } }) }
     case 'getArtists': return ok({ artists: { index: [{ name: 'B', artist: artists.slice(0, 6) }, { name: 'S', artist: artists.slice(6) }] } })
     case 'getArtist': { const ar = artists.find((a) => a.id === q.get('id')); return ok({ artist: { ...ar, album: albums.filter((a) => a.artistId === ar?.id) } }) }
     case 'getArtistInfo2': return ok({ artistInfo2: { biography: 'A band from somewhere. '.repeat(20) } })
@@ -226,11 +235,108 @@ const rowsOf = () => {
   for (let d = 0; d < 8; d++) { const t0 = now - (4 + d * 6) * DAYS - 8 * 3600; [6, 8, 9, 11, 18, 20].forEach((al, k) => add(al, t0 - k * 240, d + k)) }
   return r.sort((a, b) => b[0] - a[0])
 }
-const playPage = { user: 'owner', artists: artists.map((a) => a.name), albums: albums.map((a) => a.name), tracks: allSongs.map((s) => s.title), rows: rowsOf() }
+const playPage = BIG?.page ?? { user: 'owner', artists: artists.map((a) => a.name), albums: albums.map((a) => a.name), tracks: allSongs.map((s) => s.title), rows: rowsOf() }
 
-function niche(path) {
+// BIG=1: a large library. 180 artists (a few with many albums), 500 albums, several thousand songs,
+// tens of thousands of plays over three years in sessions: albums played through or left partway, shuffles
+// over favourite artists, and ~8 % of plays of albums the library doesn't have (old imports).
+// Seeded, so every run is the same library; under a second to build.
+function big() {
+  let seed = 72
+  const rnd = () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const pick = (xs) => xs[Math.floor(rnd() * xs.length)]
+  const W1 = ['Blue', 'Night', 'Glass', 'Static', 'Ocean', 'Velvet', 'Iron', 'Paper', 'Silent', 'Golden', 'Hollow', 'Electric', 'Cold', 'Summer', 'Neon', 'Black', 'Crystal', 'Desert', 'Lunar', 'Broken', 'Wild', 'Quiet', 'Red', 'Northern', 'Distant', 'Sugar', 'Copper', 'Polar', 'Secret', 'Burning', 'Pale', 'Hidden', 'Stereo', 'Magnetic', 'Tender', 'Fading', 'Sonic', 'Salt', 'Amber', 'Echo']
+  const W2 = ['Band', 'Collective', 'Orchestra', 'Trio', 'Machine', 'Club', 'Society', 'Choir', 'Ghosts', 'Horses', 'Kids', 'Waves', 'Lights', 'Rooms', 'Hearts', 'Wolves']
+  const T = ['Arcade', 'Lowlight', 'Morning', 'Hum', 'Weather', 'Kite', 'Undertow', 'Fever', 'Open', 'Moon', 'Signs', 'Hour', 'River', 'Glow', 'Drift', 'Static', 'Heat', 'Snow', 'Window', 'Garden', 'Motel', 'Signal', 'Tide', 'Wire', 'Halo', 'Ritual', 'Dust', 'Mirror', 'Engine', 'Shadow']
+  const GENRES = ['Shoegaze', 'Dream Pop', 'Post-Punk', 'Indie Rock', 'Electronic', 'Ambient', 'IDM', 'Techno', 'House', 'Hip-Hop', 'Jazz', 'Soul', 'Funk', 'Folk', 'Krautrock', 'Trip-Hop', 'Dub', 'Noise', 'Post-Rock', 'Synth-Pop', 'Rock', 'Psychedelic Rock', 'Downtempo', 'R&B', 'Experimental', 'Drum and Bass', 'Garage Rock', 'Lo-Fi', 'Classical', 'Bossa Nova']
+  const artists = [], names = new Set()
+  while (artists.length < 180) {
+    const i = artists.length
+    let name = `${pick(W1)} ${pick(W2)}`
+    if (i % 17 === 3) name = 'The ' + name
+    if (i % 23 === 5) name = `${pick(W1)} & ${pick(W1)}` // credited pairs
+    if (i % 29 === 7) name = name.replace(/o/, 'ö')
+    if (names.has(name)) continue
+    names.add(name)
+    artists.push({ id: 'ar' + i, name, albumCount: 0, genre: GENRES[Math.floor(rnd() ** 1.5 * GENRES.length)] })
+  }
+  const now = Math.floor(Date.now() / 1000), DAY = 86400
+  const albums = [], songs = new Map(), byArtist = artists.map(() => [])
+  for (let i = 0; i < 500; i++) {
+    // Every artist gets one, then favourites (low ids) get more: ar1 ends up with a shelf.
+    const ai = i < artists.length ? i : Math.floor(rnd() ** 2.2 * 60)
+    const ar = artists[ai]
+    ar.albumCount++
+    const r = rnd()
+    const genre = r < 0.05 ? {} : r < 0.15 ? { genre: ar.genre, genres: [{ name: ar.genre }, { name: pick(GENRES) }] } : r < 0.2 ? { genre: `${ar.genre.toLowerCase()}; ${pick(GENRES)}` } : { genre: ar.genre }
+    const n = r < 0.04 ? 4 : 7 + Math.floor(rnd() * 13)
+    const year = 1965 + Math.floor(rnd() * 61)
+    // Added over three years; 20 of them in the last 90 days.
+    const created = new Date((now - (i % 25 === 0 ? Math.floor(rnd() * 90) : 90 + Math.floor(rnd() * 1000)) * DAY) * 1000).toISOString()
+    const al = { id: 'al' + i, name: `${pick(W1)} ${pick(T)}${i % 11 === 0 ? ' (Deluxe Edition)' : i % 13 === 0 ? ' and the Very Long Album Title That Wraps' : ''}`, artist: ar.name, artistId: ar.id, coverArt: 'al' + i, songCount: n, duration: 0, year, ...genre, created, playCount: 0 }
+    const list = Array.from({ length: n }, (_, t) => {
+      const extra = t === 2 && i % 5 === 0 ? ` (feat. ${pick(artists).name})` : t === n - 1 && i % 7 === 0 ? ' - Remastered 2011' : t === 4 && i % 9 === 0 ? ' (Live)' : ''
+      return { id: `${al.id}-s${t}`, title: `${pick(T)} ${pick(T)}${extra}`, album: al.name, albumId: al.id, artist: ar.name, artistId: ar.id, track: t + 1, discNumber: 1, year, duration: 120 + Math.floor(rnd() * 300), coverArt: al.coverArt, suffix: 'flac', bitRate: 1411 }
+    })
+    al.duration = list.reduce((s, x) => s + x.duration, 0)
+    albums.push(al)
+    songs.set(al.id, list)
+    byArtist[ai].push(al)
+  }
+  // Albums the library lost: plays of them stay in the history, unmatched.
+  const ghosts = Array.from({ length: 60 }, (_, i) => ({ artist: i % 3 ? `${pick(W1)} ${pick(W2)} ${i}` : artists[i % 40].name, name: `${pick(T)} ${pick(T)} ${i}`, tracks: Array.from({ length: 10 }, () => `${pick(T)} ${pick(W1)}`) }))
+  const dict = { artists: new Map(), albums: new Map(), tracks: new Map() }
+  const at = (k, v) => dict[k].get(v) ?? (dict[k].set(v, dict[k].size), dict[k].size - 1)
+  const rows = []
+  const play = (uts, artist, album, track) => uts < now - 30 && rows.push([uts, at('artists', artist), at('albums', album), at('tracks', track)])
+  // Taste: Zipf over artists, so ~40 artists hold most plays.
+  const favourite = () => artists[Math.floor(rnd() ** 2.5 * artists.length)]
+  const albumOf = (ar) => pick(byArtist[+ar.id.slice(2)])
+  const local = (d, h) => new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - d, h, Math.floor(rnd() * 60)).getTime() / 1000
+  for (let d = 0; d < 3 * 365; d++) {
+    if (d > 0 && rnd() < 0.1) continue
+    const sessions = 1 + Math.floor(rnd() * 3)
+    for (let k = 0; k < sessions; k++) {
+      let t = local(d, pick([8, 12, 17, 20, 22, 23]))
+      const kind = rnd()
+      if (kind < 0.55) {
+        // One to three albums in a row, most played through.
+        for (let a = 1 + Math.floor(rnd() * 3); a > 0; a--) {
+          const al = albumOf(favourite())
+          const list = songs.get(al.id)
+          const stop = rnd() < 0.7 ? list.length : 2 + Math.floor(rnd() * (list.length - 2))
+          for (const s of list.slice(0, stop)) play(t, s.artist, s.album, s.title), (t += s.duration + 2)
+        }
+      } else if (kind < 0.92) {
+        // A shuffle over favourites.
+        for (let n = 15 + Math.floor(rnd() * 25); n > 0; n--) {
+          const s = pick(songs.get(albumOf(favourite()).id))
+          play(t, s.artist, s.album, s.title)
+          t += s.duration + 2
+        }
+      } else {
+        const g = pick(ghosts)
+        for (const track of g.tracks) play(t, g.artist, g.name, track), (t += 200)
+      }
+    }
+  }
+  rows.sort((a, b) => b[0] - a[0])
+  // Navidrome's own counts: what this history played of each album.
+  const albumIndex = new Map(albums.map((a) => [a.name + '\0' + a.artist, a]))
+  const names_ = { artists: [...dict.artists.keys()], albums: [...dict.albums.keys()], tracks: [...dict.tracks.keys()] }
+  for (const [, ar, al] of rows) { const a = albumIndex.get(names_.albums[al] + '\0' + names_.artists[ar]); if (a) a.playCount++ }
+  return { artists, albums, songs, page: { user: 'owner', ...names_, rows } }
+}
+
+function niche(path, q = new URLSearchParams()) {
   if (path === 'listened' || path === 'picks' || path === 'ratings') return { version: 1, albums: path === 'ratings' ? { al1: { rating: 4.5, artist: 'x', name: 'y', at: '2025-01-01' }, al20: { rating: 5, artist: 'x', name: 'y', at: '2025-01-01' } } : path === 'picks' && !process.env.EMPTY ? { al3: { at: daysAgo(40), artist: 'x', name: 'y' }, al22: { at: daysAgo(10), artist: 'x', name: 'y' }, al27: { at: daysAgo(70), artist: 'x', name: 'y' } } : {} }
-  if (path.startsWith('plays') || path.startsWith('admin/plays')) return playPage
+  // Only the rows from `since` on, as the sidecar answers (dictionaries whole: the client re-indexes them).
+  if (path.startsWith('plays') || path.startsWith('admin/plays')) return { ...playPage, rows: playPage.rows.filter(([uts]) => uts >= +(q.get('since') ?? 0)) }
   if (path === 'placeholders') return { covers: {} }
   // Every wishlist call, reads and writes, answers with the whole list.
   if (path.startsWith('wishlist') || path.startsWith('admin/wishlist')) return { wishes: WISHES }
@@ -250,6 +356,31 @@ const ctx = await browser.newContext(process.env.DESKTOP
   : { ...devices['iPhone 13'], viewport: { width: W, height: H }, serviceWorkers: 'block', defaultBrowserType: undefined, ...reduced })
 await ctx.addInitScript(() => {
   if (!sessionStorage.getItem('niche.session')) sessionStorage.setItem('niche.session', JSON.stringify({ username: 'owner', salt: 'aa', token: 'bb' }))
+  // @cold: a first visit. Queued before the app's first open, so it finds an empty database.
+  if (sessionStorage.getItem('harness.cold')) {
+    sessionStorage.removeItem('harness.cold')
+    indexedDB.deleteDatabase('niche')
+    localStorage.clear()
+  }
+  // @perf: long tasks since the document started, and the first frame that shows content.
+  const w = window
+  w.__lt = []
+  try {
+    new PerformanceObserver((l) => l.getEntries().forEach((e) => w.__lt.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true })
+  } catch {}
+  // Content: an open dialog with a list in it, else main with a heading, no spinner, and not the view that was there before.
+  w.__watch = (t0, old) => {
+    w.__fc = null
+    const ready = () => {
+      const d = document.querySelector('dialog[open]')
+      if (d) return !!d.querySelector('li, [role=option]')
+      const m = document.querySelector('main')
+      return !!m && m.lastElementChild !== old && !!m.querySelector('h1, h2') && !m.querySelector('[aria-label="Loading"]')
+    }
+    const tick = () => (ready() ? (w.__fc = performance.now() - t0) : requestAnimationFrame(tick))
+    requestAnimationFrame(tick)
+  }
+  w.__watch(0, null)
 })
 // Routes match last-registered first: this catch-all only sees what the two mocks below don't take.
 await ctx.route('**/*', (r) => (['localhost', '127.0.0.1', '[::1]'].includes(new URL(r.request().url()).hostname) ? r.continue() : r.abort()))
@@ -262,14 +393,21 @@ await ctx.route((u) => u.pathname.startsWith('/rest/'), async (r) => {
   return r.fulfill({ json: rest(ep, u.searchParams) })
 })
 await ctx.route((u) => u.pathname.startsWith('/niche/'), (r) => {
-  const p = new URL(r.request().url()).pathname.replace(/^\/niche\//, '')
+  const u = new URL(r.request().url())
+  const p = u.pathname.replace(/^\/niche\//, '')
   if (p.startsWith('stream')) return serveWav(r)
-  return r.fulfill({ json: niche(p) })
+  return r.fulfill({ json: niche(p, u.searchParams) })
 })
 const page = await ctx.newPage()
 page.on('pageerror', (e) => console.log('PAGEERROR', e.message))
 page.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text()))
 const cdp = process.env.DESKTOP ? null : await ctx.newCDPSession(page)
+// CPU=4: a mid-range phone. Set again after each load, in case a navigation drops it.
+const CPU = +(process.env.CPU ?? 1)
+const PROFILE = process.env.PROFILE
+const emu = cdp ?? (CPU > 1 || PROFILE ? await ctx.newCDPSession(page) : null)
+const throttle = () => CPU > 1 && emu.send('Emulation.setCPUThrottlingRate', { rate: CPU })
+await throttle()
 const KEYWAIT = +(process.env.KEYWAIT ?? 250)
 let full = false
 let n = 0
@@ -296,58 +434,106 @@ async function swipe(sel, dx, dy, ms, hold) {
   else await page.mouse.up()
 }
 
+// @perf:<label> measures the step after it: long tasks (and total blocking time, the sum of each one's time
+// over 50 ms) from the step's start until a second passes without one (at most 20 s), and the time to the
+// first frame with content. A step that loads the page (@reload, @cold) counts from the navigation's start.
+const perf = []
+async function perfStart(step) {
+  if (PROFILE) await emu.send('Profiler.enable').then(() => emu.send('Profiler.start'))
+  if (step === '@reload' || step === '@cold') return 0
+  return page.evaluate(() => {
+    window.__lt = []
+    const t0 = performance.now()
+    window.__watch(t0, document.querySelector('main')?.lastElementChild ?? null)
+    return t0
+  })
+}
+async function perfEnd(label, t0) {
+  const start = Date.now()
+  let r
+  for (;;) {
+    r = await page.evaluate(() => ({ lt: window.__lt, fc: window.__fc, at: performance.now() }))
+    const lastEnd = Math.max(t0, ...r.lt.map(([s, d]) => s + d))
+    if ((r.at - lastEnd > 1000 && r.fc !== null) || Date.now() - start > 20000) break
+    await page.waitForTimeout(250)
+  }
+  if (PROFILE) fs.writeFileSync(`${out}/${label.replace(/\W/g, '_')}.cpuprofile`, JSON.stringify((await emu.send('Profiler.stop')).profile))
+  const ds = r.lt.filter(([s]) => s >= t0).map(([, d]) => d)
+  const row = { label, longest: Math.round(Math.max(0, ...ds)), tbt: Math.round(ds.reduce((a, d) => a + Math.max(0, d - 50), 0)), tasks: ds.length, firstContent: r.fc === null ? null : Math.round(r.fc) }
+  perf.push(row)
+  console.log(`perf ${label}: longest ${row.longest} ms, TBT ${row.tbt} ms, ${row.tasks} long tasks, first content ${row.firstContent ?? '–'} ms`)
+}
+
 await page.goto(BASE + '/#/' + (process.env.START ?? 'albums'))
 await page.waitForTimeout(1500)
+let perfLabel = null
 for (const step of routes) {
+  if (step.startsWith('@perf:')) { perfLabel = step.slice(6); continue }
+  const label = perfLabel
+  perfLabel = null
+  const t0 = label && await perfStart(step)
+  await runStep(step, !!label)
+  if (label) await perfEnd(label, t0)
+}
+if (perf.length) {
+  console.table(perf)
+  fs.writeFileSync(`${out}/perf.json`, JSON.stringify(perf, null, 2))
+}
+await browser.close()
+
+async function runStep(step, measured) {
   const arg = step.slice(step.indexOf(':') + 1)
-  if (step === '@full') { full = !full; continue }
-  if (step === '@reload') { await page.reload(); await page.waitForTimeout(1500); continue }
-  if (step.startsWith('@shot:')) { await shot(arg); continue }
-  if (step.startsWith('@wait:')) { await page.waitForTimeout(+arg); continue }
-  if (step.startsWith('@vp:')) { const [w, h] = arg.split('x'); await page.setViewportSize({ width: +w, height: +h }); await page.waitForTimeout(400); continue }
-  if (step.startsWith('@js:')) { console.log('js>', JSON.stringify(await page.evaluate(arg))); continue }
-  if (step.startsWith('@jsfile:')) { console.log('js>', JSON.stringify(await page.evaluate(fs.readFileSync(arg, 'utf8')))); continue }
+  if (step === '@full') { full = !full; return }
+  if (step === '@reload' || step === '@cold') {
+    if (step === '@cold') await page.evaluate(() => sessionStorage.setItem('harness.cold', '1'))
+    await page.reload(); await throttle(); await page.waitForTimeout(1500); return
+  }
+  if (step.startsWith('@shot:')) { await shot(arg); return }
+  if (step.startsWith('@wait:')) { await page.waitForTimeout(+arg); return }
+  if (step.startsWith('@vp:')) { const [w, h] = arg.split('x'); await page.setViewportSize({ width: +w, height: +h }); await page.waitForTimeout(400); return }
+  if (step.startsWith('@js:')) { console.log('js>', JSON.stringify(await page.evaluate(arg))); return }
+  if (step.startsWith('@jsfile:')) { console.log('js>', JSON.stringify(await page.evaluate(fs.readFileSync(arg, 'utf8')))); return }
   if (step.startsWith('@download:')) {
     const [d] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.locator(arg).first().click({ timeout: 5000 })]).catch((e) => (fail('download')(e), []))
     if (d) { await d.saveAs(`${out}/${d.suggestedFilename()}`); console.log('download>', d.suggestedFilename()) }
-    continue
+    return
   }
-  if (step.startsWith('@click:')) { await page.locator(arg).first().click({ timeout: 5000 }).catch(fail('click')); await page.waitForTimeout(600); continue }
+  if (step.startsWith('@click:')) { await page.locator(arg).first().click({ timeout: 5000 }).catch(fail('click')); await page.waitForTimeout(600); return }
   if (step.startsWith('@rclick:') || step.startsWith('@srclick:')) {
     await page.locator(arg).first().click({ button: 'right', modifiers: step.startsWith('@s') ? ['Shift'] : [], timeout: 5000 }).catch(fail('rclick'))
-    await page.waitForTimeout(500); continue
+    await page.waitForTimeout(500); return
   }
-  if (step.startsWith('@hover:')) { await page.locator(arg).first().hover({ timeout: 5000 }).catch(fail('hover')); await page.waitForTimeout(400); continue }
-  if (step.startsWith('@tap:')) { await page.locator(arg).first().tap({ timeout: 5000 }).catch(fail('tap')); await page.waitForTimeout(600); continue }
-  if (step.startsWith('@tapxy:')) { const [x, y] = arg.split(',').map(Number); await page.touchscreen.tap(x, y); await page.waitForTimeout(KEYWAIT); continue }
-  if (step.startsWith('@type:')) { await page.keyboard.type(arg); await page.waitForTimeout(800); continue }
-  if (step.startsWith('@key:')) { await page.keyboard.press(arg); await page.waitForTimeout(KEYWAIT); continue }
+  if (step.startsWith('@hover:')) { await page.locator(arg).first().hover({ timeout: 5000 }).catch(fail('hover')); await page.waitForTimeout(400); return }
+  if (step.startsWith('@tap:')) { await page.locator(arg).first().tap({ timeout: 5000 }).catch(fail('tap')); await page.waitForTimeout(600); return }
+  if (step.startsWith('@tapxy:')) { const [x, y] = arg.split(',').map(Number); await page.touchscreen.tap(x, y); await page.waitForTimeout(KEYWAIT); return }
+  if (step.startsWith('@type:')) { await page.keyboard.type(arg); await page.waitForTimeout(800); return }
+  if (step.startsWith('@key:')) { await page.keyboard.press(arg); await page.waitForTimeout(KEYWAIT); return }
   if (step.startsWith('@press:')) {
     const f = arg.split(':'); const ms = +f.pop()
     const b = await page.locator(f.join(':')).first().boundingBox()
-    if (!b) { console.log('press: no', f.join(':')); continue }
+    if (!b) { console.log('press: no', f.join(':')); return }
     const x = b.x + b.width / 2, y = b.y + b.height / 3
     if (cdp) { await touch('touchStart', x, y); await page.waitForTimeout(ms); await touch('touchEnd') }
     else { await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up() }
-    await page.waitForTimeout(500); continue
+    await page.waitForTimeout(500); return
   }
   if (step.startsWith('@swipe:') || step.startsWith('@swipehold:')) {
     const f = arg.split(':')
     const ms = +f.pop(), dy = +f.pop(), dx = +f.pop()
     await swipe(f.join(':'), dx, dy, ms, step.startsWith('@swipehold:'))
-    await page.waitForTimeout(700); continue
+    await page.waitForTimeout(700); return
   }
   if (step.startsWith('@drag:')) {
     const [from, to] = arg.split('|')
     const a = await page.locator(from).first().boundingBox(), b = await page.locator(to).first().boundingBox()
-    if (!a || !b) { console.log('drag: no', !a ? from : to); continue }
+    if (!a || !b) { console.log('drag: no', !a ? from : to); return }
     const x = a.x + a.width / 2, y0 = a.y + a.height / 2, y1 = b.y + b.height / 2
     await page.mouse.move(x, y0); await page.mouse.down()
     for (let k = 1; k <= 12; k++) { await page.mouse.move(x, y0 + ((y1 - y0) * k) / 12); await page.waitForTimeout(30) }
     if (process.env.DRAGSHOT) { await page.waitForTimeout(300); await page.screenshot({ path: `${out}/drag-mid.png` }) }
-    await page.mouse.up(); await page.waitForTimeout(600); continue
+    await page.mouse.up(); await page.waitForTimeout(600); return
   }
-  if (step.startsWith('@aria:')) { console.log(await page.locator(arg || 'body').first().ariaSnapshot().catch((e) => e.message.split('\n')[0])); continue }
+  if (step.startsWith('@aria:')) { console.log(await page.locator(arg || 'body').first().ariaSnapshot().catch((e) => e.message.split('\n')[0])); return }
   if (step === '@unnamed') {
     const ax = await ctx.newCDPSession(page)
     const { nodes } = await ax.send('Accessibility.getFullAXTree')
@@ -358,7 +544,7 @@ for (const step of routes) {
       console.log('unnamed', x.role.value, node.nodeName, (node.attributes ?? []).join(' ').slice(0, 120))
     }
     console.log('unnamed total', bad.length, 'of', nodes.filter((x) => !x.ignored && roles.includes(x.role?.value)).length)
-    await ax.detach(); continue
+    await ax.detach(); return
   }
   if (step.startsWith('@tabs:')) {
     for (let k = 0; k < +arg; k++) {
@@ -374,10 +560,12 @@ for (const step of routes) {
         return `${e.tagName.toLowerCase()}${e.className ? '.' + String(e.className).split(' ')[0].slice(0, 24) : ''} "${name}" ${ring}${r.width ? '' : ' INVISIBLE'}${r.bottom < 0 || r.top > innerHeight ? ' offscreen' : ''}`
       }))
     }
-    continue
+    return
   }
-  if (step.startsWith('@')) { console.log('unknown step', step); continue }
+  if (step.startsWith('@')) { console.log('unknown step', step); return }
   await page.goto(BASE + '/#/' + step)
+  // Measured: the overflow scan and the screenshot would count as the page's long tasks.
+  if (measured) return
   await page.waitForTimeout(1200)
   const ov = await page.evaluate(() => {
     const w = document.documentElement.clientWidth
@@ -387,4 +575,3 @@ for (const step of routes) {
   console.log(step, JSON.stringify(ov))
   await shot(step.replace(/\W/g, '_'))
 }
-await browser.close()
