@@ -272,7 +272,8 @@
   word-break: break-all;
 }
 
-/* The clock: 24 block characters, one per hour, sized to the card's width. */
+/* The clock: 24 bars, one per hour, in eighths like block characters (the font's web subsets
+   have none), sized to the card's width. */
 .clockBox {
   container-type: inline-size;
 }
@@ -280,16 +281,13 @@
   display: grid;
   grid-template-columns: repeat(24, minmax(0, 1fr));
   gap: 2px;
+  align-items: end;
+  height: min(200px, calc(100cqi / 24 / 0.6 * 2.6));
   color: var(--accent-line);
-  /* Glyphs set taller than a column is wide, and clipped to it: bars, still block characters. */
-  font-size: min(200px, calc(100cqi / 24 / 0.6 * 2.6));
-  line-height: 1;
   border-bottom: 1px solid var(--line);
 }
 .clock span {
-  display: flex;
-  justify-content: center;
-  overflow: hidden;
+  background: currentColor;
 }
 .clock [data-night] {
   color: var(--accent);

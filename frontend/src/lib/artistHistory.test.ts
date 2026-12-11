@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Album } from '../api/subsonic'
 import type { LibraryArtist } from './library'
-import { block, closeArtists, playsPerMonth } from './artistHistory'
+import { closeArtists, playsPerMonth } from './artistHistory'
 
 // Local noon, so the tests pass in any time zone.
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime() / 1000
@@ -18,7 +18,6 @@ describe('plays per month', () => {
     expect(p.levels[23]).toBe(3) // 2026-12
     expect(p.levels.filter((l) => l === 0)).toHaveLength(20)
     expect(p.peak).toEqual({ month: '2026-01', plays: 8 })
-    expect([1, 8, 0].map(block)).toEqual(['▁', '█', ''])
   })
 
   it('is null with nothing in the window', () => {

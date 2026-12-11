@@ -11,13 +11,13 @@ import { themeFromCover, themeVars } from '../lib/theme'
 import { navigate } from '../lib/router'
 import { cx } from '../lib/format'
 import { Cover, coverPx, GRID_COVER } from '../components/Cover'
+import { Arrow } from '../components/Shortcuts'
 import lib from '../components/Library.module.css'
 import s from './Wrapped.module.css'
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en')
 const pct = (share: number) => `${Math.round(share * 100)} %`
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`
-const BLOCKS = '▁▂▃▄▅▆▇█'
 const TYPE_MS = 28
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 /** "14 march", from a local "2026-03-14". */
@@ -166,7 +166,7 @@ function Cards({ data, byId }: { data: Wrapped; byId: Map<string, Album> }) {
         {`${at + 1} of ${cards.length}: ${card.line}`}
       </p>
       <p className={s.hint} aria-hidden>
-        → space next · ← back · esc leave
+        <Arrow to="right" /> space next · <Arrow to="left" /> back · esc leave
       </p>
     </section>
   )
@@ -375,7 +375,7 @@ function buildCards(w: Wrapped, byId: Map<string, Album>): Card[] {
   return cards.filter((c): c is Card => !!c)
 }
 
-/** Plays per hour as block characters, the peak lit. */
+/** Plays per hour as bars in eighths, like block characters, the peak lit. */
 function Clock({ w }: { w: Wrapped }) {
   const max = Math.max(...w.clock.hours)
   return (
@@ -383,9 +383,12 @@ function Clock({ w }: { w: Wrapped }) {
       <div className={s.clockBox}>
         <div className={s.clock} role="img" aria-label={`plays per hour, most at ${hh(w.clock.peakHour)}`}>
           {w.clock.hours.map((n, h) => (
-            <span key={h} data-peak={h === w.clock.peakHour || undefined} data-night={h >= 22 || h < 8 || undefined}>
-              {n ? BLOCKS[Math.min(7, Math.floor((n / max) * 8))] : ' '}
-            </span>
+            <span
+              key={h}
+              data-peak={h === w.clock.peakHour || undefined}
+              data-night={h >= 22 || h < 8 || undefined}
+              style={{ height: n ? `${Math.min(8, Math.floor((n / max) * 8) + 1) * 12.5}%` : 0 }}
+            />
           ))}
         </div>
       </div>

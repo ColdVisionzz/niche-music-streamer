@@ -4,10 +4,8 @@ import { albumGenres } from './facets'
 import type { LibraryArtist } from './library'
 import { artistKey } from './radio'
 
-const BLOCKS = '▁▂▃▄▅▆▇█'
-
 export interface MonthlyPlays {
-  /** Oldest first, one per local calendar month, the last one `now`'s month. Level 0 is an empty month, 1–8 a block (square-root scaled to the peak). */
+  /** Oldest first, one per local calendar month, the last one `now`'s month. Level 0 is an empty month, 1–8 a bar's eighths (square-root scaled to the peak). */
   levels: number[]
   /** The busiest month (the latest of a tie) as YYYY-MM, and its plays. */
   peak: { month: string; plays: number }
@@ -33,9 +31,6 @@ export function playsPerMonth(uts: number[], now: number, months = 24): MonthlyP
     peak: { month: monthKey(new Date(end.getFullYear(), end.getMonth() - (months - 1 - at), 1)), plays: max },
   }
 }
-
-/** A level as a block character, ▁ to █. */
-export const block = (level: number) => BLOCKS[level - 1] ?? ''
 
 /**
  * Up to `count` artists close to `self`: the ones you play in the same sessions (`affinity`,

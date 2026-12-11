@@ -11,7 +11,7 @@ import { useBackCloses } from '../lib/router'
 import { cx, formatTime } from '../lib/format'
 import { enqueueFrom } from '../lib/queueOrigin'
 import { Cover } from './Cover'
-import { openShortcuts } from './Shortcuts'
+import { Key, openShortcuts } from './Shortcuts'
 import s from './Library.module.css'
 
 /** Matched characters of `text` wrapped in <mark>: those of `query`, or the given `indices`. */
@@ -312,7 +312,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
           </p>
         ) : (
           <p className={cx(s.hint, s.overlayKeys)}>
-            <kbd>↑</kbd> <kbd>↓</kbd> sections and songs · <kbd>←</kbd> <kbd>→</kbd> along a row · <kbd>Enter</kbd> open or play ·{' '}
+            <kbd>↑</kbd> <kbd>↓</kbd> sections and songs · <Key k="←" /> <Key k="→" /> along a row · <kbd>Enter</kbd> open or play ·{' '}
             <kbd>Shift</kbd>+<kbd>Enter</kbd> queue a song · <kbd>&gt;</kbd> commands · <kbd>Esc</kbd> close
           </p>
         )}

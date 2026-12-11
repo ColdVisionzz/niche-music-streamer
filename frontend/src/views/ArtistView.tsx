@@ -10,7 +10,7 @@ import { countsFor, useAlbumPlays, useTrackPlays } from '../lib/playcounts'
 import { usePlayHistory } from '../lib/scrobbles'
 import { resolvePlays } from '../lib/home'
 import { affinityOf } from '../lib/radio'
-import { block, closeArtists, playsPerMonth } from '../lib/artistHistory'
+import { closeArtists, playsPerMonth } from '../lib/artistHistory'
 import { href } from '../lib/router'
 import { shuffled } from '../lib/sort'
 import { Cover, GRID_COVER } from '../components/Cover'
@@ -127,9 +127,7 @@ export function ArtistView({ id }: { id: string }) {
               title={`plays per month, last two years: peak ${yours.months.peak.plays} in ${yours.months.peak.month}`}
             >
               {yours.months.levels.map((l, i) => (
-                <span key={i} className={l ? undefined : s.faint}>
-                  {block(l) || block(1)}
-                </span>
+                <span key={i} className={l ? undefined : s.faint} style={{ height: `${(l || 1) * 12.5}%` }} />
               ))}
             </p>
           )}

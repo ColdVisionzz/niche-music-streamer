@@ -41,8 +41,18 @@ const ELSEWHERE: typeof KEYS = [
   [['←', '→', '↑', '↓'], 'across album covers (Tab in)'],
   [['Shift', 'Enter'], 'play that album; Shift F10 menu'],
   [['Space', '↑', '↓'], 'lift and move a queue row by its handle'],
-  [['→', 'Space'], 'next card in wrapped; ← back, Esc leave'],
+  [['←', '→'], 'cards in wrapped; Space next, Esc leave'],
 ]
+
+/** ← or → as the font's own ↑, turned: JetBrains Mono's web subsets have ↑ and ↓ but no ← or →. */
+export const Arrow = ({ to }: { to: 'left' | 'right' }) => (
+  <span className={s.turned} style={{ rotate: to === 'left' ? '-90deg' : '90deg' }} role="img" aria-label={`${to} arrow`}>
+    ↑
+  </span>
+)
+
+/** A keycap; ← and → drawn as turned arrows. */
+export const Key = ({ k }: { k: string }) => <kbd>{k === '←' ? <Arrow to="left" /> : k === '→' ? <Arrow to="right" /> : k}</kbd>
 
 /**
  * The shortcut sheet, and its `? shortcuts` button for the sidebar. The dialog
@@ -74,7 +84,7 @@ function Sheet() {
           <Fragment key={action}>
             <dt>
               {k.map((x) => (
-                <kbd key={x}>{x}</kbd>
+                <Key key={x} k={x} />
               ))}
             </dt>
             <dd>{action}</dd>
