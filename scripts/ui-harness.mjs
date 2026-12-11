@@ -17,6 +17,8 @@
 //   W, H            viewport (default 390x844)
 //   START           route loaded before the steps (default albums)
 //   REDUCED=1       prefers-reduced-motion: reduce
+//   TONE=1          the audio is a minute of moving tones and noise, not silence, so the visualizer draws
+//                   (DESKTOP only, and it hooks up on the first play click)
 //   ADMIN=0         signed-in user is not an admin
 //   NOW=0|1|2       friends in getNowPlaying: none, one with two players, two (default 2)
 //   STARRED         comma-separated starred song ids (default al1-s2,al5-s0); stars persist across @reload
@@ -113,14 +115,27 @@ function png(id) {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(w, 4); ihdr[8] = 8; ihdr[9] = 2
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
 }
-// Four minutes of silence, 8 kHz mono.
-function wav(sec = 240) {
-  const rate = 8000, n = rate * sec, b = Buffer.alloc(44 + n)
+// Four minutes of silence, 8 kHz mono. TONE=1: a minute of three tones gliding between 50 Hz and 6 kHz
+// over a little noise, pulsing twice a second, at 16 kHz, so the visualizer has something to draw.
+function wav(sec = 240, rate = 8000, sample = () => 0) {
+  const n = rate * sec, b = Buffer.alloc(44 + n)
   b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22)
-  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40); b.fill(128, 44)
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40)
+  for (let i = 0; i < n; i++) b[44 + i] = 128 + Math.round(sample(i / rate) * 100)
   return b
 }
-const WAV = wav()
+function tones() {
+  const ph = [0, 0, 0]
+  return (t) => {
+    let v = 0
+    ph.forEach((_, k) => {
+      ph[k] += (2 * Math.PI * 50 * 2 ** (3.5 + 3.4 * Math.sin(t * (0.21 + 0.13 * k) + 2 * k))) / 16000
+      v += Math.sin(ph[k]) / 4
+    })
+    return v * (0.55 + 0.45 * Math.abs(Math.sin(2 * Math.PI * t))) + (Math.random() - 0.5) * 0.3
+  }
+}
+const WAV = process.env.TONE ? wav(60, 16000, tones()) : wav()
 // Answers Range requests, so the audio element can seek.
 function serveWav(r) {
   const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers()['range'] ?? '')
