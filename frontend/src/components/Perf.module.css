@@ -45,6 +45,7 @@
   font-size: var(--fs-sm);
 }
 .indicator {
+  position: relative; /* holds its sr-only word, which would widen the page from the sliding row */
   display: inline-flex;
   align-items: center;
   gap: var(--s2);
