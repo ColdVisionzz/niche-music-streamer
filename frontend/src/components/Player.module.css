@@ -987,6 +987,20 @@
   .npAlbum {
     font-size: clamp(18px, 1.6vw, 28px);
   }
+  /* The album's name whole, on a second line if it must, the year right behind it. */
+  .npAlbum {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .npAlbum a {
+    white-space: normal;
+  }
+  .npYear {
+    margin-left: 1ch;
+  }
   .npBy {
     font-size: clamp(16px, 1.25vw, 22px);
   }
@@ -1026,6 +1040,48 @@
   }
   .npPanel .queuePlays {
     display: none;
+  }
+}
+/* The panel is narrow: the row's hidden buttons hold no room, and take the length's place when shown. */
+@media (min-width: 1000px) and (hover: hover) {
+  .npPanel .queueItem {
+    position: relative;
+  }
+  .npPanel .queueHandle,
+  .npPanel .queueItem > :global(.icon-button) {
+    position: absolute;
+    top: 50%;
+    right: var(--s1);
+    translate: 0 -50%;
+  }
+  .npPanel .queueHandle {
+    right: calc(var(--s1) + 36px);
+    height: 100%;
+  }
+  .npPanel .queueItem:is(:hover, :focus-within, .queueLifted) .queueMain {
+    padding-right: 76px;
+  }
+  .npPanel .queueItem:is(:hover, :focus-within, .queueLifted) .time {
+    display: none;
+  }
+}
+/* A big screen is read from further off. */
+@media (min-width: 1800px) and (min-height: 1000px) {
+  .npPanel .queueMain {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+  }
+  .npPanel .queueText {
+    font-size: var(--fs-lg);
+  }
+  .npPanel .queueItem:not(.queuePlayed) .queueArt {
+    width: 52px;
+    height: 52px;
+  }
+  .npPanel .queueText span + span,
+  .npPanel .queueMain .time,
+  .npPanel .queueMeta,
+  .npHero .npPlays {
+    font-size: var(--fs-md);
   }
 }
 
