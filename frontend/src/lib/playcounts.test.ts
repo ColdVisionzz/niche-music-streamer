@@ -71,26 +71,26 @@ describe('trackStats', () => {
 
   it('keeps the earliest first play of the rows it adds up', () => {
     const first = trackStats([
-      { artist: 'A', name: 'Song', playcount: 2, first: 500 },
-      { artist: 'A', name: 'song', playcount: 1, first: 200 },
+      { artist: 'A', name: 'Song', playcount: 2, first: 500, last: 900 },
+      { artist: 'A', name: 'song', playcount: 1, first: 200, last: 300 },
       { artist: 'A', name: 'Other', playcount: 1 },
     ])
-    expect(first({ artist: 'A', title: 'Song' })).toEqual({ plays: 3, first: 200 })
+    expect(first({ artist: 'A', title: 'Song' })).toEqual({ plays: 3, first: 200, last: 900 })
     expect(first({ artist: 'A', title: 'Other' })).toEqual({ plays: 1, first: undefined })
   })
 })
 
 describe('aggregate', () => {
-  it('counts plays and the first one per artist and album or track, and skips rows without one', () => {
+  it('counts plays, the first and the latest per artist and album or track, and skips rows without one', () => {
     const rows = [
       { uts: 3, artist: 'Bladee', album: 'Gluee', track: 'Gluee' },
       { uts: 2, artist: 'Bladee', album: 'Gluee', track: 'Gluee' },
       { uts: 1, artist: 'Ecco2k', album: '', track: 'Gluee' },
     ]
-    expect(aggregate(rows, 'album')).toEqual([{ artist: 'Bladee', name: 'Gluee', playcount: 2, first: 2 }])
+    expect(aggregate(rows, 'album')).toEqual([{ artist: 'Bladee', name: 'Gluee', playcount: 2, first: 2, last: 3 }])
     expect(aggregate(rows, 'track')).toEqual([
-      { artist: 'Bladee', name: 'Gluee', playcount: 2, first: 2 },
-      { artist: 'Ecco2k', name: 'Gluee', playcount: 1, first: 1 },
+      { artist: 'Bladee', name: 'Gluee', playcount: 2, first: 2, last: 3 },
+      { artist: 'Ecco2k', name: 'Gluee', playcount: 1, first: 1, last: 1 },
     ])
   })
 })
