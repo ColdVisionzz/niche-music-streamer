@@ -6,6 +6,7 @@ import type { Wish } from '../api/niche'
 import { formatRating, plural } from './format'
 import { trackKeys } from './normalise'
 import type { AlbumIds } from './playcounts'
+import { isFullAlbum } from './facets'
 import { albumScore, artistKey, seededRng } from './radio'
 import { dayStart, type Scrobble } from './stats'
 
@@ -239,7 +240,7 @@ const SEED_DAYS = 90
  * Albums you have no plays of (in the log or Navidrome's count), closest first to the albums you
  * played most in the last 90 days (all time when those are empty): radio's albumScore summed
  * over those five, an album by one of their artists counted as full affinity. Only albums
- * related to one of them (sessions or genre); two per artist. `day` (mixes' dayNumber) seeds a
+ * related to one of them (sessions or genre), full albums and no singles or EPs; two per artist. `day` (mixes' dayNumber) seeds a
  * small jitter, so near-ties change by the day and not by the visit.
  */
 export function unheard(plays: AlbumPlay[], albums: Album[], affinity: (a: string, b: string) => number, now: number, day: number): HomeItem[] {
@@ -255,7 +256,7 @@ export function unheard(plays: AlbumPlay[], albums: Album[], affinity: (a: strin
   const played = new Set(plays.map((p) => p.albumId))
   const rng = seededRng(day)
   const scored = albums
-    .filter((a) => !played.has(a.id) && !a.playCount)
+    .filter((a) => !played.has(a.id) && !a.playCount && isFullAlbum(a))
     .sort((x, y) => (x.id < y.id ? -1 : 1))
     .flatMap((a) => {
       let score = 0

@@ -32,6 +32,8 @@ export interface Song {
   created?: string
   /** ISO date the user starred (liked) it, when they have. */
   starred?: string
+  /** OpenSubsonic: loudness tags, in dB and as a share of full scale. Any part can be missing. */
+  replayGain?: { trackGain?: number; albumGain?: number; trackPeak?: number; albumPeak?: number }
   /** OpenSubsonic: the album artist as tagged. */
   displayAlbumArtist?: string
 }
@@ -59,6 +61,8 @@ export interface Album {
   genres?: Array<{ name: string }>
   /** OpenSubsonic: mood tags, when the files have them. */
   moods?: string[]
+  /** OpenSubsonic: MusicBrainz release types as tagged: "Album", "Single", "EP", "Compilation"… */
+  releaseTypes?: string[]
   /** ISO date the album was added to the library. */
   created?: string
   /** MusicBrainz release id, when tagged. */

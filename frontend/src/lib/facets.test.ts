@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Album } from '../api/subsonic'
-import { albumGenres, decadeOf, facetAlbums, parseAlbumFilter } from './facets'
+import { albumGenres, decadeOf, facetAlbums, isFullAlbum, parseAlbumFilter } from './facets'
 
 const al = (name: string, artist: string, extra: Partial<Album> = {}): Album => ({ id: `${artist}/${name}`, name, artist, songCount: 2, duration: 1, ...extra })
 const names = (xs: Album[]) => xs.map((a) => a.name)
@@ -57,5 +57,23 @@ describe('parseAlbumFilter', () => {
   it('reads the query, lowercasing the genre and rounding the decade', () => {
     expect(parseAlbumFilter(new URLSearchParams('q=love&genre=Dream+Pop&decade=1997'))).toEqual({ q: 'love', genre: 'dream pop', decade: 1990 })
     expect(parseAlbumFilter(new URLSearchParams('decade=abc'))).toEqual({ q: '', genre: '', decade: undefined })
+  })
+
+  it('a full album: by its release type, else by title and length', () => {
+    const is = (name: string, songCount: number, minutes: number, releaseTypes?: string[]) => isFullAlbum({ name, songCount, duration: minutes * 60, releaseTypes })
+    expect(is('Loveless', 11, 48)).toBe(true)
+    expect(is('Only Shallow', 1, 4)).toBe(false)
+    expect(is('Tremolo', 4, 19)).toBe(false)
+    expect(is('Dopesmoker', 1, 63)).toBe(true) // one track, but an hour of it
+    expect(is('Pink Flag', 21, 36)).toBe(true)
+    // The tag wins over the length, both ways.
+    expect(is('Short One', 5, 20, ['Album'])).toBe(true)
+    expect(is('Remixes', 9, 50, ['Single', 'Remix'])).toBe(false)
+    expect(is('Long Ones', 8, 40, ['EP'])).toBe(false)
+    expect(is('Live Set', 12, 70, ['Live'])).toBe(true)
+    // Store titles.
+    expect(is('Song - Single', 8, 31)).toBe(false)
+    expect(is('Glider EP', 7, 31)).toBe(false)
+    expect(is('Deep', 9, 40)).toBe(true)
   })
 })

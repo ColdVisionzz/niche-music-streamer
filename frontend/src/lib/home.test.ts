@@ -102,6 +102,9 @@ describe('home rows', () => {
     const lib2 = [...lib, album('rock', { artist: 'R', genre: 'Rock' })]
     expect(ids(unheard([play('p1', at(2025, 1, 1)), play('p2', at(2025, 1, 3))], lib2, affinity, NOW, 1))).toContain('rock')
     expect(unheard([], lib, affinity, NOW, 1)).toEqual([])
+    // Singles and EPs stay out, tagged or not.
+    const small = [album('single', { artist: 'Seed', songCount: 2, duration: 420 }), album('tagged', { artist: 'Seed', releaseTypes: ['Single'] }), album('ep', { artist: 'Friend', songCount: 5, duration: 1300 })]
+    expect(unheard(plays, [...lib, ...small], affinity, NOW, 20261210).map((x) => x.album.id).sort()).toEqual(['friend', 'jazz', 'same'])
   })
 
   it('your request is in: yours, added, since the last ×; the last 14 days before any', () => {

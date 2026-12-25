@@ -14,6 +14,19 @@ export function albumGenres(a: Album): string[] {
   return [...seen.values()]
 }
 
+const LONG = 30 * 60
+/**
+ * A full album, not a single or an EP. The release type decides when the files carry one; without
+ * it the title ("… - Single", "… EP"), then the stores' usual line: seven tracks or half an hour.
+ */
+export function isFullAlbum(a: Pick<Album, 'name' | 'songCount' | 'duration' | 'releaseTypes'>): boolean {
+  const types = (a.releaseTypes ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean)
+  if (types.includes('single') || types.includes('ep')) return false
+  if (types.includes('album')) return true
+  if (/(\s[-–—]\s*|\s[([]?)(single|e\.?p\.?)[)\]]?\s*$/i.test(a.name)) return false
+  return a.songCount >= 7 || a.duration >= LONG
+}
+
 /** The decade of the release year the year sort uses (1990 for 1997); undefined when undated. */
 export function decadeOf(a: Album): number | undefined {
   const y = Number(releaseKey(a).slice(0, 4))
