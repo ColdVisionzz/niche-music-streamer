@@ -40,7 +40,8 @@ export interface Player {
   shuffle: boolean
   repeat: Repeat
   volume: number
-  playSongs: (songs: Song[], start?: number) => void
+  /** `at`: seconds into the first song to start from (listening together). */
+  playSongs: (songs: Song[], start?: number, at?: number) => void
   playAt: (index: number) => void
   toggle: () => void
   next: () => void
@@ -144,6 +145,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const started = useRef(false)
   const errorStreak = useRef(0)
   const resumeAt = useRef<number | null>(null)
+  /** `resumeAt` is where a new play starts, not where a broken one goes on. */
+  const joinedLate = useRef(false)
   // Perf marks run from a new src until its first `playing`, not on resume after a pause.
   const timing = useRef(false)
   const tracker = useMemo(
@@ -202,7 +205,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!active || !spare || !song) return
     // A resume after a dropped stream is the same play, not a new one.
     const resuming = resumeAt.current !== null
-    if (!resuming) started.current = false
+    if (!resuming || joinedLate.current) started.current = false
+    joinedLate.current = false
     suspended.current = false
     setActiveSettled(false)
     timing.current = true
@@ -364,8 +368,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const playAt = useCallback((index: number) => setQ((s) => ({ ...s, index, loadId: s.loadId + 1 })), [])
 
   const playSongs = useCallback(
-    (songs: Song[], start = 0) => {
+    (songs: Song[], start = 0, at = 0) => {
       if (!songs.length) return
+      if (at > 0) {
+        resumeAt.current = at
+        joinedLate.current = true
+      }
       connectAudio([el0, el1]) // inside the user's gesture (see analyser.ts)
       mark('play:request')
       errorStreak.current = 0

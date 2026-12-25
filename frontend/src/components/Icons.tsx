@@ -223,6 +223,14 @@ export const Faders = () => (
     <path d="M6 4v7M6 15v5M12 4v2M12 10v10M18 4v9M18 17v3M3.5 13h5M9.5 8h5M15.5 15h5" />
   </Svg>
 )
+/** Two people with one sound between them. */
+export const Together = () => (
+  <Svg>
+    <circle cx="7" cy="8" r="3" />
+    <circle cx="17" cy="8" r="3" />
+    <path d="M2 19c0-3.3 2.2-5.5 5-5.5 1.3 0 2.5.5 3.3 1.3M22 19c0-3.3-2.2-5.5-5-5.5-1.3 0-2.5.5-3.3 1.3M12 13v7" />
+  </Svg>
+)
 /** Two places and the winding way between them: a journey. */
 export const Journey = () => (
   <Svg>

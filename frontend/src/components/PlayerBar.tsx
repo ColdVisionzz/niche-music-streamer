@@ -16,6 +16,7 @@ import { canMini, MiniPlayer, toggleMini, useMiniOpen } from './MiniPlayer'
 import { useLyrics } from './Lyrics'
 import { openLyrics } from './LyricsFull'
 import { SoundButton } from './Sound'
+import { TogetherButton } from './Together'
 import * as I from './Icons'
 import s from './Player.module.css'
 
@@ -84,6 +85,7 @@ export function PlayerBar() {
         <SleepTimer />
         <LyricsButton />
         <SoundButton />
+        <TogetherButton />
         <VolumeControl />
         <button
           className={cx('icon-button', (onNow || (side && panel)) && 'is-on')}

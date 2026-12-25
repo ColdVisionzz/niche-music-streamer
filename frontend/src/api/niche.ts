@@ -112,6 +112,20 @@ export interface Wish extends AlbumSnapshot {
   resolved?: { outcome: 'added' | 'declined'; by: string; at: string }
 }
 
+/** A room to listen together in (server/rooms.ts). */
+export interface RoomView {
+  host: string
+  /** Song ids: what plays, and what comes next. */
+  song: string
+  next: string[]
+  /** Seconds into the song, as of the answer. */
+  position: number
+  playing: boolean
+  /** Seconds since the host's app last reported. */
+  age: number
+  guests: string[]
+}
+
 export interface AlbumFile<E> {
   version: 1
   albums: Record<string, E>
@@ -136,7 +150,7 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     }
     if (res.status === 403) throw new SubsonicError('Admins only.', 'server', 403)
     // A refused write (a duplicate album request, a bad field) says why.
-    if (res.status === 400 || res.status === 409) {
+    if (res.status === 400 || res.status === 404 || res.status === 409) {
       const body = (await res.json().catch(() => null)) as { error?: unknown } | null
       throw new SubsonicError(typeof body?.error === 'string' ? body.error : `Server error (HTTP ${res.status})`, 'server', res.status)
     }
@@ -190,6 +204,15 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     voteWish: (id: string, vote: 1 | -1 | 0) => call<{ wishes: Wish[] }>('PUT', `wishlist/${encodeURIComponent(id)}/vote`, { vote }),
     /** Admin only; null reopens. */
     resolveWish: (id: string, outcome: 'added' | 'declined' | null) => call<{ wishes: Wish[] }>('PUT', `admin/wishlist/${encodeURIComponent(id)}`, { outcome }),
+    /** Every open room. */
+    rooms: () => call<{ rooms: RoomView[] }>('GET', 'rooms'),
+    /** Your own room: opens with the first report. `ack` is the last added song you have queued. */
+    reportRoom: (now: { song: string; position: number; playing: boolean; next: string[]; ack: number }) => call<{ guests: string[]; added: Array<{ n: number; id: string; by: string }> }>('PUT', 'room', now),
+    closeRoom: () => call<object>('DELETE', 'room'),
+    /** Asking is being there: stop, and the room forgets you. */
+    followRoom: (host: string) => call<RoomView>('GET', `room?${new URLSearchParams({ host })}`),
+    leaveRoom: (host: string) => call<object>('DELETE', `room/guest?${new URLSearchParams({ host })}`),
+    addToRoom: (host: string, id: string) => call<object>('POST', `room/songs?${new URLSearchParams({ host })}`, { id }),
     /** Move stored entries from album ids that no longer exist to their new ids. */
     rekey: (moves: Array<{ from: string; to: string }>) => call<{ moved: number }>('POST', 'rekey', moves),
   }

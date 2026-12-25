@@ -8,6 +8,7 @@ import { Lyrics, useLyrics } from './Lyrics'
 import { openLyrics } from './LyricsFull'
 import { QueueList } from './QueueList'
 import { RadioTag } from './Radio'
+import { TogetherTag } from './Together'
 import * as I from './Icons'
 import s from './Player.module.css'
 
@@ -45,6 +46,7 @@ export function NowPanel({ className }: { className?: string }) {
   const after = nextIndex(p.queue.length, p.index, p.repeat, true)
   return (
     <section className={cx(s.queue, className)} aria-label={showLyrics ? 'Lyrics' : 'Queue'}>
+      <TogetherTag />
       <RadioTag />
       <QueueProgress
         meta={!showLyrics}
