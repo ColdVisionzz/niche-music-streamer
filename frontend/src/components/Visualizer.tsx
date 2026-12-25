@@ -93,7 +93,7 @@ export function Visualizer() {
 }
 
 /** Sizes the canvas to its box at the device's pixel ratio and returns the box in CSS pixels. */
-function fit(canvas: HTMLCanvasElement, g: CanvasRenderingContext2D) {
+export function fit(canvas: HTMLCanvasElement, g: CanvasRenderingContext2D) {
   const dpr = devicePixelRatio || 1
   const w = canvas.clientWidth
   const h = canvas.clientHeight

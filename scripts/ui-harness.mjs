@@ -99,7 +99,7 @@ const albums = BIG?.albums ?? Array.from({ length: 48 }, (_, i) => {
 // An artist with a single album.
 if (!BIG) artists.push({ id: 'ar12', name: 'Lone Drone', albumCount: 1 })
 if (!BIG) albums.push({ id: 'al48', name: 'Only One', artist: 'Lone Drone', artistId: 'ar12', coverArt: 'al48', songCount: 10, duration: 2400, genre: 'Noise', created: '2025-01-01T00:00:00Z', playCount: 0 })
-const songsOf = BIG ? (al) => BIG.songs.get(al.id) ?? [] : (al) => Array.from({ length: 12 }, (_, t) => ({ id: `${al.id}-s${t}`, title: ['Arcade', 'Lowlight', 'Morning Static', 'Hum', 'Zero Weather', 'Kite', 'Undertow', 'Fever Dream', 'Cold Open', 'Paper Moon', 'Exit Signs', 'Velvet Hour'][(t * 5 + +al.id.slice(2)) % 12] + (!ART && t === 3 ? ' (extended mix featuring someone with a long name)' : ''), album: al.name, albumId: al.id, artist: al.artist, artistId: al.artistId, track: t + 1, discNumber: 1, year: al.year, duration: 180 + t * 13, coverArt: al.coverArt, suffix: 'flac', bitRate: 1411 }))
+const songsOf = BIG ? (al) => BIG.songs.get(al.id) ?? [] : (al) => Array.from({ length: 12 }, (_, t) => ({ id: `${al.id}-s${t}`, title: ['Arcade', 'Lowlight', 'Morning Static', 'Hum', 'Zero Weather', 'Kite', 'Undertow', 'Fever Dream', 'Cold Open', 'Paper Moon', 'Exit Signs', 'Velvet Hour'][(t * 5 + +al.id.slice(2)) % 12] + (!ART && t === 3 ? ' (extended mix featuring someone with a long name)' : ''), album: al.name, albumId: al.id, artist: al.artist, artistId: al.artistId, track: t + 1, discNumber: 1, year: al.year, duration: 180 + t * 13, coverArt: al.coverArt, suffix: 'flac', bitRate: 1411, replayGain: { trackGain: -4 - (t % 6), trackPeak: 0.98, albumGain: -7.4, albumPeak: 1 } }))
 const allSongs = albums.flatMap(songsOf)
 if (BIG) console.log(`BIG: ${artists.length} artists, ${albums.length} albums, ${allSongs.length} songs, ${BIG.page.rows.length} plays`)
 
@@ -315,7 +315,7 @@ function big() {
     const al = { id: 'al' + i, name: `${pick(W1)} ${pick(T)}${i % 11 === 0 ? ' (Deluxe Edition)' : i % 13 === 0 ? ' and the Very Long Album Title That Wraps' : ''}`, artist: ar.name, artistId: ar.id, coverArt: 'al' + i, songCount: n, duration: 0, year, ...genre, created, playCount: 0 }
     const list = Array.from({ length: n }, (_, t) => {
       const extra = t === 2 && i % 5 === 0 ? ` (feat. ${pick(artists).name})` : t === n - 1 && i % 7 === 0 ? ' - Remastered 2011' : t === 4 && i % 9 === 0 ? ' (Live)' : ''
-      return { id: `${al.id}-s${t}`, title: `${pick(T)} ${pick(T)}${extra}`, album: al.name, albumId: al.id, artist: ar.name, artistId: ar.id, track: t + 1, discNumber: 1, year, duration: 120 + Math.floor(rnd() * 300), coverArt: al.coverArt, suffix: 'flac', bitRate: 1411 }
+      return { id: `${al.id}-s${t}`, title: `${pick(T)} ${pick(T)}${extra}`, album: al.name, albumId: al.id, artist: ar.name, artistId: ar.id, track: t + 1, discNumber: 1, year, duration: 120 + Math.floor(rnd() * 300), coverArt: al.coverArt, suffix: 'flac', bitRate: 1411, replayGain: { trackGain: -4 - (t % 6), trackPeak: 0.98, albumGain: -7.4, albumPeak: 1 } }
     })
     al.duration = list.reduce((s, x) => s + x.duration, 0)
     albums.push(al)

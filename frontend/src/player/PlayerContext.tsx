@@ -8,6 +8,7 @@ import { addPlayToHistory } from '../lib/scrobbles'
 import { coverPx, GRID_COVER, largePx } from '../components/Cover'
 import { setAudioLoading, useSongCover } from '../lib/library'
 import { connectAudio } from './analyser'
+import { evened, gainDb, useEven } from './loudness'
 import { GaplessFeed, gaplessContainer, type Segment } from './gapless'
 import { moveInQueue } from './queue'
 import { nextIndex, prevIndex, shouldPreload } from './schedule'
@@ -183,6 +184,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [tracker],
   )
 
+  // Before the start effect, so a track with another gain (loudness.ts) starts at its own level.
+  const even = useEven()
+  const db = even ? gainDb(current, q.queue[q.index - 1], q.queue[q.index + 1]) : null
+  useEffect(() => {
+    for (const el of [el0, el1]) if (el) el.volume = evened(volume, db)
+  }, [el0, el1, volume, db])
+  useEffect(() => localStorage.setItem('niche.volume', String(volume)), [volume])
+
   // Start the current track whenever a (re)load is requested.
   useEffect(() => {
     const song = latest.current.current
@@ -345,11 +354,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const url = client.coverArtUrl(upcomingCover, largePx())
     if (url) new Image().src = url
   }, [client, isPlaying, upcomingCover, currentCover])
-
-  useEffect(() => {
-    for (const el of [el0, el1]) if (el) el.volume = volume
-    localStorage.setItem('niche.volume', String(volume))
-  }, [el0, el1, volume])
 
   const load = useCallback((queue: Song[], index: number, original: Song[] | null) => {
     setQ((s) => ({ queue, index, original, loadId: s.loadId + 1 }))

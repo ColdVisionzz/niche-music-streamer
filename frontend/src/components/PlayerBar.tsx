@@ -15,6 +15,7 @@ import { HeartButton } from './TrackList'
 import { canMini, MiniPlayer, toggleMini, useMiniOpen } from './MiniPlayer'
 import { useLyrics } from './Lyrics'
 import { openLyrics } from './LyricsFull'
+import { SoundButton } from './Sound'
 import * as I from './Icons'
 import s from './Player.module.css'
 
@@ -82,6 +83,7 @@ export function PlayerBar() {
       <div className={s.right}>
         <SleepTimer />
         <LyricsButton />
+        <SoundButton />
         <VolumeControl />
         <button
           className={cx('icon-button', (onNow || (side && panel)) && 'is-on')}
