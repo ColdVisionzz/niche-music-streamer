@@ -39,7 +39,7 @@ On a headless server, use an SSH tunnel: `ssh -L 4533:localhost:4533 server`.
 4. Open <http://localhost:4533>, sign in, open the user menu (top right), then **Personal**, and turn on **Scrobble to Last.fm**. Approve the access on the Last.fm page that opens. This is needed once.
 5. Start the stack again without the override (`./up.sh /path/to/your/music`) to close port 4533.
 
-From then on, every play reaches Last.fm through Navidrome: "now playing" when a track starts, and a scrobble with the track's start time once you have heard half of it or 4 minutes (tracks under 30 s never count, and a skip ahead is not counted as listening). The browser never talks to Last.fm, and nothing reads from it: since 2026-12-01 Last.fm answers API reads only for Pro accounts. The app keeps its own play history instead (`./data/niche/plays`).
+From then on, every play reaches Last.fm through Navidrome: "now playing" when a track starts, and a scrobble with the track's start time once you have heard half of it or 4 minutes (a skip ahead is not counted as listening; Last.fm itself doesn't take tracks of 30 s or less, the app's own history does). The browser never talks to Last.fm, and nothing reads from it: since 2026-12-01 Last.fm answers API reads only for Pro accounts. The app keeps its own play history instead (`./data/niche/plays`).
 
 ## Moving to another machine
 

@@ -9,6 +9,8 @@ A self-hosted music player for your own collection. It is a custom web app and a
 | ![Home](docs/screenshots/home.png) | ![Albums](docs/screenshots/albums.png) |
 | ![Listening stats](docs/screenshots/stats.png) | <img src="docs/screenshots/phone-home.png" width="49%" alt="Home on a phone"> <img src="docs/screenshots/phone-now-playing.png" width="49%" alt="Now playing on a phone"> |
 
+![Wrapped: the year as a full-screen story in the covers' colours](docs/screenshots/wrapped.png)
+
 The screenshots show made-up demo data from `scripts/ui-harness.mjs`.
 
 ## Why I built it
@@ -22,7 +24,7 @@ Some things did not fit in Navidrome's API, such as half-star album ratings and 
 - **Gapless playback** for MP3s in Chrome, Edge and Firefox.
 - **A theme from the album cover.** The whole app takes its colours from the playing cover, with contrast checks so text stays readable.
 - **Listening history and stats**, stored on your server: top lists, a listening clock, charts and a yearly summary.
-- **Radio and mixes** picked from what you play together, with no outside service.
+- **Radio** from what you play together and **mixes** from the genres and moods you play, with no outside service.
 - **Search** that opens when you type, with filters such as `year:90s` and `genre:shoegaze`, and commands after `>`.
 - **Synced lyrics**, a sleep timer, a queue you can reorder, and a mini player.
 - **For friends:** separate accounts, "listening now", and album requests with votes.
