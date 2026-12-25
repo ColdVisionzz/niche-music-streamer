@@ -5,5 +5,10 @@ frontend/node_modules/
 frontend/dist/
 frontend/*.tsbuildinfo
 
+# Private notes, and settings for your own server only.
+*.local.md
+compose.override.yml
+caddy/sites/*.caddy
+
 # Personal exports (RateYourMusic ratings), imported through the app, not versioned.
 rym-ratings*.json

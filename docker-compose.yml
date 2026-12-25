@@ -3,9 +3,11 @@
 
 services:
   navidrome:
-    image: deluan/navidrome:0.64.2
+    image: deluan/navidrome:0.66.0
     restart: unless-stopped
     user: "${PUID:-1000}:${PGID:-1000}"
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     environment:
       ND_MUSICFOLDER: /music
       ND_DATAFOLDER: /data
@@ -63,12 +65,15 @@ services:
     build: ./server
     restart: unless-stopped
     user: "${PUID:-1000}:${PGID:-1000}"
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     environment:
       # The image cache limit, shown against the cache's size on the admin tab.
       IMAGE_CACHE_SIZE: *imagecache
     volumes:
       - ./data/niche:/data
-      # Read-only, so the admin tab can show the cover cache's size.
+      # Read-only, so the admin tab can show the cover cache's size. up.sh / up.cmd create this
+      # folder first: Docker would create it as root, and Navidrome could not write to its cache.
       - ./data/navidrome/cache/images:/navcache/images:ro
 
   caddy:
@@ -77,6 +82,8 @@ services:
     # Runs as your user so ./data/caddy (TLS certificates) stays copyable.
     # Binding :80/:443 works because Docker allows unprivileged low ports in containers.
     user: "${PUID:-1000}:${PGID:-1000}"
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     depends_on:
       navidrome:
         condition: service_started
@@ -95,6 +102,8 @@ services:
       - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-8443}:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Your own extra sites (*.caddy), not versioned.
+      - ./caddy/sites:/etc/caddy/sites:ro
       - ./data/caddy:/data
       - frontend_dist:/srv:ro
 
