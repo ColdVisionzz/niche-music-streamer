@@ -643,9 +643,6 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
             </span>
           </>
         )}
-        <span>
-          <kbd>Esc</kbd> close
-        </span>
       </p>
     </dialog>
   )

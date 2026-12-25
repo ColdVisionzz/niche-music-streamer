@@ -1027,6 +1027,11 @@
     min-height: 0;
     max-height: none;
   }
+  /* The last row fades out rather than being cut through. */
+  .npPanel .queueList {
+    padding-bottom: 24px;
+    mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
+  }
   .npPanel .queueBox:not([hidden]) {
     display: flex;
     flex-direction: column;
@@ -1192,7 +1197,7 @@
     min-width: min(100%, 200px);
   }
   .npTitle {
-    font-size: var(--fs-xl);
+    font-size: var(--fs-2xl);
   }
   /* One scroll on a phone: the queue scrolls with the page, not inside it. Lyrics keep their
      box, so following the song never moves the page. */
