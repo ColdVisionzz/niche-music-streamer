@@ -1,5 +1,5 @@
 // The sound sheet: the equalizer (lib/eq.ts, run by player/analyser.ts), a headphone profile and even
-// loudness (player/loudness.ts). The player bar's faders, Now Playing on a phone and `>eq` open it.
+// loudness (player/loudness.ts). The player bar's faders, the phone's "more" and `>equalizer` open it.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useApp } from '../AppContext'
@@ -33,14 +33,19 @@ function apply(change: Parameters<typeof setEq>[0]) {
 
 commands.push(
   {
+    id: 'equalizer',
+    title: 'equalizer',
+    keywords: ['equaliser', 'sound', 'headphones', 'loudness'],
+    // Once the search overlay's Back entry is gone, as for the shortcut sheet.
+    run: () => addEventListener('popstate', openSound, { once: true }),
+  },
+  {
     id: 'eq',
     title: 'eq',
     args: `<${Object.keys(PRESETS).join('|')}|off>`,
-    keywords: ['equalizer', 'equaliser', 'sound', 'bass', 'treble', 'headphones'],
+    keywords: ['bass', 'treble'],
     run: (_, arg) => {
       const a = arg.trim().toLowerCase()
-      // Once the search overlay's Back entry is gone, as for the shortcut sheet.
-      if (!a) return void addEventListener('popstate', openSound, { once: true })
       if (a === 'off' || a === 'on') return apply({ on: a === 'on' })
       if (!Object.hasOwn(PRESETS, a)) return `eq takes ${Object.keys(PRESETS).join(', ')}, on or off`
       apply({ on: true, bands: PRESETS[a]! })

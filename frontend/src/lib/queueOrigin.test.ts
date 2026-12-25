@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Song } from '../api/subsonic'
-import { queueSections } from './queueOrigin'
+import { queueSections, noted, noteOf } from './queueOrigin'
 
 const song = (album: string, n: number): Song => ({ id: `${album}${n}`, title: `${album} ${n}`, album: `Album ${album}`, albumId: album, artist: 'x', duration: 1 })
 const A = [1, 2, 3, 4, 5].map((n) => song('a', n))
@@ -32,5 +32,17 @@ describe('queueSections', () => {
 
   it('calls a mixed tail the queue', () => {
     expect(sections([A[0]!, A[1]!, song('b', 1)], 0)).toEqual([['next from queue', 1, 2]])
+  })
+
+  it('puts a journey under its own heading, and leaves the library song without the note', () => {
+    const lib = { id: 'j1', albumId: 'x', album: 'X' } as Song
+    const step = noted(lib, { why: 'shoegaze, like Lush', label: 'journey · Lush to Eno' })
+    expect(noteOf(step)?.why).toBe('shoegaze, like Lush')
+    expect(noteOf(lib)).toBeUndefined()
+    const none = () => false
+    expect(queueSections([lib, step, step, lib], 0, none, none)).toEqual([
+      { label: 'journey · Lush to Eno', from: 1, to: 2 },
+      { label: 'next from X', from: 3, to: 3 },
+    ])
   })
 })

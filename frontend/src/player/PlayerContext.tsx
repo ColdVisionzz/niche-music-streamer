@@ -14,6 +14,7 @@ import { moveInQueue } from './queue'
 import { nextIndex, prevIndex, shouldPreload } from './schedule'
 import { mediaArtwork } from './artwork'
 import { ScrobbleTracker } from './scrobble'
+import { forgive, isSkip, recordSkip } from '../lib/skips'
 
 export type Repeat = 'off' | 'all' | 'one'
 
@@ -153,6 +154,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       client.scrobble(id, submission, submission ? startedAt : undefined).catch(() => {})
       // Our own history, whether or not Navidrome took it.
       if (!submission || !song) return
+      forgive(client.credentials.username, song.id)
       const play = { uts: Math.floor(startedAt / 1000), artist: song.artist, album: song.album, track: song.title }
       niche.addPlay(play).then(
         () => addPlayToHistory(play, client.credentials.username),
@@ -377,13 +379,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const next = useCallback(
     (auto = false) => {
-      const { q, repeat } = latest.current
-      if (!auto) mark('play:request')
+      const { q, repeat, current } = latest.current
+      if (!auto) {
+        mark('play:request')
+        if (current && started.current && isSkip(tracker.listenedSeconds, current.duration)) recordSkip(client.credentials.username, current)
+      }
       const i = nextIndex(q.queue.length, q.index, repeat, auto)
       if (i !== null) playAt(i)
       else if (auto) audio?.pause()
     },
-    [audio, playAt],
+    [audio, playAt, tracker, client],
   )
 
   /** Seeks to `t` seconds into the current track. */

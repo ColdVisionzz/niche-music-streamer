@@ -8,7 +8,7 @@ import { releaseKey } from './sort'
 export const splitGenres = (genre?: string) => (genre ? genre.split(/\s*[;,/]\s*/).filter(Boolean) : [])
 
 /** Every genre an album carries: OpenSubsonic's list and the genre tag, merged ignoring case. */
-export function albumGenres(a: Album): string[] {
+export function albumGenres(a: Pick<Album, 'genre' | 'genres'>): string[] {
   const seen = new Map<string, string>()
   for (const g of [...(a.genres ?? []).flatMap((x) => splitGenres(x.name)), ...splitGenres(a.genre)]) if (!seen.has(g.toLowerCase())) seen.set(g.toLowerCase(), g)
   return [...seen.values()]

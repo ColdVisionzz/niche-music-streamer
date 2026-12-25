@@ -126,6 +126,46 @@ describe('pickRadio', () => {
   })
 })
 
+describe('pickRadio: tuning, styles, skips and reasons', () => {
+  const played = new Set(library.filter((_, i) => i % 2).map((s) => s.id))
+  const playsOf = (s: Song) => (played.has(s.id) ? 3 : 0)
+  const share = (tune: RadioInput['tune']) => pickRadio(input({ playsOf, tune, count: 30 })).filter((s) => !played.has(s.id)).length
+
+  it('goes from what you know to what you do not', () => {
+    expect(share('familiar')).toBeLessThan(6)
+    expect(share('balanced')).toBeGreaterThan(share('familiar'))
+    expect(share('new')).toBeGreaterThan(18)
+  })
+
+  it('follows every genre and mood of the seed, a rare one over a common one', () => {
+    const albums = new Map<string, Partial<Album>>(ARTISTS.flatMap((a) => [0, 1].map((n) => [`${a}-${n}`, { genre: 'Rock' }] as [string, Partial<Album>])))
+    albums.set('A-0', { genre: 'Rock', genres: [{ name: 'Rock' }, { name: 'Shoegaze' }], moods: ['Dreamy'] })
+    albums.set('G-1', { genre: 'Pop', genres: [{ name: 'Pop' }, { name: 'shoegaze' }] })
+    albums.set('H-1', { genre: 'Pop', moods: ['dreamy'] })
+    const picks = pickRadio(input({ albums, rng: () => 0.5, count: 4 }))
+    expect(picks.map((s) => s.albumId)).toEqual(expect.arrayContaining(['G-1', 'H-1']))
+  })
+
+  it('holds back what was skipped', () => {
+    const first = pickRadio(input({ rng: () => 0.5, count: 1 }))[0]!
+    const skips = { [first.id]: { n: 1, at: NOW - 60, artist: artistKey(first.artist) } }
+    const again = pickRadio(input({ rng: () => 0.5, count: 40, skips })).map((s) => s.id)
+    expect(again.slice(0, 20)).not.toContain(first.id)
+  })
+
+  it('says why each song is there', () => {
+    const rows = [0, 1, 2, 3].flatMap((i) => [play(NOW - 9 * 86400 - i * 9000, 'A'), play(NOW - 9 * 86400 - i * 9000 - 300, 'F')])
+    const why = new Map<string, string>()
+    const albums = new Map<string, Partial<Album>>([['A-0', { genre: 'Dub' }], ['C-1', { genre: 'Dub' }], ['D-0', { genre: 'Polka' }]])
+    const picks = pickRadio(input({ rows, albums, why, rng: () => 0.5, playsOf: (s) => (s.artist === 'F' ? 12 : 0), count: 20 }))
+    const of = (artist: string, albumId?: string) => why.get(picks.find((s) => s.artist === artist && (!albumId || s.albumId === albumId))!.id)
+    expect(of('F')).toBe('you play them together · 12 plays')
+    expect(of('A')).toBe('more A · new to you')
+    expect(of('C', 'C-1')).toBe('dub · new to you')
+    expect(why.size).toBe(picks.length)
+  })
+})
+
 describe('similarAlbums', () => {
   const album = (id: string, artist: string, genre?: string, year?: number): Album => ({ id, name: id, artist, artistId: `ar-${artist}`, songCount: 10, duration: 2400, genre, year })
   const seed = album('seed', 'A', 'Rock', 1990)

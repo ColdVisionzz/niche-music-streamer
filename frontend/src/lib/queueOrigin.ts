@@ -8,6 +8,21 @@ const manual = new WeakSet<Song>()
 /** Queued by hand: play next or add to queue. */
 export const isManual = (song: Song) => manual.has(song)
 
+/** What put an entry in the queue: why it was picked, and the heading its run goes under. */
+export interface Note {
+  why?: string
+  label?: string
+}
+const notes = new WeakMap<Song, Note>()
+/** The note on an entry the radio or a journey queued. */
+export const noteOf = (song: Song): Note | undefined => notes.get(song)
+/** A copy of `song` that carries `note`; the library's own object stays clean. */
+export function noted(song: Song, note: Note): Song {
+  const copy = { ...song }
+  notes.set(copy, note)
+  return copy
+}
+
 // Copies, so a song of the album playing, queued again, doesn't mark its album entry too.
 // An empty queue just plays the songs: they are the music, not an addition to it.
 const mark = (p: Player, songs: Song[]) =>
@@ -31,10 +46,10 @@ export interface QueueSection {
 
 /**
  * The upcoming part of the queue in runs: `next up` for entries queued by hand, `radio · name`
- * for the station's, `next from <album>` for the rest when it is all one album (else `next from queue`).
+ * for the station's, a journey's own heading (`labelOf`), `next from <album>` for the rest when it is all one album (else `next from queue`).
  */
-export function queueSections(queue: Song[], index: number, isManual: (s: Song) => boolean, isRadio: (s: Song) => boolean, radioName?: string): QueueSection[] {
-  const kind = (s: Song) => (isManual(s) ? 'manual' : isRadio(s) ? 'radio' : 'rest')
+export function queueSections(queue: Song[], index: number, isManual: (s: Song) => boolean, isRadio: (s: Song) => boolean, radioName?: string, labelOf: (s: Song) => string | undefined = (s) => noteOf(s)?.label): QueueSection[] {
+  const kind = (s: Song) => (isManual(s) ? 'manual' : isRadio(s) ? 'radio' : (labelOf(s) ?? 'rest'))
   const out: QueueSection[] = []
   for (let i = index + 1; i < queue.length; i++) {
     const k = kind(queue[i]!)
@@ -48,9 +63,11 @@ export function queueSections(queue: Song[], index: number, isManual: (s: Song) 
           ? radioName
             ? `radio · ${radioName}`
             : 'radio'
-          : run.every((s) => s.albumId === run[0]!.albumId)
-            ? `next from ${run[0]!.album}`
-            : 'next from queue'
+          : k !== 'rest'
+            ? k
+            : run.every((s) => s.albumId === run[0]!.albumId)
+              ? `next from ${run[0]!.album}`
+              : 'next from queue'
     out.push({ label, from: i, to })
     i = to
   }

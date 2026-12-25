@@ -8,7 +8,7 @@ import { cx, formatPlays, formatTime } from '../lib/format'
 import { href } from '../lib/router'
 import { useSwipe } from '../lib/useSwipe'
 import { useTrackPlays } from '../lib/playcounts'
-import { isManual, playNextFrom, queueSections } from '../lib/queueOrigin'
+import { isManual, noteOf, playNextFrom, queueSections } from '../lib/queueOrigin'
 import { isRadioSong, useRadio } from './Radio'
 import { Cover } from './Cover'
 import { Bars } from './TrackList'
@@ -437,6 +437,7 @@ interface ItemProps {
 /** One queue row and the label above it. Props only, no player context, so it re-renders only when they change. */
 const QueueItem = memo(function QueueItem({ song, i, pos, rowKey, label, labelShift, transform, current, playing, played, lifted, pressed, plays, act }: ItemProps) {
   // On touch, left slides the row out and removes it; the playing row only gives a little.
+  const why = played ? undefined : noteOf(song)?.why
   const swipe = useSwipe({ x: { el: (li) => li, can: (dir) => dir < 0 && !current, go: () => act.remove(i) } })
   return (
     <>
@@ -455,6 +456,7 @@ const QueueItem = memo(function QueueItem({ song, i, pos, rowKey, label, labelSh
           <span className={s.queueText}>
             <span>{song.title}</span>
             <span className={s.faint}>{song.artist}</span>
+            {why && <span className={s.queueWhy}>{why}</span>}
           </span>
           <span className={s.queuePlays}>{formatPlays(plays)}</span>
           <span className={s.time}>{current && playing ? <Bars /> : formatTime(song.duration)}</span>
