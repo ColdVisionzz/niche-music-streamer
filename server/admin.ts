@@ -128,7 +128,8 @@ export function createAdmin(opts: {
   /** Called by the request logger. `user` only once auth() has accepted the credentials. */
   function record(method: string, path: string, status: number, ms: number, user?: string) {
     const at = Date.now()
-    requests.push({ at, route: routeOf(method, path), status, ms, user })
+    // A room's guests and host ask all the time: they would drown the rest, and tell nothing.
+    if (path !== '/niche/room' || status >= 400) requests.push({ at, route: routeOf(method, path), status, ms, user })
     if (user) {
       lastSeen.set(user, at)
       seenDirty = true

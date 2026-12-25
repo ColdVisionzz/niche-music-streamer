@@ -83,7 +83,7 @@ export function arrangeArtists(artists: LibraryArtist[], f: { q: string; genre: 
     out.sort((a, b) => (at.get(a)! < at.get(b)! ? 1 : at.get(a)! > at.get(b)! ? -1 : 0))
   }
   return {
-    artists: f.sort === 'heard' ? out.filter((a) => of(a)).sort((a, b) => of(b)!.last - of(a)!.last) : out,
+    artists: f.sort === 'heard' && plays ? out.filter((a) => of(a)).sort((a, b) => of(b)!.last - of(a)!.last) : out,
     genres: [...genres.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
   }
 }

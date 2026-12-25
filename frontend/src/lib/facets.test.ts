@@ -75,5 +75,7 @@ describe('parseAlbumFilter', () => {
     expect(is('Song - Single', 8, 31)).toBe(false)
     expect(is('Glider EP', 7, 31)).toBe(false)
     expect(is('Deep', 9, 40)).toBe(true)
+    expect(is('Every Single', 12, 45)).toBe(true)
+    expect(is('The EP', 12, 45)).toBe(true)
   })
 })

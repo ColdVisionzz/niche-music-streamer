@@ -82,7 +82,7 @@ export function createRooms(now: () => number = Date.now) {
       if (!Array.isArray(b.next)) throw new HttpError(400, 'next must be a list of song ids')
       const next = b.next.slice(0, AHEAD).map(songId)
       const had = rooms.get(host)
-      const ack = typeof b.ack === 'number' ? b.ack : 0
+      const ack = typeof b.ack === 'number' && Number.isSafeInteger(b.ack) ? b.ack : 0
       const room: Room = {
         host,
         song,
@@ -92,7 +92,8 @@ export function createRooms(now: () => number = Date.now) {
         at: now(),
         guests: had?.guests ?? new Map(),
         added: (had?.added ?? []).filter((a) => a.n > ack),
-        count: had?.count ?? 0,
+        // A room made again (a restart, a laptop asleep) counts on from what the host's app has already.
+        count: Math.max(had?.count ?? 0, ack),
       }
       rooms.set(host, room)
       // Hosting and following at once would pass one room's songs on to another.
@@ -114,12 +115,14 @@ export function createRooms(now: () => number = Date.now) {
       rooms.get(host.toLowerCase())?.guests.delete(guest)
     },
 
-    /** A guest's song for the host's queue. */
+    /** A guest's songs for the host's queue, in order; all of them or none. */
     add(host: string, guest: string, body: unknown) {
       const room = find(host)
       if (!room.guests.has(guest)) throw new HttpError(409, 'join the room first')
-      if (room.added.length >= AHEAD) throw new HttpError(409, 'too many songs are waiting already')
-      room.added.push({ n: ++room.count, id: songId((body as { id?: unknown } | null)?.id), by: guest })
+      const ids = (body as { ids?: unknown } | null)?.ids
+      if (!Array.isArray(ids) || !ids.length) throw new HttpError(400, 'ids must be a list of song ids')
+      if (room.added.length + ids.length > AHEAD) throw new HttpError(409, 'too many songs are waiting already')
+      for (const id of ids.map(songId)) room.added.push({ n: ++room.count, id, by: guest })
     },
   }
 }

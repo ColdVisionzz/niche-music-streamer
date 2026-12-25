@@ -76,7 +76,11 @@ export interface RouteStats {
 /** Per-route counts, p50 and p95, and errors, busiest first. */
 export function routeStats(records: RequestRecord[]): RouteStats[] {
   const by = new Map<string, RequestRecord[]>()
-  for (const r of records) by.set(r.route, [...(by.get(r.route) ?? []), r])
+  for (const r of records) {
+    const had = by.get(r.route)
+    if (had) had.push(r)
+    else by.set(r.route, [r])
+  }
   return [...by]
     .map(([route, rs]) => {
       const ms = rs.map((r) => r.ms)

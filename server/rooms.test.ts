@@ -23,15 +23,15 @@ test('a guest hears where the host is now, not where they were when they reporte
 test("a guest's song waits until the host has queued it", () => {
   const { rooms } = setup()
   rooms.report('ann', state())
-  assert.throws(() => rooms.add('ann', 'bob', { id: 'x1' }), /join the room first/)
+  assert.throws(() => rooms.add('ann', 'bob', { ids: ['x1'] }), /join the room first/)
   rooms.follow('ann', 'bob')
-  rooms.add('ann', 'bob', { id: 'x1' })
-  rooms.add('ann', 'bob', { id: 'x2' })
+  rooms.add('ann', 'bob', { ids: ['x1'] })
+  rooms.add('ann', 'bob', { ids: ['x2'] })
   assert.deepEqual(rooms.report('ann', state()).added.map((a) => [a.n, a.id, a.by]), [[1, 'x1', 'bob'], [2, 'x2', 'bob']])
   assert.deepEqual(rooms.report('ann', state({ ack: 1 })).added.map((a) => a.id), ['x2'])
   assert.deepEqual(rooms.report('ann', state({ ack: 2 })).added, [])
-  for (let i = 0; i < AHEAD; i++) rooms.add('ann', 'bob', { id: 'x' })
-  assert.throws(() => rooms.add('ann', 'bob', { id: 'x' }), /too many/)
+  for (let i = 0; i < AHEAD; i++) rooms.add('ann', 'bob', { ids: ['x'] })
+  assert.throws(() => rooms.add('ann', 'bob', { ids: ['x'] }), /too many/)
 })
 
 test('rooms and guests that stop answering go, and closing ends it at once', () => {
@@ -48,6 +48,18 @@ test('rooms and guests that stop answering go, and closing ends it at once', () 
   rooms.report('ann', state())
   rooms.close('ann')
   assert.throws(() => rooms.follow('ann', 'bob'), /closed/)
+})
+
+test('a room made again after a silence still passes on what guests add', () => {
+  const { clock, rooms } = setup()
+  rooms.report('ann', state())
+  clock.t += TTL + 1
+  rooms.report('ann', state({ ack: 5 }))
+  rooms.follow('ann', 'bob')
+  rooms.add('ann', 'bob', { ids: ['x1', 'x2'] })
+  assert.deepEqual(rooms.report('ann', state({ ack: 5 })).added.map((a) => a.id), ['x1', 'x2'])
+  assert.throws(() => rooms.add('ann', 'bob', { ids: ['ok', '../no'] }), /song id/)
+  assert.deepEqual(rooms.report('ann', state({ ack: 7 })).added, [])
 })
 
 test('leaving, following yourself, and hosting while a guest', () => {

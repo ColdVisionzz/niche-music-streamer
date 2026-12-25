@@ -30,11 +30,22 @@ export function follow(room: RoomView, me: Local): Step {
     return 'load'
   }
   const apart = Math.abs(room.position - me.position)
+  // On repeat-one, one of the two has started the song again already.
+  if (room.playing && me.playing && room.next[0] === room.song && me.duration && apart > me.duration - EDGE) return 'none'
   if (!room.playing) return me.playing ? 'pause' : apart > DRIFT ? 'seek' : 'none'
   if (!me.playing) return 'play'
   // The host's place is worked out from its last report, so past the end it means nothing.
   if (me.duration && room.position > me.duration - 1) return 'none'
   return apart > DRIFT ? 'seek' : 'none'
+}
+
+/** Song ids after the one playing, as the player will get to them: repeat-one is the song again, repeat-all wraps. */
+export function comingUp(queue: { id: string }[], index: number, repeat: 'off' | 'all' | 'one', max = 50): string[] {
+  const now = queue[index]
+  if (!now) return []
+  // Two are enough: the list is told afresh at every turn.
+  const next = repeat === 'one' ? [now, now] : [...queue.slice(index + 1), ...(repeat === 'all' ? queue.slice(0, index + 1) : [])]
+  return next.slice(0, max).map((x) => x.id)
 }
 
 /** "bob", "bob and kit", "bob, kit and 2 more". */
