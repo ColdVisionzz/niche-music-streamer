@@ -104,6 +104,7 @@ function Mini({ doc }: { doc: Document }) {
         <div className={s.pipHead}>
           <span className={s.pipText}>
             <span className={s.pipTitle}>{song.title}</span>
+            <span className={s.pipAlbum}>{song.album}</span>
             <span className={s.pipArtist}>{song.artist}</span>
           </span>
           <HeartButton song={song} />

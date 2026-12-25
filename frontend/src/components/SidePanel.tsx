@@ -65,11 +65,10 @@ export function SidePanel() {
         </a>
         <div className={s.sideText}>
           <p className={s.sideTitle}>{song.title}</p>
-          <p className={s.sideBy}>
-            {song.artistId ? <a href={href('artist', song.artistId)}>{song.artist}</a> : song.artist}
-            <span className={p.faint}> — </span>
+          <p className={s.sideAlbum}>
             <a href={href('album', song.albumId)}>{song.album}</a>
           </p>
+          <p className={s.sideBy}>{song.artistId ? <a href={href('artist', song.artistId)}>{song.artist}</a> : song.artist}</p>
         </div>
         <HeartButton song={song} />
       </div>

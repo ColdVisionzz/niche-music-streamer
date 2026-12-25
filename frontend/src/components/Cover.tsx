@@ -15,12 +15,12 @@ export const GRID_COVER = 220
 const ratio = () => [1, 1.25, 1.5, 2].find((r) => r >= (window.devicePixelRatio || 1)) ?? 2
 
 /**
- * Requested size for large art (Now Playing and album pages): Now Playing's widest, 680
- * CSS px (Player.module.css), times the ratio. Native on the main screens: 680 on a 1440p
- * desktop at 1x, 850 on a 3200x2000 laptop at 1.25x, 1360 on a MacBook Pro at 2x. Originals
- * run to 17 MB; these are WebPs of a few hundred KB at most.
+ * Requested size for large art (Now Playing and album pages): 680 CSS px times the ratio, and
+ * never under 1000, for Now Playing on a big 1x screen, whose cover grows with the window
+ * (Player.module.css). Near native on the main screens: 1000 on a 1440p desktop at 1x, 1360 on a
+ * MacBook Pro at 2x. Originals run to 17 MB; these are WebPs of a few hundred KB at most.
  */
-export const largePx = () => 680 * ratio()
+export const largePx = () => Math.max(1000, 680 * ratio())
 
 /**
  * The pixel size actually requested for a cover shown at `size` CSS px.

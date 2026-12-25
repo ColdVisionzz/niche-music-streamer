@@ -214,6 +214,7 @@
   min-width: 0;
 }
 .sideTitle,
+.sideAlbum,
 .sideBy {
   margin: 0;
   overflow-wrap: anywhere;
@@ -227,6 +228,13 @@
   font-size: 16px;
   font-weight: 700;
   line-height: 1.3;
+}
+.sideAlbum {
+  font-size: 13px;
+  font-weight: 700;
+}
+.sideAlbum a:hover {
+  color: var(--accent);
 }
 .sideBy {
   font-size: 13px;
