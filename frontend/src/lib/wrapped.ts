@@ -24,7 +24,7 @@ export interface Wrapped {
   loopDay?: { song: WrappedSong; date: string; count: number }
   /** Artists whose first play ever is in this year; examples are the most played of them. */
   newArtists: { count: number; examples: Array<{ name: string; albumId?: string }> }
-  /** Shares of plays from 22:00 and before 08:00, the busiest hour, and plays per hour. */
+  /** Shares of plays from 22:00 to 05:00 and from 05:00 to 08:00, the busiest hour, and plays per hour. */
   clock: { nightOwl: number; earlyBird: number; peakHour: number; hours: number[] }
   longestStreak: number
   /** Plays per day from 1 January, and where the longest run starts in it. */
@@ -154,7 +154,7 @@ export function wrapped(all: Scrobble[], year: number, albumOf: (r: Scrobble) =>
     styles,
     loopDay,
     newArtists: { count: fresh.length, examples: fresh.slice(0, 3).map((a) => ({ name: a.key, albumId: albumOf(a.row) })) },
-    clock: { nightOwl: share(hours.slice(22)), earlyBird: share(hours.slice(0, 8)), peakHour: hours.indexOf(Math.max(...hours)), hours },
+    clock: { nightOwl: share([...hours.slice(22), ...hours.slice(0, 5)]), earlyBird: share(hours.slice(5, 8)), peakHour: hours.indexOf(Math.max(...hours)), hours },
     longestStreak,
     calendar,
     streakFrom,

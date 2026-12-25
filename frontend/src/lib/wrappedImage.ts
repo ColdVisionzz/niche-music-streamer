@@ -7,7 +7,7 @@ export interface WrappedImage {
   /** Up to five, thrown over the top. */
   covers: string[]
   artists: string[]
-  songs: string[]
+  albums: string[]
 }
 
 const W = 1080
@@ -139,7 +139,7 @@ export async function wrappedImage(data: WrappedImage, card: Element): Promise<B
     })
   }
   list('top artists', data.artists, PAD)
-  list('top songs', data.songs, PAD + col + 40)
+  list('top albums', data.albums, PAD + col + 40)
 
   // Four facts, two to a row.
   ctx.fillStyle = ink

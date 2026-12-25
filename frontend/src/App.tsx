@@ -1,3 +1,4 @@
+import { Announcer } from './components/Announce'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { createClient, type Credentials } from './api/subsonic'
 import { createNicheClient } from './api/niche'
@@ -94,6 +95,8 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
         <PersistQueue />
         {actions && <TrackActions of={actions} onClose={() => setActions(null)} />}
       </PlayerProvider>
+      {/* Beside the shell, which Wrapped makes inert: the track that starts is still announced. */}
+      <Announcer />
       <Toasts toasts={toasts} dismiss={dismiss} />
     </AppContext.Provider>
   )

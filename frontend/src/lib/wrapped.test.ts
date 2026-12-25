@@ -46,6 +46,8 @@ describe('wrapped', () => {
     expect(w.clock.nightOwl).toBeCloseTo(5 / 7)
     expect(w.clock.earlyBird).toBeCloseTo(1 / 7)
     expect(w.clock.peakHour).toBe(22)
+    // Two in the morning is a late night, not an early one.
+    expect(wrapped([play(at(1, 1, 2), 'Old', 'Late')], 2026, albumOf, () => 180).clock).toMatchObject({ nightOwl: 1, earlyBird: 0 })
     expect(w.longestStreak).toBe(3)
     expect(w.calendar).toHaveLength(365)
     expect([w.streakFrom, ...w.calendar.slice(0, 4)]).toEqual([0, 1, 1, 1, 0])
