@@ -24,6 +24,7 @@ import { Shell } from './components/Shell'
 import { Toasts, type Toast } from './components/Toasts'
 import { TrackActions, type ActionsFor } from './components/TrackActions'
 import { RadioKeeper } from './components/Radio'
+import { JourneyKeeper } from './components/Journey'
 
 export function App() {
   const [creds, setCreds] = useState(loadSession)
@@ -92,6 +93,7 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
       <PlayerProvider>
         <Shell />
         <RadioKeeper />
+        <JourneyKeeper />
         <PersistQueue />
         {actions && <TrackActions of={actions} onClose={() => setActions(null)} />}
       </PlayerProvider>

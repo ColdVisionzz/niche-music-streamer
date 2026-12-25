@@ -9,7 +9,7 @@ import { useAllSongs } from '../lib/songs'
 import { countsFor, useAlbumPlays, useTrackPlays } from '../lib/playcounts'
 import { usePlayHistory } from '../lib/scrobbles'
 import { resolvePlays } from '../lib/home'
-import { affinityOf } from '../lib/radio'
+import { affinityOf, artistKey } from '../lib/radio'
 import { closeArtists, playsPerMonth } from '../lib/artistHistory'
 import { href } from '../lib/router'
 import { shuffled } from '../lib/sort'
@@ -18,6 +18,7 @@ import { AlbumGrid } from '../components/AlbumGrid'
 import { TrackList } from '../components/TrackList'
 import { Status } from '../components/Status'
 import { startRadio } from '../components/Radio'
+import { startJourney } from '../components/Journey'
 import * as I from '../components/Icons'
 import s from '../components/Library.module.css'
 
@@ -27,7 +28,7 @@ const infos = new Map<string, { biography?: string; lastFmUrl?: string }>()
 
 export function ArtistView({ id }: { id: string }) {
   const { client, notify } = useApp()
-  const { playSongs } = usePlayer()
+  const { playSongs, current } = usePlayer()
   // First paint from the cached library; getArtist and getArtistInfo refine it when they answer.
   const { index } = useArtistIndex()
   const cached = index?.get(id)
@@ -128,6 +129,11 @@ export function ArtistView({ id }: { id: string }) {
         <button className="icon-button" aria-label={`Start radio from ${name}`} title="radio" onClick={radio} disabled={!albums.length}>
           <I.Radio />
         </button>
+        {current && artistKey(current.artist) !== artistKey(name) && (
+          <button className="icon-button" aria-label={`Journey from ${current.artist} to ${name}`} title={`journey here from ${current.artist}`} onClick={() => startJourney({ artist: name })}>
+            <I.Journey />
+          </button>
+        )}
       </div>
       <MostPlayed id={id} albums={albums} />
       <h2 className={cx('section-title', s.shelfTitle)}>albums</h2>

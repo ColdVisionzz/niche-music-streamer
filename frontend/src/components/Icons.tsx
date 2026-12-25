@@ -223,3 +223,11 @@ export const Faders = () => (
     <path d="M6 4v7M6 15v5M12 4v2M12 10v10M18 4v9M18 17v3M3.5 13h5M9.5 8h5M15.5 15h5" />
   </Svg>
 )
+/** Two places and the winding way between them: a journey. */
+export const Journey = () => (
+  <Svg>
+    <circle cx="5.5" cy="18.5" r="2" />
+    <circle cx="18.5" cy="5.5" r="2" fill="currentColor" />
+    <path d="M7.5 18.5H15a3.25 3.25 0 0 0 0-6.5H9a3.25 3.25 0 0 1 0-6.5h7.5" />
+  </Svg>
+)

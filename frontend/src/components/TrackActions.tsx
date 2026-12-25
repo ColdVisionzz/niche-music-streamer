@@ -7,7 +7,9 @@ import { enqueueFrom, playNextFrom } from '../lib/queueOrigin'
 import { href, useBackCloses } from '../lib/router'
 import { shuffled } from '../lib/sort'
 import { startRadio } from './Radio'
+import { startJourney } from './Journey'
 import { useHearts } from '../lib/hearts'
+import { artistKey } from '../lib/radio'
 import { cancelSleep, parseSleep, startSleep, useSleep } from '../lib/sleep'
 import { Cover } from './Cover'
 import * as I from './Icons'
@@ -221,6 +223,11 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
           >
             start radio
           </Item>
+          {player.current && !sameArtist(player.current.artist, album?.artist ?? song!.artist) && (
+            <Item k="j" icon={<I.Journey />} disabled={busy} onClick={() => (startJourney(album ? { artist: album.artist, song: songs![0]! } : { artist: song!.artist, song }), close())}>
+              journey here from what's playing
+            </Item>
+          )}
         </div>
       )}
       {(song || albumId) && (
@@ -246,6 +253,8 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
     </dialog>
   )
 }
+
+const sameArtist = (a: string, b: string) => artistKey(a) === artistKey(b)
 
 const PRESETS = ['15', '30', '45', '60', 'end of track', 'end of album', 'off']
 
