@@ -95,7 +95,7 @@ npm run typecheck   # strict TypeScript
 npm run dev         # dev server on :5173, proxies /rest to the stack on :8080
 ```
 
-**UI harness.** `scripts/ui-harness.mjs` runs the app in headless Chromium against a fake Navidrome and sidecar, with a rich made-up library, two years of plays, wishes, lyrics and friends listening. Use it for screenshots and checks without a backend. It needs Playwright, which is not a dependency: run `npx -y playwright@latest install chromium` once, and set `PLAYWRIGHT_DIR` to the `node_modules` that holds it if it can't be found. Every request outside localhost is blocked. Steps and env vars are listed at the top of the file:
+**UI harness.** `scripts/ui-harness.mjs` runs the app in headless Chromium against a fake Navidrome and sidecar, with a rich made-up library, two years of plays, wishes, lyrics and friends listening. Use it for screenshots and checks without a backend. It needs Playwright, which is not a dependency: run `npx -y playwright@latest install chromium` once, and set `PLAYWRIGHT_DIR` to the `node_modules` that holds it if it can't be found. `SIDECAR=http://localhost:3100` and `USER_=alice` let two of them listen together through a real sidecar. Every request outside localhost is blocked. Steps and env vars are listed at the top of the file:
 
 ```sh
 cd frontend && npx vite --port 5190 &
