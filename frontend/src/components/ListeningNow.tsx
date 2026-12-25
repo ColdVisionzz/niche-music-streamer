@@ -3,6 +3,7 @@ import { href } from '../lib/router'
 import { useNowPlaying } from '../lib/nowPlaying'
 import { Cover } from './Cover'
 import { startRadio } from './Radio'
+import { joinRoom, useRooms, useTogether } from './Together'
 import * as I from './Icons'
 import s from './ListeningNow.module.css'
 
@@ -68,8 +69,18 @@ export function ListeningNow({ variant }: { variant: 'home' | 'sidebar' }) {
 /** A small live light beside a name. */
 const Pulse = () => <span className={s.pulse} aria-hidden="true" />
 
-/** Listen along: their track now, and a radio from it after. */
+/** Join their room when it is open; else listen along: their track now, and a radio from it after. */
 function Along({ entry }: { entry: NowPlayingEntry }) {
+  const room = useRooms().find((r) => r.host === entry.username.toLowerCase())
+  const now = useTogether()
+  if (room) {
+    const inside = now?.role === 'guest' && now.host === room.host
+    return (
+      <button className={`icon-button ${s.join}`} disabled={inside} aria-label={inside ? `Listening with ${entry.username}` : `Join ${entry.username}’s room`} title={inside ? 'you are in this room' : 'listen together'} onClick={() => joinRoom(room.host)}>
+        <I.Together />
+      </button>
+    )
+  }
   // the rest is the Song; the player fields would only ride along in the saved queue.
   const { username, minutesAgo, playerId, playerName, ...song } = entry
   return (

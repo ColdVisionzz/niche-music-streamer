@@ -79,6 +79,15 @@
   }
 }
 
+/* An open room: join it. */
+.join {
+  color: var(--accent);
+}
+.join svg {
+  width: 18px;
+  height: 18px;
+}
+
 /* The sidebar's compact version, under the nav: a name over a title, both quiet. */
 .side {
   margin-top: var(--s5);

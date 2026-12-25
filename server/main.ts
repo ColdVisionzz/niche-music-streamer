@@ -10,6 +10,7 @@ import { createAdmin } from './admin.ts'
 import { makeAuth, needsAdmin } from './auth.ts'
 import { parseSize } from './perf.ts'
 import { BATCH, coverIds, emptyPlaceholders, fetchPlaceholder, merge, PX, type PlaceholderFile } from './placeholders.ts'
+import { createRooms } from './rooms.ts'
 import { JsonFile } from './store.ts'
 import { encodeSince, playRow, Plays } from './plays.ts'
 import { createStreamRelay } from './stream.ts'
@@ -37,6 +38,9 @@ const wishlist = new JsonFile<WishFile>(join(DATA, 'wishlist.json'), emptyWishFi
 // Every user's plays, in plays/<user>.ndjson.
 const plays = new Plays(join(DATA, 'plays'))
 
+// Who is listening together, in memory (rooms.ts).
+const rooms = createRooms()
+
 const admin = createAdmin({
   navidrome: NAVIDROME,
   dataDir: DATA,
@@ -50,6 +54,9 @@ const MAX_BODY = 1 << 20
 const user = (req: IncomingMessage) => new URL(req.url ?? '/', 'http://niche').searchParams.get('u')!
 
 const caller = (req: IncomingMessage) => user(req).toLowerCase()
+
+/** The room a guest means: a query parameter, so no username is in a path, which is logged. */
+const hostOf = (req: IncomingMessage) => new URL(req.url ?? '/', 'http://niche').searchParams.get('host') ?? ''
 
 async function playsPage(req: IncomingMessage, who: string) {
   const since = Math.max(0, Math.trunc(Number(new URL(req.url ?? '/', 'http://niche').searchParams.get('since') ?? 0)) || 0)
@@ -209,6 +216,14 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
     },
   ],
 
+  // Listening together. /niche/room is the caller's own room, or with ?host= the one they are a guest in.
+  ['GET', /^\/niche\/rooms$/, async () => [200, { rooms: rooms.list() }]],
+  ['PUT', /^\/niche\/room$/, async (req) => [200, rooms.report(caller(req), await readJson(req))]],
+  ['DELETE', /^\/niche\/room$/, async (req) => (rooms.close(caller(req)), [200, {}])],
+  ['GET', /^\/niche\/room$/, async (req) => [200, rooms.follow(hostOf(req), caller(req))]],
+  ['DELETE', /^\/niche\/room\/guest$/, async (req) => (rooms.leave(hostOf(req), caller(req)), [200, {}])],
+  ['POST', /^\/niche\/room\/songs$/, async (req) => (rooms.add(hostOf(req), caller(req), await readJson(req)), [200, {}])],
+
   // Admin only: `handle` checks adminRole before these run (see needsAdmin).
   ['GET', /^\/niche\/admin\/status$/, async (req) => [200, await admin.status(new URL(req.url ?? '/', 'http://niche').searchParams)]],
   ['GET', /^\/niche\/admin\/history$/, async () => [200, { samples: admin.history() }]],
@@ -340,5 +355,6 @@ createServer(async (req, res) => {
   const ms = Math.round(performance.now() - start)
   // Unknown paths share one row, so junk requests can't flood the admin tab's route table.
   admin.record(req.method ?? '', routes.some(([, re]) => re.test(path ?? '')) ? (path ?? '') : '(unknown path)', status, ms, who.user)
-  console.log(`${req.method} ${path} ${status} ${ms}ms`) // never the user
+  // A room is asked about every two seconds by everyone in it: only its trouble is worth a line.
+  if (path !== '/niche/room' || status >= 400) console.log(`${req.method} ${path} ${status} ${ms}ms`) // never the user
 }).listen(PORT, () => console.log(`niche listening on :${PORT}`))

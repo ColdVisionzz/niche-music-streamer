@@ -388,8 +388,8 @@ const browser = await chromium.launch({ headless: !process.env.HEADED, executabl
 const ctx = await browser.newContext(process.env.DESKTOP
   ? { viewport: { width: W, height: H }, deviceScaleFactor: 2, serviceWorkers: 'block', ...reduced }
   : { ...devices['iPhone 13'], viewport: { width: W, height: H }, serviceWorkers: 'block', defaultBrowserType: undefined, ...reduced })
-await ctx.addInitScript(() => {
-  if (!sessionStorage.getItem('niche.session')) sessionStorage.setItem('niche.session', JSON.stringify({ username: 'owner', salt: 'aa', token: 'bb' }))
+await ctx.addInitScript((user) => {
+  if (!sessionStorage.getItem('niche.session')) sessionStorage.setItem('niche.session', JSON.stringify({ username: user, salt: 'aa', token: 'bb' }))
   // @cold: a first visit. Queued before the app's first open, so it finds an empty database.
   if (sessionStorage.getItem('harness.cold')) {
     sessionStorage.removeItem('harness.cold')
@@ -415,7 +415,7 @@ await ctx.addInitScript(() => {
     requestAnimationFrame(tick)
   }
   w.__watch(0, null)
-})
+}, process.env.USER_ ?? 'owner')
 // Routes match last-registered first: this catch-all only sees what the two mocks below don't take.
 await ctx.route('**/*', (r) => (['localhost', '127.0.0.1', '[::1]'].includes(new URL(r.request().url()).hostname) ? r.continue() : r.abort()))
 await ctx.route((u) => u.pathname.startsWith('/rest/'), async (r) => {
@@ -426,10 +426,16 @@ await ctx.route((u) => u.pathname.startsWith('/rest/'), async (r) => {
   if (ep === 'stream') return serveWav(r)
   return r.fulfill({ json: rest(ep, u.searchParams) })
 })
-await ctx.route((u) => u.pathname.startsWith('/niche/'), (r) => {
+await ctx.route((u) => u.pathname.startsWith('/niche/'), async (r) => {
   const u = new URL(r.request().url())
   const p = u.pathname.replace(/^\/niche\//, '')
   if (p.startsWith('stream')) return serveWav(r)
+  // Two harnesses and a real sidecar listen together: SIDECAR=http://localhost:3100 USER_=alice.
+  if (process.env.SIDECAR && /^rooms?(\/|$)/.test(p)) {
+    const x = await fetch(process.env.SIDECAR + u.pathname + u.search, { method: r.request().method(), headers: { 'content-type': 'application/json' }, body: r.request().postData() ?? undefined })
+    return r.fulfill({ status: x.status, json: await x.json() })
+  }
+  if (p === 'rooms') return r.fulfill({ json: { rooms: [] } })
   return r.fulfill({ json: niche(p, u.searchParams) })
 })
 const page = await ctx.newPage()

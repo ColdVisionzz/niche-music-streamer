@@ -13,6 +13,7 @@ import { getHearts, setHeart } from '../lib/hearts'
 import { SearchOverlay } from './SearchOverlay'
 import { openShortcuts, PalettePicker, Shortcuts, shortcutsOpen } from './Shortcuts'
 import { ListeningNow } from './ListeningNow'
+import { JoinView, leaveRoom, startRoom, useTogether } from './Together'
 import * as I from './Icons'
 import { announce, TrackAnnouncer, usePageFocus } from './Announce'
 import { HomeView } from '../views/HomeView'
@@ -197,6 +198,8 @@ export function Shell() {
 /** The phone's "more" sheet: the sidebar's other sections and the account. */
 function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: boolean; onClose: () => void }) {
   const { client, signOut } = useApp()
+  const { current } = usePlayer()
+  const together = useTogether()
   const ref = useRef<HTMLDialogElement>(null)
   const leave = useBackCloses(() => ref.current?.close())
   useEffect(() => {
@@ -228,6 +231,10 @@ function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: b
           <button className={s.navLink} aria-haspopup="dialog" onClick={() => (addEventListener('popstate', openSound, { once: true }), ref.current?.close())}>
             <I.Faders />
             equalizer and loudness
+          </button>
+          <button className={s.navLink} disabled={!together && !current} onClick={() => (together ? leaveRoom() : startRoom(), ref.current?.close())}>
+            <I.Together />
+            {!together ? 'listen together' : together.role === 'host' ? 'close your room' : `leave ${together.host}’s room`}
           </button>
         </nav>
         <PalettePicker />
@@ -287,6 +294,8 @@ function RouteView({ route }: { route: string[] }) {
       return <NowPlayingView />
     case 'import':
       return <ImportView />
+    case 'join':
+      return <JoinView />
     case 'wishlist':
       return <WishlistView />
     case 'wrapped':

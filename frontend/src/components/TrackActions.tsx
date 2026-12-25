@@ -59,7 +59,7 @@ export type ActionsFor = { songs: Song[]; title: string } | { album: Album & { s
  * Copies `text`. The clipboard API needs a secure context; over plain http the old way, from a
  * textarea inside `host`: while a modal dialog is open everything outside it is inert.
  */
-async function copy(text: string, host: HTMLElement) {
+export async function copy(text: string, host: HTMLElement = document.body) {
   try {
     await navigator.clipboard.writeText(text)
     return true
