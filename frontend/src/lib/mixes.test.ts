@@ -1,91 +1,110 @@
 import { describe, expect, it } from 'vitest'
 import type { Album, Song } from '../api/subsonic'
-import { coPlayAffinity } from './radio'
-import { dayNumber, discoverySongs, discoveryStation, mixCovers, mixes, mixLine, mixSongs, nameMixes } from './mixes'
-import type { Scrobble } from './stats'
+import type { AlbumPlay } from './home'
+import { dayNumber, discoverySongs, discoveryStation, mixCovers, mixes, mixLine, mixSongs } from './mixes'
 
 const NOW = 1_800_000_000
 const DAY = 86400
-const play = (uts: number, artist: string): Scrobble => ({ uts, artist, album: '', track: 'x' })
-// Sessions a day apart, each its artists in turn a few minutes apart: newest first.
-const sessions = (groups: string[][], days = 10, from = 1) =>
-  groups.flatMap((g, k) => Array.from({ length: days }, (_, d) => g.map((a, i) => play(NOW - (from + d * groups.length + k) * DAY - i * 240, a)))).flat()
-const sorted = (rows: Scrobble[]) => rows.sort((a, b) => b.uts - a.uts)
-const all = () => true
-const run = (rows: Scrobble[], day = 20261211) => mixes(rows, coPlayAffinity(rows), all, NOW, day)
+const album = (id: string, artist: string, genre?: string, extra: Partial<Album> = {}): Album => ({ id, name: id, artist, genre, songCount: 10, duration: 2400, ...extra })
+/** `n` plays of each album, a day apart, newest first. */
+const listens = (ids: string[], n = 10, from = 1): AlbumPlay[] => Array.from({ length: n }, (_, d) => ids.map((albumId, i) => ({ uts: NOW - (from + d) * DAY - i * 240, albumId, track: 't' + d }))).flat()
+/** Three artists, two albums each, of one style. */
+const style = (genre: string, artists: string[], year = 1990) => artists.flatMap((a, i) => [0, 1].map((k) => album(`${a}${k}`, a, genre, { year: year + i + k })))
+const none = () => 0
+const DATE = 20261211
 
 describe('mixes', () => {
-  const rows = sorted(sessions([['A', 'B', 'C'], ['D', 'E'], ['F', 'G', 'H', 'I']]))
+  const lib = [...style('Shoegaze', ['A', 'B', 'C']), ...style('Hip-Hop', ['D', 'E', 'F'], 2005), ...style('Jazz', ['G', 'H', 'I'], 1960)]
+  const plays = listens(['A0', 'B0', 'D0', 'E0', 'G0'])
+  const run = (p = plays, albums = lib, day = DATE) => mixes(p, albums, none, NOW, day)
+  const genresOf = (m: { albumIds: string[] }, albums = lib) => new Set(m.albumIds.map((id) => albums.find((a) => a.id === id)!.genre))
 
-  it('groups the artists you play in the same sessions, each artist in one mix', () => {
-    const out = run(rows)
-    expect(out.map((m) => m.name)).toEqual(out.map((m) => `${m.artists[0]} mix`))
-    expect(out.map((m) => [...m.artists].sort())).toEqual(expect.arrayContaining([['A', 'B', 'C'], ['D', 'E'], ['F', 'G', 'H', 'I']]))
-    expect(new Set(out.flatMap((m) => m.artists)).size).toBe(9)
+  it('makes one mix per style you play, each of that style only, the played and the unplayed', () => {
+    const out = run()
+    expect(out.map((m) => m.name).sort()).toEqual(['hip-hop mix', 'jazz mix', 'shoegaze mix'])
+    for (const m of out) expect(genresOf(m).size).toBe(1)
+    const shoegaze = out.find((m) => m.name === 'shoegaze mix')!
+    expect([...shoegaze.albumIds].sort()).toEqual(['A0', 'A1', 'B0', 'B1', 'C0', 'C1'])
+    expect(shoegaze.artists[2]).toBe('C') // no plays: last
+    expect(shoegaze.why).toBe('1990–1993')
+    expect(new Set(out.flatMap((m) => m.albumIds)).size).toBe(out.flatMap((m) => m.albumIds).length)
   })
 
-  it('is the same all day and still valid on another', () => {
-    expect(run(rows)).toEqual(run(rows))
-    const other = run(rows, 20261212)
-    expect(other.length).toBe(3)
-    expect(new Set(other.flatMap((m) => m.artists)).size).toBe(9)
-    expect(dayNumber(new Date(2026, 11, 11, 23, 59))).toBe(20261211)
+  it('leads with the style played most, a rare one over a broad one at the same plays', () => {
+    expect(run([...listens(['D0'], 20), ...listens(['A0', 'G0'], 6)].sort((a, b) => b.uts - a.uts))[0]!.name).toBe('hip-hop mix')
+    const broad = Array.from({ length: 30 }, (_, i) => album('r' + i, 'R' + i, 'Rock'))
+    expect(run(listens(['A0', 'r0'], 20), [...lib, ...broad])[0]!.name).toBe('shoegaze mix')
   })
 
-  it('needs 30 plays in the last 90 days, and leaves out artists the library lacks', () => {
-    expect(run(rows.slice(0, 29))).toEqual([])
-    expect(run(sorted(sessions([['A', 'B', 'C']], 20, 91))).length).toBe(0)
-    expect(mixes(rows, coPlayAffinity(rows), (k) => k !== 'a', NOW, 1).flatMap((m) => m.artists)).not.toContain('A')
-  })
-
-  it('makes a mix of one artist only when it is a big share of your plays', () => {
-    const solo = sorted([...sessions([['A', 'B']]), ...Array.from({ length: 40 }, (_, i) => play(NOW - 3600 - i * 2 * 3600, 'Z'))])
-    expect(run(solo).map((m) => m.artists)).toEqual([['Z'], ['A', 'B']])
-    const few = sorted([...sessions([['A', 'B']], 20), ...Array.from({ length: 5 }, (_, i) => play(NOW - 3600 - i * 2 * 3600, 'Z'))])
-    expect(run(few).map((m) => m.artists)).toEqual([['A', 'B']])
-  })
-
-  it('names and lines', () => {
-    expect(mixLine({ name: 'mix 1', artists: ['A', 'B', 'C'] })).toBe('A, B and more')
-    expect(mixLine({ name: 'mix 1', artists: ['A', 'B'] })).toBe('A and B')
-  })
-
-  it('names a mix after a genre most of its albums share, else its lead artist, never twice', () => {
-    const al = (artist: string, genre?: string, genres?: string[]) => ({ artist, genre, genres: genres?.map((name) => ({ name })) }) as Album
-    const albums = [al('A', 'Shoegaze'), al('A', 'shoegaze'), al('B', 'Dream Pop', ['Dream Pop', 'Shoegaze']), al('C', 'Jazz'), al('D', 'Rock'), al('E', 'Shoegaze'), al('E')]
-    const list = [
-      { name: 'A mix', artists: ['A', 'B'] }, // 3 of 3: shoegaze
-      { name: 'C mix', artists: ['C', 'D'] }, // 1 of 2 each: under 60 %
-      { name: 'E mix', artists: ['E'] }, // 1 of 2, and shoegaze is taken anyway
-      { name: 'F mix', artists: ['F'] }, // no albums
+  it('fills a small style with the one its artists also play, and says so', () => {
+    const near = [
+      ...['A', 'B'].flatMap((a) => [album(a + '0', a, 'Slowcore'), album(a + '1', a, 'Dream Pop')]),
+      album('C0', 'C', 'Slowcore'),
+      album('Z0', 'Z', 'Dream Pop'),
+      ...style('Techno', ['X', 'Y', 'W']),
     ]
-    expect(nameMixes(list, albums).map((m) => m.name)).toEqual(['shoegaze mix', 'C mix', 'E mix', 'F mix'])
-    const taken = [al('G', 'Shoegaze'), ...albums]
-    expect(nameMixes([{ name: 'A mix', artists: ['A'] }, { name: 'G mix', artists: ['G'] }], taken).map((m) => m.name)).toEqual(['shoegaze mix', 'G mix'])
+    const m = mixes(listens(['A0', 'B0', 'C0'], 12), near, none, NOW, DATE)[0]!
+    expect(m.name).toBe('slowcore mix')
+    expect(m.albumIds.slice(0, 3).sort()).toEqual(['A0', 'B0', 'C0'])
+    expect(m.albumIds).toContain('Z0')
+    expect(m.albumIds.some((id) => 'XYW'.includes(id[0]!))).toBe(false)
+    expect(m.why).toBe('dream pop')
+  })
+
+  it('goes by moods too, reads spellings of a style as one, and gives an untagged album its artist\'s style', () => {
+    const moody = ['A', 'B', 'C'].map((a) => album(a, a, undefined, { moods: ['Melancholic'] }))
+    expect(run(listens(['A'], 40), moody)[0]!.name).toBe('melancholic mix')
+    const spelt = [album('1', 'A', 'Hip-Hop'), album('2', 'B', 'hip hop'), album('3', 'C', 'Hip-Hop'), album('4', 'C')]
+    const m = run(listens(['1'], 40), spelt)[0]!
+    expect(m.name).toBe('hip-hop mix')
+    expect([...m.albumIds].sort()).toEqual(['1', '2', '3', '4'])
+  })
+
+  it('is the same all day and needs 30 plays in the last 90 days', () => {
+    expect(run()).toEqual(run())
+    expect(run(plays, lib, 20261212).map((m) => m.name).sort()).toEqual(run().map((m) => m.name).sort())
+    expect(dayNumber(new Date(2026, 11, 11, 23, 59))).toBe(DATE)
+    expect(run(plays.slice(0, 29))).toEqual([])
+    expect(run(listens(['A0', 'B0', 'D0'], 20, 91))).toEqual([])
+  })
+
+  it('without tags, groups the artists played in the same sessions, or one on repeat', () => {
+    const bare = ['A', 'B', 'C', 'D', 'E', 'Z'].map((a) => album(a, a))
+    const together = (x: string, y: string) => ('ABC'.includes(x.toUpperCase()) && 'ABC'.includes(y.toUpperCase()) ? 0.5 : 0)
+    const out = mixes(listens(['A', 'B', 'C', 'D']), bare, together, NOW, DATE)
+    expect(out.map((m) => [[...m.artists].sort(), m.why])).toEqual([[['A', 'B', 'C'], 'often played together']])
+    expect(mixes(listens(['Z'], 40), bare, none, NOW, DATE).map((m) => [m.artists, m.why])).toEqual([[['Z'], 'on repeat lately']])
+  })
+
+  it('lines', () => {
+    expect(mixLine({ artists: ['A', 'B', 'C'] })).toBe('A, B and more')
+    expect(mixLine({ artists: ['A', 'B'] })).toBe('A and B')
   })
 })
 
 describe('mix covers and songs', () => {
-  const album = (artist: string, year: number): Album => ({ id: `${artist}${year}`, name: `${artist} ${year}`, artist, year }) as Album
-  const song = (artist: string, n: number): Song => ({ id: `${artist}-${n}`, title: `${artist} ${n}`, album: '', albumId: '', artist, duration: 200 })
+  const song = (artist: string, n: number): Song => ({ id: `${artist}-${n}`, title: `${artist} ${n}`, album: '', albumId: artist, artist, duration: 200 })
+  const mix = (...artists: string[]) => ({ name: '', why: '', artists, albumIds: artists })
 
-  it('takes each artist newest album first, round the artists, up to four', () => {
-    const albums = [album('A', 1990), album('A', 2001), album('A', 1980), album('B', 1999), album('C', 2010)]
-    expect(mixCovers({ name: 'mix 1', artists: ['A', 'B'] }, albums).map((a) => a.id)).toEqual(['A2001', 'B1999', 'A1990', 'A1980'])
+  it('covers: the best fitting album of each artist first, round the artists, up to four', () => {
+    const albums = [album('a1', 'A'), album('a2', 'A'), album('a3', 'A'), album('b1', 'B'), album('x', 'A')]
+    expect(mixCovers({ ...mix('A', 'B'), albumIds: ['a2', 'b1', 'a1', 'a3'] }, albums).map((a) => a.id)).toEqual(['a2', 'b1', 'a1', 'a3'])
   })
 
   it('opens with one song per artist in turn from their most played, then a second round, at most six', () => {
     const songs = ['A', 'B', 'C'].flatMap((a) => [0, 1, 2, 3, 4].map((n) => song(a, n)))
-    const out = mixSongs({ name: 'mix 1', artists: ['A', 'B', 'C'] }, songs, (s) => 10 - +s.id.slice(2), 1)
+    const out = mixSongs(mix('A', 'B', 'C'), songs, (s) => 10 - +s.id.slice(2), 1)
     expect(out.map((s) => s.artist)).toEqual(['A', 'B', 'C', 'A', 'B', 'C'])
     expect(out.every((s) => +s.id.slice(2) < 3)).toBe(true)
     expect(new Set(out.map((s) => s.id)).size).toBe(6)
     // Another day opens with other songs from the same top three.
-    const ids = (day: number) => mixSongs({ name: 'mix 1', artists: ['A', 'B', 'C'] }, songs, (s) => 10 - +s.id.slice(2), day).map((s) => s.id)
+    const ids = (day: number) => mixSongs(mix('A', 'B', 'C'), songs, (s) => 10 - +s.id.slice(2), day).map((s) => s.id)
     expect(ids(20261211)).toEqual(ids(20261211))
     expect(ids(20261211)).not.toEqual(ids(20261212))
+    // Nothing off the mix's albums.
+    expect(mixSongs({ ...mix('A', 'B'), albumIds: ['B'] }, songs, () => 1, 1).every((s) => s.albumId === 'B')).toBe(true)
     // A second copy of a title (a compilation, a reissue) counts as the same song.
-    const twice = mixSongs({ name: 'mix 1', artists: ['A'] }, [song('A', 0), { ...song('A', 1), title: 'A 0' }, song('A', 2)], () => 1, 1)
+    const twice = mixSongs(mix('A'), [song('A', 0), { ...song('A', 1), title: 'A 0' }, song('A', 2)], () => 1, 1)
     expect(twice.map((s) => s.title).sort()).toEqual(['A 0', 'A 2'])
   })
 })

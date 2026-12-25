@@ -1,10 +1,10 @@
 // Home's rows: what to put on next, from the play log, the library, ratings and
 // staff picks. Pure; the view passes `now` (unix seconds) and the plays already matched to albums.
-// Rows may share albums (an album you just started is in "jump back in" and "unfinished"): each
-// row answers its own question. Every row holds at most ROW albums and is left out when empty.
-import type { Album } from '../api/subsonic'
+// Rows may share albums: each row answers its own question. Every row holds at most ROW albums and is left out when empty.
+import type { Album, Song } from '../api/subsonic'
 import type { Wish } from '../api/niche'
 import { formatRating, plural } from './format'
+import { trackKeys } from './normalise'
 import type { AlbumIds } from './playcounts'
 import { albumScore, artistKey, seededRng } from './radio'
 import { dayStart, type Scrobble } from './stats'
@@ -18,10 +18,10 @@ export interface AlbumPlay {
 
 export interface HomeItem {
   album: Album
-  /** A short line under the artist: "2 days ago", "3/12 tracks". */
+  /** A short line under the artist: "2 days ago", "2 left of 12". */
   note: string
-  /** "unfinished": the titles played (trackKey), so ▶ starts at the first one that wasn't (firstUnplayed). */
-  played?: Set<string>
+  /** "unfinished": where ▶ starts, the first song not heard yet. */
+  start?: number
 }
 
 export interface HomeRow {
@@ -32,8 +32,6 @@ export interface HomeRow {
 
 export const ROW = 12
 const DAY = 86400
-const UNFINISHED_DAYS = 14
-const UNFINISHED_SHARE = 0.6
 const REDISCOVER_DAYS = 90
 const FRESH_DAYS = 90
 
@@ -78,37 +76,60 @@ export function jumpBackIn(plays: AlbumPlay[], byId: Map<string, Album>, now: nu
   return [...out.values()]
 }
 
-const trackKey = (t: string) => t.trim().toLowerCase()
+/** Shorter tracks (skits, interludes) don't keep an album unfinished: for years they weren't recorded. */
+export const SHORT = 30
+/** By title alone, an edition's suffix dropped: "Kite - 2011 Remaster" in an old scrobble is the album's "Kite". */
+const titleKey = (title: string) => trackKeys('', title).base
 
-/**
- * Albums started in the last 14 days and not played through: of the album's tracks, fewer than
- * 60 % distinct titles were played in that window. At least 2 of them, so a song that came up in
- * a shuffle of all songs doesn't count as starting its album, and albums of 4 tracks or more, so
- * a single or a 2-track EP never shows. Most recently played first.
- * by title, so two songs of one name on an album count once; a few % off at most.
- */
-export function unfinished(plays: AlbumPlay[], byId: Map<string, Album>, now: number): HomeItem[] {
-  const since = now - UNFINISHED_DAYS * DAY
-  const played = new Map<string, Set<string>>()
-  for (const p of plays) {
-    if (p.uts < since) break
-    let set = played.get(p.albumId)
-    if (!set) played.set(p.albumId, (set = new Set()))
-    set.add(trackKey(p.track))
-  }
-  const out: HomeItem[] = []
-  for (const [id, tracks] of played) {
-    const album = byId.get(id)
-    if (!album || album.songCount < 4 || tracks.size < 2 || tracks.size >= album.songCount * UNFINISHED_SHARE) continue
-    out.push({ album, note: `${tracks.size}/${album.songCount} tracks`, played: tracks })
-    if (out.length >= ROW) break
-  }
-  return out
+/** An album some of whose songs you have played, and the titles you have (titleKey). */
+export interface Started {
+  album: Album
+  heard: Set<string>
 }
 
-/** Where "unfinished" picks up: the album's first song not among the titles played, else the first. */
-export function firstUnplayed(songs: { title: string }[], played: Set<string>): number {
-  return Math.max(0, songs.findIndex((s) => !played.has(trackKey(s.title))))
+/**
+ * Albums that may have songs you never played, in all your history: at least two titles heard,
+ * so one song out of a shuffle doesn't count as starting an album, but fewer than it has tracks.
+ * The closest to done first, the ones played lately ahead of those left for months. `upTo` caps
+ * how many: whether the rest really has unheard songs takes their track lists (unfinished).
+ */
+export function started(plays: AlbumPlay[], byId: Map<string, Album>, now: number, upTo = 40): Started[] {
+  const albums = new Map<string, { heard: Set<string>; last: number }>()
+  for (const p of plays) {
+    let a = albums.get(p.albumId)
+    if (!a) albums.set(p.albumId, (a = { heard: new Set(), last: p.uts })) // newest first
+    a.heard.add(titleKey(p.track))
+  }
+  return [...albums]
+    .flatMap(([id, { heard, last }]) => {
+      const album = byId.get(id)
+      if (!album || heard.size < 2 || heard.size >= album.songCount) return []
+      return [{ album, heard, score: heard.size / album.songCount + 0.3 * 0.5 ** ((now - last) / (30 * DAY)) }]
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, upTo)
+    .map(({ album, heard }) => ({ album, heard }))
+}
+
+/**
+ * The started albums with songs left to hear. `songsOf` gives an album's tracks once known; one
+ * whose every song of 30 s or more has been played (in the history or by Navidrome's own count) is
+ * done and goes. Until then, or if they can't be loaded, it stays on its track count alone.
+ */
+export function unfinished(from: Started[], songsOf: (albumId: string) => Song[] | undefined): HomeItem[] {
+  const out: HomeItem[] = []
+  for (const { album, heard } of from) {
+    if (out.length >= ROW) break
+    const songs = songsOf(album.id)
+    if (!songs) {
+      out.push({ album, note: `${heard.size} of ${album.songCount} heard` })
+      continue
+    }
+    const long = songs.filter((x) => x.duration >= SHORT)
+    const left = long.filter((x) => !x.playCount && !heard.has(titleKey(x.title)))
+    if (left.length) out.push({ album, note: `${left.length} left of ${long.length}`, start: songs.indexOf(left[0]!) })
+  }
+  return out
 }
 
 /**
@@ -279,11 +300,11 @@ export function greeting(hour: number): string {
 }
 
 /** The rows that have albums, in order; with `upTo`, only that many (the rest aren't worked out). */
-export function homeRows(plays: AlbumPlay[], albums: Album[], ratings: Record<string, { rating: number }>, picks: Record<string, { at: string }>, now: number, upTo = Infinity): HomeRow[] {
+export function homeRows(plays: AlbumPlay[], albums: Album[], ratings: Record<string, { rating: number }>, picks: Record<string, { at: string }>, now: number, unfinished: HomeItem[], upTo = Infinity): HomeRow[] {
   const byId = new Map(albums.map((a) => [a.id, a]))
   const rows: Array<[key: string, label: string, items: () => HomeItem[]]> = [
     ['recent', 'jump back in', () => jumpBackIn(plays, byId, now)],
-    ['unfinished', 'unfinished', () => unfinished(plays, byId, now)],
+    ['unfinished', 'unfinished', () => unfinished],
     ['day', 'on this day', () => onThisDay(plays, byId, now)],
     ['fresh', 'new in the library', () => freshInLibrary(plays, albums, now)],
     ['rediscover', 'rediscover', () => rediscover(plays, albums, ratings, now)],

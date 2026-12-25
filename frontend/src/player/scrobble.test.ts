@@ -70,11 +70,20 @@ describe('ScrobbleTracker', () => {
     expect(calls.filter((c) => c.submission)).toHaveLength(1)
   })
 
-  it('never scrobbles tracks of 30 seconds or less', () => {
+  it('counts short tracks after half of them too, once', () => {
     const { calls, tracker } = setup()
-    tracker.start('short', 30)
+    tracker.start('skit', 12)
+    play(tracker, 0, 5.5)
+    expect(calls.filter((c) => c.submission)).toHaveLength(0)
+    play(tracker, 5.75, 12)
+    expect(calls.filter((c) => c.submission)).toEqual([{ id: 'skit', submission: true, startedAt: 1_000 }])
+  })
+
+  it('does not count a track of unknown length', () => {
+    const { calls, tracker } = setup()
+    tracker.start('odd', 0)
     play(tracker, 0, 30)
-    expect(calls).toEqual([{ id: 'short', submission: false, startedAt: 1_000 }])
+    expect(calls.some((c) => c.submission)).toBe(false)
   })
 
   it('starts fresh when the same track repeats', () => {

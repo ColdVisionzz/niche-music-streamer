@@ -1,7 +1,7 @@
 import { Fragment, useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useApp } from '../AppContext'
 import type { NicheClient, Wish } from '../api/niche'
-import type { Album } from '../api/subsonic'
+import type { Album, Client, Song } from '../api/subsonic'
 import { usePlayer } from '../player/PlayerContext'
 import { resume, useSavedQueue } from '../player/persist'
 import { href } from '../lib/router'
@@ -15,11 +15,11 @@ import { picksStore } from '../lib/picks'
 import { useIsAdmin } from '../lib/admin'
 import { useHearts } from '../lib/hearts'
 import { shuffled } from '../lib/sort'
-import { greeting, homeRows, lastWeek, resolvePlays, unheard, wishNews, type AlbumPlay, type HomeItem } from '../lib/home'
+import { greeting, homeRows, lastWeek, resolvePlays, started, unfinished, unheard, wishNews, type AlbumPlay, type HomeItem } from '../lib/home'
 import { matchLibrary } from '../lib/matchLibrary'
 import { useNowPlaying } from '../lib/nowPlaying'
 import { offeredYear } from '../lib/wrapped'
-import { affinityOf, artistKey } from '../lib/radio'
+import { affinityOf } from '../lib/radio'
 import { dayNumber, mixes } from '../lib/mixes'
 import { MixStrip } from '../components/MixCard'
 import { AlbumStrip } from '../components/AlbumStrip'
@@ -68,9 +68,10 @@ export function HomeView() {
     const plays = log ? resolvePlays(log, countsFor(log, albums).ids) : []
     return { plays, week: lastWeek(plays, new Map(albums.map((a) => [a.id, a])), now) }
   }, [ready, log, library.albums, now])
+  const left = useUnfinished(later ? plays : undefined, library.albums, now)
   const rows = useMemo(
-    () => plays && homeRows(plays, library.albums!, (isAdmin && ratings.albums) || {}, picks.albums ?? {}, now, later ? Infinity : 1),
-    [plays, library.albums, isAdmin, ratings.albums, picks.albums, now, later],
+    () => plays && homeRows(plays, library.albums!, (isAdmin && ratings.albums) || {}, picks.albums ?? {}, now, left, later ? Infinity : 1),
+    [plays, library.albums, isAdmin, ratings.albums, picks.albums, now, left, later],
   )
 
   const day = dayNumber(new Date(now * 1000))
@@ -130,6 +131,38 @@ export function HomeView() {
       <Status error={ready ? undefined : library.error} onRetry={library.retry} loading={!ready && !library.error} />
     </section>
   )
+}
+
+// Track lists of started albums, kept for the session; null when one couldn't be loaded.
+const trackLists = new WeakMap<Client, Map<string, Song[] | null>>()
+
+/**
+ * The "unfinished" row. It draws at once from the track counts; the track lists of the albums it
+ * shows load behind it, and an album with nothing left but skits gives its place to the next.
+ */
+function useUnfinished(plays: AlbumPlay[] | undefined, albums: Album[] | undefined, now: number): HomeItem[] {
+  const { client } = useApp()
+  const [loaded, setLoaded] = useState(0)
+  let lists = trackLists.get(client)
+  if (!lists) trackLists.set(client, (lists = new Map()))
+  const known = lists
+  const from = useMemo(() => (plays && albums ? started(plays, new Map(albums.map((a) => [a.id, a])), now) : []), [plays, albums, now])
+  const items = useMemo(() => unfinished(from, (id) => known.get(id) ?? undefined), [from, known, loaded])
+  useEffect(() => {
+    const ids = items.map((i) => i.album.id).filter((id) => !known.has(id))
+    if (!ids.length) return
+    let live = true
+    void Promise.all(
+      ids.map((id) =>
+        client.getAlbum(id).then(
+          (a) => known.set(id, a.song),
+          () => known.set(id, null),
+        ),
+      ),
+    ).then(() => live && setLoaded((n) => n + 1))
+    return () => void (live = false)
+  }, [items, known, client])
+  return items
 }
 
 /**
@@ -217,13 +250,9 @@ const TileText = ({ name, sub }: { name: string; sub: string }) => (
 )
 
 /** Home's mixes. Its own component, so the background render can yield before and after it. */
-function Mixes({ rows, unheard, now, day }: { rows?: Scrobble[]; unheard: Album[]; now: number; day: number }) {
+function Mixes({ rows, plays, unheard, now, day }: { rows?: Scrobble[]; plays: AlbumPlay[]; unheard: Album[]; now: number; day: number }) {
   const { albums } = useLibrary()
-  const mixRow = useMemo(() => {
-    if (!rows || !albums) return []
-    const have = new Set(albums.map((a) => artistKey(a.artist)))
-    return mixes(rows, affinityOf(rows), (k) => have.has(k), now, day)
-  }, [rows, albums, now, day])
+  const mixRow = useMemo(() => (rows && albums ? mixes(plays, albums, affinityOf(rows), now, day) : []), [rows, plays, albums, now, day])
   return (mixRow.length > 0 || unheard.length > 0) && <MixStrip mixes={mixRow} unheard={unheard} day={day} />
 }
 
@@ -234,7 +263,7 @@ function Unheard({ rows, plays, now, day }: { rows?: Scrobble[]; plays: AlbumPla
   const fresh = useMemo(() => items.map((i) => i.album), [items])
   return (
     <>
-      <Mixes rows={rows} unheard={fresh} now={now} day={day} />
+      <Mixes rows={rows} plays={plays} unheard={fresh} now={now} day={day} />
       {items.length > 0 && <AlbumStrip id="home-unheard" label="you haven't heard" items={items} />}
     </>
   )

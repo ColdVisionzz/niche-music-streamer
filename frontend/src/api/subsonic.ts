@@ -57,6 +57,8 @@ export interface Album {
   genre?: string
   /** OpenSubsonic: every genre, where `genre` holds only the first. */
   genres?: Array<{ name: string }>
+  /** OpenSubsonic: mood tags, when the files have them. */
+  moods?: string[]
   /** ISO date the album was added to the library. */
   created?: string
   /** MusicBrainz release id, when tagged. */

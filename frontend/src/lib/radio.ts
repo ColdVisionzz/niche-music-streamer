@@ -14,6 +14,8 @@ export interface RadioSeed {
   songs: Song[]
   /** The albums whose genre and era the station follows; the seed songs' albums when left out. */
   albumIds?: string[]
+  /** Only these albums, as long as they have songs left: a mix stays the mix. */
+  within?: string[]
 }
 
 export interface RadioInput {
@@ -179,6 +181,17 @@ export function similarAlbums(
 
 /** The next `count` songs for the station, best first, within the artist and album caps. */
 export function pickRadio(input: RadioInput): Song[] {
+  const { within, ...open } = input.seed
+  if (within) {
+    const ids = new Set(within)
+    const out = pick({ ...input, seed: open, songs: input.songs.filter((s) => ids.has(s.albumId)), similar: undefined })
+    // Played out: on with whatever is closest to it.
+    return out.length < input.count ? [...out, ...pick({ ...input, seed: open, queue: [...input.queue, ...out], count: input.count - out.length })] : out
+  }
+  return pick(input)
+}
+
+function pick(input: RadioInput): Song[] {
   const { seed, albums, playsOf, ratingOf, queue, now, rng } = input
   const affinity = affinityOf(input.rows)
   const recent = playedRecently(input.rows, now)
@@ -225,13 +238,13 @@ export function pickRadio(input: RadioInput): Song[] {
     const pools = rng() < DISCOVERY ? [fresh, familiar] : [familiar, fresh]
     // Strict: two per artist in any ten, never one artist twice in a row. A small library
     // relaxes that, then the album rule, rather than stop.
-    let pick: (typeof scored)[number] | undefined
+    let next: (typeof scored)[number] | undefined
     for (const strict of [2, 1, 0])
       for (const p of pools)
-        pick ??= p.find((c) => !keys.has(c.key) && (strict < 1 || c.s.albumId !== prev?.albumId) && (strict < 2 || (inWindow(c.a) < PER_WINDOW && c.a !== artistKey(prev?.artist ?? ''))))
-    if (!pick) break
-    keys.add(pick.key)
-    out.push(pick.s)
+        next ??= p.find((c) => !keys.has(c.key) && (strict < 1 || c.s.albumId !== prev?.albumId) && (strict < 2 || (inWindow(c.a) < PER_WINDOW && c.a !== artistKey(prev?.artist ?? ''))))
+    if (!next) break
+    keys.add(next.key)
+    out.push(next.s)
   }
   return out
 }
