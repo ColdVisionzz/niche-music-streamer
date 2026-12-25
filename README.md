@@ -118,7 +118,6 @@ To update, make a backup, then run `git pull` and start the stack again with `up
 - Even loudness needs ReplayGain tags in the files, and does nothing on iPhones and iPads, where a page can't set the volume.
 - Rooms keep everyone within about a second and a half of each other: right for listening apart, not for two speakers in one room.
 - Ratings are shared: only admins can set them, and everyone sees them.
-- After a reload, the app offers to resume your last session instead of restoring the queue by itself.
 - Sign-in attempts are limited to 10 a minute per address, but other API calls allow 600. Use long passwords.
 - The Windows scripts have not been tested on a real Windows machine.
 

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Song } from '../api/subsonic'
 import type { RoomView } from '../api/niche'
 import { useApp } from '../AppContext'
-import { usePlayer } from '../player/PlayerContext'
+import { positionOf, usePlayer } from '../player/PlayerContext'
 import { connectAudio } from '../player/analyser'
 import { loadSongs } from '../lib/songs'
 import { comingUp, follow, names } from '../lib/together'
@@ -128,13 +128,13 @@ function Host() {
     let known: string[] = []
     report.current = async () => {
       if (busy) return void (again = true)
-      const { current, audio, trackStart, playing, queue, index } = live.current
+      const { current, audio, playing, queue, index } = live.current
       if (!open || !audio) return
       if (!current) return leaveRoom() // the queue was cleared
       busy = true
       again = false
       try {
-        let position = Math.max(0, audio.currentTime - trackStart)
+        let position = positionOf(live.current)
         if (changed.current) {
           const since = (performance.now() - changed.current) / 1000
           // Farther in than there was time to play: that is the last song's place.
@@ -286,7 +286,7 @@ function Guest({ host }: { host: string }) {
       // The host may have played on past the end of what this library knows.
       if (!byId.has(room.song)) return
       const ahead = q.queue.slice(q.index + 1)
-      const position = q.audio ? Math.max(0, q.audio.currentTime - q.trackStart) : 0
+      const position = positionOf(q)
       // Only what this queued counts as following: before that, whatever plays is the guest's own.
       const song = here.current ? q.current?.id : undefined
       // A browser may refuse sound that a tap did not start, as on an iPhone: then only a tap helps.

@@ -1,9 +1,9 @@
 // The queue survives a reload: the queue, track and position are kept in
 // localStorage per user, and put back, paused, the next time the app starts.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
-import { usePlayer, type Player, type Repeat } from './PlayerContext'
+import { positionOf, usePlayer, type Player, type Repeat } from './PlayerContext'
 
 export const QUEUE_KEY = 'niche.queue.'
 const MAX_SONGS = 500
@@ -20,9 +20,6 @@ export interface SavedQueue {
   repeat: Repeat
   at: number
 }
-
-/** Loads a queue without playing it. Comes from the player session; until it lands, nothing is restored. */
-type Restore = (songs: Song[], index: number, position: number) => void
 
 // Songs arrive as raw API objects with paths, sizes, bit rates; keep what the app reads.
 export const FIELDS = ['id', 'title', 'album', 'albumId', 'artist', 'artistId', 'track', 'discNumber', 'year', 'duration', 'coverArt', 'suffix', 'bitRate', 'replayGain', 'displayAlbumArtist'] as const
@@ -53,46 +50,14 @@ export function parseSaved(raw: string | null, user: string, now: number): Saved
 
 const REPEATS: Repeat[] = ['off', 'all', 'one']
 
-/** Puts a saved queue back. Returns false when the player can't restore yet. */
-export function applySaved(player: Player, saved: SavedQueue): boolean {
-  const restore = (player as Player & { restore?: Restore }).restore
-  if (!restore) return false
-  restore(saved.songs, saved.index, saved.position)
+/** Puts a saved queue back, paused where it was. */
+export function applySaved(player: Pick<Player, 'restore' | 'repeat' | 'cycleRepeat'>, saved: SavedQueue) {
+  player.restore(saved.songs, saved.index, saved.position)
   // cycleRepeat steps off → all → one → off; the updates compose, so step until it matches.
   const steps = (REPEATS.indexOf(saved.repeat) - REPEATS.indexOf(player.repeat) + 3) % 3
   for (let i = 0; i < steps; i++) player.cycleRepeat()
   // shuffle is not restored. toggleShuffle would shuffle the saved (already shuffled)
   // order again and remember that as the order to return to. The order itself is kept.
-  return true
-}
-
-/**
- * The saved queue, offered as "resume" while the player can't restore by itself: read once,
- * at mount (the save moves on as soon as something plays), and gone once the player has a queue.
- */
-export function useSavedQueue(): SavedQueue | null {
-  const player = usePlayer()
-  const user = useApp().client.credentials.username
-  const [saved] = useState(() => {
-    try {
-      return parseSaved(localStorage.getItem(QUEUE_KEY + user), user, Date.now())
-    } catch {
-      return null
-    }
-  })
-  const had = useRef(false)
-  if (player.queue.length) had.current = true // a queue emptied after this shows no stale save
-  return had.current || (player as Player & { restore?: Restore }).restore ? null : saved
-}
-
-/** The resumed track and where to seek in it once it sounds (PersistQueue does). */
-let resumeAt: { id: string; position: number } | null = null
-
-/** Plays a saved queue from its track, then seeks to where it was: restore's job, until the player can. */
-export function resume(player: Player, saved: SavedQueue) {
-  const id = saved.songs[saved.index]?.id
-  resumeAt = id && saved.position > 0 ? { id, position: saved.position } : null
-  player.playSongs(saved.songs, saved.index)
 }
 
 /** The player as of PersistQueue's last render: it is always mounted, so this never goes stale. */
@@ -107,43 +72,40 @@ export function PersistQueue(): null {
   const key = QUEUE_KEY + user
   const latest = useRef(player)
   latest.current = live = player
-  /** The restored track and position, until it plays: its element may not have seeked yet. */
-  const pending = useRef<{ id: string; position: number } | null>(null)
+  /** The queue as it was put back. Until it changes or plays there is nothing new to save: another tab may be playing. */
+  const restored = useRef<Song[]>(undefined)
   const tried = useRef(false)
   const had = useRef(false)
   const lastId = useRef<string>(undefined)
 
   const save = useRef((position?: number) => {
     const p = latest.current
-    if (!p.current) return
-    const at = (p.audio?.currentTime ?? 0) - p.trackStart // from this track's start, on a gapless timeline too
-    const held = pending.current ?? resumeAt
-    const pos = held?.id === p.current.id && !(at > 0) ? held.position : (position ?? at)
+    if (!p.current || (p.waiting !== null && p.queue === restored.current)) return
     try {
-      localStorage.setItem(key, JSON.stringify(snapshot(user, p.queue, p.index, pos, p.shuffle, p.repeat, Date.now())))
+      localStorage.setItem(key, JSON.stringify(snapshot(user, p.queue, p.index, position ?? positionOf(p), p.shuffle, p.repeat, Date.now())))
     } catch {
       /* quota or storage unavailable: the queue just won't survive this reload */
     }
   }).current
 
-  // Once, as soon as the player can restore (it may gain that later) and while nothing plays.
-  const canRestore = !!(player as Player & { restore?: Restore }).restore
+  // Once, at the start, while nothing plays.
   useEffect(() => {
-    if (tried.current || !canRestore || latest.current.queue.length) return
+    if (tried.current || latest.current.queue.length) return
     tried.current = true
-    let raw: string | null = null
+    let saved: SavedQueue | null = null
     try {
-      raw = localStorage.getItem(key)
+      saved = parseSaved(localStorage.getItem(key), user, Date.now())
     } catch {
       return
     }
-    const saved = parseSaved(raw, user, Date.now())
-    if (saved && applySaved(latest.current, saved)) pending.current = { id: saved.songs[saved.index]?.id ?? '', position: saved.position }
-  }, [key, user, canRestore])
+    if (!saved) return
+    restored.current = saved.songs
+    lastId.current = saved.songs[saved.index]?.id
+    applySaved(latest.current, saved)
+  }, [key, user])
 
   const { queue, index, playing, shuffle, repeat, current } = player
   useEffect(() => {
-    if (playing) pending.current = null
     if (!queue.length) {
       // Only a queue emptied in this session clears the save; at start it is empty until restored.
       if (had.current) {
@@ -162,22 +124,6 @@ export function PersistQueue(): null {
     // A new track starts at 0; the element may still report the old one's position.
     save(changed ? 0 : undefined)
   }, [queue, index, playing, shuffle, repeat, current, key, save])
-
-  // Resume: the seek waits for the track to sound, on whichever element plays it (the
-  // standby one, if it had the track warmed). Before that, the load playSongs starts would undo it.
-  const { audio } = player
-  useEffect(() => {
-    const want = resumeAt
-    if (!audio || !want) return
-    const go = () => {
-      if (resumeAt !== want || latest.current.current?.id !== want.id) return
-      resumeAt = null
-      latest.current.seek(want.position)
-    }
-    if (!audio.paused) go() // swapped in and already started
-    audio.addEventListener('playing', go)
-    return () => audio.removeEventListener('playing', go)
-  }, [audio, current])
 
   useEffect(() => {
     if (!playing) return

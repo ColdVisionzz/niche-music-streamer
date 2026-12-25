@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Song } from '../api/subsonic'
-import type { Player } from './PlayerContext'
 import { applySaved, parseSaved, snapshot } from './persist'
 
 const song = (i: number) => ({ id: `s${i}`, title: `t${i}`, album: 'a', albumId: 'al', artist: 'x', duration: 100, path: '/m/x.flac', bitRate: 900 }) as Song
@@ -43,22 +42,11 @@ describe('parseSaved', () => {
 })
 
 describe('applySaved', () => {
-  const saved = snapshot('u', songs(3), 2, 30, true, 'off', 1)
-  const fake = (restore?: unknown) =>
-    ({ queue: [], repeat: 'all', restore, cycleRepeat: vi.fn(), toggleShuffle: vi.fn() }) as unknown as Player & { cycleRepeat: ReturnType<typeof vi.fn>; toggleShuffle: ReturnType<typeof vi.fn> }
-
   it('restores the queue, track and position, then steps repeat to match', () => {
-    const restore = vi.fn()
-    const p = fake(restore)
-    expect(applySaved(p, saved)).toBe(true)
-    expect(restore).toHaveBeenCalledWith(saved.songs, 2, 30)
+    const p = { repeat: 'all' as const, restore: vi.fn(), cycleRepeat: vi.fn() }
+    const saved = snapshot('u', songs(3), 2, 30, true, 'off', 1)
+    applySaved(p, saved)
+    expect(p.restore).toHaveBeenCalledWith(saved.songs, 2, 30)
     expect(p.cycleRepeat).toHaveBeenCalledTimes(2) // all → one → off
-    expect(p.toggleShuffle).not.toHaveBeenCalled()
-  })
-
-  it('does nothing until the player can restore', () => {
-    const p = fake()
-    expect(applySaved(p, saved)).toBe(false)
-    expect(p.cycleRepeat).not.toHaveBeenCalled()
   })
 })

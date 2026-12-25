@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
-import type { Player } from '../player/PlayerContext'
+import { positionOf, type Player } from '../player/PlayerContext'
 
 /** A time to stop at (ms since the epoch), or the end of a song or album (its id). */
 export type Sleep = { at: number } | { end: 'track' | 'album'; id: string }
@@ -82,10 +82,10 @@ export function useSleepTimer(p: Player): number | null {
     if (!sleep) return
     let prev: { left: number; index: number; id?: string } = { left: Infinity, index: -1 }
     const tick = () => {
-      const { audio, trackStart, current, queue, index, playing, volume, setVolume, toggle } = latest.current
+      const { audio, current, queue, index, playing, volume, setVolume, toggle } = latest.current
       // The song's own length: on a gapless run the element's duration spans several tracks.
       const duration = current?.duration || audio?.duration || 0
-      const l = sleepLeft(sleep, Date.now(), { song: current, next: queue[index + 1], left: duration - ((audio?.currentTime ?? 0) - trackStart) })
+      const l = sleepLeft(sleep, Date.now(), { song: current, next: queue[index + 1], left: duration - positionOf(latest.current) })
       setLeft(Number.isFinite(l) ? Math.ceil(l) : Infinity)
       // a track timer checks 4 times a second, so on a track change it can miss (a skip, a
       // throttled tab) the next track plays for up to a quarter second before the pause.

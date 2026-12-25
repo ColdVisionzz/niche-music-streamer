@@ -64,11 +64,11 @@ export const decodeHistory = (c: HistoryCache): Scrobble[] =>
 export const pageOf = (p: Play): Omit<PlayPage, 'user'> => ({ artists: [p.artist], albums: [p.album], tracks: [p.track], rows: [[p.uts, 0, 0, 0]] })
 
 /**
- * Where to fetch from: the newest cached play, less an hour. A play is stored with its start
- * time, so one reported a little later by another device can sit below the newest cached row;
- * the overlap picks it up, and mergeHistory drops the rows already cached.
+ * Where to fetch from: the newest cached play, less two weeks. A play is stored with its start
+ * time, so one another device could only report later (player/outbox.ts) can sit well below the
+ * newest cached row; the overlap picks it up, and mergeHistory drops the rows already cached.
  */
-export const OVERLAP = 3600
+export const OVERLAP = 14 * 86400
 export const sinceFor = (c: HistoryCache | undefined) => (c?.rows.length ? Math.max(0, c.rows[0]![0] - OVERLAP) : 0)
 
 /** Anyone's full history, for the admin tab. Not cached. */
