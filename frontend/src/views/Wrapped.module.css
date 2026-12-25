@@ -1,14 +1,10 @@
-/* Wrapped: one card at a time, filling the page above the player bar. Each card
-   carries its album's palette as inline custom properties (themeVars), so everything inside it
-   is drawn from the same tokens as the app, just another cover's. */
+/* Wrapped: a story over the whole window. Each card carries its album's palette as inline custom
+   properties (themeVars) and turns it up: --ground is what fills the card, --ink what is written on
+   it, --mark the shapes. The type is as large as it fits; small text sits on strips of its own, so it
+   reads over any shape. */
 .page {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 14px;
-  /* The page fills the screen above the player bar; the shell's bottom padding is taken back. */
-  min-height: calc(100dvh - 48px - var(--bar) - 24px);
-  margin-bottom: -56px;
-  min-width: 0;
 }
 .page p {
   margin: 0;
@@ -21,380 +17,6 @@
   content: '> ' / '';
   color: var(--accent);
 }
-
-/* Pips and the year picker */
-.bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 24px;
-}
-.pager {
-  display: flex;
-  align-items: center;
-}
-.pips {
-  color: var(--accent);
-  font-size: 14px;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-.arrow {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 16px;
-  transition: color var(--t);
-}
-.arrow:hover:not(:disabled) {
-  color: var(--accent);
-}
-
-.card {
-  --line: color-mix(in oklab, var(--text) 14%, transparent);
-  --hover: var(--accent-surface);
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: clamp(20px, 5vh, 48px);
-  min-width: 0;
-  padding: clamp(20px, 4vw, 56px);
-  overflow: hidden;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--accent-line);
-  user-select: none;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  /* The palette crossfades from card to card (the tokens are registered in global.css). */
-  transition-property: --bg, --surface, --surface-2, --text, --muted, --faint, --line-strong, --accent, --accent-line, --accent-surface, --on-accent;
-  transition-duration: 400ms;
-}
-.line {
-  min-height: 2.6em;
-  margin: 0;
-  font-size: clamp(17px, 2.2vw, 26px);
-  font-weight: 400;
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  text-wrap: balance;
-}
-.line::before {
-  content: '> ';
-  content: '> ' / '';
-  color: var(--accent);
-}
-.body {
-  display: grid;
-  align-content: end;
-  gap: 18px;
-  min-width: 0;
-  opacity: 0;
-  transition: opacity 250ms ease, translate 250ms cubic-bezier(0.2, 0.7, 0.2, 1);
-  translate: 0 10px;
-}
-.body[data-shown] {
-  opacity: 1;
-  translate: none;
-}
-
-/* The one loud thing on a card: the number. */
-.big {
-  color: var(--accent);
-  font-size: clamp(76px, 17vw, 240px);
-  font-weight: 700;
-  line-height: 0.9;
-  letter-spacing: -0.06em;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.unit {
-  color: var(--muted);
-  font-size: max(16px, 0.17em);
-  font-weight: 400;
-  letter-spacing: 0;
-}
-.name {
-  color: var(--accent);
-  font-size: clamp(34px, 6vw, 88px);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.04em;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-}
-.sub {
-  max-width: 64ch;
-  color: var(--muted);
-  font-size: clamp(13px, 1.3vw, 16px);
-}
-.song {
-  display: grid;
-  font-size: clamp(16px, 1.8vw, 22px);
-}
-.title {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.count {
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-/* Cover beside the words */
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, clamp(160px, 26vw, 340px)) minmax(0, 1fr);
-  align-items: end;
-  gap: clamp(20px, 3vw, 48px);
-}
-.stack {
-  display: grid;
-  gap: 14px;
-  min-width: 0;
-}
-.art,
-.thumb {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  overflow: hidden;
-  color: var(--faint);
-  background: var(--surface);
-}
-.art :global(.cover),
-.thumb :global(.cover) {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.thumb {
-  width: 44px;
-}
-
-.ranks,
-.albums,
-.five {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.ranks {
-  display: grid;
-  gap: 4px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-.ranks li {
-  display: grid;
-  grid-template-columns: 3ch minmax(0, 1fr) minmax(0, 1fr) 6ch;
-  gap: 1ch;
-}
-/* Numbered by hand: the items are grids, which don't count as list items. */
-.ranks {
-  counter-reset: rank 1;
-}
-.albums,
-.five {
-  counter-reset: rank;
-}
-.ranks li,
-.albums li,
-.five li {
-  counter-increment: rank;
-}
-.ranks li::before,
-.albums li::before {
-  content: counter(rank, decimal-leading-zero);
-  color: var(--faint);
-}
-.ranks .faint {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.albums {
-  display: grid;
-  gap: 10px;
-}
-.albums li {
-  display: grid;
-  grid-template-columns: 3ch 44px minmax(0, 1fr) 12ch 6ch;
-  align-items: center;
-  gap: 1.5ch;
-}
-.albums li:first-child {
-  grid-template-columns: 3ch clamp(88px, 12vw, 140px) minmax(0, 1fr) 12ch 6ch;
-  margin-bottom: 8px;
-}
-.albums li:first-child .thumb {
-  width: 100%;
-}
-.albums li:first-child .albumText .title {
-  font-size: clamp(18px, 2.4vw, 30px);
-  font-weight: 700;
-  color: var(--accent);
-  white-space: normal;
-}
-.albumText {
-  display: grid;
-  min-width: 0;
-}
-.albumText .faint {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.meter {
-  color: var(--accent);
-  white-space: pre;
-}
-
-.loop {
-  color: var(--accent-line);
-  font-size: 18px;
-  line-height: 1.2;
-  word-break: break-all;
-}
-.run {
-  max-height: 4.8em;
-  overflow: hidden;
-  color: var(--accent);
-  font-size: 15px;
-  line-height: 1.2;
-  letter-spacing: 0.15em;
-  word-break: break-all;
-}
-
-/* The clock: 24 bars, one per hour, in eighths like block characters (the font's web subsets
-   have none), sized to the card's width. */
-.clockBox {
-  container-type: inline-size;
-}
-.clock {
-  display: grid;
-  grid-template-columns: repeat(24, minmax(0, 1fr));
-  gap: 2px;
-  align-items: end;
-  height: min(200px, calc(100cqi / 24 / 0.6 * 2.6));
-  color: var(--accent-line);
-  border-bottom: 1px solid var(--line);
-}
-.clock span {
-  background: currentColor;
-}
-.clock [data-night] {
-  color: var(--accent);
-}
-.clock [data-peak] {
-  color: var(--text);
-}
-.clockTicks {
-  display: flex;
-  justify-content: space-between;
-  color: var(--faint);
-  font-size: 12px;
-}
-
-/* The summary */
-.summary {
-  display: grid;
-  gap: clamp(14px, 2.4vh, 24px);
-  min-width: 0;
-}
-.summary .big {
-  font-size: clamp(56px, 9vw, 128px);
-}
-.summary dl,
-.summary dd {
-  margin: 0;
-}
-.facts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--line);
-}
-.facts > div {
-  display: grid;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-}
-.facts dd {
-  color: var(--accent);
-  font-size: clamp(22px, 3.4vw, 44px);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.04em;
-}
-.facts dt,
-.tops dt {
-  color: var(--muted);
-  font-size: 12px;
-}
-.tops {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px 24px;
-}
-.tops > div {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  column-gap: 12px;
-  align-items: center;
-  min-width: 0;
-}
-.tops .thumb {
-  grid-row: span 2;
-}
-.tops dd {
-  display: grid;
-  min-width: 0;
-}
-.tops dd .faint {
-  overflow: hidden;
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.five {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px 24px;
-  font-size: 13px;
-}
-.five li {
-  display: flex;
-  gap: 1ch;
-  min-width: 0;
-}
-.five li::before {
-  content: counter(rank);
-  color: var(--faint);
-}
-.five .count {
-  margin-left: auto;
-}
-
-.save {
-  margin: 0;
-  justify-self: end;
-}
-
-.hint {
-  color: var(--faint);
-  font-size: 12px;
-  text-align: right;
-}
-
 /* No plays that year */
 .empty {
   display: grid;
@@ -409,73 +31,824 @@
   gap: 8px 2ch;
 }
 
-@media (pointer: coarse) {
-  .arrow {
-    width: 44px;
-    height: 44px;
+
+.story {
+  --ground: var(--bg);
+  --ink: var(--text);
+  --mark: var(--accent-surface);
+  --loud: var(--accent);
+  position: fixed;
+  inset: 0;
+  /* Over the player bar and the tab bar, under the toasts. */
+  z-index: 50;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+  outline: none;
+  background: var(--ground);
+  color: var(--ink);
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  /* The palette crossfades from card to card (the tokens are registered in global.css). */
+  transition-property: --bg, --surface, --surface-2, --text, --muted, --faint, --line-strong, --accent, --accent-line, --accent-surface, --on-accent;
+  transition-duration: 400ms;
+}
+.story[data-tone='loud'] {
+  --ground: var(--accent);
+  --ink: var(--on-accent);
+  --mark: color-mix(in oklab, var(--accent), var(--on-accent) 13%);
+  --loud: var(--on-accent);
+}
+/* Both the text colour and the accent hold 4.5:1 against the background colour, so it writes on both. */
+.story[data-tone='paper'] {
+  --ground: var(--text);
+  --ink: var(--bg);
+  --mark: var(--accent);
+  --loud: var(--bg);
+}
+.story p,
+.story ol,
+.story ul,
+.story dl,
+.story dd {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.story :focus-visible {
+  outline-color: var(--ink);
+}
+
+/* The segments across the top, then the buttons. */
+.top {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+  padding: max(14px, env(safe-area-inset-top)) max(clamp(16px, 3vw, 48px), env(safe-area-inset-right)) 0 max(clamp(16px, 3vw, 48px), env(safe-area-inset-left));
+}
+.segments {
+  display: flex;
+  gap: 5px;
+}
+.segments span {
+  flex: 1;
+  height: 5px;
+  background: color-mix(in oklab, var(--ink) 28%, transparent);
+}
+.segments span[data-on] {
+  background: var(--ink);
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.controls > [role='group'] {
+  margin-left: var(--s2);
+  /* Many years scroll sideways rather than push the card down. */
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.controls > [role='group'] button {
+  flex: none;
+  background: transparent;
+  color: var(--ink);
+}
+.controls > [role='group'] button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.round {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--ground);
+  color: var(--ink);
+}
+.round:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--ground);
+}
+.round:disabled {
+  opacity: 0.35;
+}
+.end {
+  margin-left: auto;
+}
+
+/* The shapes behind, and how they arrive. */
+.shape {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--mark);
+}
+.shape > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+.spin {
+  /* Its centre off to the right, where the covers are. */
+  scale: 2.2;
+  translate: 24% 0;
+  animation: turn 90s linear infinite;
+}
+@keyframes turn {
+  to {
+    rotate: 360deg;
   }
-  .hint {
-    display: none;
+}
+.pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop 700ms cubic-bezier(0.2, 1.3, 0.4, 1) calc(var(--i) * 90ms) both;
+}
+@keyframes pop {
+  from {
+    scale: 0;
+  }
+}
+.stairs {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+}
+.stairs span {
+  flex: 1;
+  margin-right: -1px;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: rise 600ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 45ms) both;
+}
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+.checks {
+  --c: clamp(56px, 9vw, 150px);
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0) 0 0 / calc(2 * var(--c)) calc(2 * var(--c));
+  mask-image: linear-gradient(115deg, transparent 35%, #000 75%);
+}
+.wall {
+  position: absolute;
+  inset: -4% -10%;
+  display: grid;
+  align-content: space-between;
+  rotate: -6deg;
+  font-size: 13svh;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.06em;
+  white-space: pre;
+  text-transform: lowercase;
+}
+.wall p {
+  animation: drift 60s linear infinite alternate;
+}
+.wall p:nth-child(even) {
+  animation-direction: alternate-reverse;
+}
+@keyframes drift {
+  from {
+    transform: translateX(-30%);
+  }
+  to {
+    transform: translateX(0);
   }
 }
 
-@media (max-width: 860px) {
-  .page {
-    min-height: calc(100dvh - 28px - var(--bar) - var(--tabs) - 16px);
-    margin-bottom: -32px;
+.card {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: clamp(12px, 2.5svh, 28px);
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(16px, 3svh, 32px) max(clamp(16px, 3vw, 48px), env(safe-area-inset-right)) max(clamp(20px, 4svh, 44px), env(safe-area-inset-bottom)) max(clamp(16px, 3vw, 48px), env(safe-area-inset-left));
+}
+.line {
+  min-height: 1.25em;
+  margin: 0;
+  font-size: clamp(20px, 2.6vw, 40px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.line::before {
+  content: '> ';
+  content: '> ' / '';
+}
+.line :global(.cursor)::after {
+  color: var(--ink);
+}
+.body {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  animation: land 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms both;
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    translate: 0 28px;
   }
-  .bar {
-    gap: 4px 12px;
+}
+/* Type and strips, on the floor of the card. */
+.low {
+  display: grid;
+  align-content: end;
+  justify-items: start;
+  gap: var(--s2);
+  min-width: 0;
+}
+.duo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(20px, 4vw, 72px);
+  min-width: 0;
+  min-height: 0;
+}
+.duo > .low {
+  align-self: end;
+}
+
+.fit {
+  container-type: inline-size;
+  width: 100%;
+}
+.loud {
+  position: relative;
+  /* 0.6em a glyph less the tracking; as wide as fits, no taller than its room. */
+  font-size: min(calc(100cqi / (var(--ch) * 0.55)), calc(var(--room) * var(--short, 1) / (var(--lines) * 0.86 + var(--echo, 0))));
+  /* A descender's worth, off the strip below. */
+  padding-bottom: 0.08em;
+  font-weight: 700;
+  line-height: 0.86;
+  letter-spacing: -0.055em;
+  color: var(--loud);
+  font-variant-numeric: tabular-nums;
+}
+.loud[data-echo] {
+  --echo: 0.5;
+  padding-top: 0.5em;
+}
+.loud > span:not(.echo) {
+  position: relative;
+}
+/* The year lies over the covers: edged in the ground, it stays whole. */
+.opening .loud > span:not(.echo) {
+  -webkit-text-stroke: 0.05em var(--ground);
+  paint-order: stroke fill;
+}
+/* Outlined copies rising behind it, a print run out of register. */
+.echo {
+  position: absolute;
+  left: 0;
+  bottom: 0.08em;
+  color: var(--ground);
+  -webkit-text-stroke: max(2px, 0.012em) var(--loud);
+  paint-order: stroke fill;
+  translate: 0 calc(var(--i) * -0.17em);
+  animation: echo 700ms cubic-bezier(0.2, 0.9, 0.2, 1) 250ms both;
+}
+@keyframes echo {
+  from {
+    translate: 0 0;
   }
-  .pips {
-    font-size: 12px;
+}
+.strip {
+  max-width: 100%;
+  font-size: clamp(14px, 1.45vw, 21px);
+  font-weight: 700;
+  line-height: 1.55;
+}
+.strip > span {
+  padding: 0.12em 0.5em;
+  background: var(--ink);
+  color: var(--ground);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  overflow-wrap: anywhere;
+}
+
+/* A cut-out: a thick edge in the ink and a hard shadow, no blur. */
+.cut {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  border: clamp(3px, 0.4vw, 7px) solid var(--ink);
+  background: var(--surface-2);
+  color: var(--faint);
+  box-shadow: clamp(5px, 0.8vw, 14px) clamp(5px, 0.8vw, 14px) 0 var(--ink);
+  rotate: var(--tilt);
+}
+.story[data-tone='dark'] .cut {
+  border-color: var(--accent);
+  box-shadow: clamp(5px, 0.8vw, 14px) clamp(5px, 0.8vw, 14px) 0 var(--accent);
+}
+.cut :global(.cover) {
+  width: 100%;
+  height: 100%;
+}
+.hero {
+  width: min(100%, 62svh);
+  justify-self: center;
+  align-self: center;
+}
+
+/* The opening: the year, and the covers of it thrown on the right. */
+.opening {
+  display: grid;
+  align-content: end;
+  justify-items: start;
+  gap: var(--s2);
+  min-height: 0;
+}
+.opening .fit {
+  position: relative;
+  z-index: 1;
+}
+
+.scatter {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.scatter .cut {
+  position: absolute;
+  width: min(25vw, 38svh);
+}
+.scatter .cut:nth-child(1) { right: 6%; top: 4%; z-index: 1; }
+.scatter .cut:nth-child(2) { right: 27%; top: -3%; }
+.scatter .cut:nth-child(3) { right: -4%; top: 42%; width: min(20vw, 31svh); }
+.scatter .cut:nth-child(4) { right: 44%; top: 5%; width: min(16vw, 25svh); }
+.scatter .cut:nth-child(5) { right: 14%; top: 50%; z-index: 2; width: min(19vw, 30svh); }
+
+.runners {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.runners li {
+  padding: 0.1em 0.6em;
+  border: 2px solid var(--ink);
+  background: var(--ground);
+  font-size: clamp(13px, 1.2vw, 18px);
+  font-weight: 700;
+}
+.runners b {
+  color: var(--accent);
+}
+
+/* The songs: five rows, the first the biggest. */
+.songs {
+  display: grid;
+  align-content: center;
+  gap: clamp(8px, 1.8svh, 20px);
+}
+.songs li {
+  --s: min(10.5svh, 11vw);
+  display: grid;
+  grid-template-columns: min(12svh, 10vw) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(14px, 2vw, 32px);
+  animation: slide 460ms cubic-bezier(0.2, 0.9, 0.2, 1) calc(150ms + var(--i) * 80ms) both;
+}
+.songs li:first-child {
+  --s: min(17svh, 17vw);
+}
+@keyframes slide {
+  from {
+    opacity: 0;
+    translate: 60px 0;
   }
-  .split {
+}
+.rank {
+  font-size: calc(var(--s) * 0.62);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.06em;
+}
+.songs .cut {
+  width: var(--s);
+}
+.songText {
+  display: grid;
+  min-width: 0;
+}
+.songTitle,
+.songBy {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.songTitle {
+  font-size: calc(var(--s) * 0.42);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+.songs li:first-child .songTitle {
+  font-size: calc(var(--s) * 0.52);
+}
+.songBy {
+  font-size: clamp(13px, 1.4vw, 20px);
+}
+.times {
+  font-size: clamp(16px, 2.4vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  justify-self: start;
+  min-height: 48px;
+  padding: 0 var(--s5);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--ground);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+/* A song's cover once per play of the day, fanned. */
+.stackOf {
+  position: relative;
+  justify-self: center;
+  align-self: center;
+  width: min(80%, 48svh);
+  aspect-ratio: 1;
+}
+.stackOf .cut {
+  position: absolute;
+  inset: 0;
+  box-shadow: none;
+  transform-origin: 50% 90%;
+}
+
+/* The albums: covers edge to edge, the first four times the size. */
+.mosaic {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(6px, 0.8vw, 14px);
+  align-self: center;
+  justify-self: center;
+  width: min(100%, calc((100svh - 250px) * 2));
+}
+.mosaic[data-n='1'] {
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, calc(100svh - 250px));
+}
+.mosaic li {
+  position: relative;
+  aspect-ratio: 1;
+  border: clamp(3px, 0.35vw, 6px) solid var(--ink);
+  animation: slide 460ms cubic-bezier(0.2, 0.9, 0.2, 1) calc(100ms + var(--i) * 80ms) both;
+}
+.mosaic li:first-child {
+  grid-area: span 2 / span 2;
+}
+.mosaic :global(.cover),
+.noArt {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.noArt {
+  background: var(--accent);
+  font-size: 4vw;
+}
+.tag {
+  position: absolute;
+  left: 0;
+  right: 15%;
+  bottom: 0;
+  width: fit-content;
+  padding: 0.3em 0.6em;
+  background: var(--ink);
+  color: var(--ground);
+  font-size: clamp(12px, 1.05vw, 16px);
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.mosaic li:first-child .tag {
+  font-size: clamp(16px, 2vw, 32px);
+}
+.tag small {
+  display: block;
+  font-size: max(12px, 0.6em);
+  font-weight: 400;
+}
+
+/* The styles: bands across the card, each as wide as its share. */
+.styles {
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: clamp(4px, 0.8svh, 10px);
+  margin-inline: calc(-1 * clamp(16px, 3vw, 48px));
+}
+.styles li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding-inline: clamp(16px, 3vw, 48px);
+  isolation: isolate;
+  container-type: size;
+}
+.styles li::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: var(--w);
+  background: var(--accent-surface);
+  border-bottom: clamp(4px, 0.8svh, 9px) solid var(--accent);
+  transform-origin: left;
+  animation: grow 700ms cubic-bezier(0.2, 0.9, 0.2, 1) calc(150ms + var(--i) * 90ms) both;
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+.styles li > :first-child {
+  font-size: min(80cqb, calc(78cqi / (var(--ch) * 0.56)), 15svh);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.055em;
+  white-space: nowrap;
+}
+.styles li:first-child {
+  color: var(--accent);
+}
+
+.dial {
+  width: min(100%, 72svh);
+  align-self: center;
+  justify-self: center;
+  overflow: visible;
+}
+.dialEdge {
+  fill: var(--mark);
+}
+.dial path {
+  fill: color-mix(in oklab, var(--accent), var(--ink) 55%);
+  transform-origin: 100px 100px;
+  animation: pop 500ms cubic-bezier(0.2, 1, 0.3, 1) calc(var(--i) * 25ms) both;
+}
+.dial path[data-peak] {
+  fill: var(--ink);
+}
+.dial text {
+  fill: var(--ink);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.year {
+  display: grid;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: clamp(1px, 0.25vw, 4px);
+  width: min(100%, calc(34svh / 7 * 53));
+  margin-block: var(--s3);
+}
+.year span {
+  aspect-ratio: 1;
+  background: var(--ink);
+  opacity: var(--a);
+}
+.year [data-run] {
+  background: var(--accent);
+  outline: 1px solid var(--ink);
+  opacity: 1;
+}
+
+.faces {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 1.6vw, 28px);
+  align-self: center;
+}
+.faces li {
+  display: grid;
+  align-content: start;
+  gap: clamp(14px, 2.4svh, 28px);
+}
+.faces li:nth-child(2) {
+  margin-top: 5svh;
+}
+.faces .strip {
+  font-size: clamp(12px, 1.1vw, 16px);
+}
+
+.poster {
+  justify-self: center;
+  align-self: center;
+  height: min(74svh, 100%);
+  aspect-ratio: 9 / 16;
+  background: var(--mark);
+  border: clamp(3px, 0.4vw, 7px) solid var(--ink);
+  box-shadow: clamp(5px, 0.8vw, 14px) clamp(5px, 0.8vw, 14px) 0 var(--ink);
+  rotate: -2deg;
+}
+.poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: land 300ms ease both;
+}
+.facts {
+  display: grid;
+  gap: var(--s4);
+  width: 100%;
+  margin-bottom: var(--s5) !important;
+}
+.facts dt {
+  font-size: clamp(13px, 1.2vw, 17px);
+}
+.facts dd {
+  font-size: clamp(28px, 4.6vw, 80px);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.055em;
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .round {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Upright: the picture over the words. */
+@media (max-width: 860px) and (orientation: portrait) {
+  .duo {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: var(--s5);
   }
-  .split .art {
-    width: min(100%, 34vh, 260px);
+  .hero,
+  .dial {
+    width: min(84%, 42svh);
   }
-  .albums li,
-  .albums li:first-child {
-    grid-template-columns: 3ch 44px minmax(0, 1fr) 5ch;
+  .stackOf {
+    width: min(64%, 34svh);
   }
-  .albums li:first-child {
-    grid-template-columns: 3ch 88px minmax(0, 1fr) 5ch;
+  .scatter .cut:nth-child(n) {
+    width: 46vw;
   }
-  .meter {
-    display: none;
+  .scatter .cut:nth-child(1) { right: 2%; top: 8%; }
+  .scatter .cut:nth-child(2) { right: 48%; top: 3%; }
+  .scatter .cut:nth-child(3) { right: -8%; top: 38%; }
+  .scatter .cut:nth-child(4) { right: 58%; top: 30%; }
+  .scatter .cut:nth-child(5) { right: 30%; top: 40%; }
+  .songs li {
+    --s: 15vw;
+    grid-template-columns: 9vw auto minmax(0, 1fr) auto;
+    gap: 3vw;
   }
-  .ranks li {
-    grid-template-columns: 3ch minmax(0, 1fr) 5ch;
+  .songs li:first-child {
+    --s: 24vw;
   }
-  .ranks li .faint {
-    display: none;
+  .songTitle,
+  .songs li:first-child .songTitle {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 18px;
+    white-space: normal;
+  }
+  .songs li:first-child .songTitle {
+    font-size: 26px;
+  }
+  .rank {
+    font-size: 11vw;
+  }
+  .mosaic {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(100%, calc((100svh - 220px) / 2));
+  }
+  .tag {
+    right: 0;
+  }
+  /* The year in two halves of a year each would lose the shape: smaller pixels instead. */
+  .faces {
+    align-self: end;
+  }
+  .duo:has(> .faces) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .poster {
+    height: min(52svh, 100%);
   }
   .facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s3);
+    margin-bottom: var(--s3) !important;
   }
-  .tops {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+  .facts dd {
+    font-size: 26px;
   }
-  .tops > div {
-    grid-template-columns: 36px minmax(0, 1fr);
+}
+
+/* A phone on its side: everything a size down, the lists in columns. */
+@media (max-height: 540px) and (orientation: landscape) {
+  .story {
+    --short: 0.72;
   }
-  .tops .thumb {
-    width: 36px;
+  .card {
+    gap: var(--s2);
+    padding-top: var(--s2);
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
-  .five {
-    display: none;
+  .hero,
+  .dial {
+    width: min(100%, 52svh);
+  }
+  .songs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--s6);
+  }
+  .songs li,
+  .songs li:first-child {
+    --s: 13svh;
+    grid-template-columns: 1.2em auto minmax(0, 1fr) auto;
+    gap: var(--s3);
+  }
+  .songs .songTitle,
+  .songs li:first-child .songTitle {
+    font-size: 17px;
+  }
+  .times {
+    font-size: 16px;
+  }
+  .cta {
+    min-height: 44px;
+  }
+  .mosaic {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: min(100%, calc((100svh - 150px) * 4.4));
+  }
+  .mosaic li:first-child {
+    grid-area: auto;
+  }
+  .tag,
+  .mosaic li:first-child .tag {
+    right: 0;
+    font-size: 12px;
+  }
+  .year {
+    width: min(100%, calc(26svh / 7 * 53));
+    margin-block: var(--s1);
+  }
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s3);
+    margin-bottom: var(--s3) !important;
+  }
+  .facts dd {
+    font-size: 28px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .body {
-    translate: none;
-    transition: none;
-  }
-  .card {
-    transition: none;
+  .story,
+  .story * {
+    animation: none !important;
+    transition: none !important;
   }
 }
