@@ -12,7 +12,6 @@ import { Facts, NowPanel } from '../components/NowPanel'
 import { HeartButton } from '../components/TrackList'
 import { Visualizer } from '../components/Visualizer'
 import * as I from '../components/Icons'
-import { Resume } from '../components/Resume'
 import { useRadio } from '../components/Radio'
 import s from '../components/Player.module.css'
 
@@ -38,10 +37,7 @@ export function NowPlayingView() {
           <I.Disc />
         </span>
         <h1 className="section-title">nothing is playing</h1>
-        <p className={s.faint}>pick an album, or carry on where you left off.</p>
-        <div className={s.npResume}>
-          <Resume />
-        </div>
+        <p className={s.faint}>pick an album to start.</p>
         <a className="btn btn-primary" href={href('albums')}>
           <I.Albums /> browse albums
         </a>

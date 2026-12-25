@@ -3,7 +3,6 @@ import { useApp } from '../AppContext'
 import type { NicheClient, Wish } from '../api/niche'
 import type { Album, Client, Song } from '../api/subsonic'
 import { usePlayer } from '../player/PlayerContext'
-import { resume, useSavedQueue } from '../player/persist'
 import { href } from '../lib/router'
 import { cx, formatListenedShort, formatTime, plural } from '../lib/format'
 import { useLibrary } from '../lib/library'
@@ -187,16 +186,16 @@ function useUnfinished(plays: AlbumPlay[] | undefined, albums: Album[] | undefin
 function Shortcuts({ recent, wrapYear, phone }: { recent: HomeItem[]; wrapYear?: number | null; phone: boolean }) {
   const player = usePlayer()
   const { client, notify } = useApp()
-  const saved = useSavedQueue()
-  const song = saved?.songs[saved.index]
   const liked = Object.values(useHearts().songs ?? {})
   const tiles: ReactNode[] = []
-  if (saved && song)
+  // The last session's track, until something plays.
+  const song = player.current
+  if (player.waiting !== null && song)
     tiles.push(
       <li key="resume" className={s.tile} data-resume>
-        <button className={s.tileLink} onClick={() => resume(player, saved)}>
+        <button className={s.tileLink} onClick={player.toggle}>
           <Cover id={song.coverArt} albumId={song.albumId} size={64} className={s.tileArt} />
-          <TileText name={song.title} sub={`resume · ${formatTime(saved.position)}`} />
+          <TileText name={song.title} sub={`resume · ${formatTime(player.waiting)}`} />
           <span className={cx(s.tilePlay, s.tilePlayOn)} aria-hidden="true">
             <I.Play />
           </span>

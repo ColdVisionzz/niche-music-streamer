@@ -14,6 +14,7 @@ import { moveInQueue } from './queue'
 import { nextIndex, prevIndex, shouldPreload } from './schedule'
 import { mediaArtwork } from './artwork'
 import { ScrobbleTracker } from './scrobble'
+import { Outbox } from './outbox'
 import { forgive, isSkip, recordSkip } from '../lib/skips'
 
 export type Repeat = 'off' | 'all' | 'one'
@@ -37,9 +38,13 @@ export interface Player {
   index: number
   playing: boolean
   buffering: boolean
+  /** Where the last session's track waits, in seconds, from `restore` until something plays; nothing is loaded. Else null. */
+  waiting: number | null
   shuffle: boolean
   repeat: Repeat
   volume: number
+  /** Puts a queue back, paused at `position` of its track, without loading anything. */
+  restore: (songs: Song[], index: number, position: number) => void
   /** `at`: seconds into the first song to start from (listening together). */
   playSongs: (songs: Song[], start?: number, at?: number) => void
   playAt: (index: number) => void
@@ -73,9 +78,12 @@ export function usePlayer() {
   return p
 }
 
+/** Seconds into the current track, now. Not a render's value: read it in events and timers. */
+export const positionOf = (p: Pick<Player, 'audio' | 'trackStart' | 'waiting'>) => p.waiting ?? Math.max(0, (p.audio?.currentTime ?? 0) - p.trackStart)
+
 /** Current position, read straight from the audio element so only subscribers re-render. */
 export function usePlaybackTime(): { position: number; duration: number } {
-  const { audio, current, trackStart } = usePlayer()
+  const { audio, current, trackStart, waiting } = usePlayer()
   const position = useSyncExternalStore(
     (cb) => {
       if (!audio) return () => {}
@@ -83,7 +91,7 @@ export function usePlaybackTime(): { position: number; duration: number } {
       events.forEach((e) => audio.addEventListener(e, cb))
       return () => events.forEach((e) => audio.removeEventListener(e, cb))
     },
-    () => Math.max(0, (audio?.currentTime ?? 0) - trackStart),
+    () => positionOf({ audio, trackStart, waiting }),
   )
   return { position, duration: current?.duration || audio?.duration || 0 }
 }
@@ -147,24 +155,40 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const resumeAt = useRef<number | null>(null)
   /** `resumeAt` is where a new play starts, not where a broken one goes on. */
   const joinedLate = useRef(false)
+  /** `waiting`, for callbacks and the start effect: while it is set, nothing loads. */
+  const waitingAt = useRef<number | null>(null)
+  const [waiting, setWaitingState] = useState<number | null>(null)
+  const setWaiting = useCallback((at: number | null) => {
+    waitingAt.current = at
+    setWaitingState(at)
+  }, [])
   // Perf marks run from a new src until its first `playing`, not on resume after a pause.
   const timing = useRef(false)
+  const outbox = useMemo(() => {
+    const user = client.credentials.username
+    return new Outbox(user, {
+      // Navidrome counts the play and forwards it to Last.fm.
+      count: (id, at) => client.scrobble(id, true, at),
+      // Our own history.
+      store: (play) => niche.addPlay(play).then(() => addPlayToHistory(play, user)),
+    })
+  }, [client, niche])
+  useEffect(() => {
+    const flush = () => void outbox.flush()
+    flush() // what an earlier visit couldn't send
+    addEventListener('online', flush)
+    return () => (removeEventListener('online', flush), outbox.stop())
+  }, [outbox])
   const tracker = useMemo(
     () => new ScrobbleTracker((id, submission, startedAt) => {
       const song = latest.current.q.queue.find((x) => x.id === id)
-      // Navidrome counts the play and forwards it to Last.fm; a missed scrobble is not worth
-      // interrupting playback.
-      client.scrobble(id, submission, submission ? startedAt : undefined).catch(() => {})
-      // Our own history, whether or not Navidrome took it.
-      if (!submission || !song) return
+      // "Now playing" is only true now: one that doesn't arrive isn't sent again.
+      if (!submission) return void client.scrobble(id, false).catch(() => {})
+      if (!song) return
       forgive(client.credentials.username, song.id)
-      const play = { uts: Math.floor(startedAt / 1000), artist: song.artist, album: song.album, track: song.title }
-      niche.addPlay(play).then(
-        () => addPlayToHistory(play, client.credentials.username),
-        () => {},
-      )
+      void outbox.add({ id, at: startedAt, play: { uts: Math.floor(startedAt / 1000), artist: song.artist, album: song.album, track: song.title } })
     }),
-    [client, niche],
+    [client, outbox],
   )
 
   useEffect(() => {
@@ -176,7 +200,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [el0])
 
   /** Position in the current track, in seconds. */
-  const position = (el: HTMLAudioElement) => Math.max(0, el.currentTime - startSec.current)
+  const position = (el: HTMLAudioElement) => waitingAt.current ?? Math.max(0, el.currentTime - startSec.current)
 
   /** The current track began to sound: count it for scrobbles, and let the next one load. */
   const trackStarted = useCallback(
@@ -202,7 +226,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const song = latest.current.current
     const active = slot.current === 0 ? el0 : el1
     const spare = slot.current === 0 ? el1 : el0
-    if (!active || !spare || !song) return
+    if (!active || !spare || !song || waitingAt.current !== null) return
     // A resume after a dropped stream is the same play, not a new one.
     const resuming = resumeAt.current !== null
     if (!resuming || joinedLate.current) started.current = false
@@ -361,11 +385,32 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (url) new Image().src = url
   }, [client, isPlaying, upcomingCover, currentCover])
 
-  const load = useCallback((queue: Song[], index: number, original: Song[] | null) => {
-    setQ((s) => ({ queue, index, original, loadId: s.loadId + 1 }))
-  }, [])
+  const load = useCallback(
+    (queue: Song[], index: number, original: Song[] | null) => {
+      setWaiting(null)
+      setQ((s) => ({ queue, index, original, loadId: s.loadId + 1 }))
+    },
+    [setWaiting],
+  )
 
-  const playAt = useCallback((index: number) => setQ((s) => ({ ...s, index, loadId: s.loadId + 1 })), [])
+  const playAt = useCallback(
+    (index: number) => {
+      setWaiting(null)
+      setQ((s) => ({ ...s, index, loadId: s.loadId + 1 }))
+    },
+    [setWaiting],
+  )
+
+  const restore = useCallback(
+    (songs: Song[], index: number, position: number) => {
+      const song = songs[index]
+      if (!song) return
+      // Left at its very end: from the top, not a second of silence.
+      setWaiting(song.duration && position > song.duration - 2 ? 0 : position)
+      setQ((s) => ({ ...s, queue: songs, index, original: null }))
+    },
+    [setWaiting],
+  )
 
   const playSongs = useCallback(
     (songs: Song[], start = 0, at = 0) => {
@@ -402,10 +447,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const seek = useCallback(
     (t: number) => {
       if (!audio || !Number.isFinite(t)) return
-      if (feed && seg.current) feed.seek(seg.current, Math.min(Math.max(0, t), latest.current.current?.duration || t))
+      if (waitingAt.current !== null) setWaiting(Math.min(Math.max(0, t), latest.current.current?.duration || t))
+      else if (feed && seg.current) feed.seek(seg.current, Math.min(Math.max(0, t), latest.current.current?.duration || t))
       else audio.currentTime = Math.max(0, Math.min(t, audio.duration || t))
     },
-    [audio, feed],
+    [audio, feed, setWaiting],
   )
 
   const previous = useCallback(() => {
@@ -419,7 +465,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const toggle = useCallback(() => {
     if (!audio || !latest.current.current) return
     connectAudio([el0, el1])
-    if (audio.error || feedFailed.current) {
+    if (waitingAt.current !== null) {
+      // The last session's track: loads now, from where it was, as a new play.
+      const at = waitingAt.current
+      mark('play:request')
+      playAt(latest.current.q.index)
+      resumeAt.current = at || null
+      joinedLate.current = at > 0
+    } else if (audio.ended) {
+      // The queue played out (repeat off): again from the top. The element's own play() would
+      // replay the last track without counting it, or whatever its gapless timeline began with.
+      mark('play:request')
+      playAt(0)
+    } else if (audio.error || feedFailed.current) {
       // The stream died (e.g. network drop). Reload it and continue where it stopped.
       resumeAt.current = position(audio)
       playAt(latest.current.q.index)
@@ -577,8 +635,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  // The whole theme follows the playing track's cover; nothing playing, the default.
+  // The whole theme follows the playing track's cover; nothing playing, the default. A track that
+  // waits from the last session has not played yet.
+  const idle = waiting !== null
   useEffect(() => {
+    if (idle) return applyTheme(null)
     if (currentCover === null) return // the library is still loading
     const url = client.coverArtUrl(currentCover, coverPx(GRID_COVER))
     if (!url) return applyTheme(null)
@@ -589,7 +650,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     return () => {
       live = false
     }
-  }, [client, currentCover])
+  }, [client, currentCover, idle])
 
   onFeed.current = (s, err) => {
     setFeedTick((n) => n + 1)
@@ -638,9 +699,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     index: q.index,
     playing,
     buffering,
+    waiting,
     shuffle,
     repeat,
     volume,
+    restore,
     playSongs,
     playAt: (i) => {
       connectAudio([el0, el1])

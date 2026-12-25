@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { SubsonicError, type Client, type Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
-import { usePlayer } from '../player/PlayerContext'
+import { positionOf, usePlayer } from '../player/PlayerContext'
 import { activeLine, GAP, pickLyrics, type Lyrics as LyricsData } from '../lib/lrc'
 import { cx } from '../lib/format'
 import s from './Player.module.css'
@@ -53,13 +53,13 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
  * only changes when the line does). Seeks while paused still show.
  */
 export function useActiveLine(lyrics: LyricsData) {
-  const { audio, playing, trackStart } = usePlayer()
+  const { audio, playing, trackStart, waiting } = usePlayer()
   const [active, setActive] = useState(-1)
   useEffect(() => {
     if (!audio || !lyrics.synced) return
     let raf = 0
     // A gapless run puts several tracks on one timeline: the position is from this track's start.
-    const update = () => setActive(activeLine(lyrics.lines, (audio.currentTime - trackStart) * 1000))
+    const update = () => setActive(activeLine(lyrics.lines, positionOf({ audio, trackStart, waiting }) * 1000))
     const tick = () => {
       update()
       raf = requestAnimationFrame(tick)
@@ -72,7 +72,7 @@ export function useActiveLine(lyrics: LyricsData) {
       cancelAnimationFrame(raf)
       events.forEach((e) => audio.removeEventListener(e, update))
     }
-  }, [audio, lyrics, playing, trackStart])
+  }, [audio, lyrics, playing, trackStart, waiting])
   return active
 }
 

@@ -136,6 +136,7 @@ function Station({ seed }: { seed: RadioSeed }) {
       head.current = rest[0] ?? keep
       p.clearAfter()
       p.enqueue(rest)
+      if (!p.playing) p.toggle()
     } else {
       head.current = first[0]
       p.playSongs([...first, ...picks])
