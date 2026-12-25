@@ -64,7 +64,7 @@ export function ArtistsView() {
       <header className={s.pageHead}>
         <div>
           <h1 className={s.pageTitle}>artists</h1>
-          <p className={s.pageSub}>{list ? `${filtering || list.artists.length !== index!.size ? `${list.artists.length.toLocaleString()} of ` : ''}${index!.size.toLocaleString()} artists${plays ? ` · ${plays.size.toLocaleString()} heard` : ''}` : '\u00a0'}</p>
+          <p className={s.pageSub}>{list ? `${filtering || list.artists.length !== index!.size ? `${list.artists.length.toLocaleString()} of ` : ''}${index!.size.toLocaleString()} artists${plays && plays.size < index!.size ? ` · ${plays.size.toLocaleString()} heard` : ''}` : '\u00a0'}</p>
         </div>
       </header>
       <div className={s.toolbar}>

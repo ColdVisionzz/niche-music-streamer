@@ -693,6 +693,25 @@
   align-items: center;
   gap: var(--s2);
 }
+/* Phones: one line that slides, so the list starts higher. */
+@media (max-width: 860px) {
+  .toolbar {
+    margin-bottom: var(--s5);
+  }
+  .toolbarChips {
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin-inline: calc(-1 * var(--s4));
+    padding: 3px var(--s4);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .toolbarChips > * {
+    flex: none;
+  }
+}
 .toolbarChips :global(.chip) svg {
   width: 16px;
   height: 16px;
@@ -924,7 +943,7 @@
   margin: 0;
   padding: 0;
   columns: 2 320px;
-  column-gap: 48px;
+  column-gap: 72px;
 }
 .indexList li {
   break-inside: avoid;
@@ -995,7 +1014,7 @@
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
-  gap: 0 48px;
+  gap: 0 72px;
 }
 .artistRanks a {
   display: flex;
@@ -1037,6 +1056,7 @@
   grid-template-rows: auto;
   grid-auto-rows: 0;
   gap: 0 var(--s5);
+  margin-left: -4px;
   overflow: hidden;
 }
 .frontList li {
@@ -1101,11 +1121,14 @@
 }
 /* Phones: the row slides. */
 @media (max-width: 860px) {
+  .front {
+    margin-bottom: var(--s5);
+  }
   .frontList {
     display: flex;
     gap: var(--s4);
     margin-left: calc(-1 * var(--s4));
-    padding-left: var(--s4);
+    padding-left: calc(var(--s4) - 4px);
     overflow-x: auto;
     scrollbar-width: none;
   }

@@ -222,8 +222,8 @@ function Machine({ samples, status }: { samples: AdminSample[]; status: AdminSta
         <Gauge name="load" now={load[0]!.toFixed(2)} values={samples.map((x) => x.load1)}>
           {load[1]!.toFixed(2)} over 5 min · {load[2]!.toFixed(2)} over 15
         </Gauge>
-        <Gauge name="disk" now={disk.ok ? `${size(disk.value.free)} free` : '–'} of={disk.ok ? 1 - disk.value.free / disk.value.total : undefined}>
-          {disk.ok ? `${pct(disk.value.total - disk.value.free, disk.value.total)} of ${size(disk.value.total)} used` : `unavailable (${disk.reason})`}
+        <Gauge name="disk" now={disk.ok ? size(disk.value.total - disk.value.free) : '–'} of={disk.ok ? 1 - disk.value.free / disk.value.total : undefined}>
+          {disk.ok ? `${pct(disk.value.total - disk.value.free, disk.value.total)} of ${size(disk.value.total)} · ${size(disk.value.free)} free` : `unavailable (${disk.reason})`}
           <br />
           {io ? `${size(io.read)}/s read · ${size(io.write)}/s written` : 'measuring…'}
         </Gauge>
@@ -398,7 +398,7 @@ function Accounts({ seen }: { seen: AdminStatus['users'] }) {
                     <span className={s.userDoing}>{playing ? `playing ${playing.title} · ${playing.artist}` : a.lastUts ? `last played ${timeAgo(a.lastUts)}` : 'nothing played yet'}</span>
                   </span>
                   <span className={s.userSeen} title={a.lastSeen && new Date(a.lastSeen).toLocaleString('sv-SE')}>
-                    {a.lastSeen ? `online ${when(a.lastSeen)}` : 'not online lately'}
+                    {playing ? 'online now' : a.lastSeen ? `online ${when(a.lastSeen)}` : 'not online lately'}
                   </span>
                   <span className={s.userPlays}>
                     {a.plays.toLocaleString()} {a.plays === 1 ? 'play' : 'plays'}
