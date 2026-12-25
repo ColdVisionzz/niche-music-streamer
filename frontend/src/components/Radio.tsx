@@ -9,7 +9,9 @@ import { useAllSongs } from '../lib/songs'
 import { usePlayHistory } from '../lib/scrobbles'
 import { useTrackPlays } from '../lib/playcounts'
 import { ratingsStore } from '../lib/ratings'
-import { pickRadio, type RadioSeed } from '../lib/radio'
+import { pickRadio, TUNES, type RadioSeed, type Tune } from '../lib/radio'
+import { getSkips, onSkip } from '../lib/skips'
+import { noted } from '../lib/queueOrigin'
 import { cx } from '../lib/format'
 import { commands } from '../lib/commands'
 import * as I from './Icons'
@@ -29,8 +31,8 @@ const set = (next: typeof station) => {
 }
 // The radio's own queue entries are copies, so "the queue holds none of them" means other music replaced it.
 const mine = new WeakSet<Song>()
-const own = (song: Song) => {
-  const copy = { ...song }
+const own = (song: Song, why?: string) => {
+  const copy = noted(song, { why })
   mine.add(copy)
   return copy
 }
@@ -55,6 +57,28 @@ if (clear) {
   const run = clear.run
   clear.run = (ctx, arg) => (stopRadio(), run(ctx, arg))
 }
+// How far a station strays from what you know: kept, so the next one starts there.
+const TUNE_KEY = 'niche.radioTune'
+const isTune = (x: string | null): x is Tune => !!x && Object.hasOwn(TUNES, x)
+const savedTune = localStorage.getItem(TUNE_KEY)
+let tune: Tune = isTune(savedTune) ? savedTune : 'balanced'
+const useTune = () => useSyncExternalStore((cb) => (subscribers.add(cb), () => void subscribers.delete(cb)), () => tune)
+export function setTune(next: Tune) {
+  tune = next
+  localStorage.setItem(TUNE_KEY, next)
+  subscribers.forEach((cb) => cb())
+}
+commands.push({
+  id: 'radio-tune',
+  title: 'radio tune',
+  args: `<${Object.keys(TUNES).join('|')}>`,
+  keywords: ['station', 'discovery', 'familiar', 'new'],
+  run: (_, arg) => {
+    const a = arg.trim().toLowerCase()
+    if (!isTune(a)) return `radio tune takes ${Object.keys(TUNES).join(', ')}`
+    setTune(a)
+  },
+})
 /** The station playing now, if any. */
 export const useRadio = () => useSyncExternalStore((cb) => (subscribers.add(cb), () => void subscribers.delete(cb)), () => station)
 
@@ -67,6 +91,7 @@ export function RadioKeeper() {
 function Station({ seed }: { seed: RadioSeed }) {
   const { client } = useApp()
   const p = usePlayer()
+  const tuned = useTune()
   const { songs } = useAllSongs()
   const { albums } = useLibrary()
   const { rows, error } = usePlayHistory()
@@ -83,10 +108,12 @@ function Station({ seed }: { seed: RadioSeed }) {
   const toppedAt = useRef(-1)
 
   const ready = songs && albums && playsOf && (rows || error)
-  const pick = (queue: Song[], count: number) =>
-    ready
-      ? pickRadio({ seed, songs, albums: meta, rows: rows ?? [], playsOf, ratingOf: (id) => ratings?.[id]?.rating ?? 0, queue, similar, count, now: Date.now() / 1000, rng: Math.random }).map(own)
-      : []
+  const pick = (queue: Song[], count: number) => {
+    if (!ready) return []
+    const why = new Map<string, string>()
+    const skips = getSkips(client.credentials.username)
+    return pickRadio({ seed, songs, albums: meta, rows: rows ?? [], playsOf, ratingOf: (id) => ratings?.[id]?.rating ?? 0, queue, similar, count, tune, skips, why, now: Date.now() / 1000, rng: Math.random }).map((s) => own(s, why.get(s.id)))
+  }
 
   // Navidrome's similar songs feed the top-ups; the start never waits on them (Last.fm can be slow).
   useEffect(() => {
@@ -100,7 +127,7 @@ function Station({ seed }: { seed: RadioSeed }) {
   // A station from the song playing lets it play on: the tracks after it make way for the station.
   useEffect(() => {
     const keep = p.current?.id === seed.songs[0]!.id ? p.current : undefined
-    const first = keep ? [keep, ...seed.songs.slice(1).map(own)] : seed.songs.map(own)
+    const first = keep ? [keep, ...seed.songs.slice(1).map((s) => own(s))] : seed.songs.map((s) => own(s))
     const picks = pick(first, FIRST)
     filled.current = picks.length > 0
     if (keep) {
@@ -127,20 +154,56 @@ function Station({ seed }: { seed: RadioSeed }) {
     p.enqueue(more)
   }, [p.queue, p.index, ready])
 
+  /**
+   * Picks the station's upcoming songs afresh: another tuning, or a skip that says something about
+   * them. The next song stays, as it is loaded already, and so does what the listener queued.
+   */
+  function repick() {
+    if (!live.current || !filled.current) return
+    const ahead = p.queue.slice(p.index + 1)
+    const stay = ahead.filter((x, i) => i === 0 || !mine.has(x))
+    const n = ahead.length - stay.length
+    const more = n ? pick([...p.queue.slice(0, p.index + 1), ...stay], n) : []
+    if (!more.length) return
+    toppedAt.current = -1
+    p.clearAfter()
+    p.enqueue([...stay, ...more])
+  }
+  const again = useRef(repick)
+  again.current = repick
+  const was = useRef(tuned)
+  useEffect(() => {
+    if (was.current === tuned) return
+    was.current = tuned
+    again.current()
+  }, [tuned])
+  // After the skip has moved the queue on: a render later.
+  useEffect(() => onSkip((song) => void (mine.has(song) && setTimeout(() => again.current(), 300))), [])
+
   return null
 }
 
-/** "radio · seed ×" over the Now Playing queue, while a station is on. */
+const TUNE_TIPS: Record<Tune, string> = { familiar: 'mostly songs you play', balanced: 'songs you play, and a few you never have', new: 'mostly songs you never played' }
+
+/** "radio · seed ×" over the Now Playing queue, while a station is on, and how it is tuned. */
 export function RadioTag() {
   const current = useRadio()
+  const tuned = useTune()
   if (!current) return null
   return (
-    <p className={s.radio}>
+    <div className={s.radio}>
       <span className={cx('label', s.radioLabel)}>radio</span>
       <span className={s.radioName}>· {current.seed.name}</span>
-      <button className="icon-button" aria-label="Stop the radio" onClick={stopRadio}>
+      <div className={s.tune} role="group" aria-label="Tune the radio">
+        {(Object.keys(TUNES) as Tune[]).map((t) => (
+          <button key={t} aria-pressed={tuned === t} title={TUNE_TIPS[t]} onClick={() => setTune(t)}>
+            {t}
+          </button>
+        ))}
+      </div>
+      <button className="icon-button" aria-label="Stop the radio" title="stop the radio" onClick={stopRadio}>
         <I.Close />
       </button>
-    </p>
+    </div>
   )
 }

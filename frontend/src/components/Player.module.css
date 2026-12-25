@@ -482,11 +482,45 @@
   color: var(--accent);
 }
 .radioName {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
+}
+/* The station's dial: three stops on one line. */
+.tune {
+  display: flex;
+  flex: none;
+  padding: 2px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+.tune button {
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  scale: none;
+  transition: background-color var(--t), color var(--t);
+}
+.tune button:hover {
+  color: var(--text);
+}
+.tune button[aria-pressed='true'] {
+  background: var(--accent-surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+@media (pointer: coarse) {
+  .tune button {
+    height: 36px;
+    padding: 0 12px;
+  }
 }
 /* How far through the whole queue playback is. */
 .queueBar {
@@ -666,6 +700,11 @@
 .queueText span + span {
   font-size: var(--fs-xs);
   color: var(--muted);
+}
+/* Why the radio or a journey put it here. */
+.queueText .queueWhy::before {
+  content: '↳ ' / '';
+  color: var(--accent);
 }
 .queueCurrent .queueText span:first-child {
   color: var(--accent);

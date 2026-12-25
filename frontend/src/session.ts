@@ -32,8 +32,8 @@ export function clearCaches() {
   void globalThis.caches?.delete(COVER_CACHE).catch(() => {})
   void idbClear()
   localStorage.removeItem('niche.warmedCovers')
-  // The saved queue (player/persist.ts), recent search picks (SearchOverlay) and the last request news seen (home), for every user that signed in here.
-  for (const k of Object.keys(localStorage)) if (k.startsWith('niche.queue.') || k.startsWith('niche.recent.') || k.startsWith('niche.wishSeen.')) localStorage.removeItem(k)
+  // The saved queue (player/persist.ts), recent search picks (SearchOverlay), skipped songs (lib/skips.ts) and the last request news seen (home), for every user that signed in here.
+  for (const k of Object.keys(localStorage)) if (k.startsWith('niche.queue.') || k.startsWith('niche.recent.') || k.startsWith('niche.skips.') || k.startsWith('niche.wishSeen.')) localStorage.removeItem(k)
 }
 
 /** Must match the cache name in public/sw.js. */
