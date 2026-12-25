@@ -108,12 +108,13 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
               </a>
               {sub(a)}
               {stats(a)}
-            </div>
-            {/* The same text in the album's palette, shown where the hover light is (gridLight.ts). */}
-            <div className={s.cardTextLit} data-lit-text aria-hidden="true">
-              <span className={s.cardTitle}>{a.name}</span>
-              {sub(a)}
-              {stats(a)}
+              {/* The same text in the album's palette, shown where the hover light is (gridLight.ts).
+                  Inside the text it copies: a card shorter than its row has room under it. */}
+              <div className={s.cardTextLit} data-lit-text aria-hidden="true">
+                <span className={s.cardTitle}>{a.name}</span>
+                {sub(a)}
+                {stats(a)}
+              </div>
             </div>
           </li>
         ))}

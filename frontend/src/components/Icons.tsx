@@ -63,6 +63,13 @@ export const Queue = () => (
   </Svg>
 )
 /** A window with a smaller one in its corner: the mini player. */
+/** The queue with the arrow at its top: play next. */
+export const PlayNext = () => (
+  <Svg>
+    <path d="M13 6h8M4 12h17M4 18h17" />
+    <path d="M4 2.8v6.4L9.4 6z" fill="currentColor" stroke="none" />
+  </Svg>
+)
 export const Mini = () => (
   <Svg>
     <path d="M20 11V6a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h5" />

@@ -1,10 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import type { Album, Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { cx, plural } from '../lib/format'
 import { enqueueFrom, playNextFrom } from '../lib/queueOrigin'
 import { href, useBackCloses } from '../lib/router'
+import { shuffled } from '../lib/sort'
 import { startRadio } from './Radio'
 import { useHearts } from '../lib/hearts'
 import { cancelSleep, parseSleep, startSleep, useSleep } from '../lib/sleep'
@@ -19,7 +20,7 @@ import s from './Library.module.css'
 let pointer: { x: number; y: number; at: number } | undefined
 if (typeof window !== 'undefined')
   for (const type of ['pointerdown', 'contextmenu'])
-    addEventListener(type, (e) => (pointer = { x: (e as MouseEvent).clientX, y: (e as MouseEvent).clientY, at: performance.now() }), { capture: true, passive: true })
+    addEventListener(type, (e) => (pointer = { x: (e as PointerEvent).clientX, y: (e as PointerEvent).clientY, at: performance.now() }), { capture: true, passive: true })
 
 /** A chain link, drawn like Icons.tsx (which has none). */
 const LinkIcon = () => (
@@ -29,20 +30,21 @@ const LinkIcon = () => (
   </svg>
 )
 
-/** A row of the menu: an icon and a label. A link when it goes somewhere. */
-function Item({ icon, href: to, onClick, disabled, children }: { icon: ReactNode; href?: string; onClick: (e: { preventDefault(): void }) => void; disabled?: boolean; children: ReactNode }) {
+/** A row of the menu: an icon, a label and the letter that picks it. A link when it goes somewhere. */
+function Item({ icon, k, href: to, onClick, disabled, children }: { icon: ReactNode; k: string; href?: string; onClick: (e: { preventDefault(): void }) => void; disabled?: boolean; children: ReactNode }) {
   const body = (
     <>
       {icon}
       <span>{children}</span>
+      <kbd aria-hidden="true">{k}</kbd>
     </>
   )
   return to ? (
-    <a className={s.menuItem} href={to} onClick={onClick}>
+    <a className={s.menuItem} href={to} data-key={k} aria-keyshortcuts={k} onClick={onClick}>
       {body}
     </a>
   ) : (
-    <button className={s.menuItem} disabled={disabled} onClick={onClick}>
+    <button className={s.menuItem} disabled={disabled} data-key={k} aria-keyshortcuts={k} onClick={onClick}>
       {body}
     </button>
   )
@@ -97,10 +99,16 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
     // inside the window. From the keyboard (Shift F10, the menu key) it stays centred.
     const p = pointer
     if (p && performance.now() - p.at < 1000 && matchMedia('(min-width: 861px) and (pointer: fine)').matches && (p.x || p.y)) {
-      const { width, height } = d.getBoundingClientRect()
+      // Its laid-out size: the opening animation scales the box a rect would measure.
+      const { offsetWidth: width, offsetHeight: height } = d
+      // No room below or to the right: it opens to the other side of the pointer, never under it.
+      const left = p.x + width + 8 > innerWidth ? p.x - width : p.x
+      const top = p.y + height + 8 > innerHeight ? p.y - height : p.y
       d.style.margin = '0'
-      d.style.left = `${Math.max(8, Math.min(p.x, innerWidth - width - 8))}px`
-      d.style.top = `${Math.max(8, Math.min(p.y, innerHeight - height - 8))}px`
+      d.style.left = `${Math.max(8, left)}px`
+      d.style.top = `${Math.max(8, Math.min(top, innerHeight - height - 8))}px`
+      d.style.transformOrigin = `${left < p.x ? 'right' : 'left'} ${top < p.y ? 'bottom' : 'top'}`
+      d.dataset.at = 'pointer'
     }
     // The dialog first: an album's actions are disabled until its songs load.
     d.focus()
@@ -136,47 +144,77 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
     close()
   }
 
+  /** Arrows, Home and End move through the rows; a row's letter picks it. */
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const items = [...ref.current!.querySelectorAll<HTMLElement>(`.${s.menuItem}:not(:disabled)`)]
+    const at = items.indexOf(document.activeElement as HTMLElement)
+    const to = { ArrowDown: at + 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: -1 }[e.key]
+    if (to !== undefined) items.at(to % items.length)?.focus()
+    else if (/^[a-z]$/i.test(e.key)) items.find((x) => x.dataset.key === e.key.toLowerCase())?.click()
+    else return
+    e.preventDefault()
+  }
+  /**
+   * A right-click outside: this menu closes and one opens there, as native menus do. After
+   * the history entry is gone (useBackCloses), or going back would close the new one.
+   */
+  function onContextMenu(e: MouseEvent) {
+    e.preventDefault()
+    if (e.target !== ref.current) return
+    const { clientX, clientY } = e
+    addEventListener(
+      'popstate',
+      () => document.elementFromPoint(clientX, clientY)?.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY, button: 2 })),
+      { once: true },
+    )
+    close()
+  }
+
   const busy = !songs?.length
   // Once they have, the first action, if focus hasn't moved on.
   useEffect(() => {
     if (!busy && document.activeElement === ref.current) ref.current?.querySelector<HTMLElement>(`.${s.menuItem}:enabled`)?.focus()
   }, [busy])
   return (
-    <dialog ref={ref} className={cx(s.sheet, s.menu)} tabIndex={-1} aria-labelledby={titleId} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
+    <dialog ref={ref} className={cx(s.sheet, s.menu)} tabIndex={-1} aria-labelledby={titleId} onClose={onClose} onKeyDown={onKeyDown} onContextMenu={onContextMenu} onClick={(e) => e.target === ref.current && close()}>
       <div className={s.menuHead} aria-busy={busy}>
         <Cover id={album?.coverArt ?? song?.coverArt ?? songs?.[0]?.coverArt} albumId={song?.albumId} size={56} />
         <div className={s.menuHeadText}>
           <h2 className={s.menuTitle} id={titleId}>
             {title}
           </h2>
-          <p className={s.menuSub}>
-            {album ? `album · ${album.artist}` : song ? song.artist : what}
-            {busy && ' · loading…'}
-          </p>
+          {song && <p className={s.menuAlbum}>{song.album}</p>}
+          <p className={s.menuSub}>{album ? album.artist : song ? song.artist : what}</p>
+          {album && <p className={s.menuSub}>{[album.year, plural(album.songCount, 'track')].filter(Boolean).join(' · ')}</p>}
         </div>
       </div>
       <div className={s.menuGroup}>
+        <Item k="p" icon={<I.Play />} disabled={busy} onClick={() => (playSongs(songs!), close())}>
+          play
+        </Item>
         {album && (
-          <Item icon={<I.Play />} disabled={busy} onClick={() => (playSongs(songs!), close())}>
-            play
+          <Item k="s" icon={<I.Shuffle />} disabled={busy} onClick={() => (playSongs(shuffled(songs!)), close())}>
+            shuffle
           </Item>
         )}
-        <Item icon={<I.Next />} disabled={busy} onClick={() => (playNextFrom(player, songs!), done(`${what} plays next`))}>
+        <Item k="n" icon={<I.PlayNext />} disabled={busy} onClick={() => (playNextFrom(player, songs!), done(`${what} plays next`))}>
           play next
         </Item>
-        <Item icon={<I.Queue />} disabled={busy} onClick={() => (enqueueFrom(player, songs!), done(`Added ${what} to the queue`))}>
+        <Item k="q" icon={<I.Queue />} disabled={busy} onClick={() => (enqueueFrom(player, songs!), done(`Added ${what} to the queue`))}>
           add to queue
         </Item>
       </div>
       {(song || album) && (
         <div className={s.menuGroup}>
           {song && (
-            <Item icon={<I.Heart filled={hearts.isHearted(song.id)} />} onClick={() => (void hearts.toggle(song), close())}>
+            <Item k="l" icon={<I.Heart filled={hearts.isHearted(song.id)} />} onClick={() => (void hearts.toggle(song), close())}>
               {hearts.isHearted(song.id) ? 'unlike' : 'like'}
             </Item>
           )}
           {/* An album's station is seeded like the album page's radio button. */}
           <Item
+            k="r"
             icon={<I.Radio />}
             disabled={busy}
             onClick={() => (startRadio(album ? { name: album.name, songs: [songs![0]!], albumIds: [album.id] } : { name: song!.title, songs: [song!] }), close())}
@@ -188,17 +226,17 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
       {(song || albumId) && (
         <div className={s.menuGroup}>
           {song && (
-            <Item icon={<I.Albums />} href={href('album', song.albumId)} onClick={go(`/album/${song.albumId}`)}>
+            <Item k="b" icon={<I.Albums />} href={href('album', song.albumId)} onClick={go(`/album/${song.albumId}`)}>
               go to album
             </Item>
           )}
           {(song || album) && artistId && (
-            <Item icon={<I.Artists />} href={href('artist', artistId)} onClick={go(`/artist/${artistId}`)}>
+            <Item k="a" icon={<I.Artists />} href={href('artist', artistId)} onClick={go(`/artist/${artistId}`)}>
               go to artist
             </Item>
           )}
           {albumId && (
-            <Item icon={<LinkIcon />} onClick={() => void copyLink()}>
+            <Item k="c" icon={<LinkIcon />} onClick={() => void copyLink()}>
               copy link
             </Item>
           )}

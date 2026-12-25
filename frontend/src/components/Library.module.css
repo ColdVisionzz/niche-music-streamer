@@ -84,15 +84,16 @@
   /* A card the keyboard moves to scrolls clear of the player bar and the tab bar. */
   scroll-margin-bottom: calc(var(--bar) + var(--tabs) + 16px);
 }
+.cardText {
+  position: relative;
+}
 /* The card's text again in its album's palette (gridLight.ts sets the tokens on it), laid exactly
    over the real text and shown through the hover light's own shape: solid out to --ls of its
    radius --lr, then the same smooth fall to nothing, so per pixel the text takes the album's colour
    where its ground does. Hidden until the light reaches it. */
 .cardTextLit {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0 0 auto;
   z-index: 1;
   pointer-events: none;
   color: var(--text);
@@ -109,7 +110,7 @@
   );
 }
 /* The real title's hover colour, mirrored in the album's palette. */
-.cardText:has(.cardTitle:hover) + .cardTextLit .cardTitle {
+.cardText:has(> .cardTitle:hover) .cardTextLit .cardTitle {
   color: var(--accent);
 }
 
@@ -1147,6 +1148,20 @@ button.recentRow:hover {
 .menuHead :global(.cover) {
   border-radius: var(--r-sm);
 }
+/* A menu at the pointer: the page stays lit behind it, and it grows from where it was asked for. */
+.menu[data-at='pointer'] {
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
+  animation: menu-in 120ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.menu[data-at='pointer']::backdrop {
+  background: transparent;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
 .menuHeadText {
   min-width: 0;
 }
@@ -1158,6 +1173,7 @@ button.recentRow:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.menuAlbum,
 .menuSub {
   margin: 0;
   font-size: var(--fs-xs);
@@ -1165,6 +1181,9 @@ button.recentRow:hover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.menuAlbum {
+  color: var(--text);
 }
 .menuGroup,
 .menuSleep {
@@ -1179,14 +1198,14 @@ button.recentRow:hover {
   align-items: center;
   gap: var(--s3);
   width: 100%;
-  height: 40px;
-  padding: 0 var(--s3);
+  height: 34px;
+  padding: 0 var(--s3) 0 var(--s2);
   border: 0;
   border-radius: var(--r-sm);
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   text-align: left;
   text-transform: lowercase;
   scale: none;
@@ -1194,17 +1213,32 @@ button.recentRow:hover {
 }
 .menuItem svg {
   flex: none;
+  width: 18px;
+  height: 18px;
   color: var(--muted);
 }
+/* The letter that picks the row, quiet at its end. */
+.menuItem kbd {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  color: var(--faint);
+}
+@media (hover: none) {
+  .menuItem kbd {
+    display: none;
+  }
+}
+/* The row in the accent, inverted like a terminal's selection. */
 .menuItem:hover:not(:disabled),
 .menuItem:focus-visible {
-  background: var(--hover);
+  outline: none;
+  background: var(--accent);
+  color: var(--on-accent);
 }
-.menuItem:focus-visible {
-  outline-offset: -2px;
-}
-.menuItem:hover:not(:disabled) svg {
-  color: var(--text);
+.menuItem:hover:not(:disabled) :is(svg, kbd),
+.menuItem:focus-visible :is(svg, kbd) {
+  color: inherit;
 }
 .menuSleep {
   display: grid;
@@ -1582,6 +1616,44 @@ button.recentRow:hover {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+/* Play next and add to queue on a row, while the keys or the pointer are on it. */
+.overlayQueue {
+  display: flex;
+}
+@media (hover: hover) {
+  .overlayQueue {
+    opacity: 0;
+    transition: opacity var(--t);
+  }
+  .overlayActive .overlayQueue {
+    opacity: 1;
+  }
+}
+.overlayTop .overlayQueue {
+  position: absolute;
+  right: calc(var(--s5) + 48px + var(--s2));
+  bottom: calc(var(--s5) + 6px);
+}
+.overlay_album .overlayItem {
+  position: relative;
+}
+/* On an album card, over the cover's corner. */
+.overlay_album .overlayQueue {
+  position: absolute;
+  top: calc(var(--s3) + 112px - 32px - var(--s1));
+  right: calc(var(--s3) + var(--s1));
+  gap: var(--s1);
+}
+.overlay_album .overlayQueue button {
+  width: 32px;
+  height: 32px;
+  background: var(--surface);
+  color: var(--text);
+}
+.overlay_album .overlayQueue button:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
 /* The top result: a card with a big cover, its kind as a tag and a round play button. */
 .overlayTop {
   list-style: none;
@@ -1700,7 +1772,7 @@ button.recentRow:hover {
 }
 .overlay_song .overlayItem {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--s3);
   padding: var(--s2) var(--s3);
@@ -1726,7 +1798,7 @@ button.recentRow:hover {
   margin-right: 0;
 }
 .overlay_song.recentList .overlayItem {
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-columns: 40px minmax(0, 1fr) repeat(2, auto);
   padding-right: var(--s1);
 }
 .recentArt {
@@ -1735,6 +1807,7 @@ button.recentRow:hover {
   border-radius: 50%;
 }
 .recentRemove {
+  grid-column: -2;
   width: 32px;
   height: 32px;
   color: var(--faint);
@@ -1888,6 +1961,29 @@ button.recentRow:hover {
     right: var(--s4);
     bottom: var(--s4);
   }
+  /* The title keeps the room: the queue buttons go under it, and the songs' lengths go. */
+  .overlayTop .overlayText {
+    padding: 0 0 48px;
+  }
+  .overlayTop .overlayQueue {
+    right: calc(var(--s4) + 48px + var(--s2));
+    bottom: calc(var(--s4) + 2px);
+  }
+  .overlay_song:not(.recentList) .overlayItem {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    padding-right: 0;
+  }
+  .overlay_song .overlayTime {
+    display: none;
+  }
+  .overlay_album .overlayQueue {
+    top: calc(var(--s2) + 104px - 44px);
+    right: var(--s2);
+  }
+  .overlay_album .overlayQueue button + button,
+  .recentList .overlayQueue {
+    display: none;
+  }
   .overlay_artist .overlayItem,
   .overlay_album .overlayItem {
     width: 120px;
@@ -1983,6 +2079,7 @@ button.recentRow:hover {
   .menuTitle {
     font-size: var(--fs-lg);
   }
+  .menuAlbum,
   .menuSub {
     font-size: var(--fs-sm);
   }
