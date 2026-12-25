@@ -212,7 +212,7 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     /** Asking is being there: stop, and the room forgets you. */
     followRoom: (host: string) => call<RoomView>('GET', `room?${new URLSearchParams({ host })}`),
     leaveRoom: (host: string) => call<object>('DELETE', `room/guest?${new URLSearchParams({ host })}`),
-    addToRoom: (host: string, id: string) => call<object>('POST', `room/songs?${new URLSearchParams({ host })}`, { id }),
+    addToRoom: (host: string, ids: string[]) => call<object>('POST', `room/songs?${new URLSearchParams({ host })}`, { ids }),
     /** Move stored entries from album ids that no longer exist to their new ids. */
     rekey: (moves: Array<{ from: string; to: string }>) => call<{ moved: number }>('POST', 'rekey', moves),
   }

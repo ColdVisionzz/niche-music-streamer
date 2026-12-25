@@ -118,7 +118,8 @@ export function journey(input: JourneyInput): Step[] | null {
   const { from, to, affinity, playsOf, penalty = () => 0, rng } = input
   const all = nodesOf(input)
   const a = all.get(artistKey(from.artist))
-  const b = all.get(artistKey(to.artist))
+  // A compilation's album artist is nobody to go to; its song's artist is.
+  const b = all.get(artistKey(to.song?.artist ?? to.artist))
   if (!a || !b || a === b) return null
   const nodes = [...all.values()]
   const known = new Map<string, number>()

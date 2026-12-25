@@ -370,10 +370,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const playSongs = useCallback(
     (songs: Song[], start = 0, at = 0) => {
       if (!songs.length) return
-      if (at > 0) {
-        resumeAt.current = at
-        joinedLate.current = true
-      }
+      // Always set: a start asked for and not yet used belongs to the song this one replaces.
+      resumeAt.current = at > 0 ? at : null
+      joinedLate.current = at > 0
       connectAudio([el0, el1]) // inside the user's gesture (see analyser.ts)
       mark('play:request')
       errorStreak.current = 0

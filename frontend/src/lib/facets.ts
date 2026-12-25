@@ -23,7 +23,9 @@ export function isFullAlbum(a: Pick<Album, 'name' | 'songCount' | 'duration' | '
   const types = (a.releaseTypes ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean)
   if (types.includes('single') || types.includes('ep')) return false
   if (types.includes('album')) return true
-  if (/(\s[-–—]\s*|\s[([]?)(single|e\.?p\.?)[)\]]?\s*$/i.test(a.name)) return false
+  if (/(\s[-–—]\s*|\s[([])(single|e\.?p\.?)[)\]]?\s*$/i.test(a.name)) return false
+  // "Glider EP", but not a twelve-track album called "The EP" or "Every Single".
+  if (/\S\s+e\.?p\.?\s*$/i.test(a.name) && a.songCount < 9) return false
   return a.songCount >= 7 || a.duration >= LONG
 }
 

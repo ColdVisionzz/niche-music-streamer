@@ -38,7 +38,8 @@ export function connectAudio(from: Array<HTMLMediaElement | null> = elements) {
         ctx.createMediaElementSource(el).connect(input)
         routed.add(el)
       }
-    if (ctx.state === 'suspended') void ctx.resume()
+    // Not only 'suspended': iOS has 'interrupted' after a phone call.
+    if (ctx.state !== 'running') void ctx.resume()
   } catch {
     /* no Web Audio: no visualizer or equalizer, playback is unaffected */
   }

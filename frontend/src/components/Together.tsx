@@ -9,7 +9,7 @@ import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { connectAudio } from '../player/analyser'
 import { loadSongs } from '../lib/songs'
-import { follow, names } from '../lib/together'
+import { comingUp, follow, names } from '../lib/together'
 import { isManual, noted, noteOf } from '../lib/queueOrigin'
 import { commands } from '../lib/commands'
 import { navigate, useRoute } from '../lib/router'
@@ -116,6 +116,8 @@ function Host() {
   const live = useRef(p)
   live.current = p
   const report = useRef(() => {})
+  /** When the song changed, until its own sound has started: the element may still be on the one before. */
+  const changed = useRef(0)
 
   useEffect(() => {
     let open = true
@@ -132,7 +134,14 @@ function Host() {
       busy = true
       again = false
       try {
-        const r = await niche.reportRoom({ song: current.id, position: Math.max(0, audio.currentTime - trackStart), playing, next: queue.slice(index + 1, index + 51).map((x) => x.id), ack })
+        let position = Math.max(0, audio.currentTime - trackStart)
+        if (changed.current) {
+          const since = (performance.now() - changed.current) / 1000
+          // Farther in than there was time to play: that is the last song's place.
+          if (since < 5 && position > since + 1) position = 0
+          else changed.current = 0
+        }
+        const r = await niche.reportRoom({ song: current.id, position, playing, next: comingUp(queue, index, live.current.repeat), ack })
         if (!open) return
         if (!told) {
           told = true
@@ -186,14 +195,24 @@ function Host() {
   }, [client, niche, notify])
 
   // At once when something changes, so guests are not left on the old song until the next beat.
-  const ahead = p.queue.slice(p.index + 1, p.index + 51).map((x) => x.id).join()
-  useEffect(() => void report.current(), [p.current?.id, p.playing, ahead])
+  const ahead = comingUp(p.queue, p.index, p.repeat).join()
+  const was = useRef(p.current)
+  useEffect(() => {
+    if (was.current !== p.current) changed.current = performance.now()
+    was.current = p.current
+  }, [p.current])
+  useEffect(() => void report.current(), [p.current, p.playing, ahead])
   useEffect(() => {
     const { audio } = p
     if (!audio) return
-    const seeked = () => report.current()
-    audio.addEventListener('seeked', seeked)
-    return () => audio.removeEventListener('seeked', seeked)
+    // `playing`: the song's own sound, so its own place.
+    const tell = (e: Event) => {
+      if (e.type === 'playing') changed.current = 0
+      void report.current()
+    }
+    const events = ['seeked', 'playing']
+    events.forEach((e) => audio.addEventListener(e, tell))
+    return () => events.forEach((e) => audio.removeEventListener(e, tell))
   }, [p.audio])
   return null
 }
@@ -210,14 +229,15 @@ function Guest({ host }: { host: string }) {
   /** Paused by the guest while the host plays on: theirs to end. */
   const held = useRef(false)
   const hostPlays = useRef(false)
+  /** Until then the host's queue may still lack what the guest just added. */
+  const settling = useRef(0)
 
   useEffect(() => {
     let open = true
     let first = true
     let timer: ReturnType<typeof setTimeout>
-    /** Until then the host's queue may still lack what the guest just added. */
-    let settling = 0
     let warned = false
+    let refused = 0
     let guests = ''
     const byId = new Map<string, Song>()
     const own = (id: string) => {
@@ -228,6 +248,8 @@ function Guest({ host }: { host: string }) {
       return [copy]
     }
     stopRadio()
+    // Repeat-one here would hold this player back at every song's end.
+    if (live.current.repeat === 'one') live.current.cycleRepeat()
 
     async function ask() {
       const sent = performance.now()
@@ -264,15 +286,12 @@ function Guest({ host }: { host: string }) {
       // The host may have played on past the end of what this library knows.
       if (!byId.has(room.song)) return
       const ahead = q.queue.slice(q.index + 1)
-      const mine = ahead.filter((x) => isManual(x) && !ours.current.has(x)).slice(0, 20)
-      if (here.current && mine.length) {
-        mine.forEach((x) => ours.current.add(x))
-        settling = Date.now() + 8000
-        Promise.all(mine.map((x) => niche.addToRoom(host, x.id))).catch((err: Error) => notify(err.message, 'error'))
-      }
       const position = q.audio ? Math.max(0, q.audio.currentTime - q.trackStart) : 0
       // Only what this queued counts as following: before that, whatever plays is the guest's own.
       const song = here.current ? q.current?.id : undefined
+      // A browser may refuse sound that a tap did not start, as on an iPhone: then only a tap helps.
+      if (!here.current || q.playing || !room.playing || held.current) refused = 0
+      else if (++refused === 3) notify('press play to start: this browser wants a tap first')
       const step = follow(room, { song, next: ahead[0]?.id, position, duration: q.current?.duration ?? 0, playing: q.playing || q.buffering })
       if (step === 'load') {
         if (here.current && q.current && room.next.includes(q.current.id) && !warned) {
@@ -293,7 +312,7 @@ function Guest({ host }: { host: string }) {
       }
       if (step === 'seek' && !q.buffering) q.seek(room.position)
       // Near the change of songs the two queues are a song apart.
-      if (q.current?.id !== room.song || Date.now() < settling) return
+      if (q.current?.id !== room.song || Date.now() < settling.current) return
       const next = room.next.filter((id) => byId.has(id))
       if (ahead.map((x) => x.id).join() === next.join()) return
       q.clearAfter()
@@ -308,6 +327,19 @@ function Guest({ host }: { host: string }) {
     }
   }, [client, niche, notify, host])
 
+  // What the guest queues by hand goes to the host, at once: it may be next.
+  useEffect(() => {
+    if (!here.current) return
+    const mine = p.queue.slice(p.index).filter((x) => isManual(x) && !ours.current.has(x))
+    if (!mine.length) return
+    mine.forEach((x) => ours.current.add(x))
+    settling.current = Date.now() + 8000
+    niche.addToRoom(host, mine.map((x) => x.id)).catch((err: Error) => {
+      settling.current = 0
+      notify(err.message, 'error')
+    })
+  }, [p.queue])
+
   // Playing something else, or a station, is leaving.
   const current = p.current
   useEffect(() => {
@@ -319,7 +351,8 @@ function Guest({ host }: { host: string }) {
   }, [current, radio])
   useEffect(() => {
     if (p.playing) held.current = false
-    else if (here.current && hostPlays.current) held.current = true
+    // A song that ran out is not a pause.
+    else if (here.current && hostPlays.current && !p.audio?.ended) held.current = true
   }, [p.playing])
   return null
 }

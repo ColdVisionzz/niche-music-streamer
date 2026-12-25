@@ -29,7 +29,8 @@ const FAN = 4 // covers beside a name
 export function ArtistsView() {
   const { index, error, retry } = useArtistIndex()
   const library = useLibrary().albums
-  const rows = useDeferredValue(usePlayHistory().rows)
+  const history = usePlayHistory()
+  const rows = useDeferredValue(history.rows)
   const [sort, setSort] = useState(() => parseArtistSort(localStorage.getItem('niche.artistSort')))
   const params = useQuery()
   const query = params.get('q') ?? ''
@@ -58,7 +59,8 @@ export function ArtistsView() {
     setQuery(next, push)
   }
 
-  const waiting = !plays && (sort === 'played' || sort === 'heard')
+  const needsPlays = !plays && (sort === 'played' || sort === 'heard')
+  const waiting = needsPlays && !history.error
   return (
     <section className={sort === 'name' ? s.indexed : undefined}>
       <header className={s.pageHead}>
@@ -99,6 +101,7 @@ export function ArtistsView() {
           )}
         </div>
       </div>
+      {needsPlays && history.error && <p className={s.playsNote}>Your play history can’t be loaded ({history.error.message}): by name for now.</p>}
       {front.length > 2 && !filtering && sort === 'name' && <Front artists={front} plays={plays!} />}
       {sort === 'name' && index && (
         // Wide screens: a strip under the toolbar that sticks while scrolling. Phones: a column down the

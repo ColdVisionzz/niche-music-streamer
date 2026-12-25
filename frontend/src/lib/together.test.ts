@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RoomView } from '../api/niche'
-import { follow, names, type Local } from './together'
+import { comingUp, follow, names, type Local } from './together'
 
 const room = (r: Partial<RoomView> = {}): RoomView => ({ host: 'ann', song: 'a', position: 60, playing: true, next: ['b', 'c'], age: 1, guests: [], ...r })
 const me = (l: Partial<Local> = {}): Local => ({ song: 'a', next: 'b', position: 60, duration: 200, playing: true, ...l })
@@ -32,6 +32,22 @@ describe('follow', () => {
     expect(follow(room({ position: 210 }), me({ position: 196 }))).toBe('none')
     // A paused host in the background reports once a minute, and is still paused.
     expect(follow(room({ age: 40, playing: false }), me())).toBe('pause')
+  })
+})
+
+describe('repeat', () => {
+  it('tells guests what the host will really play next', () => {
+    const q = ['a', 'b', 'c'].map((id) => ({ id }))
+    expect(comingUp(q, 1, 'off')).toEqual(['c'])
+    expect(comingUp(q, 1, 'all')).toEqual(['c', 'a', 'b'])
+    expect(comingUp(q, 1, 'one')).toEqual(['b', 'b'])
+    expect(comingUp([], -1, 'all')).toEqual([])
+  })
+  it('does not chase the host around the loop of one song', () => {
+    const loop = room({ next: ['a', 'a'], position: 1 })
+    expect(follow(loop, me({ next: 'a', position: 198 }))).toBe('none')
+    expect(follow({ ...loop, position: 198 }, me({ next: 'a', position: 1 }))).toBe('none')
+    expect(follow({ ...loop, position: 100 }, me({ next: 'a', position: 1 }))).toBe('seek')
   })
 })
 
