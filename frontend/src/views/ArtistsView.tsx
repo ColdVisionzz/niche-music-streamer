@@ -1,30 +1,107 @@
-import { useMemo } from 'react'
-import { useArtistIndex, type LibraryArtist } from '../lib/library'
-import { href } from '../lib/router'
-import { plural } from '../lib/format'
+import { useDeferredValue, useMemo, useState } from 'react'
+import { useApp } from '../AppContext'
+import { usePlayer } from '../player/PlayerContext'
+import { useArtistIndex, useLibrary, type LibraryArtist } from '../lib/library'
+import { ARTIST_SORTS, arrangeArtists, artistPlays, latelyPlayed, parseArtistSort, type ArtistPlays, type ArtistSort } from '../lib/artists'
+import { countsFor } from '../lib/playcounts'
+import { ago, resolvePlays } from '../lib/home'
+import { usePlayHistory } from '../lib/scrobbles'
+import { href, setQuery, useQuery } from '../lib/router'
+import { formatPlays, plural } from '../lib/format'
+import { shuffled } from '../lib/sort'
 import { Status } from '../components/Status'
-import { Cover } from '../components/Cover'
+import { Cover, GRID_COVER } from '../components/Cover'
+import { FacetPicker } from '../components/FacetPicker'
+import * as I from '../components/Icons'
+import { SortIcon } from './AlbumsView'
 import s from '../components/Library.module.css'
 
 const LETTERS = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
 const jump = (letter: string, smooth: boolean) => document.getElementById(`ix-${letter}`)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant' })
 
-// An index like the back of a book: big letter, then names set in the display face. Drawn from
-// the cached album list (useArtistIndex), so it shows on the first frame without getArtists.
+const LABELS: Record<ArtistSort, string> = { name: 'a–z', played: 'most played', heard: 'last heard', albums: 'most albums', added: 'recently added' }
+const FRONT = 8 // portraits in the front row
+const FAN = 4 // covers beside a name
+
+// An index like the back of a book: big letter, then names set in the display face, each with the
+// spines of their albums. Drawn from the cached album list (useArtistIndex), so it shows on the
+// first frame without getArtists; the plays follow in a background render.
 export function ArtistsView() {
   const { index, error, retry } = useArtistIndex()
+  const library = useLibrary().albums
+  const rows = useDeferredValue(usePlayHistory().rows)
+  const [sort, setSort] = useState(() => parseArtistSort(localStorage.getItem('niche.artistSort')))
+  const params = useQuery()
+  const query = params.get('q') ?? ''
+  const q = useDeferredValue(query)
+  const genre = (params.get('genre') ?? '').toLowerCase()
+  const now = useMemo(() => Date.now() / 1000, [rows])
+  const all = useMemo(() => index && [...index.values()], [index])
+  const plays = useMemo(() => (all && library && rows ? artistPlays(all, resolvePlays(rows, countsFor(rows, library).ids), now) : undefined), [all, library, rows, now])
+  const list = useMemo(() => all && arrangeArtists(all, { q, genre, sort }, plays), [all, q, genre, sort, plays])
+  const front = useMemo(() => (all && plays ? latelyPlayed(all, plays, FRONT) : []), [all, plays])
+  const filtering = !!(q.trim() || genre)
   const groups = useMemo(() => {
     const out = new Map<string, LibraryArtist[]>()
-    for (const a of index?.values() ?? []) out.set(a.letter, [...(out.get(a.letter) ?? []), a])
+    for (const a of (sort === 'name' && list?.artists) || []) {
+      const had = out.get(a.letter)
+      if (had) had.push(a)
+      else out.set(a.letter, [a])
+    }
     return out
-  }, [index])
+  }, [list, sort])
+
+  function set(key: string, value: string, push: boolean) {
+    const next = new URLSearchParams(params)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setQuery(next, push)
+  }
+
+  const waiting = !plays && (sort === 'played' || sort === 'heard')
   return (
-    <section>
+    <section className={sort === 'name' ? s.indexed : undefined}>
       <header className={s.pageHead}>
-        <h1 className={s.pageTitle}>artists</h1>
+        <div>
+          <h1 className={s.pageTitle}>artists</h1>
+          <p className={s.pageSub}>{list ? `${filtering || list.artists.length !== index!.size ? `${list.artists.length.toLocaleString()} of ` : ''}${index!.size.toLocaleString()} artists${plays ? ` · ${plays.size.toLocaleString()} heard` : ''}` : '\u00a0'}</p>
+        </div>
       </header>
-      {index && (
-        // Wide screens: a strip under the title that sticks while scrolling. Phones: a column down the
+      <div className={s.toolbar}>
+        <label className={s.search}>
+          <I.Search />
+          <input type="search" aria-label="Filter artists" value={query} onChange={(e) => set('q', e.target.value, false)} placeholder="filter by name" autoComplete="off" spellCheck={false} />
+        </label>
+        <div className={s.toolbarChips}>
+          <label className={s.select}>
+            <SortIcon />
+            <span className="sr-only">Sort artists</span>
+            <select
+              value={sort}
+              onChange={(e) => {
+                localStorage.setItem('niche.artistSort', e.target.value)
+                setSort(e.target.value as ArtistSort)
+              }}
+            >
+              {ARTIST_SORTS.map((key) => (
+                <option key={key} value={key}>
+                  {LABELS[key]}
+                </option>
+              ))}
+            </select>
+            <I.Down />
+          </label>
+          <FacetPicker name="genre" facets={list?.genres ?? []} chosen={genre || undefined} onChoose={(v) => set('genre', v, true)} />
+          {(query || genre) && (
+            <button className="chip" onClick={() => setQuery(new URLSearchParams(), true)}>
+              <I.Close /> clear
+            </button>
+          )}
+        </div>
+      </div>
+      {front.length > 2 && !filtering && sort === 'name' && <Front artists={front} plays={plays!} />}
+      {sort === 'name' && index && (
+        // Wide screens: a strip under the toolbar that sticks while scrolling. Phones: a column down the
         // right edge, as in a phone's contacts, that a finger can also slide along.
         <nav
           className={s.letters}
@@ -48,27 +125,97 @@ export function ArtistsView() {
           )}
         </nav>
       )}
-      <Status error={index ? undefined : error} loading={!index && !error} onRetry={retry} empty={index && !index.size ? 'No artists yet.' : undefined} />
+      <Status
+        error={index ? undefined : error}
+        loading={(!index && !error) || (!!index && waiting)}
+        onRetry={retry}
+        empty={index && !index.size ? 'No artists yet.' : list && !waiting && !list.artists.length ? (filtering ? 'no artists match.' : 'Nobody yet: play something and they show here.') : undefined}
+      />
       {[...groups].map(([letter, artists]) => (
         <section key={letter} id={`ix-${letter}`} className={s.indexGroup}>
           <h2 className={s.indexLetter}>{letter}</h2>
           <ul className={s.indexList}>
             {artists.map((a) => (
-              <li key={a.id}>
-                <a href={href('artist', a.id)}>
-                  {/* The newest album's cover, at the grid size the library warm-up cached: an artist
-                      image would be one cold fetch per row. Decorative: the name is the link text. */}
-                  <Cover id={a.albums[0]!.coverArt} size={40} className={s.artistThumb} />
-                  <span className={s.indexText}>
-                    <span className={s.indexName}>{a.name}</span>
-                    <span>{plural(a.albums.length, 'album')}</span>
-                  </span>
-                </a>
-              </li>
+              <Row key={a.id} artist={a} plays={plays?.get(a.id)} />
             ))}
           </ul>
         </section>
       ))}
+      {sort !== 'name' && !waiting && (
+        <ol className={s.artistRanks}>
+          {list?.artists.map((a, i) => (
+            <Row key={a.id} artist={a} plays={plays?.get(a.id)} rank={sort === 'played' || sort === 'albums' ? i + 1 : undefined} heard={sort === 'heard' ? now : undefined} />
+          ))}
+        </ol>
+      )}
     </section>
+  )
+}
+
+/** Plays everything by an artist, shuffled. */
+function usePlayArtist() {
+  const { client, notify } = useApp()
+  const { playSongs } = usePlayer()
+  return async (a: LibraryArtist) => {
+    try {
+      playSongs(shuffled((await Promise.all(a.albums.map((al) => client.getAlbum(al.id)))).flatMap((al) => al.song)))
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not load albums', 'error')
+    }
+  }
+}
+
+/** Who you play most these days, by their pictures. */
+function Front({ artists, plays }: { artists: LibraryArtist[]; plays: Map<string, ArtistPlays> }) {
+  const play = usePlayArtist()
+  return (
+    <section className={s.front} aria-labelledby="front-head">
+      <h2 id="front-head" className="section-title">
+        lately <span>most played in two months</span>
+      </h2>
+      <ul className={s.frontList}>
+        {artists.map((a) => (
+          <li key={a.id}>
+            <a href={href('artist', a.id)}>
+              <Cover id={`ar-${a.id}`} size={GRID_COVER} className={s.frontArt} />
+              <span className={s.frontName}>{a.name}</span>
+              <span className={s.frontPlays}>{formatPlays(plays.get(a.id)!.lately)}</span>
+            </a>
+            <button className={s.frontPlay} aria-label={`Shuffle ${a.name}`} title="shuffle" onClick={() => play(a)}>
+              <I.Play />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Row({ artist: a, plays, rank, heard }: { artist: LibraryArtist; plays?: ArtistPlays; rank?: number; /** Say when, against this now, instead of how often. */ heard?: number }) {
+  const play = usePlayArtist()
+  return (
+    <li className={s.artistRow}>
+      <a href={href('artist', a.id)}>
+        {rank !== undefined && <span className={s.artistRank}>{String(rank).padStart(2, '0')}</span>}
+        {/* The newest album's cover, at the grid size the library warm-up cached: an artist
+            image would be one cold fetch per row. Decorative: the name is the link text. */}
+        <Cover id={a.albums[0]!.coverArt} size={40} className={s.artistThumb} />
+        <span className={s.indexText}>
+          <span className={s.indexName}>{a.name}</span>
+          <span>{[plural(a.albums.length, 'album'), plays && (heard !== undefined ? ago(plays.last, heard) : formatPlays(plays.plays))].filter(Boolean).join(' · ')}</span>
+        </span>
+        {/* Their other albums, newest first, overlapped like records in a crate. */}
+        {a.albums.length > 1 && (
+          <span className={s.fan} aria-hidden="true">
+            {a.albums.slice(1, 1 + FAN).map((al) => (
+              <Cover key={al.id} id={al.coverArt} size={40} />
+            ))}
+          </span>
+        )}
+      </a>
+      <button className={`icon-button ${s.artistPlay}`} aria-label={`Shuffle ${a.name}`} title="shuffle" onClick={() => play(a)}>
+        <I.Play />
+      </button>
+    </li>
   )
 }

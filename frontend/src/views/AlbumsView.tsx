@@ -7,14 +7,14 @@ import { usePlayCounts, type PlayCounts } from '../lib/playcounts'
 import { rekeyAll } from '../lib/albumState'
 import { useApp } from '../AppContext'
 import { ALBUM_SORTS, parseSort, sortAlbums, type AlbumSort } from '../lib/sort'
-import { facetAlbums, parseAlbumFilter, type AlbumFilter, type Facet } from '../lib/facets'
+import { facetAlbums, parseAlbumFilter, type AlbumFilter } from '../lib/facets'
 import { navigate, setQuery, useQuery } from '../lib/router'
 import { openRandomAlbum } from '../lib/randomAlbum'
 import { usePlayer } from '../player/PlayerContext'
-import { cx } from '../lib/format'
 import { mark, measure } from '../lib/perf'
 import * as I from '../components/Icons'
 import { AlbumGrid } from '../components/AlbumGrid'
+import { FacetPicker } from '../components/FacetPicker'
 import { Status } from '../components/Status'
 import { useIsAdmin } from '../lib/admin'
 import { buildPlaceholders } from '../lib/placeholders'
@@ -168,24 +168,6 @@ function AlbumFilters({ filter, faceted, sort, setSort }: { filter: AlbumFilter;
     setQuery(next, push)
   }
   const active = !!(filter.q || filter.genre || filter.decade !== undefined)
-  // The first option is the chip's name, so an unset picker reads "genre ▾"; a chosen one is filled.
-  const picker = <K extends string | number>(name: string, facets: Facet<K>[], chosen: K | undefined) =>
-    (facets.length > 0 || chosen !== undefined) && (
-      <label className={cx(s.select, chosen !== undefined && s.selectOn)}>
-        <span className="sr-only">Filter by {name}</span>
-        <select value={chosen ?? ''} onChange={(e) => set(name, e.target.value, true)}>
-          <option value="">{chosen === undefined ? name : `any ${name}`}</option>
-          {/* A chosen value the facets no longer list (a shared link) still shows. */}
-          {chosen !== undefined && !facets.some((f) => f.key === chosen) && <option value={chosen}>{chosen}</option>}
-          {facets.map((f) => (
-            <option key={f.key} value={f.key}>
-              {f.label} · {f.count}
-            </option>
-          ))}
-        </select>
-        <I.Down />
-      </label>
-    )
   return (
     <div className={s.toolbar}>
       <label className={s.search}>
@@ -212,8 +194,8 @@ function AlbumFilters({ filter, faceted, sort, setSort }: { filter: AlbumFilter;
           </select>
           <I.Down />
         </label>
-        {picker('genre', faceted?.genres ?? [], filter.genre || undefined)}
-        {picker('decade', faceted?.decades ?? [], filter.decade)}
+        <FacetPicker name="genre" facets={faceted?.genres ?? []} chosen={filter.genre || undefined} onChoose={(v) => set('genre', v, true)} />
+        <FacetPicker name="decade" facets={faceted?.decades ?? []} chosen={filter.decade} onChoose={(v) => set('decade', v, true)} />
         {active && (
           <button className="chip" onClick={() => setQuery(new URLSearchParams(), true)}>
             <I.Close /> clear

@@ -845,7 +845,7 @@
   z-index: 3;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(20px, 1fr));
-  margin: calc(-1 * var(--s5)) 0 var(--s2);
+  margin: 0 0 var(--s2);
   border-bottom: 1px solid var(--line);
   background: var(--bg);
   font-size: var(--fs-sm);
@@ -897,8 +897,9 @@
     place-items: center;
     padding: 0;
   }
-  .indexGroup {
-    padding-right: var(--s6);
+  /* Room for that column beside everything it passes. */
+  .indexed {
+    padding-right: var(--s5);
   }
 }
 .indexGroup {
@@ -909,7 +910,7 @@
   border-top: 1px solid var(--line);
   scroll-margin-top: 96px;
 }
-.indexGroup:first-of-type {
+.letters + .indexGroup {
   border-top: 0;
 }
 .indexLetter {
@@ -939,6 +940,181 @@
 }
 .indexList a:hover {
   background: var(--hover);
+}
+/* The index's row: the link, and shuffle at its end once the row is pointed at. */
+.artistRow {
+  position: relative;
+}
+.artistRow a {
+  min-width: 0;
+}
+.artistPlay {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  translate: 0 -50%;
+  opacity: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.artistRow:hover .artistPlay,
+.artistPlay:focus-visible {
+  opacity: 1;
+}
+/* Their other records, overlapped as in a crate. It makes room for the button. */
+.fan {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  transition: translate var(--t);
+}
+.fan > * {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-sm);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.fan > * + * {
+  margin-left: -14px;
+}
+@media (hover: hover) {
+  .artistRow:hover .fan,
+  .artistRow:has(.artistPlay:focus-visible) .fan {
+    translate: -44px 0;
+  }
+}
+@media (hover: none) {
+  .artistPlay {
+    display: none;
+  }
+}
+/* Sorted any other way than by name: one list across the page. */
+.artistRanks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+  gap: 0 48px;
+}
+.artistRanks a {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-inline: calc(-1 * var(--s2));
+  padding: var(--s2);
+  border-radius: var(--r-md);
+  transition: background-color var(--t);
+}
+.artistRanks a:hover {
+  background: var(--hover);
+}
+.artistRank {
+  flex: none;
+  min-width: 3ch;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+/* Who you play these days: portraits across the whole width, as many as fit in one row. */
+.front {
+  margin-bottom: var(--s7);
+}
+.front > h2 {
+  margin: 0 0 var(--s4);
+}
+.front > h2 span {
+  margin-left: 1ch;
+  color: var(--faint);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+.frontList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  grid-template-rows: auto;
+  grid-auto-rows: 0;
+  gap: 0 var(--s5);
+  overflow: hidden;
+}
+.frontList li {
+  position: relative;
+  min-width: 0;
+}
+.frontList a {
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--r-md);
+}
+.frontArt {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  margin-bottom: var(--s2);
+  border-radius: 50%;
+  transition: scale var(--t);
+}
+.frontName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.frontList a:hover .frontName {
+  text-decoration: underline;
+}
+.frontPlays {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.frontPlay {
+  position: absolute;
+  right: 8px;
+  bottom: 56px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  opacity: 0;
+  transition: opacity var(--t);
+}
+.frontPlay svg {
+  width: 18px;
+  height: 18px;
+}
+.frontList li:hover .frontPlay,
+.frontPlay:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .frontPlay {
+    display: none;
+  }
+}
+/* Phones: the row slides. */
+@media (max-width: 860px) {
+  .frontList {
+    display: flex;
+    gap: var(--s4);
+    margin-left: calc(-1 * var(--s4));
+    padding-left: var(--s4);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .frontList li {
+    flex: 0 0 96px;
+  }
+  .fan > :nth-child(n + 3) {
+    display: none;
+  }
 }
 /* Round, like the artist page's photo: an artist, not a record. 40 px like a track row's art. */
 .artistThumb {

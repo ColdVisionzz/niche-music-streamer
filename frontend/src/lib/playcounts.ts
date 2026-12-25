@@ -17,6 +17,8 @@ export interface CountRow {
   playcount: number
   /** Earliest play, unix seconds. */
   first?: number
+  /** Latest play, unix seconds. */
+  last?: number
 }
 
 export interface PlayCounts {
@@ -43,8 +45,9 @@ export function aggregate(rows: Scrobble[], field: 'album' | 'track'): CountRow[
     if (hit) {
       hit.playcount++
       hit.first = Math.min(hit.first!, r.uts)
+      hit.last = Math.max(hit.last!, r.uts)
     } else {
-      const row = { artist: r.artist, name, playcount: 1, first: r.uts }
+      const row = { artist: r.artist, name, playcount: 1, first: r.uts, last: r.uts }
       names.set(name, row)
       out.push(row)
     }
@@ -102,10 +105,11 @@ export function usePlayCounts(albums: Album[] | undefined, enabled: boolean): Pl
   }, [albums, rows, error, enabled])
 }
 
-/** One track's plays and its first play (unix seconds; absent for counts that aren't from the history). */
+/** One track's plays, its first and its latest (unix seconds; absent for counts that aren't from the history). */
 export interface TrackStat {
   plays: number
   first?: number
+  last?: number
 }
 
 /**
@@ -120,7 +124,8 @@ export function trackStats(rows: CountRow[]): (song: Pick<Song, 'artist' | 'titl
   const add = (m: Map<string, TrackStat>, k: string, r: CountRow) => {
     const hit = m.get(k)
     const first = hit?.first === undefined ? r.first : r.first === undefined ? hit.first : Math.min(hit.first, r.first)
-    m.set(k, { plays: (hit?.plays ?? 0) + r.playcount, first })
+    const last = Math.max(hit?.last ?? 0, r.last ?? 0) || undefined
+    m.set(k, { plays: (hit?.plays ?? 0) + r.playcount, first, last })
   }
   for (const r of rows) {
     const k = trackKeys(r.artist, r.name)
@@ -179,7 +184,7 @@ export function useTrackPlays(): ((song: Song) => number) | undefined {
   return useMemo(() => stat && ((song: Song) => stat(song).plays), [stat])
 }
 
-/** Per-song plays and first play; `first` only when the history loaded. Undefined while loading. */
+/** Per-song plays, first and latest; the dates only when the history loaded. Undefined while loading. */
 export function useTrackStats(): ((song: Song) => TrackStat) | undefined {
   const { rows, error } = useDeferredHistory()
   return useMemo(() => {
