@@ -59,7 +59,8 @@
 | `views/AdminView.tsx`, `lib/admin.ts` | The admin-only `admin` tab at `#/admin` (`#/perf` redirects), shown when Navidrome says the user has `adminRole` (loaded once per sign-in). Status indicators, then users: a row for every account the sidecar knows (a play log, or seen in the app) with what it plays now, when it was last online and its plays. One opens onto the same stats as the stats tab, and **remove**; **+ new user** unfolds a form for a regular account. Both ask for your own password. Then the library with **rescan** (Subsonic `startScan`; Navidrome itself refuses non-admins), the machine as gauges with their last hour, the request table, versions (the app's build time and git commit come from Vite `define`; `up.sh` passes the commit as a build arg), files, and this browser's numbers with **copy as text**. It refreshes every 5 seconds while visible. |
 | `lib/theme.ts` | The cover-driven theme: OKLab clustering, contrast rules and the final check, with unit tests. |
 | `lib/` (rest) | Hash router, data-loading hooks and formatting. |
-| `public/sw.js` | Service worker that keeps cover art across sign-ins (secure contexts only). |
+| `lib/offline.ts`, `components/Keep.tsx`, `views/OfflineView.tsx` | Music kept on this device. What is chosen (albums, the liked songs) and what has arrived is one IndexedDB value per user; `plan` (unit-tested) says what to fetch and what to drop, and never drops on a guess. Songs arrive one at a time through `/niche/stream` into the Cache API, under a Web Lock so two tabs don't share the work, and wait while a track is starting. A kept song's stream address carries `kept=1`, the only streams the service worker touches: it answers whole or by range, and falls back to the server if the browser dropped the file. The app's own files (`shell.json`, listed by the build) go in beside them, refreshed on each visit. `getAlbum` falls back to the cached library when the server can't be reached. |
+| `public/sw.js` | Service worker (secure contexts only): cover art across sign-ins, kept songs, and the app's files when offline. |
 | `components/`, `views/` | UI. Styles are CSS modules next to the components, plus `styles/global.css` for tokens and shared controls. |
 
 **Playback.** MP3s play from `/niche/stream`, where the sidecar relays Navidrome's original file without its leading ID3 tag (embedded cover art the app doesn't need) and shifts byte ranges to match. In Chrome, Edge and Firefox, one `<audio>` element is fed through Media Source Extensions, and the encoder's delay and padding are trimmed, so tracks join without a gap (`player/gapless.ts`). Safari, iOS and other formats use two plain `<audio>` elements that hand over to each other. Seeking uses HTTP Range requests, so the browser does not download the whole file.
@@ -77,7 +78,7 @@
 **Error handling**
 
 - If the server says the credentials are no longer valid (Subsonic error 40–44, for example after a password change), the app clears the session and returns to the sign-in screen with a message.
-- If the network drops, a banner appears. A stream that died can resume from its position when you press play.
+- If the network drops, a banner appears, and the player moves on to the next song in the queue that is kept on this device. A stream that died can resume from its position when you press play.
 - If a track fails to play, the app pings the server to find out why. If the server is fine, the file is the problem: the app shows a message and skips to the next track. After three failures in a row it stops.
 - If cover art is missing, a neutral placeholder appears.
 

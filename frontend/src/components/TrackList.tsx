@@ -5,6 +5,8 @@ import { href } from '../lib/router'
 import { cx, formatListenedShort, formatPlays, formatTime } from '../lib/format'
 import { useTrackPlays } from '../lib/playcounts'
 import { useHearts } from '../lib/hearts'
+import { useKept } from '../lib/offline'
+import { useOnline } from '../lib/online'
 import { useLongPress } from '../lib/useLongPress'
 import { Cover } from './Cover'
 import * as I from './Icons'
@@ -20,6 +22,8 @@ export function TrackList({ songs, queue = songs, numbered, stats, noArtist }: {
   const { openActions } = useApp()
   const p = usePlayer()
   const plays = useTrackPlays()
+  const online = useOnline()
+  const kept = useKept().songs
   // Right-click or a long press on a row: its sheet, as the ⋯ button opens.
   const press = useLongPress((el) => {
     const song = songs[Number(el.closest<HTMLElement>('li[data-i]')?.dataset.i ?? NaN)]
@@ -54,7 +58,7 @@ export function TrackList({ songs, queue = songs, numbered, stats, noArtist }: {
         {songs.map((song, i) => {
           const isCurrent = p.current?.id === song.id
           return (
-            <li key={`${song.id}-${i}`} className={cx(s.track, isCurrent && s.current)} data-i={i}>
+            <li key={`${song.id}-${i}`} className={cx(s.track, isCurrent && s.current, !online && !kept[song.id] && s.away)} data-i={i}>
               <button
                 className={s.trackMain}
                 onClick={() => (isCurrent ? p.toggle() : p.playSongs(queue, i))}

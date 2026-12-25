@@ -1,0 +1,271 @@
+// Music kept on this device: albums, and the liked songs, chosen with the ↓ on their pages. The
+// songs go into the Cache API one at a time, `public/sw.js` plays them from there, and the app's own
+// files go in beside them, so it opens without a connection. What is chosen and what has arrived is
+// one IndexedDB value per user. Needs a service worker, so HTTPS (or localhost). Sign-out clears it all.
+import { useEffect, useSyncExternalStore } from 'react'
+import type { NicheClient } from '../api/niche'
+import { SubsonicError, type Album, type Client, type Song } from '../api/subsonic'
+import { useApp, type AppContextValue } from '../AppContext'
+import { coverPx, GRID_COVER, largePx } from '../components/Cover'
+import { useHearts } from './hearts'
+import { idbGet, idbSet } from './idb'
+import { songQuiet } from './library'
+import { loadSongs } from './songs'
+
+/** Must match public/sw.js. */
+export const AUDIO_CACHE = 'audio-v1'
+export const SHELL_CACHE = 'shell-v1'
+const audioKey = (id: string) => `/audio/${encodeURIComponent(id)}`
+
+export interface Pins {
+  albums: string[]
+  liked: boolean
+}
+export interface KeptSong {
+  song: Song
+  bytes: number
+}
+export interface Kept {
+  pins: Pins
+  songs: Record<string, KeptSong>
+}
+export interface Progress {
+  done: number
+  total: number
+  /** The one on its way, and how much of it is here, 0 to 1. */
+  song: Song
+  part: number
+}
+interface State extends Kept {
+  busy?: Progress
+  /** Why it stopped, when it isn't the connection. */
+  problem?: string
+}
+
+const NONE: Kept = { pins: { albums: [], liked: false }, songs: {} }
+
+/** Whether a song is still wanted. `liked` undefined: not known, so nothing kept for it goes. */
+export const wanted = (song: Song, pins: Pins, liked?: Record<string, unknown>) => pins.albums.includes(song.albumId) || (pins.liked && (!liked || song.id in liked))
+
+/** What to fetch, in album order then the likes, and what to drop. */
+export function plan(kept: Kept, songs: Song[], liked?: Record<string, Song>) {
+  const { pins } = kept
+  const byAlbum = new Map<string, Song[]>(pins.albums.map((id) => [id, []]))
+  for (const s of songs) byAlbum.get(s.albumId)?.push(s)
+  const want = new Map<string, Song>()
+  for (const list of byAlbum.values()) for (const s of inOrder(list)) want.set(s.id, s)
+  if (pins.liked) for (const s of Object.values(liked ?? {})) want.set(s.id, s)
+  return {
+    get: [...want.values()].filter((s) => !kept.songs[s.id]),
+    drop: Object.values(kept.songs).flatMap(({ song }) => (wanted(song, pins, liked) ? [] : [song.id])),
+    total: want.size,
+  }
+}
+
+const inOrder = (songs: Song[]) => [...songs].sort((a, b) => (a.discNumber ?? 1) - (b.discNumber ?? 1) || (a.track ?? 0) - (b.track ?? 0))
+
+/** "840 kB", "12 MB", "1.4 GB". */
+export function formatBytes(n: number): string {
+  if (n < 1e6) return `${Math.round(n / 1e3)} kB`
+  if (n < 1e9) return `${Math.round(n / 1e6)} MB`
+  return `${(n / 1e9).toFixed(1)} GB`
+}
+
+// --- the store ---
+
+type App = Pick<AppContextValue, 'client' | 'niche' | 'notify'>
+let state: State = NONE
+let app: App | null = null
+let loaded = false
+const subscribers = new Set<() => void>()
+const subscribe = (cb: () => void) => (subscribers.add(cb), () => void subscribers.delete(cb))
+function set(next: Partial<State>) {
+  state = { ...state, ...next }
+  subscribers.forEach((cb) => cb())
+}
+const keyFor = (client: Client) => 'offline:' + client.credentials.username
+const save = () => (app ? idbSet(keyFor(app.client), { pins: state.pins, songs: state.songs } satisfies Kept) : Promise.resolve())
+
+export const canKeep = () => typeof caches !== 'undefined' && typeof navigator !== 'undefined' && 'serviceWorker' in navigator
+export const useKept = () => useSyncExternalStore(subscribe, () => state)
+export const isKept = (id: string) => id in state.songs
+
+/** Adds or removes an album or the liked songs; the keeper fetches or drops what that changes. */
+export function pin(what: Pick<Album, 'id'> | 'liked', on: boolean) {
+  const { pins } = state
+  if (what === 'liked') set({ pins: { ...pins, liked: on } })
+  else set({ pins: { ...pins, albums: [...pins.albums.filter((id) => id !== what.id), ...(on ? [what.id] : [])] } })
+  set({ problem: undefined })
+  void save()
+  // So the browser doesn't clear it when the disk runs low; it may ask, or refuse.
+  if (on) void navigator.storage?.persist?.().catch(() => {})
+  void sync()
+}
+
+export function unpinAll() {
+  set({ pins: NONE.pins, problem: undefined })
+  void save()
+  void sync()
+}
+
+/** How an album (or the likes) stands: how many of its `songs` songs are here. */
+export function standing(s: Kept, what: { id: string; songCount: number } | 'liked', liked?: Record<string, unknown>) {
+  const on = what === 'liked' ? s.pins.liked : s.pins.albums.includes(what.id)
+  const total = what === 'liked' ? Object.keys(liked ?? {}).length : what.songCount
+  const here = on ? Object.values(s.songs).filter(({ song }) => (what === 'liked' ? !liked || song.id in liked : song.albumId === what.id)).length : 0
+  return { on, here, total, all: on && here >= total }
+}
+
+// --- fetching ---
+
+let running: Promise<void> | null = null
+let again = false
+/** Songs the server refused this session. */
+const refused = new Set<string>()
+let stop = new AbortController()
+
+/** Brings the device in line with the pins. One at a time, here and across tabs. */
+function sync(): Promise<void> {
+  again = true
+  return (running ??= (async () => {
+    while (again && app && loaded) {
+      again = false
+      const run = app
+      await (navigator.locks ? navigator.locks.request('niche.offline', () => pass(run)) : pass(run)).catch(() => {})
+    }
+  })().finally(() => {
+    running = null
+    set({ busy: undefined })
+  }))
+}
+
+async function pass(run: App) {
+  const live = () => app === run && !again
+  const { client, niche } = run
+  const cache = await caches.open(AUDIO_CACHE)
+  let songs: Song[] = []
+  if (state.pins.albums.length) {
+    songs = (await loadSongs(client).catch(() => undefined)) ?? []
+    const known = new Set(songs.map((s) => s.albumId))
+    // Newer than the cached list of songs.
+    for (const id of state.pins.albums) if (!known.has(id)) songs = [...songs, ...((await client.getAlbum(id).catch(() => undefined))?.song ?? [])]
+  }
+  if (!live()) return
+  const { get, drop, total } = plan(state, songs, likes)
+  if (drop.length) {
+    const left = { ...state.songs }
+    for (const id of drop) {
+      await cache.delete(audioKey(id))
+      delete left[id]
+    }
+    if (app !== run) return
+    set({ songs: left })
+    await save()
+  }
+  const todo = get.filter((s) => !refused.has(s.id))
+  if (todo.length) await keepShell()
+  const covered = new Set<string>()
+  for (const [i, song] of todo.entries()) {
+    if (!live() || !navigator.onLine) return
+    const busy = { done: total - get.length + i, total, song }
+    set({ busy: { ...busy, part: 0 } })
+    await songQuiet()
+    try {
+      const bytes = await download(niche, song, cache, (part) => app === run && set({ busy: { ...busy, part } }))
+      if (app !== run) return
+      set({ songs: { ...state.songs, [song.id]: { song, bytes } } })
+      await save()
+      if (!covered.has(song.albumId)) {
+        covered.add(song.albumId)
+        // Through the service worker, which keeps them.
+        for (const size of [coverPx(GRID_COVER), largePx()]) await fetch(client.coverArtUrl(song.coverArt, size) ?? '').then((r) => r.blob(), () => {})
+      }
+    } catch (err) {
+      if (app !== run || (err as Error).name === 'AbortError') return
+      if ((err as Error).name === 'QuotaExceededError') {
+        const problem = 'this device has no room left for more music'
+        set({ problem })
+        return run.notify(problem, 'error')
+      }
+      if (err instanceof SubsonicError) refused.add(song.id)
+      else return // the connection: tried again when it is back
+    }
+  }
+}
+
+async function download(niche: NicheClient, song: Song, cache: Cache, onPart: (part: number) => void): Promise<number> {
+  const res = await fetch(niche.streamUrl(song.id), { signal: stop.signal, priority: 'low' } as RequestInit)
+  const type = res.headers.get('content-type') ?? ''
+  if (!res.ok || !res.body || /json|xml|html/.test(type)) throw res.status === 429 || res.status >= 500 ? new Error('later') : new SubsonicError('refused', 'server', res.status)
+  const size = Number(res.headers.get('content-length')) || song.duration * 40_000
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  let got = 0
+  let told = 0
+  const reader = res.body.getReader()
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    chunks.push(value)
+    got += value.length
+    if (got - told > size / 20) onPart(Math.min(1, (told = got) / size))
+  }
+  await cache.put(audioKey(song.id), new Response(new Blob(chunks), { headers: { 'content-type': type || 'audio/mpeg' } }))
+  return got
+}
+
+/** The app's own files, as of the build online now. index.html last: it never names a file that isn't there. */
+async function keepShell() {
+  try {
+    const { files } = (await (await fetch('/shell.json', { cache: 'no-cache' })).json()) as { files: string[] }
+    const cache = await caches.open(SHELL_CACHE)
+    const have = new Set((await cache.keys()).map((r) => new URL(r.url).pathname))
+    await cache.addAll(files.filter((f) => !have.has(f)))
+    const page = await fetch('/', { cache: 'no-cache' })
+    if (page.ok) await cache.put('/index.html', page)
+    for (const f of have) if (f !== '/index.html' && !files.includes(f)) await cache.delete(f)
+  } catch {
+    /* offline, or a dev server without the list */
+  }
+}
+
+let likes: Record<string, Song> | undefined
+
+/** Runs the store while someone is signed in. Renders nothing. */
+export function OfflineKeeper() {
+  const context = useApp()
+  const { songs, error } = useHearts()
+  const known = error ? undefined : songs
+  useEffect(() => {
+    if (!canKeep()) return
+    app = context
+    stop = new AbortController()
+    void (async () => {
+      const saved = await idbGet<Kept>(keyFor(context.client))
+      if (app !== context) return
+      if (saved?.pins && saved.songs) {
+        // The browser may have cleared the songs and left this.
+        const here = new Set((await (await caches.open(AUDIO_CACHE)).keys()).map((r) => new URL(r.url).pathname))
+        if (app !== context) return
+        set({ pins: saved.pins, songs: Object.fromEntries(Object.entries(saved.songs).filter(([id]) => here.has(audioKey(id)))) })
+      }
+      loaded = true
+      if (state.pins.liked || state.pins.albums.length) void keepShell().then(sync)
+    })()
+    const back = () => void sync()
+    addEventListener('online', back)
+    return () => {
+      removeEventListener('online', back)
+      stop.abort()
+      app = null
+      loaded = false
+      likes = undefined
+      refused.clear()
+      state = NONE
+    }
+  }, [context])
+  useEffect(() => {
+    likes = known
+    if (loaded && state.pins.liked) void sync()
+  }, [known])
+  return null
+}

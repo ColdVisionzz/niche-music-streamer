@@ -11,7 +11,9 @@ import { startJourney } from './Journey'
 import { useHearts } from '../lib/hearts'
 import { artistKey } from '../lib/radio'
 import { cancelSleep, parseSleep, startSleep, useSleep } from '../lib/sleep'
+import { canKeep, useKept } from '../lib/offline'
 import { Cover } from './Cover'
+import { useKeep } from './Keep'
 import * as I from './Icons'
 import s from './Library.module.css'
 
@@ -82,12 +84,15 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
   const player = usePlayer()
   const { playSongs } = player
   const hearts = useHearts()
+  const keep = useKeep()
+  const pins = useKept().pins
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   // Closing the dialog, not unmounting it, hands focus back to the button that opened it.
   const close = () => ref.current?.close()
   const leave = useBackCloses(close)
   const album = 'album' in of ? of.album : undefined
+  const keptHere = !!album && pins.albums.includes(album.id)
   const [loaded, setLoaded] = useState<Song[]>()
   const songs = 'songs' in of ? of.songs : (album?.song ?? loaded)
   const title = album ? album.name : 'title' in of ? of.title : ''
@@ -240,6 +245,11 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
           {(song || album) && artistId && (
             <Item k="a" icon={<I.Artists />} href={href('artist', artistId)} onClick={go(`/artist/${artistId}`)}>
               go to artist
+            </Item>
+          )}
+          {album && canKeep() && (
+            <Item k="o" icon={<I.Keep filled={keptHere} />} onClick={() => (keep(album, !keptHere), close())}>
+              {keptHere ? 'remove from this device' : 'keep offline'}
             </Item>
           )}
           {albumId && (

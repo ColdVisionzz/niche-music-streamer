@@ -6,7 +6,17 @@ const env = (globalThis as unknown as { process: { env: Record<string, string | 
 
 // In dev, proxy the Subsonic API to the running Caddy so the origin matches production.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      // The files the app needs to open offline (src/lib/offline.ts). Not the .woff fonts: every browser with a service worker takes .woff2.
+      name: 'shell-list',
+      generateBundle(_, bundle) {
+        const files = [...Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.woff')), 'favicon.svg', 'manifest.webmanifest', 'icons/192.png']
+        this.emitFile({ type: 'asset', fileName: 'shell.json', source: JSON.stringify({ files: files.map((f) => '/' + f) }) })
+      },
+    },
+  ],
   // Shown on the admin tab. GIT_COMMIT comes from the Dockerfile's build arg.
   define: {
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),

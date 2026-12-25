@@ -1,11 +1,12 @@
 import { Announcer } from './components/Announce'
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { createClient, type Credentials } from './api/subsonic'
-import { createNicheClient } from './api/niche'
+import { createClient, type Client, type Credentials } from './api/subsonic'
+import { createNicheClient, type NicheClient } from './api/niche'
 import { AppContext, type AppContextValue } from './AppContext'
 import { clearCaches, clearSession, loadSession, saveSession } from './session'
 import { resetLibrary } from './lib/library'
-import { resetSongs } from './lib/songs'
+import { getAlbum, loadSongs, resetSongs } from './lib/songs'
+import { isKept, OfflineKeeper } from './lib/offline'
 import { resetHearts } from './lib/hearts'
 import { resetNowPlaying } from './lib/nowPlaying'
 import { resetPlayHistory } from './lib/scrobbles'
@@ -17,6 +18,7 @@ import { picksStore } from './lib/picks'
 import { ratingsStore } from './lib/ratings'
 import { resetRekey } from './lib/albumState'
 import { resetPlaceholders } from './lib/placeholders'
+import { applyTheme } from './lib/theme'
 import { PlayerProvider } from './player/PlayerContext'
 import { PersistQueue } from './player/persist'
 import { LoginView } from './views/LoginView'
@@ -47,6 +49,7 @@ export function App() {
     resetAdmin()
     resetRekey()
     resetPlaceholders()
+    applyTheme(null) // the sign-in page in the palette chosen, not the last cover's
     setCreds(null)
     setReason(why)
   }, [])
@@ -78,14 +81,21 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
   }, [])
 
   const value = useMemo<AppContextValue>(
-    () => ({
-      client: createClient(creds, (err) => signOut(err.message)),
-      niche: createNicheClient(creds, (err) => signOut(err.message)),
-      signOut,
-      notify,
-      openActions: (songs, title) => setActions({ songs, title }),
-      openAlbum: (album) => setActions({ album }),
-    }),
+    () => {
+      const server = createClient(creds, (err) => signOut(err.message))
+      const sidecar = createNicheClient(creds, (err) => signOut(err.message))
+      // What is kept on this device stands in: an album page without a connection, a song from here (public/sw.js).
+      const client: Client = { ...server, getAlbum: (id) => getAlbum(server, () => loadSongs(client), id) }
+      const niche: NicheClient = { ...sidecar, streamUrl: (id) => sidecar.streamUrl(id) + (isKept(id) ? '&kept=1' : '') }
+      return {
+        client,
+        niche,
+        signOut,
+        notify,
+        openActions: (songs, title) => setActions({ songs, title }),
+        openAlbum: (album) => setActions({ album }),
+      }
+    },
     [creds, signOut, notify],
   )
 
@@ -97,6 +107,7 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
         <JourneyKeeper />
         <TogetherKeeper />
         <PersistQueue />
+        <OfflineKeeper />
         {actions && <TrackActions of={actions} onClose={() => setActions(null)} />}
       </PlayerProvider>
       {/* Beside the shell, which Wrapped makes inert: the track that starts is still announced. */}

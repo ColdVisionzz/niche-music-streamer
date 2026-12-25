@@ -12,7 +12,7 @@ function fake(fail = false) {
     if (fail) throw new Error('offline')
     return {}
   }
-  const client = { getStarred2: async () => [song('a')], star: change('star'), unstar: change('unstar') } as unknown as Client
+  const client = { credentials: { username: 'u' }, getStarred2: async () => [song('a')], star: change('star'), unstar: change('unstar') } as unknown as Client
   return { app: { client, notify: vi.fn() }, calls }
 }
 

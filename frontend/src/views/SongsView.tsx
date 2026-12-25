@@ -14,6 +14,7 @@ import { TrackList } from '../components/TrackList'
 import { FacetPicker } from '../components/FacetPicker'
 import { Status } from '../components/Status'
 import * as I from '../components/Icons'
+import { KeepButton } from '../components/Keep'
 import { SortIcon } from './AlbumsView'
 import s from '../components/Library.module.css'
 
@@ -125,6 +126,7 @@ export function SongsView() {
           >
             <I.Heart filled={liked} /> liked
           </button>
+          {liked && <KeepButton of="liked" />}
           <FacetPicker name="heard" facets={faceted?.heard ?? []} chosen={filter.heard} onChoose={(v) => set('heard', v, true)} />
           <FacetPicker name="genre" facets={faceted?.genres ?? []} chosen={filter.genre || undefined} onChoose={(v) => set('genre', v, true)} />
           <FacetPicker name="decade" facets={faceted?.decades ?? []} chosen={filter.decade} onChoose={(v) => set('decade', v, true)} />
