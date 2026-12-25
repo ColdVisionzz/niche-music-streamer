@@ -46,9 +46,11 @@ export interface EqSettings {
   /** dB, one per BANDS. */
   bands: number[]
   profile?: Profile
+  /** Turn the music down by as much as the curve lifts, so it can't clip. Off keeps it as loud as it was. */
+  headroom: boolean
 }
 
-const FLAT: EqSettings = { on: false, bands: PRESETS.flat! }
+const FLAT: EqSettings = { on: false, bands: PRESETS.flat!, headroom: true }
 
 const bandFilter = (i: number, gain: number): Filter => ({ type: 'peaking', freq: BANDS[i]!, gain, q: BAND_Q })
 
@@ -69,7 +71,7 @@ export function bandFilters(bands: number[]): Filter[] {
 
 let solved: { bands: number[]; filters: Filter[] } | undefined
 /** Every filter in the chain, the headphones' first. */
-export function filtersOf(s: EqSettings): Filter[] {
+export function filtersOf(s: Pick<EqSettings, 'bands' | 'profile'>): Filter[] {
   if (solved?.bands !== s.bands) solved = { bands: s.bands, filters: bandFilters(s.bands) }
   return [...(s.profile?.filters ?? []), ...solved.filters]
 }
@@ -113,6 +115,9 @@ export const curve = (filters: Filter[], freqs: number[] = PROBE) => freqs.map((
 /** How far to turn down before the filters, in dB (0 or less), so the loudest boost peaks where it did. */
 export const headroom = (filters: Filter[]) => Math.min(0, -Math.max(...curve(filters)))
 
+/** The gain before the filters, in dB: none while the equalizer is off, or when it may not turn the music down. */
+export const preamp = (s: EqSettings, filters = filtersOf(s)) => (s.on && s.headroom ? headroom(filters) : 0)
+
 const TYPES: Record<string, FilterType> = { PK: 'peaking', PEQ: 'peaking', LS: 'lowshelf', LSC: 'lowshelf', LSQ: 'lowshelf', HS: 'highshelf', HSC: 'highshelf', HSQ: 'highshelf' }
 const MAX_FILTERS = 24
 
@@ -145,7 +150,8 @@ export function parseSettings(raw: string | null): EqSettings {
     if (!Array.isArray(s?.bands) || s.bands.length !== BANDS.length || !s.bands.every((g) => typeof g === 'number' && Math.abs(g) <= RANGE)) return FLAT
     const ok = (f: Filter) => ['peaking', 'lowshelf', 'highshelf'].includes(f?.type) && [f.freq, f.gain, f.q].every(Number.isFinite) && f.freq > 0 && f.freq < NYQUIST && f.q > 0
     const profile = s.profile && typeof s.profile.name === 'string' && Array.isArray(s.profile.filters) && s.profile.filters.length <= MAX_FILTERS && s.profile.filters.every(ok) ? s.profile : undefined
-    return { on: s.on === true, bands: s.bands, ...(profile && { profile }) }
+    // Settings from before there was a choice have no `headroom`: it was always on.
+    return { on: s.on === true, bands: s.bands, headroom: s.headroom !== false, ...(profile && { profile }) }
   } catch {
     return FLAT
   }
