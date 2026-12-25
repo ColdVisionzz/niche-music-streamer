@@ -9,11 +9,16 @@ import { filterHits, parseQuery, partialKeys, pushRecent, readRecent, removeFilt
 import { matchCommands, type CommandMatch } from '../lib/commands'
 import { useBackCloses } from '../lib/router'
 import { cx, formatTime } from '../lib/format'
-import { enqueueFrom } from '../lib/queueOrigin'
+import { enqueueFrom, playNextFrom } from '../lib/queueOrigin'
 import { Cover } from './Cover'
-import { Key, openShortcuts } from './Shortcuts'
+import { Key, MOD, openShortcuts } from './Shortcuts'
 import * as I from './Icons'
 import s from './Library.module.css'
+
+type Place = 'next' | 'last'
+type Mods = { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }
+/** Shift + Enter (or click) plays next, Ctrl or ⌘ + Enter adds to the end of the queue. */
+const placeOf = (e: Mods): Place | undefined => (e.shiftKey ? 'next' : e.ctrlKey || e.metaKey ? 'last' : undefined)
 
 /** Matched characters of `text` wrapped in <mark>: those of `query`, or the given `indices`. */
 function Highlight({ text, query = '', indices }: { text: string; query?: string; indices?: number[] }) {
@@ -68,9 +73,9 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   const [query, setQuery] = useState(initial)
   const [server, setServer] = useState<{ q: string; r: SearchResult } | null>(null)
   const [active, setActive] = useState(0)
-  /** Ids of songs queued from this overlay: their rows say so. */
-  const [queued, setQueued] = useState<string[]>([])
-  /** The last song queued, announced until the query changes. */
+  /** Songs and albums queued from this overlay, by `kind:id`, and where: their rows say so. */
+  const [queued, setQueued] = useState<Record<string, Place>>({})
+  /** The last one queued, announced until the query changes. */
   const [added, setAdded] = useState<string>()
   const listId = useId()
   const opener = useRef<HTMLElement | null>(null)
@@ -164,15 +169,25 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     input.current?.focus()
   }
 
-  function choose(h: Hit | Recent, queue = false) {
-    // Queuing keeps the overlay open, to queue more. Closing it would send focus back to the
-    // opener with a focus ring, as if Tab had moved it, and nothing would show the song was queued.
-    if (h.kind === 'song' && queue) {
-      enqueueFrom(player, [h.song])
-      setQueued((x) => [...x, h.id])
-      setAdded(h.title)
-      return
+  /**
+   * Puts a song or a whole album next, or last. The overlay stays open, to queue more: closing it
+   * would send focus back to the opener with a focus ring, as if Tab had moved it, and nothing
+   * would show what was queued.
+   */
+  async function queue(h: Hit | Recent, place: Place) {
+    if (h.kind === 'artist') return
+    try {
+      const songs = h.kind === 'song' ? [h.song] : (await client.getAlbum(h.id)).song
+      ;(place === 'next' ? playNextFrom : enqueueFrom)(player, songs)
+    } catch (err) {
+      return notify(err instanceof Error ? err.message : 'Could not load the album', 'error')
     }
+    setQueued((x) => ({ ...x, [`${h.kind}:${h.id}`]: place }))
+    setAdded(place === 'next' ? `“${h.title}” plays next` : `Added “${h.title}” to the queue`)
+  }
+
+  function choose(h: Hit | Recent, place?: Place) {
+    if (place && h.kind !== 'artist') return void queue(h, place)
     remember(h)
     if (h.kind === 'song') playSongs([h.song])
     else leave(`/${h.kind}/${h.id}`)
@@ -266,7 +281,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
       request()
     } else if (e.key === 'Enter' && list[active]) {
       e.preventDefault()
-      choose(list[active]!, e.shiftKey)
+      choose(list[active]!, placeOf(e))
     }
   }
 
@@ -292,8 +307,30 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     role: 'option',
     'aria-selected': i === active,
     onPointerMove: () => setActive(i),
-    onClick: (e: { shiftKey: boolean }) => choose(h, e.shiftKey),
+    onClick: (e: Mods) => choose(h, placeOf(e)),
   })
+  /** What a row says once it is queued. */
+  const said = (h: Hit | Recent) => ({ next: 'plays next', last: 'queued' })[queued[`${h.kind}:${h.id}`]!] as string | undefined
+  /** Play next and add to queue, for the pointer: the keys have Shift and Ctrl + Enter, and an option holds no tab stop. */
+  const queueButtons = (h: Hit | Recent) => (
+    <span className={s.overlayQueue}>
+      {(['next', 'last'] as const).map((place) => (
+        <button
+          key={place}
+          className="icon-button"
+          tabIndex={-1}
+          title={place === 'next' ? 'play next' : 'add to queue'}
+          aria-label={place === 'next' ? `Play ${h.title} next` : `Add ${h.title} to the queue`}
+          onClick={(e) => {
+            e.stopPropagation()
+            void queue(h, place)
+          }}
+        >
+          {place === 'next' ? <I.PlayNext /> : <I.Queue />}
+        </button>
+      ))}
+    </span>
+  )
 
   return (
     <dialog
@@ -375,7 +412,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
         )}
       </div>
       <p className="sr-only" aria-live="polite">
-        {problem ?? (added ? `Added “${added}” to the queue` : q ? `${hits.length} results` : command ? `${commands.length} commands` : '')}
+        {problem ?? (added ?? (q ? `${hits.length} results` : command ? `${commands.length} commands` : ''))}
       </p>
       {problem && <p className={s.overlayProblem}>{problem}</p>}
       <div className={s.overlayBody}>
@@ -417,10 +454,11 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
                   <span className={s.overlayText}>
                     <span className={s.overlayTitle}>{r.title}</span>
                     <span className={s.overlaySub}>
-                      {r.kind}
+                      {said(r) ?? r.kind}
                       {r.sub && ` · ${r.sub}`}
                     </span>
                   </span>
+                  {r.kind !== 'artist' && queueButtons(r)}
                   <button
                     className={cx('icon-button', s.recentRemove)}
                     aria-label={`Remove “${r.title}” from recent`}
@@ -485,10 +523,11 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
                     <Highlight text={top.title} query={text} />
                   </span>
                   <span className={s.overlaySub}>
-                    <span className={s.kind}>{top.kind === 'song' && queued.includes(top.id) ? 'queued' : top.kind}</span>
+                    <span className={s.kind}>{said(top) ?? top.kind}</span>
                     {top.kind === 'album' ? top.album.artist : top.kind === 'song' ? `${top.song.artist} — ${top.song.album}` : ''}
                   </span>
                 </span>
+                {top.kind !== 'artist' && queueButtons(top)}
                 {top.kind !== 'artist' && (
                   // For the pointer: Enter already plays a song or opens an album, and an option holds no tab stop.
                   <button
@@ -531,14 +570,15 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
                       <Highlight text={h.title} query={text} />
                     </span>
                     {h.kind === 'artist' && <span className={s.overlaySub}>artist</span>}
-                    {h.kind === 'album' && <span className={s.overlaySub}>{h.album.artist}</span>}
+                    {h.kind === 'album' && <span className={s.overlaySub}>{said(h) ?? h.album.artist}</span>}
                     {h.kind === 'song' && (
                       <span className={s.overlaySub}>
                         {h.song.artist} — {h.song.album}
                       </span>
                     )}
                   </span>
-                  {h.kind === 'song' && <span className={s.overlayTime}>{queued.includes(h.id) ? 'queued' : formatTime(h.song.duration)}</span>}
+                  {h.kind !== 'artist' && queueButtons(h)}
+                  {h.kind === 'song' && <span className={s.overlayTime}>{said(h) ?? formatTime(h.song.duration)}</span>}
                 </li>
               ))}
             </ul>
@@ -583,17 +623,19 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
           <>
             <span>
               <kbd>↑</kbd>
-              <kbd>↓</kbd> move
-            </span>
-            <span>
+              <kbd>↓</kbd>
               <Key k="←" />
-              <Key k="→" /> along a row
+              <Key k="→" /> move
             </span>
             <span>
               <kbd>Enter</kbd> open or play
             </span>
             <span>
               <kbd>Shift</kbd>
+              <kbd>Enter</kbd> play next
+            </span>
+            <span>
+              <kbd>{MOD}</kbd>
               <kbd>Enter</kbd> queue
             </span>
             <span>

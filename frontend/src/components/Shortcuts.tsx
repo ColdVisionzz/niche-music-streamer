@@ -19,6 +19,9 @@ export const openShortcuts = () => setOpen(true)
 /** Whether the sheet is up: the global shortcuts step aside for it. */
 export const shortcutsOpen = () => open
 
+/** The key beside Space that isn't Shift, as this keyboard prints it. */
+export const MOD = /mac|iphone|ipad/i.test(navigator.platform) ? 'Cmd' : 'Ctrl'
+
 const KEYS: [keys: string[], action: string][] = [
   [['Space'], 'play / pause'],
   [['←', '→'], 'seek back / forward 10 s'],
@@ -37,7 +40,8 @@ const SEARCH: typeof KEYS = [
   [['↑', '↓'], 'sections and songs'],
   [['←', '→'], 'along a row'],
   [['Enter'], 'open, play or run'],
-  [['Shift', 'Enter'], 'queue a song'],
+  [['Shift', 'Enter'], 'play a song or album next'],
+  [[MOD, 'Enter'], 'add it to the queue'],
   [['Tab'], 'complete a command or a filter'],
 ]
 const ELSEWHERE: typeof KEYS = [
