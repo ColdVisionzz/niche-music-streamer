@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { usePlayer } from '../player/PlayerContext'
 import { useApp } from '../AppContext'
 import { href, toggleNowPlaying } from '../lib/router'
+import { useLongPress } from '../lib/useLongPress'
 import { useSwipe } from '../lib/useSwipe'
 import { cx } from '../lib/format'
 import { useTrackStats } from '../lib/playcounts'
@@ -28,6 +29,8 @@ export function NowPlayingView() {
     x: { el: () => slide.current, ...skipSwipe(p) },
     down: { el: () => view.current, go: () => toggleNowPlaying(true) },
   })
+  // Right-click or a held touch on the cover: the track's menu.
+  const press = useLongPress(() => !!song && (openActions([song], song.title), true))
   if (!song)
     return (
       <div className={s.npEmpty}>
@@ -45,8 +48,9 @@ export function NowPlayingView() {
       </div>
     )
 
-  // Hero (cover, track, controls), the spectrum under it, the queue or lyrics beside it on a wide
-  // screen and under it on a narrow one.
+  // On a wide screen the view fills the window: the cover as large as the height allows with the
+  // spectrum under it, and the track over the queue or lyrics beside them; the player bar has the
+  // controls. On a narrow one: cover, track, controls, spectrum, then the queue or lyrics.
   return (
     <div className={s.np} ref={view}>
       <div className={s.npHero}>
@@ -67,7 +71,7 @@ export function NowPlayingView() {
             <I.More />
           </button>
         </div>
-        <div className={s.npArt} ref={swipe}>
+        <div className={s.npArt} ref={swipe} {...press}>
           <div ref={slide}>
             <Cover id={song.coverArt} albumId={song.albumId} size={560} alt={`Cover of ${song.album}`} />
           </div>
@@ -75,6 +79,10 @@ export function NowPlayingView() {
         <div className={s.npHead}>
           <div className={s.npText}>
             <h1 className={s.npTitle}>{song.title}</h1>
+            <p className={s.npAlbum}>
+              <a href={href('album', song.albumId)}>{song.album}</a>
+              {song.year ? <span className={s.npYear}>{song.year}</span> : null}
+            </p>
             <p className={s.npBy}>{song.artistId ? <a href={href('artist', song.artistId)}>{song.artist}</a> : song.artist}</p>
           </div>
           <HeartButton song={song} />

@@ -6,6 +6,7 @@ import { href, toggleNowPlaying, useRoute } from '../lib/router'
 import { cx, formatTime, tabTitle } from '../lib/format'
 import { toggleMute } from '../lib/commands'
 import { cancelSleep, useSleep, useSleepTimer } from '../lib/sleep'
+import { useLongPress } from '../lib/useLongPress'
 import { useSwipe, type Dir } from '../lib/useSwipe'
 import { useApp } from '../AppContext'
 import { Cover } from './Cover'
@@ -28,6 +29,9 @@ export function PlayerBar() {
   useTabTitle(p.current, p.playing)
   const text = useRef<HTMLSpanElement>(null)
   const swipe = useSwipe({ x: { el: () => text.current, ...skipSwipe(p) } })
+  // Right-click or a held touch anywhere but on a control: the track's menu.
+  const { openActions } = useApp()
+  const press = useLongPress((el) => !!p.current && !el.closest('button, input') && (openActions([p.current], p.current.title), true))
   if (!p.current) return null
   const song = p.current
 
@@ -36,6 +40,7 @@ export function PlayerBar() {
   return (
     <div
       ref={swipe}
+      {...press}
       className={s.bar}
       role="region"
       aria-label="Player"
@@ -48,7 +53,7 @@ export function PlayerBar() {
         <a
           className={s.nowInfo}
           href={href('now')}
-          aria-label={`${onNow ? 'Close' : 'Open'} now playing: ${song.title} by ${song.artist}`}
+          aria-label={`${onNow ? 'Close' : 'Open'} now playing: ${song.title}, from ${song.album} by ${song.artist}`}
           aria-current={onNow ? 'page' : undefined}
           onClick={(e) => {
             e.preventDefault()
@@ -59,7 +64,10 @@ export function PlayerBar() {
           <span className={s.barText}>
             <span className={s.barSlide} ref={text}>
               <span className={s.barTitle}>{song.title}</span>
-              <span className={s.barArtist}>{song.artist}</span>
+              <span className={s.barBy}>
+                <span className={s.barAlbum}>{song.album}</span>
+                <span className={s.barArtist}>{song.artist}</span>
+              </span>
             </span>
           </span>
         </a>
