@@ -490,6 +490,22 @@
   color: var(--muted);
 }
 /* The station's dial: three stops on one line. */
+@media (max-width: 860px) {
+  /* The name gets its own line; the dial goes under it. */
+  .radio {
+    flex-wrap: wrap;
+  }
+  .radioName {
+    flex-basis: 50%;
+  }
+  .radio .tune {
+    order: 1;
+    flex: 1 0 100%;
+  }
+  .tune button {
+    flex: 1;
+  }
+}
 .tune {
   display: flex;
   flex: none;
