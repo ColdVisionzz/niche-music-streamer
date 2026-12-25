@@ -42,6 +42,9 @@ const subscribePhone = (cb: () => void) => {
 }
 const usePhone = () => useSyncExternalStore(subscribePhone, () => matchMedia(PHONE).matches)
 
+/** What is in a row whose name leaves it open. */
+const HOW: Record<string, string> = { unfinished: 'albums with songs left to hear', rediscover: 'loved, but not lately' }
+
 /** The first screen: a greeting, then rows of albums to put on next. */
 export function HomeView() {
   const { client } = useApp()
@@ -112,7 +115,7 @@ export function HomeView() {
       {mixesAt < 0 && after}
       {rows?.slice(0, later ? undefined : mixesAt + 1).map((row, i) => (
         <Fragment key={row.key}>
-          <AlbumStrip id={`home-${row.key}`} label={row.label} items={row.key === 'recent' ? jumpBack : row.items} eager={EAGER} />
+          <AlbumStrip id={`home-${row.key}`} label={row.label} how={HOW[row.key]} items={row.key === 'recent' ? jumpBack : row.items} eager={EAGER} />
           {i === socialAt && phone && social}
           {i === socialAt && phone && tip}
           {i === mixesAt && after}
@@ -133,8 +136,8 @@ export function HomeView() {
   )
 }
 
-// Track lists of started albums, kept for the session; null when one couldn't be loaded.
-const trackLists = new WeakMap<Client, Map<string, Song[] | null>>()
+// Track lists of started albums, kept for the session, or the request for one: true once it is in.
+const trackLists = new WeakMap<Client, Map<string, Song[] | Promise<boolean>>>()
 
 /**
  * The "unfinished" row. It draws at once from the track counts; the track lists of the albums it
@@ -147,19 +150,29 @@ function useUnfinished(plays: AlbumPlay[] | undefined, albums: Album[] | undefin
   if (!lists) trackLists.set(client, (lists = new Map()))
   const known = lists
   const from = useMemo(() => (plays && albums ? started(plays, new Map(albums.map((a) => [a.id, a])), now) : []), [plays, albums, now])
-  const items = useMemo(() => unfinished(from, (id) => known.get(id) ?? undefined), [from, known, loaded])
+  const items = useMemo(
+    () =>
+      unfinished(from, (id) => {
+        const songs = known.get(id)
+        return songs instanceof Promise ? undefined : songs
+      }),
+    [from, known, loaded],
+  )
   useEffect(() => {
-    const ids = items.map((i) => i.album.id).filter((id) => !known.has(id))
-    if (!ids.length) return
+    const waits = items.flatMap(({ album: { id } }) => {
+      const had = known.get(id)
+      if (had) return had instanceof Promise ? had : []
+      const wait = client.getAlbum(id).then(
+        (a) => !!known.set(id, a.song),
+        // Forgotten, so the next visit asks again; until then the row keeps the track count.
+        () => !known.delete(id),
+      )
+      known.set(id, wait)
+      return wait
+    })
+    if (!waits.length) return
     let live = true
-    void Promise.all(
-      ids.map((id) =>
-        client.getAlbum(id).then(
-          (a) => known.set(id, a.song),
-          () => known.set(id, null),
-        ),
-      ),
-    ).then(() => live && setLoaded((n) => n + 1))
+    void Promise.all(waits).then((ok) => live && ok.some(Boolean) && setLoaded((n) => n + 1))
     return () => void (live = false)
   }, [items, known, client])
   return items

@@ -77,17 +77,3 @@
 .mix:hover .title {
   color: var(--accent);
 }
-/* How the mixes come about, quiet after the heading. */
-.how {
-  margin-left: 1ch;
-  font-size: var(--fs-sm);
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--faint);
-}
-@media (max-width: 600px) {
-  .how {
-    display: block;
-    margin: 4px 0 0;
-  }
-}
