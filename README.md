@@ -7,6 +7,7 @@ A self-hosted music player for your own collection. It is a custom web app and a
 | | |
 |---|---|
 | ![Home](docs/screenshots/home.png) | ![Albums](docs/screenshots/albums.png) |
+| ![Artists: who you played lately, then the index](docs/screenshots/artists.png) | ![The equalizer over the live spectrum](docs/screenshots/equalizer.png) |
 | ![Listening stats](docs/screenshots/stats.png) | <img src="docs/screenshots/phone-home.png" width="49%" alt="Home on a phone"> <img src="docs/screenshots/phone-now-playing.png" width="49%" alt="Now playing on a phone"> |
 
 ![Wrapped: the year as a full-screen story in the covers' colours](docs/screenshots/wrapped.png)
@@ -24,7 +25,10 @@ Some things did not fit in Navidrome's API, such as half-star album ratings and 
 - **Gapless playback** for MP3s in Chrome, Edge and Firefox.
 - **A theme from the album cover.** The whole app takes its colours from the playing cover, with contrast checks so text stays readable.
 - **Listening history and stats**, stored on your server: top lists, a listening clock, charts and a yearly summary.
-- **Radio** from what you play together and **mixes** from the genres and moods you play, with no outside service.
+- **Radio** from what you play together and **mixes** from the genres and moods you play, with no outside service. A dial goes from familiar to new, every pick says why it is there, and skips teach it.
+- **Journeys** from the song playing to another artist, in small steps.
+- **Listen together:** open a room, and friends hear what you play, in time with you, and can add to the queue.
+- **An equalizer** with ten bands, headphone profiles from AutoEq, and even loudness between songs.
 - **Search** that opens when you type, with filters such as `year:90s` and `genre:shoegaze`, and commands after `>`.
 - **Synced lyrics**, a sleep timer, a queue you can reorder, and a mini player.
 - **For friends:** separate accounts, "listening now", and album requests with votes.
@@ -110,7 +114,9 @@ To update, make a backup, then run `git pull` and start the stack again with `up
 
 - Safari, iOS and files other than MP3 have a short gap between tracks.
 - There are no playlists in the app.
-- The spectrum shows on desktop only, because it can stop background playback on phones.
+- The spectrum shows on desktop only, because it can stop background playback on phones. The equalizer works on phones too, but with it on, playback may stop when the screen locks.
+- Even loudness needs ReplayGain tags in the files, and does nothing on iPhones and iPads, where a page can't set the volume.
+- Rooms keep everyone within about a second and a half of each other: right for listening apart, not for two speakers in one room.
 - Ratings are shared: only admins can set them, and everyone sees them.
 - After a reload, the app offers to resume your last session instead of restoring the queue by itself.
 - Sign-in attempts are limited to 10 a minute per address, but other API calls allow 600. Use long passwords.
