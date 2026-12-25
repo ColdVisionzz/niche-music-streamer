@@ -121,3 +121,17 @@
 .after {
   margin-top: 56px;
 }
+/* A few words after a row's name: what it holds. */
+.how {
+  margin-left: 1ch;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--faint);
+}
+@media (max-width: 600px) {
+  .how {
+    display: block;
+    margin: 4px 0 0;
+  }
+}
