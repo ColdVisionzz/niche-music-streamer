@@ -35,11 +35,11 @@ const dayName = (date: string) => {
 /** Leave the way you came, or home when the page was opened directly. */
 const leave = () => ((history.state as { back?: boolean } | null)?.back ? history.back() : navigate('/home'))
 
-/** Night owl from 22:00 or early bird before 08:00, whichever is more; under 10 % of plays, neither. */
-function clockLine(c: Wrapped['clock']): [big: string, label: string, line: string] {
-  if (Math.max(c.nightOwl, c.earlyBird) < 0.1) return [hh(c.peakHour), 'busiest hour', `you listen by day: busiest at ${hh(c.peakHour)}`]
-  if (c.nightOwl >= c.earlyBird) return [pct(c.nightOwl), 'after 22:00', `you’re a night owl: ${pct(c.nightOwl)} after 22:00`]
-  return [pct(c.earlyBird), 'before 08:00', `you’re an early bird: ${pct(c.earlyBird)} before 08:00`]
+/** Night owl from 22:00 to 05:00 or early bird from then to 08:00, whichever is more; under 10 % of plays, neither. */
+function clockLine(c: Wrapped['clock']): string {
+  if (Math.max(c.nightOwl, c.earlyBird) < 0.1) return 'you listen by day'
+  if (c.nightOwl >= c.earlyBird) return `you’re a night owl: ${pct(c.nightOwl)} between 22:00 and 05:00`
+  return `you’re an early bird: ${pct(c.earlyBird)} between 05:00 and 08:00`
 }
 
 /** Wrapped: a year of your play log as a full-screen story, each card in the colours of its album's cover. */
@@ -71,6 +71,13 @@ export function WrappedView({ year: param }: { year?: string }) {
 // The cards remount for the new year, so the year just picked takes focus back.
 let picked = false
 
+// In place, keeping the history entry's state, which says whether there is a page to go back to.
+function pick(year: number) {
+  picked = true
+  history.replaceState(history.state, '', '#/wrapped/' + year)
+  dispatchEvent(new HashChangeEvent('hashchange'))
+}
+
 function Years({ year, years }: { year: number; years: number[] }) {
   if (years.length < 2 && years[0] === year) return null
   return (
@@ -80,7 +87,7 @@ function Years({ year, years }: { year: number; years: number[] }) {
           key={y}
           aria-pressed={y === year}
           ref={y === year && picked ? (b) => void (b && ((picked = false), b.focus({ preventScroll: true }))) : undefined}
-          onClick={() => ((picked = true), location.replace('#/wrapped/' + y))}
+          onClick={() => y !== year && pick(y)}
         >
           {y}
         </button>
@@ -157,14 +164,19 @@ function useThemes(ids: Array<string | undefined>, byId: Map<string, Album>): Th
 
 function Story({ data, byId, songs }: { data: Wrapped; byId: Map<string, Album>; songs?: Song[] }) {
   const player = usePlayer()
-  const [at, setAt] = useState(0)
   const cards = useMemo(() => buildCards(data, byId), [data, byId])
+  // By key: a card that joins once the library is in doesn't change the one being read.
+  const [key, setKey] = useState(cards[0]!.key)
+  const at = Math.max(
+    0,
+    cards.findIndex((c) => c.key === key),
+  )
   const card = cards[at]!
   const themes = useThemes(
     cards.map((c) => c.albumId),
     byId,
   )
-  const step = (by: number) => setAt((i) => Math.min(cards.length - 1, Math.max(0, i + by)))
+  const step = (by: number) => setKey(cards[Math.min(cards.length - 1, Math.max(0, at + by))]!.key)
   const root = useRef<HTMLElement>(null)
 
   // It covers the app, so the app is out of reach until it goes; focus starts here.
@@ -201,22 +213,21 @@ function Story({ data, byId, songs }: { data: Wrapped; byId: Map<string, Album>;
     return () => removeEventListener('keydown', onKey, true)
   })
 
-  // A tap on the card's right half steps on, on its left third back.
+  // A tap steps on, on the card's left third back.
   function tap(e: MouseEvent<HTMLElement>) {
     if ((e.target as HTMLElement).closest('button, a')) return
     step(e.clientX < innerWidth / 3 ? -1 : 1)
   }
 
-  /** The year's top songs, from the library, in order. */
-  function playTop() {
+  /** The year's top songs the library still has, in order. */
+  const topSongs = useMemo(() => {
     const found = new Map<string, Song>()
     for (const x of songs ?? []) {
       const k = trackKeys(x.artist, x.title).base
       if (!found.has(k)) found.set(k, x)
     }
-    const list = data.topSongs.flatMap((x) => found.get(trackKeys(x.artist, x.track).base) ?? [])
-    if (list.length) player.playSongs(list)
-  }
+    return data.topSongs.flatMap((x) => found.get(trackKeys(x.artist, x.track).base) ?? [])
+  }, [songs, data])
 
   return (
     <section
@@ -260,8 +271,8 @@ function Story({ data, byId, songs }: { data: Wrapped; byId: Map<string, Album>;
       <article key={card.key} className={s.card}>
         <Line text={card.line} />
         <div className={s.body}>{card.body}</div>
-        {card.key === 'songs' && !!songs?.length && (
-          <button className={s.cta} onClick={playTop}>
+        {card.key === 'songs' && topSongs.length > 0 && (
+          <button className={s.cta} onClick={() => player.playSongs(topSongs)}>
             <I.Play /> play them
           </button>
         )}
@@ -313,7 +324,7 @@ function Loud({ children: text, echo, room = 52 }: { children: string; echo?: bo
   }
   return (
     <div className={s.fit}>
-      <p className={s.loud} data-echo={echo || undefined} style={{ '--ch': wide, '--lines': lines, '--room': `${room}svh` } as CSSProperties}>
+      <p className={s.loud} data-echo={echo || undefined} style={{ '--ch': wide, '--lines': lines, '--lh': lines > 1 ? 0.98 : 0.86, '--room': `${room}svh` } as CSSProperties}>
         {echo && [3, 2, 1].map((i) => <span key={i} className={s.echo} style={{ '--i': i } as CSSProperties} aria-hidden="true">{text}</span>)}
         <span>{text}</span>
       </p>
@@ -395,7 +406,23 @@ function buildCards(w: Wrapped, byId: Map<string, Album>): Card[] {
               <Cut key={id} albumId={id} byId={byId} tilt={[-7, 5, -3, 8, -5][i]} />
             ))}
           </div>
-          <Strip>wrapped, from {plural(w.plays, 'play')}</Strip>
+          <Strip>wrapped, from {fmt(w.plays)} {w.plays === 1 ? 'play' : 'plays'}</Strip>
+        </div>
+      ),
+    },
+    w.firstSong && {
+      key: 'first',
+      tone: 'dark',
+      line: `it all began on ${dayName(isoDate(new Date(w.firstSong.at * 1000)))} at ${new Date(w.firstSong.at * 1000).toTimeString().slice(0, 5)}, with`,
+      albumId: w.firstSong.song.albumId ?? cover(4),
+      shape: <Rays />,
+      body: (
+        <div className={s.duo}>
+          <Cut albumId={w.firstSong.song.albumId} byId={byId} tilt={5} className={s.hero} />
+          <div className={s.low}>
+            <Loud room={40}>{w.firstSong.song.track}</Loud>
+            <Strip>{w.firstSong.song.artist}</Strip>
+          </div>
         </div>
       ),
     },
@@ -410,7 +437,7 @@ function buildCards(w: Wrapped, byId: Map<string, Album>): Card[] {
           <Loud echo room={60}>{fmt(w.hours * 60)}</Loud>
           <Strip>{Math.round(w.hours * 60) === 1 ? 'minute' : 'minutes'}</Strip>
           <Strip>
-            that’s {fmt(w.hours)} hours, on {fmt(w.days)} days, about {Math.round((w.hours * 60) / Math.max(1, w.days))} min each
+            that’s {fmt(w.hours)} hours on {fmt(w.days)} days, {Math.round((w.hours * 60) / Math.max(1, w.days))} min a day
           </Strip>
         </div>
       ),
@@ -474,8 +501,9 @@ function buildCards(w: Wrapped, byId: Map<string, Album>): Card[] {
         body: (
           <div className={s.duo}>
             <div className={s.stackOf} aria-hidden="true">
-              {Array.from({ length: Math.min(w.loopDay.count, 9) }, (_, i) => (
-                <Cut key={i} albumId={w.loopDay!.song.albumId} byId={byId} tilt={i * 5 - 14} />
+              {/* A sleeve a play, up to what a fan can hold. */}
+              {Array.from({ length: Math.min(w.loopDay.count, 24) }, (_, i) => (
+                <Cut key={i} albumId={w.loopDay!.song.albumId} byId={byId} tilt={(i / (Math.min(w.loopDay!.count, 24) - 1)) * 40 - 26} />
               ))}
             </div>
             <div className={s.low}>
@@ -489,7 +517,7 @@ function buildCards(w: Wrapped, byId: Map<string, Album>): Card[] {
     album && {
       key: 'albums',
       tone: 'paper',
-      line: w.topAlbums.length > 1 ? `the ${w.topAlbums.length} albums it all came from` : 'the album it all came from',
+      line: w.topAlbums.length > 1 ? `your ${w.topAlbums.length} albums of the year` : 'your album of the year',
       albumId: cover(1) === album.albumId ? cover(2) : cover(1),
       shape: <Rings />,
       body: (
@@ -500,7 +528,8 @@ function buildCards(w: Wrapped, byId: Map<string, Album>): Card[] {
               <span className={s.tag}>
                 <b>{i + 1}</b> {a.album}
                 <small>
-                  {a.artist} · {plural(a.plays, 'play')}
+                  {a.artist}
+                  <span className={s.tagPlays}> · {plural(a.plays, 'play')}</span>
                 </small>
               </span>
             </li>
@@ -518,7 +547,7 @@ function buildCards(w: Wrapped, byId: Map<string, Album>): Card[] {
         <ol className={s.styles}>
           {w.styles.map((x, i) => (
             // The bar's share of the widest, never too thin to name.
-            <li key={x.name} style={{ '--i': i, '--w': `${Math.max(12, (x.share / w.styles[0]!.share) * 100)}%`, '--ch': [...x.name].length } as CSSProperties}>
+            <li key={x.name} style={{ '--i': i, '--w': `${Math.max(12, (x.share / w.styles[0]!.share) * 100)}%`, '--ch': Math.max(...w.styles.map((y) => [...y.name].length)) } as CSSProperties}>
               <span>{x.name}</span>
               <span className={s.times}>{pct(x.share)}</span>
             </li>
@@ -529,7 +558,7 @@ function buildCards(w: Wrapped, byId: Map<string, Album>): Card[] {
     {
       key: 'clock',
       tone: 'loud',
-      line: clockLine(w.clock)[2],
+      line: clockLine(w.clock),
       albumId: cover(4),
       shape: null,
       body: <Clock w={w} />,
@@ -553,17 +582,17 @@ function buildCards(w: Wrapped, byId: Map<string, Album>): Card[] {
     },
     {
       key: 'new',
-      tone: 'loud',
+      tone: 'dark',
       line: w.newArtists.count ? 'you let someone new in' : 'you stayed with the ones you knew',
       albumId: w.newArtists.examples[0]?.albumId ?? cover(3),
       shape: <Rings />,
       body: (
         <div className={s.duo}>
           <div className={s.low}>
-            <Loud echo room={60}>
+            <Loud room={56}>
               {fmt(w.newArtists.count)}
             </Loud>
-            <Strip>{w.newArtists.count === 1 ? 'artist for the first time' : 'artists for the first time'}</Strip>
+            <Strip>{w.newArtists.count === 1 ? 'artist you’d never played before' : 'artists you’d never played before'}</Strip>
           </div>
           {w.newArtists.count > 0 && (
             <ul className={s.faces}>
@@ -575,22 +604,6 @@ function buildCards(w: Wrapped, byId: Map<string, Album>): Card[] {
               ))}
             </ul>
           )}
-        </div>
-      ),
-    },
-    w.firstSong && {
-      key: 'first',
-      tone: 'dark',
-      line: `it all began on ${dayName(isoDate(new Date(w.firstSong.at * 1000)))} at ${new Date(w.firstSong.at * 1000).toTimeString().slice(0, 5)}, with`,
-      albumId: w.firstSong.song.albumId ?? cover(4),
-      shape: <Rays />,
-      body: (
-        <div className={s.duo}>
-          <Cut albumId={w.firstSong.song.albumId} byId={byId} tilt={5} className={s.hero} />
-          <div className={s.low}>
-            <Loud room={40}>{w.firstSong.song.track}</Loud>
-            <Strip>{w.firstSong.song.artist}</Strip>
-          </div>
         </div>
       ),
     },
@@ -628,10 +641,7 @@ function Clock({ w }: { w: Wrapped }) {
       </svg>
       <div className={s.low}>
         <Loud room={36}>{hh(w.clock.peakHour)}</Loud>
-        <Strip>your busiest hour</Strip>
-        <Strip>
-          {pct(w.clock.nightOwl)} after 22:00 · {pct(w.clock.earlyBird)} before 08:00
-        </Strip>
+        <Strip>your busiest hour, with {pct(w.clock.hours[w.clock.peakHour]! / w.plays)} of your plays</Strip>
       </div>
     </div>
   )
@@ -642,14 +652,26 @@ function Year({ w }: { w: Wrapped }) {
   const max = Math.max(...w.calendar)
   const offset = (new Date(w.year, 0, 1).getDay() + 6) % 7 // Monday first
   return (
-    <div className={s.year} role="img" aria-label={`${fmt(w.days)} of ${w.calendar.length} days with plays`}>
-      {w.calendar.map((n, i) => (
-        <span
-          key={i}
-          data-run={(i >= w.streakFrom && i < w.streakFrom + w.longestStreak) || undefined}
-          style={{ gridRowStart: i ? undefined : offset + 1, '--a': n ? 0.35 + 0.65 * Math.sqrt(n / max) : 0.1 } as CSSProperties}
-        />
-      ))}
+    <div className={s.yearBox}>
+      <div className={s.year} role="img" aria-label={`${fmt(w.days)} of ${w.calendar.length} days with plays`}>
+        {w.calendar.map((n, i) => (
+          <span
+            key={i}
+            data-run={(i >= w.streakFrom && i < w.streakFrom + w.longestStreak) || undefined}
+            style={{ gridRowStart: i ? undefined : offset + 1, '--a': n ? 0.35 + 0.65 * Math.sqrt(n / max) : 0.1 } as CSSProperties}
+          />
+        ))}
+      </div>
+      <div className={s.months} aria-hidden="true">
+        {Array.from({ length: 12 }, (_, m) => {
+          const day = Math.round((Date.UTC(w.year, m, 1) - Date.UTC(w.year, 0, 1)) / 86_400_000)
+          return (
+            <span key={m} style={{ left: `${(Math.floor((day + offset) / 7) / Math.ceil((w.calendar.length + offset) / 7)) * 100}%` }}>
+              {new Date(w.year, m, 1).toLocaleDateString('en-GB', { month: 'short' }).toLowerCase()}
+            </span>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -670,9 +692,11 @@ function Summary({ w, byId, covers }: { w: Wrapped; byId: Map<string, Album>; co
     facts,
     covers: covers.slice(0, 5).map((id) => client.coverArtUrl(byId.get(id)?.coverArt, coverPx(560))!),
     artists: w.topArtists.map((a) => a.name),
-    songs: w.topSongs.map((x) => x.track),
+    albums: w.topAlbums.map((a) => a.album),
   })
-  // Drawn once the card's palette is in (its colours crossfade over 400 ms).
+  // Drawn once the card's palette is in (its colours crossfade over 400 ms), and again if what is on
+  // it changes: the library's covers and song lengths can come in late.
+  const content = JSON.stringify(image())
   useEffect(() => {
     let live = true
     let url: string | undefined
@@ -689,9 +713,10 @@ function Summary({ w, byId, covers }: { w: Wrapped; byId: Map<string, Album>; co
     return () => {
       live = false
       clearTimeout(id)
+      setPoster(undefined)
       if (url) URL.revokeObjectURL(url)
     }
-  }, [])
+  }, [content])
   const coarse = matchMedia('(pointer: coarse)').matches
   return (
     <div className={s.duo} ref={ref}>

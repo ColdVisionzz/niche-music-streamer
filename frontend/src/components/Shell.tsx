@@ -13,7 +13,7 @@ import { SearchOverlay } from './SearchOverlay'
 import { openShortcuts, PalettePicker, Shortcuts, shortcutsOpen } from './Shortcuts'
 import { ListeningNow } from './ListeningNow'
 import * as I from './Icons'
-import { announce, Announcer, TrackAnnouncer, usePageFocus } from './Announce'
+import { announce, TrackAnnouncer, usePageFocus } from './Announce'
 import { HomeView } from '../views/HomeView'
 import { AlbumsView } from '../views/AlbumsView'
 import { AlbumView } from '../views/AlbumView'
@@ -187,7 +187,6 @@ export function Shell() {
       </nav>
       {search !== null && <SearchOverlay initial={search} onClose={() => setSearch(null)} />}
       {more && <MoreSheet section={section} isAdmin={isAdmin} onClose={() => setMore(false)} />}
-      <Announcer />
       <TrackAnnouncer />
     </div>
   )
