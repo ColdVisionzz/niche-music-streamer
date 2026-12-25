@@ -15,14 +15,14 @@
 | > | Open search in command mode (see below) |
 | \\ | Side panel: the playing track, its queue and lyrics beside the page (1280 px and wider; narrower, Now Playing). Also the player bar's queue button and the `panel` command |
 | ? | Show every shortcut (also `? shortcuts` in the sidebar, or the `shortcuts` command) |
-| Right-click (an album cover or a track row) | Its actions: play, play next, add to queue, start radio, go to the artist, copy link. Shift + right-click keeps the browser's menu |
-| ↑ / ↓, Enter, Shift + Enter (in search) | Move through results, open an album or artist or play a song, queue a song. The `# top result` row comes first: the best match by name across artists, albums and songs, so Enter takes it |
+| Right-click (an album cover or a track row) | Its actions, at the pointer: play, shuffle, play next, add to queue, start radio, go to the artist, copy link. ↑ / ↓ or the letter at a row's end picks one; right-click elsewhere opens that one's instead. The player bar and the cover on Now Playing have it too. Shift + right-click keeps the browser's menu |
+| ↑ / ↓, Enter, Shift + Enter, Ctrl / ⌘ + Enter (in search) | Move through results, open an album or artist or play a song, play a song or album next, add it to the queue (also the two buttons on its row). The `# top result` row comes first: the best match by name across artists, albums and songs, so Enter takes it |
 | Esc | Close search, or leave a text field |
 | Enter (on an album page) | Play the album |
 | ← → ↑ ↓, Home / End (in an album grid; ← → in a home or album-page row) | Move between albums. Tab enters the grid at the album focused last and Tab again leaves it; Enter opens the album, Shift + Enter plays it, the menu key or Shift + F10 opens its actions. Space stays play / pause |
 | Space / Enter, ↑ / ↓, Esc (on a queue row's `⋮⋮` handle) | Lift the row, move it, drop it or put it back. Seek and volume stay off while a row is lifted |
 | Delete / Backspace (on a queue row or its handle) | Remove the row; focus moves to the next one, and **undo** on the toast puts it back |
-| → / Space / Enter, ←, Esc (in wrapped) | Next card, previous card, leave. On a phone, tap the card's right or left half |
+| → / Space / Enter, ←, Esc (in wrapped) | Next card, previous card, leave. Or tap the card: its left third goes back, the rest on |
 
 Shortcuts are ignored while you type in a field. On a phone, the `search` tab opens search. A button or slider that Tab brought focus to keeps its native Space and arrow behaviour; after a click, Space stays play / pause, except on a queue row's `⋮⋮` handle, which keeps Space for lift and drop.
 
