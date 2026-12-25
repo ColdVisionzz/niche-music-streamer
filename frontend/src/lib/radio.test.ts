@@ -74,6 +74,14 @@ describe('pickRadio', () => {
     expect(picks.slice(0, 4).map((s) => s.artist)).toContain('G')
   })
 
+  it('stays on the albums of a mix until their songs run out, then goes on', () => {
+    const within = ['B-0', 'C-0', 'D-0']
+    const picks = pickRadio(input({ seed: { name: 'mix', songs: [library[10]!], within }, queue: [library[10]!], count: 20 }))
+    expect(picks).toHaveLength(20)
+    expect(picks.slice(0, 14).every((s) => within.includes(s.albumId))).toBe(true) // 15 songs less the seed
+    expect(picks.slice(14).some((s) => within.includes(s.albumId))).toBe(false)
+  })
+
   it('keeps every artist to two in any ten, counting the queue, and never repeats an artist back to back', () => {
     const queue = [library[0]!]
     const picks = pickRadio(input({ queue, count: 30 }))

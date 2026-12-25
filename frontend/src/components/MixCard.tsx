@@ -5,7 +5,7 @@ import { cx } from '../lib/format'
 import { useLibrary } from '../lib/library'
 import { loadSongs } from '../lib/songs'
 import { useTrackPlays } from '../lib/playcounts'
-import { discoverySongs, discoveryStation, mixCovers, mixLine, mixSongs, nameMixes, type Mix } from '../lib/mixes'
+import { discoverySongs, discoveryStation, mixCovers, mixLine, mixSongs, type Mix } from '../lib/mixes'
 import { startRadio } from './Radio'
 import { Strip } from './AlbumStrip'
 import { Cover, GRID_COVER } from './Cover'
@@ -18,15 +18,14 @@ import s from './MixCard.module.css'
  * Home's "your mixes" row: a card per mix, each starts a radio seeded by its artists,
  * then discovery, seeded by the unheard albums and the mixes' artists' least played tracks.
  */
-export function MixStrip({ mixes: found, unheard, day }: { mixes: Mix[]; unheard: Album[]; /** dayNumber, so the opening songs are the day's too. */ day: number }) {
+export function MixStrip({ mixes, unheard, day }: { mixes: Mix[]; unheard: Album[]; /** dayNumber, so the opening songs are the day's too. */ day: number }) {
   const { albums } = useLibrary()
   const playsOf = useTrackPlays()
   const { client, notify } = useApp()
   // Every song is a big download, so home doesn't load it: pointing at or focusing the row starts it.
   const warm = () => void loadSongs(client).catch(() => {}) // a click says what went wrong
-  const mixes = useMemo(() => nameMixes(found, albums ?? []), [found, albums])
   const covers = useMemo(() => mixes.map((m) => mixCovers(m, albums ?? [])), [mixes, albums])
-  async function play(name: string, seedOf: (songs: Song[], playsOf: (s: Song) => number) => Song[], albumIds?: string[]) {
+  async function play(name: string, seedOf: (songs: Song[], playsOf: (s: Song) => number) => Song[], albumIds?: string[], within?: string[]) {
     let songs
     try {
       songs = await loadSongs(client)
@@ -36,7 +35,7 @@ export function MixStrip({ mixes: found, unheard, day }: { mixes: Mix[]; unheard
     if (!songs || !playsOf) return notify('the library is still loading')
     const seed = seedOf(songs, playsOf)
     if (!seed.length) return notify('no songs found for this mix', 'error')
-    startRadio({ name, songs: seed, albumIds })
+    startRadio({ name, songs: seed, albumIds, within })
   }
   // shown with any mix (their artists' deep cuts) or unheard album; whether there are deep
   // cuts is known once the songs load, on the click, which says so when there are none.
@@ -46,13 +45,15 @@ export function MixStrip({ mixes: found, unheard, day }: { mixes: Mix[]; unheard
   const list = useRef<HTMLUListElement>(null)
   const ids = [...mixes.map((m, i) => m.name + covers[i]![0]?.coverArt), art[0]?.coverArt].join()
   // The title and line, and the same in the cover's palette, shown where the hover light is (gridLight.ts).
-  const text = (title: string, line: string) => (
+  const text = (title: string, line: string, why?: string) => (
     <span className={cx(strip.text, s.text)}>
       <span className={cx(lib.cardTitle, s.title)}>{title}</span>
       <span className={cx(lib.cardSub, s.sub)}>{line}</span>
+      {why && <span className={lib.cardStats}>{why}</span>}
       <span className={lib.cardTextLit} data-lit-text aria-hidden="true">
         <span className={cx(lib.cardTitle, s.title)}>{title}</span>
         <span className={cx(lib.cardSub, s.sub)}>{line}</span>
+        {why && <span className={lib.cardStats}>{why}</span>}
       </span>
     </span>
   )
@@ -63,7 +64,7 @@ export function MixStrip({ mixes: found, unheard, day }: { mixes: Mix[]; unheard
         ids={ids}
         heading={
           <h2 id="home-mixes" className="section-title">
-            your mixes
+            your mixes <span className={s.how}>from the styles you've played lately</span>
           </h2>
         }
         onPointerEnter={warm}
@@ -74,7 +75,7 @@ export function MixStrip({ mixes: found, unheard, day }: { mixes: Mix[]; unheard
             <button
               className={s.mix}
               aria-label={`Play ${mix.name}: ${mixLine(mix)}`}
-              onClick={() => void play(mix.name, (songs, playsOf) => mixSongs(mix, songs, playsOf, day), covers[i]!.map((a) => a.id))}
+              onClick={() => void play(mix.name, (songs, playsOf) => mixSongs(mix, songs, playsOf, day), mix.albumIds, mix.albumIds)}
             >
               <span className={cx(lib.cardArt, s.collage)} data-one={covers[i]!.length < 4 || undefined} data-lit-art>
                 {covers[i]!.slice(0, covers[i]!.length < 4 ? 1 : 4).map((a) => (
@@ -84,7 +85,7 @@ export function MixStrip({ mixes: found, unheard, day }: { mixes: Mix[]; unheard
                   <I.Play />
                 </span>
               </span>
-              {text(mix.name, mixLine(mix))}
+              {text(mix.name, mixLine(mix), mix.why)}
             </button>
           </li>
         ))}

@@ -1,23 +1,44 @@
-// Mixes on home: your most played artists of the last 90 days, grouped by how
-// often you play them in the same sessions, each an endless radio seeded by the whole group.
+// Mixes on home: the genres and moods you have played most in the last 90 days, each a station
+// kept to the albums of your library that carry them, closest in style and era first. Where the
+// library has no tags to go by, artists you play in the same sessions make up the rest.
 // Pure, so the home row and the tests share it; `day` (dayNumber) makes it stable through a day.
 import type { Album, Song } from '../api/subsonic'
+import { albumGenres } from './facets'
+import type { AlbumPlay } from './home'
 import { artistKey, seededRng } from './radio'
 import { trackKeys } from './normalise'
-import type { Scrobble } from './stats'
 
 export interface Mix {
   name: string
   /** Display names, the most played first. */
   artists: string[]
+  /** The albums the mix plays from, the best fit first. */
+  albumIds: string[]
+  /** What holds it together, for the card: "dream pop · 1988–1996". */
+  why: string
 }
 
 const DAY = 86400
 const WINDOW = 90 * DAY
 /** Fewer plays in the window: no mixes. */
 const MIN_PLAYS = 30
-const TOP = 20
 const MAX = 4
+/** A mix's albums at most, and per artist, so it isn't one discography. */
+const POOL = 30
+const PER_ARTIST = 3
+/** Nearby styles only fill a mix up to this many albums. */
+const ENOUGH = 12
+/** A style needs this many artists in the library to be a mix and not a playlist of one band. */
+const MIN_ARTISTS = 3
+/** How often two styles meet on the same artists (0 to 1) for one to fill out the other's mix. */
+const RELATED = 0.3
+/** From here two styles are one under two names: "shoegaze" and "shoegazing". */
+const SAME = 0.75
+/** Tags that name no style. */
+const NOISE = new Set(['', 'other', 'unknown', 'misc', 'miscellaneous', 'various', 'genre', 'music', 'none'])
+
+// Co-play mixes.
+const TOP = 20
 const NEIGHBOURS = 5
 /** Least co-play affinity (coPlayAffinity, 0 to 1) to pull an artist into a mix. */
 const NEAR = 0.1
@@ -27,75 +48,199 @@ const SOLO_SHARE = 0.25
 /** The local date as one number (20261211), the seed that changes the mixes once a day. */
 export const dayNumber = (d: Date) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()
 
-/**
- * Up to four mixes: take the most played artist left, pull in its five closest neighbours (with
- * a little of the day's jitter in the ranking, so the mixes shift from day to day), repeat.
- * `rows` is the history, newest first; `affinity` takes artistKeys (affinityOf on the whole
- * history, shared with the radio); `inLibrary` keeps out artists the library doesn't have.
- */
-export function mixes(rows: Scrobble[], affinity: (a: string, b: string) => number, inLibrary: (key: string) => boolean, now: number, day: number): Mix[] {
-  const since = now - WINDOW
-  const plays = new Map<string, { name: string; n: number }>()
-  let total = 0
-  for (const r of rows) {
-    if (r.uts < since) break
-    total++
-    const k = artistKey(r.artist)
-    const p = plays.get(k)
-    if (p) p.n++
-    else plays.set(k, { name: r.artist, n: 1 })
+/** "Hip-Hop", "hip hop" and "HipHop" are one style. */
+const styleKey = (tag: string) => tag.toLowerCase().replace(/[^\p{L}\p{N}&]/gu, '')
+
+/** The library by style: what each album carries, who plays it, and how close two styles are. */
+function stylesOf(albums: Album[]) {
+  const label = new Map<string, Map<string, number>>()
+  const own = new Map<string, Set<string>>() // album id -> styles
+  const byArtist = new Map<string, Map<string, number>>()
+  for (const a of albums) {
+    const keys = new Set<string>()
+    for (const tag of [...albumGenres(a), ...(a.moods ?? [])]) {
+      const k = styleKey(tag)
+      if (NOISE.has(k)) continue
+      keys.add(k)
+      const names = label.get(k) ?? new Map<string, number>()
+      label.set(k, names.set(tag.toLowerCase(), (names.get(tag.toLowerCase()) ?? 0) + 1))
+    }
+    own.set(a.id, keys)
+    const artist = artistKey(a.artist)
+    const counts = byArtist.get(artist) ?? new Map<string, number>()
+    for (const k of keys) counts.set(k, (counts.get(k) ?? 0) + 1)
+    byArtist.set(artist, counts)
   }
+  // An untagged album goes by what its artist's others are mostly tagged with.
+  for (const a of albums) {
+    const keys = own.get(a.id)!
+    const [top] = [...byArtist.get(artistKey(a.artist))!].sort((x, y) => y[1] - x[1])
+    if (!keys.size && top) keys.add(top[0])
+  }
+  const count = new Map<string, number>()
+  for (const keys of own.values()) for (const k of keys) count.set(k, (count.get(k) ?? 0) + 1)
+  const artists = new Map<string, Set<string>>()
+  for (const [artist, counts] of byArtist) for (const k of counts.keys()) artists.set(k, (artists.get(k) ?? new Set()).add(artist))
+  return {
+    of: (id: string) => own.get(id) ?? new Set<string>(),
+    all: [...count.keys()],
+    /** Rare says more than common: "shoegaze" over "rock". */
+    weight: (k: string) => Math.log(1 + albums.length / count.get(k)!),
+    artists: (k: string) => artists.get(k)?.size ?? 0,
+    /** Shared artists over the geometric mean of each one's; two at least, one could be a stray tag. */
+    near(a: string, b: string) {
+      const x = artists.get(a)!
+      const y = artists.get(b)!
+      let n = 0
+      for (const k of x) if (y.has(k)) n++
+      return n >= 2 ? n / Math.sqrt(x.size * y.size) : 0
+    },
+    /** As the library mostly writes it, in lower case. */
+    label: (k: string) => [...label.get(k)!].sort((x, y) => y[1] - x[1])[0]![0],
+  }
+}
+
+/** The plays of each album in the window, newest first in `plays`. */
+function recentPlays(plays: AlbumPlay[], now: number) {
+  const n = new Map<string, number>()
+  let total = 0
+  for (const p of plays) {
+    if (p.uts < now - WINDOW) break
+    total++
+    n.set(p.albumId, (n.get(p.albumId) ?? 0) + 1)
+  }
+  return { n, total }
+}
+
+/**
+ * Up to four mixes, each around one style (a genre or mood tag). The style you have played most
+ * lately, counted so a rare one outweighs a broad one, leads; its mix takes the albums that carry
+ * it, then those of the styles nearest to it when there are few, the ones from the years you play
+ * it from first. What that mix covers is set aside and the next style chosen, so the mixes differ.
+ * `affinity` takes artistKeys, for the co-play mixes that fill in where tags run out.
+ */
+export function mixes(plays: AlbumPlay[], albums: Album[], affinity: (a: string, b: string) => number, now: number, day: number): Mix[] {
+  const { n, total } = recentPlays(plays, now)
   if (total < MIN_PLAYS) return []
+  const styles = stylesOf(albums)
   const rng = seededRng(day)
-  const left = [...plays].filter(([k]) => inLibrary(k)).sort(([a, x], [b, y]) => y.n - x.n || (a < b ? -1 : 1)).slice(0, TOP)
+  // The day nudges the order, so the row shifts from day to day without losing the point.
+  const jitter = new Map(styles.all.sort().map((k) => [k, 0.85 + rng() * 0.3]))
+  const played = albums.filter((a) => n.has(a.id))
+  const used = new Set<string>()
+  const taken: string[] = []
+  const skip = new Set<string>()
+  const out: Mix[] = []
+  while (out.length < MAX) {
+    const score = new Map<string, number>()
+    // An album on repeat counts, but not without end: it is one album of the style.
+    for (const a of played) if (!used.has(a.id)) for (const k of styles.of(a.id)) score.set(k, (score.get(k) ?? 0) + Math.min(n.get(a.id)!, 2 * a.songCount) * styles.weight(k) * jitter.get(k)!)
+    const lead = [...score]
+      .filter(([k]) => !skip.has(k) && styles.artists(k) >= MIN_ARTISTS && !taken.some((t) => styles.near(k, t) >= SAME))
+      .sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1))[0]?.[0]
+    if (!lead) break
+    skip.add(lead)
+    const mix = styleMix(lead, albums.filter((a) => !used.has(a.id)), styles, n, rng)
+    if (!mix) continue
+    taken.push(lead)
+    for (const id of mix.albumIds) used.add(id)
+    out.push(mix)
+  }
+  if (out.length < 2) out.push(...togetherMixes(albums.filter((a) => !used.has(a.id)), n, total, affinity, rng).slice(0, MAX - out.length))
+  return out
+}
+
+function styleMix(lead: string, albums: Album[], styles: ReturnType<typeof stylesOf>, n: Map<string, number>, rng: () => number): Mix | undefined {
+  const plays = (a: Album) => n.get(a.id) ?? 0
+  // The years you play this style from: the middle one, each play a vote.
+  const years = albums.flatMap((a) => (a.year && styles.of(a.id).has(lead) ? [{ y: a.year, n: plays(a) }] : [])).sort((a, b) => a.y - b.y)
+  let half = years.reduce((t, x) => t + x.n, 0) / 2
+  const era = years.find((x) => (half -= x.n) <= 0)?.y
+  const near = new Map(styles.all.map((k) => [k, k === lead ? 1 : styles.near(k, lead)]))
+  const fits = albums
+    .flatMap((a) => {
+      const own = [...styles.of(a.id)].map((k) => near.get(k)!)
+      const fit = Math.max(0, ...own)
+      if (fit < RELATED) return []
+      const close = era && a.year ? Math.max(0, 1 - Math.abs(a.year - era) / 20) : 0.3
+      return [{ a, core: fit === 1, score: 3 * fit + 1.5 * close + Math.min(1.5, Math.log2(1 + plays(a)) / 3) + rng() * 0.4 }]
+    })
+    .sort((x, y) => Number(y.core) - Number(x.core) || y.score - x.score || (x.a.id < y.a.id ? -1 : 1))
+  const pool: Album[] = []
+  const per = new Map<string, number>()
+  for (const { a, core } of fits) {
+    const k = artistKey(a.artist)
+    if (pool.length >= (core ? POOL : ENOUGH) || (per.get(k) ?? 0) >= PER_ARTIST) continue
+    per.set(k, (per.get(k) ?? 0) + 1)
+    pool.push(a)
+  }
+  if (per.size < MIN_ARTISTS) return
+  // What else its albums are tagged with, the most common first.
+  const also = new Map<string, number>()
+  for (const a of pool) for (const k of styles.of(a.id)) if (k !== lead && near.get(k)! >= RELATED) also.set(k, (also.get(k) ?? 0) + 1)
+  const others = [...also].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1)).slice(0, 1).map(([k]) => styles.label(k))
+  return { name: `${styles.label(lead)} mix`, artists: byPlays(pool, plays), albumIds: pool.map((a) => a.id), why: [...others, span(pool)].filter(Boolean).join(' · ') }
+}
+
+/** The artists of `pool`, by their plays, then as they come. */
+function byPlays(pool: Album[], plays: (a: Album) => number): string[] {
+  const m = new Map<string, { name: string; n: number }>()
+  for (const a of pool) {
+    const e = m.get(artistKey(a.artist)) ?? { name: a.artist, n: 0 }
+    e.n += plays(a)
+    m.set(artistKey(a.artist), e)
+  }
+  return [...m.values()].sort((x, y) => y.n - x.n).map((x) => x.name)
+}
+
+/** The years most of the albums are from, the outliers left out: "1988–1996". */
+function span(pool: Album[]): string {
+  const years = pool.flatMap((a) => a.year ?? []).sort((a, b) => a - b)
+  if (!years.length) return ''
+  const cut = Math.floor(years.length * 0.15)
+  const [from, to] = [years[cut]!, years[years.length - 1 - cut]!]
+  return from === to ? String(from) : `${from}–${to}`
+}
+
+/**
+ * Without tags: the most played artist left and its five closest neighbours, by how often you
+ * play them in the same sessions (the day jitters the ranking), repeated.
+ */
+function togetherMixes(albums: Album[], n: Map<string, number>, total: number, affinity: (a: string, b: string) => number, rng: () => number): Mix[] {
+  const artists = new Map<string, { name: string; n: number }>()
+  for (const a of albums) {
+    const e = artists.get(artistKey(a.artist)) ?? { name: a.artist, n: 0 }
+    e.n += n.get(a.id) ?? 0
+    artists.set(artistKey(a.artist), e)
+  }
+  const left = [...artists].filter(([, x]) => x.n).sort(([a, x], [b, y]) => y.n - x.n || (a < b ? -1 : 1)).slice(0, TOP)
   const out: Mix[] = []
   while (left.length && out.length < MAX) {
-    const [lead, { name, n }] = left.shift()!
+    const [lead, { name, n: count }] = left.shift()!
     const near = left
       .map((e) => ({ e, aff: affinity(lead, e[0]) }))
       .filter((c) => c.aff >= NEAR)
       .map((c) => ({ ...c, score: c.aff * (0.75 + rng() / 2) }))
       .sort((x, y) => y.score - x.score)
       .slice(0, NEIGHBOURS)
-    if (!near.length && (n < MIN_PLAYS || n < total * SOLO_SHARE)) continue
+    if (!near.length && (count < MIN_PLAYS || count < total * SOLO_SHARE)) continue
     for (const { e } of near) left.splice(left.indexOf(e), 1)
-    out.push({ name: `${name} mix`, artists: [name, ...near.map((c) => c.e[1].name)] })
+    const names = [name, ...near.map((c) => c.e[1].name)]
+    const keys = names.map(artistKey)
+    const own = albums.filter((a) => keys.includes(artistKey(a.artist))).sort((x, y) => (n.get(y.id) ?? 0) - (n.get(x.id) ?? 0))
+    out.push({ name: `${name} mix`, artists: names, albumIds: own.map((a) => a.id), why: near.length ? 'often played together' : 'on repeat lately' })
   }
   return out
 }
 
-/** A genre names the mix when this share of its artists' albums has it. */
-const GENRE_SHARE = 0.6
-
-/**
- * Names the mixes after what's in them: "shoegaze mix" when most of their artists' albums
- * share a genre, else "<lead artist> mix". A genre an earlier mix took falls back to the lead
- * artist, who is in one mix only, so the names stay apart.
- */
-export function nameMixes(list: Mix[], albums: Album[]): Mix[] {
-  const taken = new Set<string>()
-  return list.map((mix) => {
-    const keys = new Set(mix.artists.map(artistKey))
-    const own = albums.filter((a) => keys.has(artistKey(a.artist)))
-    const count = new Map<string, number>()
-    for (const a of own)
-      for (const g of new Set((a.genres?.length ? a.genres.map((x) => x.name) : [a.genre ?? '']).map((x) => x.trim().toLowerCase())))
-        if (g) count.set(g, (count.get(g) ?? 0) + 1)
-    const [genre, n] = [...count].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))[0] ?? ['', 0]
-    const name = genre && n >= own.length * GENRE_SHARE && !taken.has(genre) ? genre : mix.artists[0]!
-    taken.add(name)
-    return { ...mix, name: `${name} mix` }
-  })
-}
-
 /** "A", "A and B", "A, B and more". */
-export const mixLine = ({ artists: [a, b, ...more] }: Mix) => (more.length ? `${a}, ${b} and more` : b ? `${a} and ${b}` : a!)
+export const mixLine = ({ artists: [a, b, ...more] }: Pick<Mix, 'artists'>) => (more.length ? `${a}, ${b} and more` : b ? `${a} and ${b}` : a!)
 
-const newest = (x: Album, y: Album) => (y.year ?? 0) - (x.year ?? 0) || (y.created ?? '').localeCompare(x.created ?? '')
-
-/** The 2×2 collage: each artist's newest album, then their next newest, up to four. */
+/** The 2×2 collage: the best fitting album of each artist, the most played artist first, then their next, up to four. */
 export function mixCovers(mix: Mix, albums: Album[]): Album[] {
-  const by = mix.artists.map((a) => albums.filter((al) => artistKey(al.artist) === artistKey(a)).sort(newest))
+  const byId = new Map(albums.map((a) => [a.id, a]))
+  const pool = mix.albumIds.flatMap((id) => byId.get(id) ?? [])
+  const by = mix.artists.map((a) => pool.filter((al) => artistKey(al.artist) === artistKey(a)))
   const out: Album[] = []
   for (let i = 0; out.length < 4 && by.some((l) => l[i]); i++) for (const l of by) if (l[i] && out.length < 4) out.push(l[i]!)
   return out
@@ -103,13 +248,16 @@ export function mixCovers(mix: Mix, albums: Album[]): Album[] {
 
 /**
  * The songs the mix opens with: one per artist in turn, then a second round, at most six,
- * each drawn from that artist's three most played (the day picks which), one copy of each title.
+ * each drawn from that artist's three most played on the mix's albums (the day picks which), one
+ * copy of each title.
  */
 export function mixSongs(mix: Mix, songs: Song[], playsOf: (s: Song) => number, day: number): Song[] {
   const rng = seededRng(day)
   const keys = mix.artists.map(artistKey)
   const by = keys.map(() => [] as Song[])
+  const ids = new Set(mix.albumIds)
   for (const s of songs) {
+    if (!ids.has(s.albumId)) continue
     const i = keys.indexOf(artistKey(s.artist))
     if (i >= 0) by[i]!.push(s)
   }

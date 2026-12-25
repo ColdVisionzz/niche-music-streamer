@@ -1,8 +1,8 @@
 // Decides when to tell the server a track is "now playing" and when it counts as played.
-// Rules (same as Last.fm): only tracks longer than 30 s scrobble, and a play counts after
-// the listener has actually heard half the track or 4 minutes, whichever comes first.
+// A play counts after the listener has actually heard half the track or 4 minutes, whichever
+// comes first (Last.fm's rule). Tracks of any length count: Last.fm takes none of 30 s or less,
+// but an album's skits and interludes are part of having heard it.
 
-export const MIN_SCROBBLE_DURATION = 30
 export const MAX_THRESHOLD = 240
 // Position jumps larger than this between two updates are treated as seeks, not listening.
 const MAX_STEP = 10
@@ -46,7 +46,7 @@ export class ScrobbleTracker {
     }
     this.lastPosition = position
 
-    if (!this.submitted && this.duration > MIN_SCROBBLE_DURATION && this.listened >= scrobbleThreshold(this.duration)) {
+    if (!this.submitted && this.duration > 0 && this.listened >= scrobbleThreshold(this.duration)) {
       this.submitted = true
       this.send(this.id, true, this.startedAt)
     }
