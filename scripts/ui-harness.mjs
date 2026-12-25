@@ -4,7 +4,7 @@
 //
 // usage:
 //   cd frontend && npx vite --port 5190 &
-//   BASE=http://localhost:5190 node scripts/ui-harness.mjs /tmp/out home albums album/al1 "@click:button:has-text('play')" now
+//   BASE=http://localhost:5190 node scripts/ui-harness.mjs /tmp/out home albums album/al1 "@click:.play-button" now
 // Prints each route's horizontal overflow, PAGEERROR / CONSOLE errors, and writes numbered PNGs to the out dir.
 // Playwright is not a dependency: `npx -y playwright@latest install chromium`, then point PLAYWRIGHT_DIR at the
 // node_modules that holds it (e.g. ~/.npm/_npx/<hash>/node_modules) if `import('playwright')` can't find it.
@@ -22,6 +22,7 @@
 //   ADMIN=0         signed-in user is not an admin
 //   NOW=0|1|2       friends in getNowPlaying: none, one with two players, two (default 2)
 //   STARRED         comma-separated starred song ids (default al1-s2,al5-s0); stars persist across @reload
+//   ART=1           larger geometric covers and shorter names, for screenshots
 //   FAILSTAR=1      star/unstar answer with a Subsonic error
 //   EMPTY=1         no plays and no picks
 //   SPARSE=1        drop the dense day-by-day last year from the history
@@ -86,29 +87,46 @@ fs.mkdirSync(out, { recursive: true })
 
 // --- fake library: 13 artists, 49 albums (al36..al48 never played), 12 songs each; BIG=1 swaps in big() below
 const BIG = process.env.BIG ? big() : null
+const ART = !!process.env.ART
 const words = ['Blue', 'Night', 'Glass', 'Static', 'Ocean', 'Velvet', 'Iron', 'Paper', 'Silent', 'Golden', 'Hollow', 'Electric']
 const artists = BIG?.artists ?? Array.from({ length: 12 }, (_, i) => ({ id: 'ar' + i, name: `${words[i]} ${['Band', 'Collective', 'Orchestra'][i % 3]}`, albumCount: 4 }))
 const G = ['Shoegaze', 'Hip-Hop', 'Electronic', 'Rock', 'Jazz', 'Ambient', 'Shoegaze', 'Electronic', 'Rock', 'Shoegaze', 'Jazz', 'Rock', 'Krautrock', 'Post-Punk', 'Folk', 'Dub', 'Trip-Hop', 'IDM', 'Noise', 'Soul']
 const genreOf = (i) => i % 11 === 5 ? {} : i % 9 === 4 ? { genre: 'Shoegaze', genres: [{ name: 'Shoegaze' }, { name: 'Dream Pop' }] } : i % 13 === 7 ? { genre: 'electronic; Ambient' } : { genre: G[i % G.length] }
 const albums = BIG?.albums ?? Array.from({ length: 48 }, (_, i) => {
   const ar = artists[i % 12]
-  return { id: 'al' + i, name: `${words[(i * 5) % 12]} ${words[(i * 7 + 3 + Math.floor(i / 12)) % 12]}${i % 4 === 0 ? ' and the Very Long Album Title That Wraps' : ''}`, artist: ar.name, artistId: ar.id, coverArt: 'al' + i, songCount: 10, duration: 2400, year: 1970 + i, ...genreOf(i), created: i >= 30 && i < 36 ? new Date(Date.now() - (i - 29) * 2 * 86400e3).toISOString() : '2025-01-01T00:00:00Z', playCount: i >= 30 ? 0 : i }
+  return { id: 'al' + i, name: `${words[(i * 5) % 12]} ${words[(i * 7 + 3 + Math.floor(i / 12)) % 12]}${!ART && i % 4 === 0 ? ' and the Very Long Album Title That Wraps' : ''}`, artist: ar.name, artistId: ar.id, coverArt: 'al' + i, songCount: 10, duration: 2400, year: 1970 + i, ...genreOf(i), created: i >= 30 && i < 36 ? new Date(Date.now() - (i - 29) * 2 * 86400e3).toISOString() : '2025-01-01T00:00:00Z', playCount: i >= 30 ? 0 : i }
 })
 // An artist with a single album.
 if (!BIG) artists.push({ id: 'ar12', name: 'Lone Drone', albumCount: 1 })
 if (!BIG) albums.push({ id: 'al48', name: 'Only One', artist: 'Lone Drone', artistId: 'ar12', coverArt: 'al48', songCount: 10, duration: 2400, genre: 'Noise', created: '2025-01-01T00:00:00Z', playCount: 0 })
-const songsOf = BIG ? (al) => BIG.songs.get(al.id) ?? [] : (al) => Array.from({ length: 12 }, (_, t) => ({ id: `${al.id}-s${t}`, title: ['Arcade', 'Lowlight', 'Morning Static', 'Hum', 'Zero Weather', 'Kite', 'Undertow', 'Fever Dream', 'Cold Open', 'Paper Moon', 'Exit Signs', 'Velvet Hour'][(t * 5 + +al.id.slice(2)) % 12] + (t === 3 ? ' (extended mix featuring someone with a long name)' : ''), album: al.name, albumId: al.id, artist: al.artist, artistId: al.artistId, track: t + 1, discNumber: 1, year: al.year, duration: 180 + t * 13, coverArt: al.coverArt, suffix: 'flac', bitRate: 1411 }))
+const songsOf = BIG ? (al) => BIG.songs.get(al.id) ?? [] : (al) => Array.from({ length: 12 }, (_, t) => ({ id: `${al.id}-s${t}`, title: ['Arcade', 'Lowlight', 'Morning Static', 'Hum', 'Zero Weather', 'Kite', 'Undertow', 'Fever Dream', 'Cold Open', 'Paper Moon', 'Exit Signs', 'Velvet Hour'][(t * 5 + +al.id.slice(2)) % 12] + (!ART && t === 3 ? ' (extended mix featuring someone with a long name)' : ''), album: al.name, albumId: al.id, artist: al.artist, artistId: al.artistId, track: t + 1, discNumber: 1, year: al.year, duration: 180 + t * 13, coverArt: al.coverArt, suffix: 'flac', bitRate: 1411 }))
 const allSongs = albums.flatMap(songsOf)
 if (BIG) console.log(`BIG: ${artists.length} artists, ${albums.length} albums, ${allSongs.length} songs, ${BIG.page.rows.length} plays`)
 
+// ART=1: a flat two- or three-colour geometric cover per id.
+function art(n, x, y) {
+  const hue = (h, s, l) => [0, 8, 4].map((k) => { const a = (k + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(a - 3, 9 - a, 1)))) })
+  const h = (n * 47 + 200) % 360
+  const bg = hue(h, 0.45, n % 3 === 1 ? 0.82 : 0.16), main = hue((h + 30 + (n % 4) * 50) % 360, 0.75, 0.58), extra = hue((h + 180) % 360, 0.5, 0.42)
+  const d = Math.hypot(x - 0.5, y - 0.5)
+  switch (n % 6) {
+    case 0: return Math.hypot(x - 0.5, y - 0.4) < 0.24 ? main : y > 0.64 && Math.floor(y * 28) % 2 ? extra : bg
+    case 1: return d < 0.05 ? extra : d < 0.4 && Math.floor(d * 20) % 2 ? main : bg
+    case 2: return y > 0.62 + 0.16 * Math.sin(x * 9 + n) ? extra : y > 0.42 + 0.1 * Math.sin(x * 6 + n * 2) ? main : bg
+    case 3: return Math.abs(x - 0.5) < (y - 0.18) * 0.55 && y < 0.8 ? (x > 0.5 ? extra : main) : bg
+    case 4: return Math.hypot((x * 4) % 1 - 0.5, (y * 4) % 1 - 0.5) < 0.12 + 0.3 * y ? (Math.floor(x * 4) === n % 4 ? extra : main) : bg
+    default: return Math.floor((x + y) * 5) % 3 === 0 ? main : Math.floor((x - y + 1) * 5) % 4 === 0 ? extra : bg
+  }
+}
 // A 64 px diagonal gradient per id, so covers differ and the theme has colour to pick.
 function png(id) {
   const n = parseInt(id.replace(/\D/g, '') || '0')
   const r = (n * 67) % 256, g = (n * 131) % 256, b = (n * 199) % 256
-  const w = 64
+  const w = ART ? 480 : 64
   const raw = Buffer.alloc((w * 3 + 1) * w)
   for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
     const o = y * (w * 3 + 1) + 1 + x * 3
+    if (ART) { [raw[o], raw[o + 1], raw[o + 2]] = art(n, x / w, y / w); continue }
     const k = (x + y) / (2 * w)
     raw[o] = r * (1 - k) + 255 * k * 0.3; raw[o + 1] = g; raw[o + 2] = b * k + 40
   }
@@ -186,7 +204,7 @@ function rest(endpoint, q) {
     case 'getNowPlaying': {
       const n = +(process.env.NOW ?? 2)
       const at = (al, t, username, minutesAgo, playerId) => ({ ...songsOf(albums[al])[t], username, minutesAgo, playerId, playerName: 'niche' })
-      const friends = [at(4, 3, 'alice', 0, 2), at(4, 1, 'alice', 6, 3), at(9, 0, 'a_member_with_a_long_username', 3, 4)]
+      const friends = [at(4, 3, 'alice', 0, 2), at(4, 1, 'alice', 6, 3), at(9, 0, ART ? 'kit' : 'a_member_with_a_long_username', 3, 4)]
       return ok({ nowPlaying: { entry: [at(0, 0, 'owner', 0, 1), ...friends.slice(0, n === 0 ? 0 : n === 1 ? 2 : 3)] } })
     }
     case 'getUser': return ok({ user: { username: 'owner', adminRole: ADMIN } })
