@@ -1222,7 +1222,7 @@ button.recentRow:hover {
   margin-left: auto;
   padding: 0;
   border: 0;
-  color: var(--faint);
+  color: var(--muted);
 }
 @media (hover: none) {
   .menuItem kbd {
