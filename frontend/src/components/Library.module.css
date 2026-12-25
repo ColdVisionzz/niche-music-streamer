@@ -446,7 +446,7 @@
   margin: var(--s5) 0 var(--s2);
   padding-left: var(--s3);
   font-size: var(--fs-xs);
-  font-weight: 500;
+  font-weight: 400;
   color: var(--muted);
 }
 /* Track list: rows without rules that light up rounded under the pointer, a row of column names
@@ -1680,7 +1680,7 @@ button.recentRow:hover {
   outline: none;
   background: transparent;
   color: var(--text);
-  font: 500 var(--fs-lg) / 1 var(--font);
+  font: 400 var(--fs-lg) / 1 var(--font);
 }
 .overlayInput::placeholder {
   color: var(--faint);

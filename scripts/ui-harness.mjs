@@ -389,6 +389,8 @@ const ctx = await browser.newContext(process.env.DESKTOP
   ? { viewport: { width: W, height: H }, deviceScaleFactor: 2, serviceWorkers: 'block', ...reduced }
   : { ...devices['iPhone 13'], viewport: { width: W, height: H }, serviceWorkers: 'block', defaultBrowserType: undefined, ...reduced })
 await ctx.addInitScript((user) => {
+  // A machine without a network would show the offline line on every page.
+  Object.defineProperty(Navigator.prototype, 'onLine', { get: () => !window.__offline })
   if (!sessionStorage.getItem('niche.session')) sessionStorage.setItem('niche.session', JSON.stringify({ username: user, salt: 'aa', token: 'bb' }))
   // @cold: a first visit. Queued before the app's first open, so it finds an empty database.
   if (sessionStorage.getItem('harness.cold')) {
