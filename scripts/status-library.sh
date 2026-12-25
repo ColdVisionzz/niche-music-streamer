@@ -27,7 +27,7 @@ else
 fi
 echo
 if [ "${ND_LASTFM_ENABLED:-false}" = "true" ] && [ -n "${ND_LASTFM_APIKEY:-}" ]; then
-  echo "  Last.fm        forwarding enabled (link your account once: README, Admin tasks)"
+  echo "  Last.fm        forwarding enabled (link your account once: docs/operations.md)"
 else
   echo "  Last.fm        not configured"
 fi
