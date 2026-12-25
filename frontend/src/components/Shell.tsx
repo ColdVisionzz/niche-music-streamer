@@ -279,11 +279,11 @@ function RouteView({ route }: { route: string[] }) {
     case 'albums':
       return <AlbumsView />
     case 'album':
-      return <AlbumView key={id} id={id!} />
+      return id ? <AlbumView key={id} id={id} /> : <AlbumsView />
     case 'artists':
       return <ArtistsView />
     case 'artist':
-      return <ArtistView key={id} id={id!} />
+      return id ? <ArtistView key={id} id={id} /> : <ArtistsView />
     case 'songs':
       return <SongsView />
     case 'stats':
@@ -304,9 +304,35 @@ function RouteView({ route }: { route: string[] }) {
       // Dev builds only; production drops the branch and the view with it.
       if (import.meta.env.DEV && id === 'theme') return <ThemeDebugView />
       return <HomeView />
-    default:
+    case undefined:
+    case 'home':
+    // Moved by Shell in a moment.
+    case 'search':
+    case 'playlists':
+    case 'playlist':
+    case 'lastfm':
+    case 'perf':
       return <HomeView />
+    default:
+      return <NowhereView />
   }
+}
+
+/** A link that leads to no page: mistyped, or cut short. */
+function NowhereView() {
+  return (
+    <section>
+      <header className={lib.pageHead}>
+        <h1 className={lib.pageTitle}>nothing here</h1>
+      </header>
+      <p>this link doesn't lead to a page.</p>
+      <p>
+        <a className="btn" href={href('home')}>
+          go home
+        </a>
+      </p>
+    </section>
+  )
 }
 
 function isTextInput(el: EventTarget | null) {

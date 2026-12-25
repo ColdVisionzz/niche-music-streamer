@@ -1,5 +1,6 @@
 // Hash routing: #/album/123. No server config needed and no dependency.
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { pathOf } from './hash'
 
 function subscribe(cb: () => void) {
   window.addEventListener('hashchange', cb)
@@ -8,7 +9,7 @@ function subscribe(cb: () => void) {
 
 export function useRoute(): string[] {
   const hash = useSyncExternalStore(subscribe, () => location.hash)
-  return (hash.replace(/^#\/?/, '').split('?')[0] ?? '').split('/').filter(Boolean).map(decodeURIComponent)
+  return pathOf(hash)
 }
 
 /** The current page's `?query`, kept in the hash: `#/albums?genre=shoegaze`. */
