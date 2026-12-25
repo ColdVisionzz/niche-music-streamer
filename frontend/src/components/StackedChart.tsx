@@ -276,7 +276,7 @@ export function Sparkline({ values, label, width = 180, height = 36 }: { values:
     d += `${i && values[i - 1] !== null ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`
   })
   return (
-    <svg width={width} height={height} role="img" aria-label={label} className={s.spark}>
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label={label} className={s.spark}>
       <line x1={0} x2={width} y1={height - 0.5} y2={height - 0.5} className={s.axis} />
       <path d={d} className={s.sparkLine} />
     </svg>
