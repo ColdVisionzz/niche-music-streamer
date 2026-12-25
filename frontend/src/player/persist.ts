@@ -3,7 +3,8 @@
 import { useEffect, useRef } from 'react'
 import type { Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
-import { positionOf, usePlayer, type Player, type Repeat } from './PlayerContext'
+import { positionOf } from './position'
+import { usePlayer, type Player, type Repeat } from './PlayerContext'
 
 export const QUEUE_KEY = 'niche.queue.'
 const MAX_SONGS = 500

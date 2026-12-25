@@ -239,3 +239,10 @@ export const Journey = () => (
     <path d="M7.5 18.5H15a3.25 3.25 0 0 0 0-6.5H9a3.25 3.25 0 0 1 0-6.5h7.5" />
   </Svg>
 )
+/** Down into a tray: kept on this device. `filled` once it is. */
+export const Keep = ({ filled }: { filled?: boolean }) => (
+  <Svg>
+    <path d="M12 4.5V15M7.5 10.5L12 15l4.5-4.5" />
+    <path d="M5 15v3.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V15" fill={filled ? 'currentColor' : 'none'} />
+  </Svg>
+)

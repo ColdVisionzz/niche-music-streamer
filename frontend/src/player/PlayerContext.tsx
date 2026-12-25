@@ -11,10 +11,12 @@ import { connectAudio } from './analyser'
 import { evened, gainDb, useEven } from './loudness'
 import { GaplessFeed, gaplessContainer, type Segment } from './gapless'
 import { moveInQueue } from './queue'
+import { positionOf } from './position'
 import { nextIndex, prevIndex, shouldPreload } from './schedule'
 import { mediaArtwork } from './artwork'
 import { ScrobbleTracker } from './scrobble'
 import { Outbox } from './outbox'
+import { isKept } from '../lib/offline'
 import { forgive, isSkip, recordSkip } from '../lib/skips'
 
 export type Repeat = 'off' | 'all' | 'one'
@@ -77,9 +79,6 @@ export function usePlayer() {
   if (!p) throw new Error('usePlayer outside PlayerProvider')
   return p
 }
-
-/** Seconds into the current track, now. Not a render's value: read it in events and timers. */
-export const positionOf = (p: Pick<Player, 'audio' | 'trackStart' | 'waiting'>) => p.waiting ?? Math.max(0, (p.audio?.currentTime ?? 0) - p.trackStart)
 
 /** Current position, read straight from the audio element so only subscribers re-render. */
 export function usePlaybackTime(): { position: number; duration: number } {
@@ -562,9 +561,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // Find out why: if the server is fine, the file itself is the problem.
       await client.checkServer()
     } catch (err) {
-      if (err instanceof SubsonicError && err.kind === 'network')
-        notify('Connection lost. Press play to resume when you are back online.', 'error')
-      return // auth failures sign the user out via the client
+      if (!(err instanceof SubsonicError) || err.kind !== 'network') return // auth failures sign the user out via the client
+      // Without a connection, on to the next song kept on this device, if there is one.
+      const { q, repeat } = latest.current
+      const order = [...q.queue.keys()].slice(q.index + 1).concat(repeat === 'off' ? [] : [...q.queue.keys()].slice(0, q.index))
+      const here = isKept(song.id) ? undefined : order.find((i) => isKept(q.queue[i]!.id))
+      if (here === undefined) return notify('Connection lost. Press play to resume when you are back online.', 'error')
+      notify('no connection: playing what you kept offline')
+      playAt(here)
+      return
     }
     if (errorStreak.current >= 3) {
       notify('Several tracks in a row failed to play. Playback stopped.', 'error')

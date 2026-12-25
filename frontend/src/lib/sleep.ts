@@ -4,7 +4,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
-import { positionOf, type Player } from '../player/PlayerContext'
+import type { Player } from '../player/PlayerContext'
+import { positionOf } from '../player/position'
 
 /** A time to stop at (ms since the epoch), or the end of a song or album (its id). */
 export type Sleep = { at: number } | { end: 'track' | 'album'; id: string }

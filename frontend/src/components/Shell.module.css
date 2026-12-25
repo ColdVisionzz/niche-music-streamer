@@ -265,6 +265,11 @@ button.navLink:hover {
   font-size: var(--fs-sm);
   color: var(--muted);
 }
+.offline a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .offline::before {
   content: '';
   width: 8px;

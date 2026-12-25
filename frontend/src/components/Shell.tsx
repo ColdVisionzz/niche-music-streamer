@@ -1,4 +1,4 @@
-import { Component, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href, restoreScroll, useBackCloses, useRoute } from '../lib/router'
@@ -30,8 +30,11 @@ const StatsView = lazy(() => import('../views/StatsView').then((m) => ({ default
 const AdminView = lazy(() => import('../views/AdminView').then((m) => ({ default: m.AdminView })))
 const ImportView = lazy(() => import('../views/ImportView').then((m) => ({ default: m.ImportView })))
 const WishlistView = lazy(() => import('../views/WishlistView').then((m) => ({ default: m.WishlistView })))
+const OfflineView = lazy(() => import('../views/OfflineView').then((m) => ({ default: m.OfflineView })))
 const WrappedView = lazy(() => import('../views/WrappedView').then((m) => ({ default: m.WrappedView })))
 const ThemeDebugView = lazy(() => import('../views/ThemeDebugView').then((m) => ({ default: m.ThemeDebugView })))
+import { useKept } from '../lib/offline'
+import { useOnline } from '../lib/online'
 import lib from './Library.module.css'
 
 type NavItem = { key: string; label: string; icon: () => ReactNode }
@@ -44,6 +47,7 @@ const NAV: NavItem[] = [
 // The sidebar's second group, and the phone's "more" sheet: the same sections in both.
 const EXTRA: NavItem[] = [
   { key: 'stats', label: 'stats', icon: I.Stats },
+  { key: 'offline', label: 'offline', icon: () => <I.Keep /> },
   { key: 'wishlist', label: 'wishlist', icon: I.Wishlist },
 ]
 // Ratings are the owner's; the sidecar refuses writes from other accounts anyway.
@@ -55,7 +59,7 @@ const ADMIN: NavItem[] = [
 // The phone tab bar's links; search and "more" follow them. "more" holds the sections below.
 // Home took the first tab and stats moved into "more", so the bar keeps six.
 const TABS = NAV
-const MORE = ['stats', 'wishlist', 'admin', 'import']
+const MORE = ['stats', 'offline', 'wishlist', 'admin', 'import']
 
 /** The wordmark's mark: three level bars, the app's one logo. */
 const Mark = () => (
@@ -81,19 +85,11 @@ const navLink = (n: NavItem, section: string) => (
   </a>
 )
 
-const subscribeOnline = (cb: () => void) => {
-  window.addEventListener('online', cb)
-  window.addEventListener('offline', cb)
-  return () => {
-    window.removeEventListener('online', cb)
-    window.removeEventListener('offline', cb)
-  }
-}
-
 export function Shell() {
   const route = useRoute()
   const section = route[0] ?? 'home'
-  const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine)
+  const online = useOnline()
+  const keptSongs = Object.keys(useKept().songs).length
   const { client, signOut } = useApp()
   // The search overlay's starting text, or null when it is closed.
   const [search, setSearch] = useState<string | null>(null)
@@ -159,7 +155,7 @@ export function Shell() {
       </aside>
 
       <main className={s.main} id="main" tabIndex={-1} ref={main}>
-        {!online && <div className={s.offline}>you're offline. browsing and playback resume when the connection returns.</div>}
+        {!online && <div className={s.offline}>{keptSongs ? (<span>you're offline. <a href={href('offline')}>what you kept</a> plays on.</span>) : "you're offline. browsing and playback resume when the connection returns."}</div>}
         <PageBoundary key={route.join('/')}>
           <Suspense fallback={null}>
             <RouteView route={route} />
@@ -296,6 +292,8 @@ function RouteView({ route }: { route: string[] }) {
       return <ImportView />
     case 'join':
       return <JoinView />
+    case 'offline':
+      return <OfflineView />
     case 'wishlist':
       return <WishlistView />
     case 'wrapped':

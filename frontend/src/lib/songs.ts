@@ -1,9 +1,10 @@
 // Every song, for the songs page's sorting. Loaded once, cached in IndexedDB and
 // refreshed in the background, like the album list (library.ts).
 import { useEffect, useSyncExternalStore } from 'react'
-import type { Client, Song } from '../api/subsonic'
+import { SubsonicError, type Album, type Client, type Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { idbGet, idbSet } from './idb'
+import { savedAlbum } from './library'
 
 interface SongsState {
   songs?: Song[]
@@ -74,6 +75,22 @@ export function loadSongs(client: Client): Promise<Song[] | undefined> {
     if (!state.songs && state.error) throw state.error
     return state.songs
   })
+}
+
+/**
+ * An album from the server, or, when the server can't be reached, from the lists kept in this
+ * browser: enough to open it and play what is kept offline.
+ */
+export async function getAlbum(client: Pick<Client, 'getAlbum' | 'credentials'>, all: () => Promise<Song[] | undefined>, id: string): Promise<Album & { song: Song[] }> {
+  try {
+    return await client.getAlbum(id)
+  } catch (err) {
+    if (!(err instanceof SubsonicError) || err.kind !== 'network') throw err
+    const album = await savedAlbum(client.credentials.username, id)
+    const song = album && (await all().catch(() => undefined))?.filter((s) => s.albumId === id)
+    if (!album || !song?.length) throw err
+    return { ...album, song: song.sort((a, b) => (a.discNumber ?? 1) - (b.discNumber ?? 1) || (a.track ?? 0) - (b.track ?? 0)) }
+  }
 }
 
 /** Forget the in-memory list, for sign-out. (session.ts clears the IndexedDB copy.) */

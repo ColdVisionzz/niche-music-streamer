@@ -2298,3 +2298,22 @@ button.recentRow:hover {
     padding: var(--s3) var(--s4) var(--s4);
   }
 }
+
+/* Keeping music offline (Keep.tsx): the count beside the ↓, and a bar drawn in characters. */
+.keeping {
+  margin-left: calc(-1 * var(--s2));
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.charBar {
+  white-space: nowrap;
+  color: var(--faint);
+}
+.charBar b {
+  color: var(--accent);
+}
+/* Without a connection, the songs that aren't on this device step back. */
+.away {
+  opacity: 0.45;
+}

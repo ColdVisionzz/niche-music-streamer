@@ -29,7 +29,8 @@ export function clearSession() {
 
 /** On sign-out only (not on sign-in): covers cached by sw.js are served without auth. */
 export function clearCaches() {
-  void globalThis.caches?.delete(COVER_CACHE).catch(() => {})
+  // The app's own files (shell-v1) stay: nothing in them is anyone's.
+  for (const name of [COVER_CACHE, 'audio-v1']) void globalThis.caches?.delete(name).catch(() => {})
   void idbClear()
   localStorage.removeItem('niche.warmedCovers')
   // The saved queue (player/persist.ts), recent search picks (SearchOverlay), skipped songs (lib/skips.ts) and the last request news seen (home) and plays not sent yet (player/outbox.ts), for every user that signed in here.

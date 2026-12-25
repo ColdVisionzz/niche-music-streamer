@@ -74,6 +74,11 @@ export function setAudioLoading(v: boolean) {
   audioLoading = v
 }
 
+/** Resolves once no track is waiting for its first sound: anything that can wait lets it have the line. */
+export async function songQuiet() {
+  while (audioLoading) await sleep(250)
+}
+
 // The grid's display order (warmFirst): the warm-up fetches those covers first.
 let warmOrder: string[] = []
 
@@ -119,7 +124,7 @@ async function warmCovers(client: Client, albums: Album[]) {
   async function worker() {
     for (let id = next(); id; id = next()) {
       await idle()
-      while (audioLoading) await sleep(250)
+      await songQuiet()
       if (loadedFor !== client) return
       try {
         const res = await fetch(client.coverArtUrl(id, px)!)
@@ -135,6 +140,11 @@ async function warmCovers(client: Client, albums: Album[]) {
   await Promise.all(Array.from({ length: WARM_PARALLEL }, worker))
   save()
 }
+
+/** One of the albums loaded so far, outside React. */
+export const loadedAlbum = (id: string) => state.albums?.find((a) => a.id === id)
+/** The same, or from the last visit's list while this one's is still on its way. */
+export const savedAlbum = async (user: string, id: string) => loadedAlbum(id) ?? (await idbGet<Album[]>('albums:' + user))?.find((a) => a.id === id)
 
 /** Every album in the library. `albums` is undefined until the cache or the server answers. */
 function useLoad() {

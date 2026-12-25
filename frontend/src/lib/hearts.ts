@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import type { Song } from '../api/subsonic'
 import { useApp, type AppContextValue } from '../AppContext'
 import { commands, type Command } from './commands'
+import { idbGet, idbSet } from './idb'
 
 interface HeartsState {
   /** By id; the songs as getStarred2 (or the heart) gave them. */
@@ -32,12 +33,16 @@ function put(song: Song, on: boolean) {
 
 export async function loadHearts(app: App) {
   loadedFor = app
+  const key = 'hearts:' + app.client.credentials.username
   try {
-    const songs = await app.client.getStarred2()
-    if (loadedFor === app) set({ songs: Object.fromEntries(songs.map((x) => [x.id, x])) })
+    const songs = Object.fromEntries((await app.client.getStarred2()).map((x) => [x.id, x]))
+    if (loadedFor !== app) return
+    set({ songs })
+    void idbSet(key, songs)
   } catch (error) {
-    // Hearts still work after a failed load; the ones already there just don't show.
-    if (loadedFor === app) set({ songs: state.songs ?? {}, error: error as Error })
+    // The ones from last time, as when offline. Without them hearts still work; they just don't show.
+    const saved = await idbGet<Record<string, Song>>(key)
+    if (loadedFor === app) set({ songs: state.songs ?? saved ?? {}, error: error as Error })
   }
 }
 
