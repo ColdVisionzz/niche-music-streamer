@@ -2,12 +2,12 @@
 
 /**
  * `cols` levels from 0 to 1. Bins are grouped on a log scale, so bass and treble each get a
- * fair share of the columns; the top bins (mostly silence in MP3s) are left out.
+ * fair share of the columns; the top bins (mostly silence in MP3s) are left out unless asked for.
  */
-export function levels(bins: ArrayLike<number>, cols: number, sampleRate = 44100): number[] {
+export function levels(bins: ArrayLike<number>, cols: number, sampleRate = 44100, from = 40, to = 16000): number[] {
   const n = bins.length
-  const lo = Math.max(1, Math.round((40 / (sampleRate / 2)) * n)) // 40 Hz
-  const hi = Math.min(n, Math.round((16000 / (sampleRate / 2)) * n)) // 16 kHz
+  const lo = Math.max(1, Math.round((from / (sampleRate / 2)) * n))
+  const hi = Math.min(n, Math.round((to / (sampleRate / 2)) * n))
   const out: number[] = []
   for (let c = 0; c < cols; c++) {
     const a = Math.floor(lo * (hi / lo) ** (c / cols))

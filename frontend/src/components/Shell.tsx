@@ -8,6 +8,7 @@ import { useIsAdmin } from '../lib/admin'
 import { PlayerBar } from './PlayerBar'
 import { SidePanel, toggleQueue } from './SidePanel'
 import { LyricsFull, openLyrics } from './LyricsFull'
+import { openSound, Sound } from './Sound'
 import { getHearts, setHeart } from '../lib/hearts'
 import { SearchOverlay } from './SearchOverlay'
 import { openShortcuts, PalettePicker, Shortcuts, shortcutsOpen } from './Shortcuts'
@@ -167,6 +168,7 @@ export function Shell() {
 
       <SidePanel />
       <LyricsFull />
+      <Sound />
       <PlayerBar />
 
       <nav className={s.tabs} aria-label="Library">
@@ -222,6 +224,11 @@ function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: b
               {n.label}
             </a>
           ))}
+          {/* Once this sheet's Back entry is gone, or closing it would close the next. */}
+          <button className={s.navLink} aria-haspopup="dialog" onClick={() => (addEventListener('popstate', openSound, { once: true }), ref.current?.close())}>
+            <I.Faders />
+            equalizer and loudness
+          </button>
         </nav>
         <PalettePicker />
         <div className={s.moreAccount}>

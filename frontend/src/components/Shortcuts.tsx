@@ -31,7 +31,7 @@ const KEYS: [keys: string[], action: string][] = [
   [['Shift', 'Y'], 'lyrics, full screen'],
   [['/'], 'search'],
   [['a–z', '0–9'], 'search, starting with that character'],
-  [['>'], 'commands: sleep 30, shuffle on, go stats …'],
+  [['>'], 'commands: sleep 30, eq bass, go stats …'],
   [['\\'], 'side panel: queue and lyrics (now playing in a narrow window)'],
   [['?'], 'this sheet'],
   [['Esc'], 'close, or leave a text field'],

@@ -89,6 +89,16 @@
   text-transform: lowercase;
   transition: background-color var(--t), color var(--t);
 }
+button.navLink {
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  scale: none;
+}
+button.navLink:hover {
+  background: var(--hover);
+}
 .navLink svg {
   flex: none;
 }
