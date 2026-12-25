@@ -400,7 +400,7 @@ export function TogetherTag() {
 
 /** #/join/<host>, from a link: one button, as a browser only plays sound after a click. */
 export function JoinView() {
-  const host = decodeURIComponent(useRoute()[1] ?? '').toLowerCase()
+  const host = (useRoute()[1] ?? '').toLowerCase()
   const { client } = useApp()
   const now = useTogether()
   const list = useRooms(3000)
