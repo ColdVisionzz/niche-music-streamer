@@ -11,6 +11,7 @@ import { connectAudio } from './analyser'
 import { GaplessFeed, gaplessContainer, type Segment } from './gapless'
 import { moveInQueue } from './queue'
 import { nextIndex, prevIndex, shouldPreload } from './schedule'
+import { mediaArtwork } from './artwork'
 import { ScrobbleTracker } from './scrobble'
 
 export type Repeat = 'off' | 'all' | 'one'
@@ -511,13 +512,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       title: current.title,
       artist: current.artist,
       album: current.album,
-      // The grid-size image, which is cached already; another size would be a cold request.
-      artwork: [
-        {
-          src: new URL(client.coverArtUrl(currentCover ?? undefined, coverPx(GRID_COVER)) ?? '/favicon.svg', location.href).href,
-          sizes: `${coverPx(GRID_COVER)}x${coverPx(GRID_COVER)}`,
-        },
-      ],
+      artwork: mediaArtwork(client.coverArtUrl(currentCover ?? undefined, coverPx(GRID_COVER)), currentCover !== null, current.id, coverPx(GRID_COVER)),
     })
   }, [client, current, currentCover])
 
