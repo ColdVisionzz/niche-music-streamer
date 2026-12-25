@@ -17,7 +17,9 @@ export interface Wrapped {
   days: number
   topArtists: Array<{ name: string; plays: number; top: WrappedSong & { plays: number }; albumId?: string }>
   topAlbums: Array<{ artist: string; album: string; plays: number; albumId?: string }>
-  topSong?: WrappedSong & { plays: number }
+  topSongs: Array<WrappedSong & { plays: number }>
+  /** The genres and moods of what you played, most first; a play of an album with two counts half for each. */
+  styles: Array<{ name: string; share: number }>
   /** The most plays of one song on one local day; only when it's 2 or more. */
   loopDay?: { song: WrappedSong; date: string; count: number }
   /** Artists whose first play ever is in this year; examples are the most played of them. */
@@ -25,6 +27,9 @@ export interface Wrapped {
   /** Shares of plays from 22:00 and before 08:00, the busiest hour, and plays per hour. */
   clock: { nightOwl: number; earlyBird: number; peakHour: number; hours: number[] }
   longestStreak: number
+  /** Plays per day from 1 January, and where the longest run starts in it. */
+  calendar: number[]
+  streakFrom: number
   firstSong?: { song: WrappedSong; at: number }
   /** Every year with plays, newest first. */
   yearsWithData: number[]
@@ -76,7 +81,7 @@ export function offeredYear(rows: Scrobble[], now: Date): number | undefined {
   return year !== undefined && between(rows, ...yearBounds(year)).length >= 50 ? year : undefined
 }
 
-export function wrapped(all: Scrobble[], year: number, albumOf: (r: Scrobble) => string | undefined, secondsOf: (r: Scrobble) => number): Wrapped {
+export function wrapped(all: Scrobble[], year: number, albumOf: (r: Scrobble) => string | undefined, secondsOf: (r: Scrobble) => number, stylesOf: (albumId: string) => string[] = () => []): Wrapped {
   const [from, to] = yearBounds(year)
   const rows = between(all, from, to)
   const localDate = localDays()
@@ -96,7 +101,17 @@ export function wrapped(all: Scrobble[], year: number, albumOf: (r: Scrobble) =>
     .slice(0, 5)
     .map((t) => ({ artist: t.row.artist, album: t.row.album, plays: t.plays, albumId: albumOf(t.row) }))
   const songs = rows.map((r) => itemName(r, 'track'))
-  const songTop = most(rows, (_, i) => songs[i]!)
+  const topSongs = [...count(rows, (_, i) => songs[i]!).values()].sort(before).slice(0, 5).map(top)
+
+  const styled = new Map<string, number>()
+  let tagged = 0
+  for (const r of rows) {
+    const id = albumOf(r)
+    const names = id ? [...new Set(stylesOf(id).map((x) => x.toLowerCase()))] : []
+    if (names.length) tagged++
+    for (const name of names) styled.set(name, (styled.get(name) ?? 0) + 1 / names.length)
+  }
+  const styles = [...styled].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1)).slice(0, 5).map(([name, n]) => ({ name, share: n / tagged }))
 
   const loop = most(rows, (r, i) => `${localDate(r.uts)}\0${songs[i]}`)
   const loopDay = loop && loop.plays > 1 ? { song: song(loop.row), date: localDate(loop.row.uts), count: loop.plays } : undefined
@@ -120,9 +135,12 @@ export function wrapped(all: Scrobble[], year: number, albumOf: (r: Scrobble) =>
   const share = (h: number[]) => (rows.length ? h.reduce((a, b) => a + b, 0) / rows.length : 0)
 
   // a Set of local dates walked day by day; 366 lookups, no calendar grid needed.
-  const played = new Set(rows.map((r) => localDate(r.uts)))
-  const days: Array<{ plays: number }> = []
-  for (let d = new Date(year, 0, 1); d.getFullYear() === year; d = new Date(year, d.getMonth(), d.getDate() + 1)) days.push({ plays: played.has(isoDate(d)) ? 1 : 0 })
+  const played = new Map<string, number>()
+  for (const r of rows) played.set(localDate(r.uts), (played.get(localDate(r.uts)) ?? 0) + 1)
+  const calendar: number[] = []
+  for (let d = new Date(year, 0, 1); d.getFullYear() === year; d = new Date(year, d.getMonth(), d.getDate() + 1)) calendar.push(played.get(isoDate(d)) ?? 0)
+  const longestStreak = streaks(calendar.map((plays) => ({ plays }))).longest
+  const streakFrom = calendar.findIndex((_, i) => calendar.slice(i, i + longestStreak).every(Boolean))
 
   const first = rows.reduce<Scrobble | undefined>((a, r) => (!a || r.uts < a.uts ? r : a), undefined)
   return {
@@ -132,11 +150,14 @@ export function wrapped(all: Scrobble[], year: number, albumOf: (r: Scrobble) =>
     days: played.size,
     topArtists,
     topAlbums,
-    topSong: songTop && top(songTop),
+    topSongs,
+    styles,
     loopDay,
     newArtists: { count: fresh.length, examples: fresh.slice(0, 3).map((a) => ({ name: a.key, albumId: albumOf(a.row) })) },
     clock: { nightOwl: share(hours.slice(22)), earlyBird: share(hours.slice(0, 8)), peakHour: hours.indexOf(Math.max(...hours)), hours },
-    longestStreak: streaks(days).longest,
+    longestStreak,
+    calendar,
+    streakFrom,
     firstSong: first && { song: song(first), at: first.uts },
     yearsWithData: yearsWithData(all),
   }

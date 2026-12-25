@@ -1,21 +1,18 @@
-// Wrapped as an image: the summary card drawn to a 1080×1350 PNG with Canvas 2D, in the
-// page font and the card's own colours, to save or send. Only glyphs the JetBrains Mono subsets have:
-// the clock's bars are rectangles, not block characters.
+// Wrapped as an image: a poster of the year, 1080×1920 (a phone's story), drawn with Canvas 2D in the
+// page font and the last card's own colours, to save or send.
 
 export interface WrappedImage {
   year: number
   facts: Array<[value: string, label: string]>
-  tops: Array<{ label: string; title: string; by?: string; cover?: string }>
-  five: Array<{ name: string; plays: string }>
-  /** Plays per hour, 0–23, and the busiest one. */
-  hours: number[]
-  peakHour: number
-  clockLine: string
+  /** Up to five, thrown over the top. */
+  covers: string[]
+  artists: string[]
+  songs: string[]
 }
 
 const W = 1080
-const H = 1350
-const PAD = 72
+const H = 1920
+const PAD = 64
 const FONT = '"JetBrains Mono", ui-monospace, monospace'
 const font = (px: number, bold = false) => `${bold ? 700 : 400} ${px}px ${FONT}`
 
@@ -50,21 +47,17 @@ async function image(url: string | undefined) {
   }
 }
 
-/** Draws the summary in `card`'s computed colours and returns the PNG. */
+/** Draws the poster in `card`'s computed colours and returns the PNG. */
 export async function wrappedImage(data: WrappedImage, card: Element): Promise<Blob> {
   const css = getComputedStyle(card)
   const c = (name: string) => css.getPropertyValue(name).trim()
-  const bg = c('--bg')
-  const text = c('--text')
-  const muted = c('--muted')
-  const faint = c('--faint')
-  const accent = c('--accent')
-  const accentLine = c('--accent-line')
+  const ground = c('--accent')
+  const ink = c('--on-accent')
 
   // Fontsource splits the font by unicode range; ask for every subset the text needs.
+  // Without it the poster is still worth having, in the system's monospace.
   const all = JSON.stringify(data)
-  await Promise.all([document.fonts.load(font(48), all), document.fonts.load(font(48, true), all)])
-  const covers = await Promise.all(data.tops.map((t) => image(t.cover)))
+  const [covers] = await Promise.all([Promise.all(data.covers.map(image)), ...[false, true].map((bold) => document.fonts.load(font(48, bold), all).catch(() => {}))])
 
   const canvas = document.createElement('canvas')
   canvas.width = W
@@ -72,105 +65,94 @@ export async function wrappedImage(data: WrappedImage, card: Element): Promise<B
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('no canvas')
   const measure = (s: string) => ctx.measureText(s).width
-  const write = (s: string, x: number, y: number, px: number, color: string, opts: { bold?: boolean; max?: number; align?: CanvasTextAlign } = {}) => {
+  const write = (s: string, x: number, y: number, px: number, opts: { bold?: boolean; max?: number; color?: string } = {}) => {
     ctx.font = font(px, opts.bold)
-    ctx.fillStyle = color
-    ctx.textAlign = opts.align ?? 'left'
+    ctx.fillStyle = opts.color ?? ink
     ctx.fillText(opts.max ? fitText(s, opts.max, measure) : s, x, y)
     return measure(s)
   }
   const inner = W - 2 * PAD
-  // The card's --line: the text at 14 %.
-  const rule = (y: number, x = PAD, width = inner) => {
-    ctx.globalAlpha = 0.14
-    ctx.fillStyle = text
-    ctx.fillRect(x, y, width, 2)
-    ctx.globalAlpha = 1
+
+  ctx.fillStyle = ground
+  ctx.fillRect(0, 0, W, H)
+  // Rays from behind the covers.
+  ctx.fillStyle = ink
+  ctx.globalAlpha = 0.12
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * 2 * Math.PI
+    ctx.beginPath()
+    ctx.moveTo(W / 2, 470)
+    ctx.lineTo(W / 2 + 2400 * Math.cos(a), 470 + 2400 * Math.sin(a))
+    ctx.lineTo(W / 2 + 2400 * Math.cos(a + 0.18), 470 + 2400 * Math.sin(a + 0.18))
+    ctx.fill()
+  }
+  ctx.globalAlpha = 1
+
+  // The covers, cut out: a thick edge and a hard shadow. The first last, on top.
+  const spots: Array<[x: number, y: number, size: number, tilt: number]> = [
+    [540, 440, 470, -4],
+    [230, 300, 330, -9],
+    [860, 290, 340, 7],
+    [220, 660, 320, 6],
+    [870, 670, 330, -7],
+  ]
+  for (let i = Math.min(covers.length, spots.length) - 1; i >= 0; i--) {
+    const [x, y, size, tilt] = spots[i]!
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate((tilt * Math.PI) / 180)
+    ctx.fillStyle = ink
+    ctx.fillRect(-size / 2 + 6, -size / 2 + 6, size + 14, size + 14)
+    ctx.fillRect(-size / 2 - 8, -size / 2 - 8, size + 16, size + 16)
+    ctx.fillStyle = ground
+    ctx.fillRect(-size / 2, -size / 2, size, size)
+    if (covers[i]) ctx.drawImage(covers[i]!, -size / 2, -size / 2, size, size)
+    ctx.restore()
   }
 
-  ctx.fillStyle = bg
-  ctx.fillRect(0, 0, W, H)
-  ctx.strokeStyle = accentLine
-  ctx.lineWidth = 4
-  ctx.strokeRect(2, 2, W - 4, H - 4)
-  ctx.textBaseline = 'alphabetic'
-
-  // > your 2026, wrapped
-  const gt = write('> ', PAD, 126, 34, accent)
-  write(`your ${data.year}, wrapped`, PAD + gt, 126, 34, text)
-
-  // The year, big.
-  ctx.font = font(220, true)
-  ctx.letterSpacing = '-12px'
-  const yearW = write(String(data.year), PAD - 6, 330, 220, accent, { bold: true })
+  // The year, echoed upward in outline.
+  ctx.font = font(430, true)
+  ctx.letterSpacing = '-26px'
+  const year = String(data.year)
+  const px = sizeToFit(430, measure(year) - 26, inner)
+  ctx.font = font(px, true)
+  ctx.lineJoin = 'round'
+  for (let i = 3; i >= 0; i--) {
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 7
+    ctx.fillStyle = i ? ground : ink
+    if (i) ctx.strokeText(year, PAD - 14, 1180 - i * 52)
+    ctx.fillText(year, PAD - 14, 1180 - i * 52)
+  }
   ctx.letterSpacing = '0px'
-  write('wrapped', PAD + yearW + 12, 330, 40, muted)
 
-  // Six facts, three to a row.
-  const col = inner / 3
-  let y = 372
-  rule(y)
+  // Two lists side by side.
+  const col = (inner - 40) / 2
+  const list = (title: string, names: string[], x: number) => {
+    ctx.font = font(28, true)
+    ctx.fillStyle = ink
+    ctx.fillRect(x, 1236, measure(title) + 28, 46)
+    write(title, x + 14, 1269, 28, { bold: true, color: ground })
+    names.slice(0, 5).forEach((name, i) => {
+      const n = write(`${i + 1} `, x, 1340 + i * 54, 34)
+      write(name, x + n, 1340 + i * 54, 34, { bold: true, max: col - n })
+    })
+  }
+  list('top artists', data.artists, PAD)
+  list('top songs', data.songs, PAD + col + 40)
+
+  // Four facts, two to a row.
+  ctx.fillStyle = ink
+  ctx.fillRect(PAD, 1596, inner, 6)
   data.facts.forEach(([value, label], i) => {
-    const x = PAD + (i % 3) * col
-    const top = y + Math.floor(i / 3) * 120
-    ctx.font = font(64, true)
-    const px = sizeToFit(64, measure(value), col - 24)
-    write(value, x, top + 70, px, accent, { bold: true })
-    write(label, x, top + 102, 22, muted, { max: col - 24 })
-    if (i % 3 === 2) rule(top + 120)
+    const x = PAD + (i % 2) * (col + 40)
+    const y = 1634 + Math.floor(i / 2) * 104
+    write(label, x, y, 24)
+    ctx.font = font(58, true)
+    write(value, x, y + 54, sizeToFit(58, measure(value), col), { bold: true })
   })
 
-  // Top artist, album and song, each over its cover.
-  y += 2 * 120 + 36
-  const gap = 36
-  const cell = (inner - 2 * gap) / 3
-  const art = 160
-  data.tops.forEach((t, i) => {
-    const x = PAD + i * (cell + gap)
-    const img = covers[i]
-    ctx.fillStyle = img ? bg : accentLine
-    ctx.fillRect(x, y, art, art)
-    if (img) ctx.drawImage(img, x, y, art, art)
-    write(`top ${t.label}`, x, y + art + 38, 22, muted)
-    write(t.title, x, y + art + 76, 30, text, { bold: true, max: cell })
-    if (t.by) write(t.by, x, y + art + 108, 22, faint, { max: cell })
-  })
-
-  // Top five on the left, the listening clock on the right.
-  y += art + 160
-  const half = (inner - 48) / 2
-  write('# top 5 artists', PAD, y, 22, faint)
-  data.five.forEach((a, i) => {
-    const row = y + 50 + i * 42
-    const n = write(`${i + 1} `, PAD, row, 26, faint)
-    const count = write(a.plays, PAD + half, row, 26, muted, { align: 'right' })
-    write(a.name, PAD + n, row, 26, text, { max: half - n - count - 16 })
-  })
-
-  const cx = PAD + half + 48
-  write('# your clock', cx, y, 22, faint)
-  const barTop = y + 26
-  const barH = 140
-  const step = half / 24
-  const max = Math.max(1, ...data.hours)
-  data.hours.forEach((n, h) => {
-    if (!n) return
-    // In eighths, like the card's bars.
-    const tall = (Math.min(8, Math.floor((n / max) * 8) + 1) / 8) * barH
-    ctx.fillStyle = h === data.peakHour ? text : h >= 22 || h < 8 ? accent : accentLine
-    ctx.fillRect(cx + h * step + 1, barTop + barH - tall, step - 3, tall)
-  })
-  rule(barTop + barH, cx, half)
-  ;['00', '06', '12', '18', '23'].forEach((t, i) => {
-    const h = [0, 6, 12, 18, 23][i]!
-    write(t, cx + h * step + (h === 23 ? step : 0), barTop + barH + 30, 20, faint, { align: h === 23 ? 'right' : 'left' })
-  })
-  write(data.clockLine, cx, barTop + barH + 62, 18, muted, { max: half })
-
-  // Footer.
-  rule(H - 112)
-  const f = write('> ', PAD, H - 60, 24, accent)
-  write('niche music streamer', PAD + f, H - 60, 24, faint)
+  write('> niche music streamer', PAD, H - 40, 26, { bold: true })
 
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'))
   if (!blob) throw new Error('the image couldn’t be made')

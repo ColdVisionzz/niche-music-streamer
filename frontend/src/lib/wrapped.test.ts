@@ -37,7 +37,8 @@ describe('wrapped', () => {
       ['N', 4],
       ['A', 2],
     ])
-    expect(w.topSong).toMatchObject({ track: 'Loop', plays: 4 })
+    expect(w.topSongs[0]).toMatchObject({ track: 'Loop', plays: 4 })
+    expect(w.topSongs.map((s) => s.plays)).toEqual([4, 1, 1, 1])
   })
   it('finds the loop day, new artists, the clock, the streak and the first song', () => {
     expect(w.loopDay).toEqual({ song: { artist: 'New', track: 'Loop', albumId: 'al-n' }, date: '2026-03-14', count: 3 })
@@ -46,7 +47,14 @@ describe('wrapped', () => {
     expect(w.clock.earlyBird).toBeCloseTo(1 / 7)
     expect(w.clock.peakHour).toBe(22)
     expect(w.longestStreak).toBe(3)
+    expect(w.calendar).toHaveLength(365)
+    expect([w.streakFrom, ...w.calendar.slice(0, 4)]).toEqual([0, 1, 1, 1, 0])
     expect(w.firstSong).toEqual({ song: { artist: 'Old', track: 'Morning', albumId: undefined }, at: at(0, 1, 7) })
+  })
+  it('shares the plays out over the styles of their albums, a play of two halved', () => {
+    expect(w.styles).toEqual([]) // none given
+    const both = wrapped(rows, 2026, (r) => r.album || undefined, () => 180, (id) => (id === 'N' ? ['Noise', 'Rock'] : ['rock']))
+    expect(both.styles).toEqual([{ name: 'rock', share: 4 / 6 }, { name: 'noise', share: 2 / 6 }])
   })
   it('an empty year has no facts but still knows the years with data', () => {
     const none = wrapped(rows, 2019, albumOf, () => 180)
