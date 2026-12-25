@@ -51,6 +51,8 @@ commands.push(
       apply({ on: true, bands: PRESETS[a]! })
     },
   },
+  { id: 'headroom-on', title: 'turn down for boosts on', keywords: ['equalizer', 'eq', 'headroom', 'preamp', 'clipping', 'volume'], run: () => setEq({ headroom: true }) },
+  { id: 'headroom-off', title: 'turn down for boosts off', keywords: ['equalizer', 'eq', 'headroom', 'preamp', 'clipping', 'volume'], run: () => setEq({ headroom: false }) },
   { id: 'loudness-on', title: 'even loudness on', keywords: ['replaygain', 'normalise', 'normalize', 'volume'], run: () => setEven(true) },
   { id: 'loudness-off', title: 'even loudness off', keywords: ['replaygain', 'normalise', 'normalize', 'volume'], run: () => setEven(false) },
 )
@@ -85,7 +87,6 @@ function Sheet() {
     ref.current?.focus()
   }, [])
   const preset = presetOf(eq.bands)
-  const down = eq.on ? headroom(filtersOf(eq)) : 0
   return (
     <dialog
       ref={ref}
@@ -112,14 +113,12 @@ function Sheet() {
         </header>
 
         <Bands />
-        <p className={s.note}>
-          {!eq.on
-            ? 'off: the music plays exactly as it is in the file.'
-            : down < -0.05
-              ? `turned down ${(-down).toFixed(1)} dB first, so the boosts never clip.`
-              : 'nothing is boosted past where it was, so the level stays.'}
-          {!desktop() && ' on a phone, music may stop when the screen locks while this is on; turn it off and reload to undo that.'}
-        </p>
+        {(!eq.on || !desktop()) && (
+          <p className={s.note}>
+            {!eq.on && 'off: the music plays exactly as it is in the file.'}
+            {!desktop() && `${eq.on ? '' : ' '}on a phone, music may stop when the screen locks while this is on; turn it off and reload to undo that.`}
+          </p>
+        )}
         <div className={s.presets} role="group" aria-label="Presets">
           {Object.entries(PRESETS).map(([name, bands]) => (
             <button key={name} className="chip" aria-pressed={preset === name} onClick={() => apply({ on: true, bands })}>
@@ -127,6 +126,7 @@ function Sheet() {
             </button>
           ))}
         </div>
+        <Level />
         <Headphones />
         <Loudness />
       </div>
@@ -223,6 +223,36 @@ function Spectrum() {
     return () => (cancelAnimationFrame(raf), g.clearRect(0, 0, canvas.width, canvas.height))
   }, [playing, on])
   return <canvas ref={ref} className={s.spectrum} aria-hidden="true" />
+}
+
+/** Whether the music comes down to make room for what the curve lifts. */
+function Level() {
+  const eq = useEq()
+  const lift = -headroom(filtersOf(eq))
+  const by = `${lift.toFixed(1)} dB`
+  return (
+    <section className={s.section} aria-labelledby="sound-level">
+      <div className={s.row}>
+        <h3 id="sound-level">turn down for boosts</h3>
+        <div className={lib.segmented} role="group" aria-labelledby="sound-level">
+          {[true, false].map((x) => (
+            <button key={String(x)} aria-pressed={eq.headroom === x} onClick={() => setEq({ headroom: x })}>
+              {x ? 'on' : 'off'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className={s.note}>
+        {!eq.on
+          ? 'makes room for what the equalizer lifts, so it never clips. off keeps the volume where it is.'
+          : lift < 0.05
+            ? 'nothing is boosted past where it was, so the volume stays either way.'
+            : eq.headroom
+              ? `the music plays ${by} quieter, so the boosts never clip.`
+              : `the volume stays where it is. boosts reach ${by}, so loud songs may distort; turn the volume down if they do.`}
+      </p>
+    </section>
+  )
 }
 
 /** A measured correction for one pair of headphones, on top of the faders. */

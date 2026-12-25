@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BANDS, bandFilters, curve, filtersOf, headroom, parseProfile, parseSettings, PRESETS, presetOf, responseOf } from './eq'
+import { BANDS, bandFilters, curve, filtersOf, headroom, parseProfile, parseSettings, preamp, PRESETS, presetOf, responseOf } from './eq'
 
 describe('responseOf', () => {
   it('gives a peak its whole gain at the centre and none far away', () => {
@@ -23,17 +23,26 @@ describe('responseOf', () => {
 describe('headroom', () => {
   it('takes off exactly the loudest boost, so nothing passes full scale', () => {
     for (const bands of Object.values(PRESETS)) {
-      const filters = filtersOf({ on: true, bands })
+      const filters = filtersOf({ bands })
       expect(Math.max(...curve(filters)) + headroom(filters)).toBeLessThanOrEqual(1e-9)
     }
   })
   it('leaves a flat or a cutting curve alone', () => {
-    expect(headroom(filtersOf({ on: true, bands: PRESETS.flat! }))).toBeCloseTo(0)
+    expect(headroom(filtersOf({ bands: PRESETS.flat! }))).toBeCloseTo(0)
     expect(headroom([{ type: 'peaking', freq: 500, gain: -6, q: 1 }])).toBeCloseTo(0)
   })
   it('counts filters that add up', () => {
     const f = { type: 'peaking', gain: 6, q: 1 } as const
     expect(headroom([{ ...f, freq: 500 }, { ...f, freq: 1000 }])).toBeLessThan(-6.5)
+  })
+})
+
+describe('preamp', () => {
+  const eq = { on: true, bands: PRESETS.bass!, headroom: true }
+  it('makes room for the boosts only while the equalizer is on and may turn down', () => {
+    expect(preamp(eq)).toBeLessThan(-5)
+    expect(preamp({ ...eq, headroom: false })).toBe(0)
+    expect(preamp({ ...eq, on: false })).toBe(0)
   })
 })
 
@@ -70,9 +79,14 @@ Filter 4: ON HSC Fc 10000 Hz Gain -2,5 dB Q 0,70`
 
 describe('settings', () => {
   it('reads what it wrote, and is flat and off for anything else', () => {
-    const s = { on: true, bands: PRESETS.warm!, profile: parseProfile('Filter 1: ON PK Fc 90 Hz Gain 1 dB Q 1') }
+    const s = { on: true, bands: PRESETS.warm!, headroom: false, profile: parseProfile('Filter 1: ON PK Fc 90 Hz Gain 1 dB Q 1') }
     expect(parseSettings(JSON.stringify(s))).toEqual(s)
-    for (const raw of [null, '{', '{"on":true}', '{"on":true,"bands":[1,2]}', '{"on":true,"bands":[99,0,0,0,0,0,0,0,0,0]}']) expect(parseSettings(raw)).toEqual({ on: false, bands: PRESETS.flat })
+    for (const raw of [null, '{', '{"on":true}', '{"on":true,"bands":[1,2]}', '{"on":true,"bands":[99,0,0,0,0,0,0,0,0,0]}']) expect(parseSettings(raw)).toEqual({ on: false, bands: PRESETS.flat, headroom: true })
+  })
+  it('keeps turning down for settings saved before that was a choice', () => {
+    const old = { on: true, bands: PRESETS.bass }
+    expect(parseSettings(JSON.stringify(old)).headroom).toBe(true)
+    expect(parseSettings(JSON.stringify({ ...old, headroom: false })).headroom).toBe(false)
   })
   it('knows a preset by its bands', () => {
     expect(presetOf([...PRESETS.vocal!])).toBe('vocal')

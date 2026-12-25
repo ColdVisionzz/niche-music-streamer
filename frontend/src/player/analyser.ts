@@ -1,9 +1,9 @@
 // The audio graph behind the visualizer and the equalizer: both <audio> elements go through a gain
-// (the equalizer's headroom), its filters and one AnalyserNode. createMediaElementSource can't be
+// (the equalizer's headroom, if it is wanted), its filters and one AnalyserNode. createMediaElementSource can't be
 // undone and can stop background or lock-screen playback on phones (iOS Safari in particular), so
 // on a phone this only happens once the equalizer is turned on there, and anywhere only inside a
 // user gesture (a play click or key).
-import { filtersOf, getEq, headroom, subscribeEq, type Filter } from '../lib/eq'
+import { filtersOf, getEq, preamp, subscribeEq, type Filter } from '../lib/eq'
 
 let ctx: AudioContext | null = null
 let input: GainNode | null = null
@@ -75,7 +75,7 @@ function applyEq() {
     glide(node.Q, f.q)
     glide(node.gain, eq.on ? f.gain : 0)
   })
-  glide(input.gain, eq.on ? 10 ** (headroom(want) / 20) : 1)
+  glide(input.gain, 10 ** (preamp(eq, want) / 20))
 }
 subscribeEq(applyEq)
 
