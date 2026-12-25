@@ -87,7 +87,8 @@ check "a body without artist/name is 400" '[[ $(curl -s -o /dev/null -w "%{http_
 check "listening state needs auth (401)" '[[ $(code "$BASE/niche/listened") == 401 ]]'
 check "play history needs auth (401)" '[[ $(code "$BASE/niche/plays") == 401 ]]'
 check "play history answers with auth" '[[ $(curl -s "$BASE/niche/plays?since=9999999999&$AUTH") == *"\"rows\":[]"* ]]'
-gz=$(curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip' "$BASE/niche/plays?$AUTH")
+# The admin status: always past the size Caddy starts compressing at, unlike a new user's history.
+gz=$(curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip' "$BASE/niche/admin/status?$AUTH")
 check "/niche JSON is gzipped" '[[ ${gz,,} == *"content-encoding: gzip"* ]]'
 check "reporting a play needs auth (401)" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -d "{}" "$BASE/niche/plays") == 401 ]]'
 # A body that can't be a play, so the history is never touched.
