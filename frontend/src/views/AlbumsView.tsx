@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useLibrary } from '../lib/library'
+import { changeLater, laterStore, shelf } from '../lib/later'
 import { listenedStore } from '../lib/listened'
 import { picksStore } from '../lib/picks'
 import { ratingsStore } from '../lib/ratings'
@@ -69,13 +70,16 @@ export function AlbumsView() {
   const listened = listenedStore.use()
   const ratings = ratingsStore.use()
   const picks = picksStore.use()
+  // ?shelf=1: only what is on the shelf to hear later.
+  const params = useQuery()
+  const onShelf = params.has('shelf')
   const byRating = sort === 'rating' || sort === 'unlistened'
   const plays = usePlayCounts(library.albums, sort === 'played')
   useEffect(() => {
     // Rekey writes the shared files, which only admins may change.
-    if (isAdmin && library.albums && listened.albums && ratings.albums && picks.albums) void rekeyAll(niche, library.albums, [listenedStore, ratingsStore, picksStore])
+    if (isAdmin && library.albums && library.fresh && listened.albums && ratings.albums && picks.albums) void rekeyAll(niche, library.albums, [listenedStore, ratingsStore, picksStore])
     if (isAdmin && library.albums) void buildPlaceholders(niche, library.albums.flatMap((a) => (a.coverArt ? [a.coverArt] : [])))
-  }, [isAdmin, niche, library.albums, listened.albums, ratings.albums, picks.albums])
+  }, [isAdmin, niche, library.albums, library.fresh, listened.albums, ratings.albums, picks.albums])
   // Ratings are a dependency only for the modes that use them, so rating an album elsewhere
   // doesn't reshuffle Random. Rating an album drops it from Unlistened at once.
   const ratingsDep = byRating ? ratings.albums : undefined
@@ -89,14 +93,21 @@ export function AlbumsView() {
     const stars = new Map(Object.entries(ratingsDep).map(([id, e]) => [id, e.rating]))
     return sortAlbums(library.albums, sort, undefined, stars)
   }, [library.albums, sort, byRating, ratingsDep, picksDep, plays])
-  const error = library.error ?? (byRating ? ratings.error : sort === 'picks' ? picks.error : undefined)
-  const retry = () => (library.error ? library.retry() : sort === 'picks' ? picks.retry() : ratings.retry())
+  const later = laterStore.use()
+  const error = library.error ?? (onShelf && !later.albums ? later.error : undefined) ?? (byRating ? ratings.error : sort === 'picks' ? picks.error : undefined)
+  const retry = () => (library.error ? library.retry() : onShelf && !later.albums ? later.retry() : sort === 'picks' ? picks.retry() : ratings.retry())
   // The filter lives in the URL, so Back and a shared link keep it. Typing is deferred:
   // 500 cards re-render on each keystroke.
-  const filter = parseAlbumFilter(useQuery())
+  const filter = parseAlbumFilter(params)
   const q = useDeferredValue(filter.q)
-  const faceted = useMemo(() => sorted && facetAlbums(sorted, { q, genre: filter.genre, decade: filter.decade }), [sorted, q, filter.genre, filter.decade])
-  const filtering = !!(filter.q.trim() || filter.genre || filter.decade !== undefined)
+  const kept = useMemo(() => (onShelf && later.albums && library.albums ? shelf(later.albums, library.albums, []) : undefined), [onShelf, later.albums, library.albums])
+  const among = useMemo(() => {
+    if (!onShelf) return sorted
+    const ids = kept && new Set(kept.items.map((i) => i.album.id))
+    return ids && sorted?.filter((a) => ids.has(a.id))
+  }, [onShelf, kept, sorted])
+  const faceted = useMemo(() => among && facetAlbums(among, { q, genre: filter.genre, decade: filter.decade }), [among, q, filter.genre, filter.decade])
+  const filtering = !!(onShelf || filter.q.trim() || filter.genre || filter.decade !== undefined)
   const shown = !!sorted?.length
   useEffect(() => {
     if (!shown) return
@@ -134,22 +145,30 @@ export function AlbumsView() {
       </header>
       {plays && (plays.note || plays.unmatched.length > 0) && <PlaysNote plays={plays} />}
       <AlbumFilters filter={filter} faceted={faceted} sort={sort} setSort={setSort} />
+      {kept && library.fresh && kept.gone.length > 0 && (
+        <p className={s.pageSub}>
+          {kept.gone.length === 1 ? '1 album on your shelf is' : `${kept.gone.length} albums on your shelf are`} no longer in the library.{' '}
+          <button className="link-button" onClick={() => kept.gone.forEach((id) => void changeLater(niche, id, undefined))}>
+            take {kept.gone.length === 1 ? 'it' : 'them'} off
+          </button>
+        </p>
+      )}
       {/* Keyed: a new sort draws its grid afresh, in chunks; a new filter keeps it. */}
       {faceted && faceted.albums.length > 0 && <AlbumGrid key={sort} albums={faceted.albums} />}
       {faceted && !faceted.albums.length && sorted?.length && filtering ? (
         <div className={s.status}>
           <p>
-            no albums match.{' '}
+            {onShelf && !among?.length ? 'your shelf is empty: the hourglass on an album puts it there. ' : 'no albums match. '}
             <button className="btn" onClick={() => setQuery(new URLSearchParams(), true)}>
-              clear filters
+              {onShelf ? 'all albums' : 'clear filters'}
             </button>
           </p>
         </div>
       ) : null}
       <Status
-        error={sorted ? undefined : error}
+        error={faceted ? undefined : error}
         onRetry={retry}
-        loading={!sorted && !error}
+        loading={!faceted && !error}
         empty={sorted && !sorted.length ? (sort === 'unlistened' ? 'nothing left: every album with 2 or more tracks has a rating.' : sort === 'picks' ? 'no staff picks yet. an admin can add one from any album page.' : 'no albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.') : undefined}
       />
     </section>
@@ -167,7 +186,7 @@ function AlbumFilters({ filter, faceted, sort, setSort }: { filter: AlbumFilter;
     else next.delete(key)
     setQuery(next, push)
   }
-  const active = !!(filter.q || filter.genre || filter.decade !== undefined)
+  const active = !!(filter.q || filter.genre || filter.decade !== undefined || params.has('shelf'))
   return (
     <div className={s.toolbar}>
       <label className={s.search}>
@@ -196,6 +215,9 @@ function AlbumFilters({ filter, faceted, sort, setSort }: { filter: AlbumFilter;
         </label>
         <FacetPicker name="genre" facets={faceted?.genres ?? []} chosen={filter.genre || undefined} onChoose={(v) => set('genre', v, true)} />
         <FacetPicker name="decade" facets={faceted?.decades ?? []} chosen={filter.decade} onChoose={(v) => set('decade', v, true)} />
+        <button className="chip" aria-pressed={params.has('shelf')} onClick={() => set('shelf', params.has('shelf') ? '' : '1', true)}>
+          <I.Later filled={params.has('shelf')} /> for later
+        </button>
         {active && (
           <button className="chip" onClick={() => setQuery(new URLSearchParams(), true)}>
             <I.Close /> clear

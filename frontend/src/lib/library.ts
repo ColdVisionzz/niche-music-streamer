@@ -11,6 +11,8 @@ import { releaseKey } from './sort'
 interface LibraryState {
   albums?: Album[]
   error?: Error
+  /** From the server this visit, not the copy of the last one: safe to compare ids with. */
+  fresh?: boolean
 }
 
 let state: LibraryState = {}
@@ -46,7 +48,7 @@ async function refresh(client: Client) {
     const cached = await idbGet<Album[]>(key)
     if (cached && loadedFor === client && !state.albums) set({ albums: cached })
   }
-  if (state.error) set({ albums: state.albums })
+  if (state.error) set({ ...state, error: undefined })
   mark('library:fetch')
   try {
     const albums = await fetchAll(client)
@@ -54,12 +56,12 @@ async function refresh(client: Client) {
     measure('library: fetch all albums', 'library:fetch')
     // Swap only on a real change, so a background refresh doesn't re-render (or reshuffle) the grid.
     if (JSON.stringify(albums) !== JSON.stringify(state.albums)) {
-      set({ albums })
+      set({ albums, fresh: true })
       void idbSet(key, albums)
-    }
+    } else if (!state.fresh) set({ ...state, fresh: true })
     void warmCovers(client, albums)
   } catch (error) {
-    if (loadedFor === client) set({ albums: state.albums, error: error as Error })
+    if (loadedFor === client) set({ ...state, error: error as Error })
   }
 }
 

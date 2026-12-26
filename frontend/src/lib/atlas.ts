@@ -177,13 +177,13 @@ export function atlas(library: Iterable<LibraryArtist>, near: (a: string, b: str
     if (sum) placed.set(i, { x: (x / sum) * scale, y: (y / sum) * scale })
   })
   const known = [...placed.keys()]
+  const keys = list.map((a) => artistKey(a.name))
   const home = list.map((a, i): Point => {
     const rng = seededRng(hash(a.id))
     const [angle, r] = [rng() * 2 * Math.PI, Math.sqrt(rng())]
     let p = placed.get(i)
     if (!p) {
-      const me = artistKey(a.name)
-      const mates = known.map((j) => ({ j, w: near(me, artistKey(list[j]!.name)) })).filter((m) => m.w > 0.05).sort((x, y) => y.w - x.w).slice(0, 3)
+      const mates = known.map((j) => ({ j, w: near(keys[i]!, keys[j]!) })).filter((m) => m.w > 0.05).sort((x, y) => y.w - x.w).slice(0, 3)
       const sum = mates.reduce((n, m) => n + m.w, 0)
       if (sum) p = { x: mates.reduce((n, m) => n + placed.get(m.j)!.x * m.w, 0) / sum, y: mates.reduce((n, m) => n + placed.get(m.j)!.y * m.w, 0) / sum }
     }
