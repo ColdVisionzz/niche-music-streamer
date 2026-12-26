@@ -139,7 +139,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     startSec.current = t
     setTrackStartState(t)
   }, [])
-  /** Bumped when a feed finishes or fails, so the chain effect looks again. */
+  /** Bumped when a feed finishes, so the chain effect looks again. */
   const [feedTick, setFeedTick] = useState(0)
   /** The current track's stream failed (a feed has no `el.error`); play resumes it. */
   const feedFailed = useRef(false)
@@ -776,9 +776,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [client, currentCover, idle])
 
   onFeed.current = (s, err) => {
-    setFeedTick((n) => n + 1)
     // A failed next track has dropped out of the timeline; it loads afresh when its turn comes.
-    if (!err || s !== seg.current) return
+    // No tick for it: the chain effect would ask for it again at once, for as long as this one plays.
+    if (err && s !== seg.current) return
+    setFeedTick((n) => n + 1)
+    if (!err) return
     const song = latest.current.current
     if (song && !plain.current.has(song.id)) {
       // Maybe the file, maybe MSE: try once more without the feed, from the same place.
