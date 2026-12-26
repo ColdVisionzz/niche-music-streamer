@@ -34,7 +34,7 @@ export function KeepButton({ of }: { of: Album | 'liked' }) {
         <I.Keep filled={all} />
       </button>
       {on && !all && (
-        <span className={s.keeping} role="status">
+        <span className={s.keeping}>
           {here}/{total}
         </span>
       )}

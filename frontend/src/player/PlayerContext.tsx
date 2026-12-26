@@ -490,10 +490,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       resumeAt.current = at || null
       joinedLate.current = at > 0
     } else if (audio.ended) {
-      // The queue played out (repeat off): again from the top. The element's own play() would
-      // replay the last track without counting it, or whatever its gapless timeline began with.
+      // The queue played out (repeat off): on with what was added since, or again from the top. The
+      // element's own play() would replay the last track without counting it, or whatever its
+      // gapless timeline began with.
       mark('play:request')
-      playAt(0)
+      playAt(nextIndex(latest.current.q.queue.length, latest.current.q.index, 'off', false) ?? 0)
     } else if (audio.error || feedFailed.current) {
       // The stream died (e.g. network drop). Reload it and continue where it stopped.
       resumeAt.current = position(audio)
@@ -582,6 +583,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       await client.checkServer()
     } catch (err) {
       if (!(err instanceof SubsonicError) || err.kind !== 'network') return // auth failures sign the user out via the client
+      if (latest.current.current !== song) return // something else was chosen while it asked
       // Without a connection, on to the next song kept on this device, if there is one.
       const { q, repeat } = latest.current
       const order = [...q.queue.keys()].slice(q.index + 1).concat(repeat === 'off' ? [] : [...q.queue.keys()].slice(0, q.index))
@@ -591,6 +593,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       playAt(here)
       return
     }
+    if (latest.current.current !== song) return
     if (errorStreak.current >= 3) {
       notify('Several tracks in a row failed to play. Playback stopped.', 'error')
       return

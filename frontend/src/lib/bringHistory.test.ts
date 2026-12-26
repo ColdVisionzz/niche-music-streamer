@@ -47,8 +47,10 @@ it('csvRows keeps line breaks inside quotes and skips empty lines', () => {
 
 it('onlyNew drops repeats across files and what is here already, and keeps the one with an album', () => {
   const p = (uts: number, track: string, album = 'x') => ({ uts, artist: 'A', album, track })
-  const got = onlyNew([p(1030, 'one', ''), p(1000, 'one'), p(5000, 'one'), p(2000, 'two'), p(3000, 'three')], [{ ...p(2050, 'Two') }])
+  const got = onlyNew([[p(1030, 'one', '')], [p(1000, 'one'), p(5000, 'one'), p(2000, 'two'), p(3000, 'three')]], [{ ...p(2050, 'Two') }])
   expect(got).toEqual([p(1000, 'one'), p(3000, 'three'), p(5000, 'one')])
+  // A short song three times over is three plays; the same second twice is one.
+  expect(onlyNew([[p(1000, 'one'), p(1090, 'one'), p(1180, 'one'), p(1180, 'one')]], [])).toHaveLength(3)
 })
 
 it('missingAlbums lists albums, not songs on repeat, that the library lacks', () => {

@@ -64,6 +64,8 @@ export const fileFor = (user: string) => `${encodeURIComponent(user.toLowerCase(
 
 /** Plays in one import request; the app sends a long history in several. */
 export const IMPORT_MAX = 5000
+/** Plays one log takes by import: decades of nothing but listening. The logs are in memory. */
+export const LOG_MAX = 1_000_000
 
 /** A piece of a history from another service: { via, plays: [{ uts, artist, album, track }] }. */
 export function importRows(body: unknown, now = Date.now()): Scrobble[] {
@@ -167,6 +169,7 @@ export class Plays {
         if (!log.keys.has(k)) fresh.set(k, r)
       }
       if (!fresh.size) return 0
+      if (log.rows.length + fresh.size > LOG_MAX) throw new HttpError(409, 'your history is full')
       try {
         await mkdir(this.dir, { recursive: true })
         await appendFile(log.path, (log.torn ? '\n' : '') + [...fresh.values()].map((r) => JSON.stringify(r) + '\n').join(''))

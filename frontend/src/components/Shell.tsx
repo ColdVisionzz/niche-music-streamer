@@ -37,7 +37,7 @@ const BringView = lazy(() => import('../views/BringView').then((m) => ({ default
 const OfflineView = lazy(() => import('../views/OfflineView').then((m) => ({ default: m.OfflineView })))
 const WrappedView = lazy(() => import('../views/WrappedView').then((m) => ({ default: m.WrappedView })))
 const ThemeDebugView = lazy(() => import('../views/ThemeDebugView').then((m) => ({ default: m.ThemeDebugView })))
-import { useKept } from '../lib/offline'
+import { useKeptSongs } from '../lib/offline'
 import { useOnline } from '../lib/online'
 import lib from './Library.module.css'
 
@@ -94,7 +94,7 @@ export function Shell() {
   const route = useRoute()
   const section = route[0] ?? 'home'
   const online = useOnline()
-  const keptSongs = Object.keys(useKept().songs).length
+  const keptSongs = Object.keys(useKeptSongs()).length
   const { client, signOut } = useApp()
   // The search overlay's starting text, or null when it is closed.
   const [search, setSearch] = useState<string | null>(null)

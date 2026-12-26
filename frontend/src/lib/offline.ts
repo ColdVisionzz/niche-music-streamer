@@ -84,27 +84,67 @@ function set(next: Partial<State>) {
   subscribers.forEach((cb) => cb())
 }
 const keyFor = (client: Client) => 'offline:' + client.credentials.username
-const save = () => (app ? idbSet(keyFor(app.client), { pins: state.pins, songs: state.songs } satisfies Kept) : Promise.resolve())
+
+/** Other tabs share the pins and the files: each hears of the other's changes. */
+const channel = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('niche.offline')
+let writing = 0
+/**
+ * Makes a change, here at once and then to what is saved, which another tab may have changed too:
+ * read, changed and written back under a lock, or the last tab to write would undo the others.
+ */
+async function change(edit: (kept: Kept) => Kept) {
+  const run = app
+  if (!run) return
+  set(edit({ pins: state.pins, songs: state.songs }))
+  writing++
+  try {
+    const write = async () => {
+      const saved = await idbGet<Kept>(keyFor(run.client))
+      if (app !== run) return
+      const next = saved?.pins && saved.songs ? edit(saved) : { pins: state.pins, songs: state.songs }
+      await idbSet(keyFor(run.client), next)
+      if (app === run && writing === 1) set({ pins: next.pins, songs: { ...next.songs, ...fresh } })
+      channel?.postMessage(run.client.credentials.username)
+    }
+    await (navigator.locks ? navigator.locks.request('niche.offline.saved', write) : write())
+  } finally {
+    writing--
+  }
+}
+
+/** Songs that arrived since the last write: a write holds the whole list, so they go in together. */
+let fresh: Record<string, KeptSong> = {}
+let freshAt = 0
+const WRITE_EVERY = 5000
+async function saveFresh() {
+  const songs = fresh
+  freshAt = Date.now()
+  if (!Object.keys(songs).length) return
+  await change((k) => ({ ...k, songs: { ...k.songs, ...songs } }))
+  fresh = Object.fromEntries(Object.entries(fresh).filter(([id]) => !(id in songs)))
+}
 
 export const canKeep = () => typeof caches !== 'undefined' && typeof navigator !== 'undefined' && 'serviceWorker' in navigator
 export const useKept = () => useSyncExternalStore(subscribe, () => state)
+/** Only the songs: this one doesn't change with every bit of a download. */
+export const useKeptSongs = () => useSyncExternalStore(subscribe, () => state.songs)
 export const isKept = (id: string) => id in state.songs
 
 /** Adds or removes an album or the liked songs; the keeper fetches or drops what that changes. */
 export function pin(what: Pick<Album, 'id'> | 'liked', on: boolean) {
-  const { pins } = state
-  if (what === 'liked') set({ pins: { ...pins, liked: on } })
-  else set({ pins: { ...pins, albums: [...pins.albums.filter((id) => id !== what.id), ...(on ? [what.id] : [])] } })
+  void change((k) => ({
+    ...k,
+    pins: what === 'liked' ? { ...k.pins, liked: on } : { ...k.pins, albums: [...k.pins.albums.filter((id) => id !== what.id), ...(on ? [what.id] : [])] },
+  }))
   set({ problem: undefined })
-  void save()
   // So the browser doesn't clear it when the disk runs low; it may ask, or refuse.
   if (on) void navigator.storage?.persist?.().catch(() => {})
   void sync()
 }
 
 export function unpinAll() {
-  set({ pins: NONE.pins, problem: undefined })
-  void save()
+  void change((k) => ({ ...k, pins: NONE.pins }))
+  set({ problem: undefined })
   void sync()
 }
 
@@ -123,15 +163,27 @@ let again = false
 /** Songs the server refused this session. */
 const refused = new Set<string>()
 let stop = new AbortController()
+/** A failed download is tried again after this long: the connection can be down with the browser none the wiser. */
+const RETRY = 45_000
+let retry: ReturnType<typeof setTimeout> | undefined
 
 /** Brings the device in line with the pins. One at a time, here and across tabs. */
 function sync(): Promise<void> {
   again = true
+  clearTimeout(retry)
   return (running ??= (async () => {
     while (again && app && loaded) {
       again = false
       const run = app
-      await (navigator.locks ? navigator.locks.request('niche.offline', () => pass(run)) : pass(run)).catch(() => {})
+      const whole = async () => {
+        try {
+          return await pass(run)
+        } finally {
+          if (app === run) await saveFresh()
+        }
+      }
+      const done = await (navigator.locks ? navigator.locks.request('niche.offline', whole) : whole()).catch(() => false)
+      if (done === false && app === run && !again) retry = setTimeout(() => void sync(), RETRY)
     }
   })().finally(() => {
     running = null
@@ -139,10 +191,21 @@ function sync(): Promise<void> {
   }))
 }
 
-async function pass(run: App) {
+/** False: something is left to try again. */
+async function pass(run: App): Promise<boolean | void> {
   const live = () => app === run && !again
   const { client, niche } = run
   const cache = await caches.open(AUDIO_CACHE)
+  // Another tab may have held the lock until now, and its news not be in yet.
+  const saved = await idbGet<Kept>(keyFor(client))
+  if (!live()) return
+  if (!writing && saved?.pins && saved.songs) set({ pins: saved.pins, songs: saved.songs })
+  // Files no list knows: a tab closed between the two.
+  if (!swept) {
+    swept = true
+    const known = new Set([...Object.keys(state.songs), ...Object.keys(saved?.songs ?? {})].map(audioKey))
+    for (const r of await cache.keys()) if (!known.has(new URL(r.url).pathname)) await cache.delete(r)
+  }
   let songs: Song[] = []
   if (state.pins.albums.length) {
     songs = (await loadSongs(client).catch(() => undefined)) ?? []
@@ -153,28 +216,26 @@ async function pass(run: App) {
   if (!live()) return
   const { get, drop, total } = plan(state, songs, likes)
   if (drop.length) {
-    const left = { ...state.songs }
-    for (const id of drop) {
-      await cache.delete(audioKey(id))
-      delete left[id]
-    }
+    for (const id of drop) await cache.delete(audioKey(id))
     if (app !== run) return
-    set({ songs: left })
-    await save()
+    const gone = new Set(drop)
+    await change((k) => ({ ...k, songs: Object.fromEntries(Object.entries(k.songs).filter(([id]) => !gone.has(id))) }))
   }
   const todo = get.filter((s) => !refused.has(s.id))
   if (todo.length) await keepShell()
   const covered = new Set<string>()
   for (const [i, song] of todo.entries()) {
-    if (!live() || !navigator.onLine) return
+    if (!live()) return
+    if (!navigator.onLine) return false
     const busy = { done: total - get.length + i, total, song }
     set({ busy: { ...busy, part: 0 } })
     await songQuiet()
     try {
       const bytes = await download(niche, song, cache, (part) => app === run && set({ busy: { ...busy, part } }))
       if (app !== run) return
+      fresh[song.id] = { song, bytes }
       set({ songs: { ...state.songs, [song.id]: { song, bytes } } })
-      await save()
+      if (Date.now() - freshAt > WRITE_EVERY) await saveFresh()
       if (!covered.has(song.albumId)) {
         covered.add(song.albumId)
         // Through the service worker, which keeps them.
@@ -188,10 +249,12 @@ async function pass(run: App) {
         return run.notify(problem, 'error')
       }
       if (err instanceof SubsonicError) refused.add(song.id)
-      else return // the connection: tried again when it is back
+      else return false // the connection
     }
   }
 }
+
+let swept = false
 
 async function download(niche: NicheClient, song: Song, cache: Cache, onPart: (part: number) => void): Promise<number> {
   const res = await fetch(niche.streamUrl(song.id), { signal: stop.signal, priority: 'low' } as RequestInit)
@@ -219,7 +282,8 @@ async function keepShell() {
     const { files } = (await (await fetch('/shell.json', { cache: 'no-cache' })).json()) as { files: string[] }
     const cache = await caches.open(SHELL_CACHE)
     const have = new Set((await cache.keys()).map((r) => new URL(r.url).pathname))
-    await cache.addAll(files.filter((f) => !have.has(f)))
+    // A file in /assets/ has its hash in its name; the icons and the manifest change under the same one.
+    await cache.addAll(files.filter((f) => !f.startsWith('/assets/') || !have.has(f)).map((f) => new Request(f, { cache: 'no-cache' })))
     const page = await fetch('/', { cache: 'no-cache' })
     if (page.ok) await cache.put('/index.html', page)
     for (const f of have) if (f !== '/index.html' && !files.includes(f)) await cache.delete(f)
@@ -246,16 +310,37 @@ export function OfflineKeeper() {
         // The browser may have cleared the songs and left this.
         const here = new Set((await (await caches.open(AUDIO_CACHE)).keys()).map((r) => new URL(r.url).pathname))
         if (app !== context) return
-        set({ pins: saved.pins, songs: Object.fromEntries(Object.entries(saved.songs).filter(([id]) => here.has(audioKey(id)))) })
+        const still = (songs: Kept['songs']) => Object.fromEntries(Object.entries(songs).filter(([id]) => here.has(audioKey(id))))
+        set({ pins: saved.pins, songs: still(saved.songs) })
+        if (Object.keys(saved.songs).length !== Object.keys(state.songs).length) await change((k) => ({ ...k, songs: still(k.songs) }))
+        if (app !== context) return
       }
       loaded = true
       if (state.pins.liked || state.pins.albums.length) void keepShell().then(sync)
     })()
     const back = () => void sync()
+    const seen = () => void (document.visibilityState === 'visible' && retry !== undefined && sync())
     addEventListener('online', back)
+    document.addEventListener('visibilitychange', seen)
+    // Another tab chose something, or fetched it.
+    const heard = async (e: MessageEvent) => {
+      if (e.data !== context.client.credentials.username || !loaded) return
+      const saved = await idbGet<Kept>(keyFor(context.client))
+      if (app !== context || writing || !saved?.pins || !saved.songs) return
+      const pinned = JSON.stringify(saved.pins) !== JSON.stringify(state.pins)
+      set({ pins: saved.pins, songs: { ...saved.songs, ...fresh } })
+      if (pinned) void sync()
+    }
+    channel?.addEventListener('message', heard)
     return () => {
       removeEventListener('online', back)
+      document.removeEventListener('visibilitychange', seen)
+      channel?.removeEventListener('message', heard)
+      clearTimeout(retry)
+      retry = undefined
       stop.abort()
+      fresh = {}
+      swept = false
       app = null
       loaded = false
       likes = undefined

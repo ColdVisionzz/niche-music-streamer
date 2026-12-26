@@ -8,6 +8,8 @@ import type { Song } from '../api/subsonic'
 const NONE: Note[] = []
 const songs = new Map<string, Note[]>()
 let recent: Note[] | undefined
+/** Home asked before the sign-in was known here. */
+let asked = false
 let current: NicheClient | null = null
 const subscribers = new Set<() => void>()
 const subscribe = (cb: () => void) => (subscribers.add(cb), () => void subscribers.delete(cb))
@@ -24,6 +26,7 @@ export function setNotes(niche: NicheClient | null) {
   songs.clear()
   recent = undefined
   emit()
+  if (niche && asked) void loadRecentNotes()
 }
 
 async function take(songId: string, call: (niche: NicheClient) => Promise<{ notes: Note[] }>) {
@@ -41,6 +44,7 @@ export const dropNote = (note: Note) => take(note.song.id, (n) => n.dropNote(not
 
 export async function loadRecentNotes() {
   const niche = current
+  asked = !niche
   if (!niche) return
   try {
     const { notes } = await niche.recentNotes()
