@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../AppContext'
-import { usePlayer } from '../player/PlayerContext'
 import { useLibrary } from '../lib/library'
 import { albumFinder, trackKeys } from '../lib/normalise'
 import { cx, timeAgo } from '../lib/format'
 import type { Scrobble } from '../lib/stats'
 import { Cover } from './Cover'
+import { playOne } from './Radio'
 import s from './Library.module.css'
 import lf from './Lastfm.module.css'
 
 /** Plays a track named by the history: a search3 lookup, matched by the normalised artist and title. */
 export function usePlayTrack() {
   const { client, notify } = useApp()
-  const { playSongs } = usePlayer()
   return async (artist: string, title: string) => {
     const want = trackKeys(artist, title)
     try {
@@ -20,7 +19,7 @@ export function usePlayTrack() {
       const hit =
         song.find((x) => trackKeys(x.artist, x.title).exact === want.exact) ??
         song.find((x) => [x.artist, x.displayAlbumArtist ?? x.artist].some((a) => trackKeys(a, x.title).base === want.base))
-      if (hit) playSongs([hit])
+      if (hit) playOne(hit)
       else notify(`“${title}” isn’t in the library`, 'error')
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Search failed', 'error')

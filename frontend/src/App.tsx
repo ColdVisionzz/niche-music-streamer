@@ -13,6 +13,7 @@ import { resetPlayHistory } from './lib/scrobbles'
 import { resetPlayCounts } from './lib/playcounts'
 import { resetResolvedPlays } from './lib/home'
 import { resetAdmin } from './lib/admin'
+import { cancelSleep } from './lib/sleep'
 import { resetBlends } from './lib/blends'
 import { listenedStore } from './lib/listened'
 import { picksStore } from './lib/picks'
@@ -49,6 +50,7 @@ export function App() {
     resetPlayCounts()
     resetResolvedPlays()
     resetAdmin()
+    cancelSleep()
     resetBlends()
     resetRekey()
     resetPlaceholders()

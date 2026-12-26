@@ -38,3 +38,15 @@ export function undoAt<T>(queue: T[], index: number, next: T | undefined, offset
   queue.forEach((x, j) => x === next && (best < 0 || Math.abs(j - at) < Math.abs(best - at)) && (best = j))
   return best < 0 ? at : best
 }
+
+/**
+ * What the listener queued by hand and has not heard yet, for when other music takes over: `next`
+ * are the ones right after the current track (play next), `later` those further on (add to queue).
+ */
+export function queuedByHand<T>(queue: T[], index: number, byHand: (x: T) => boolean): { next: T[]; later: T[] } {
+  const ahead = queue.slice(index + 1)
+  const n = ahead.findIndex((x) => !byHand(x))
+  // Nothing but queued ones left: they were next anyway.
+  if (n < 0) return { next: ahead, later: [] }
+  return { next: ahead.slice(0, n), later: ahead.slice(n).filter(byHand) }
+}

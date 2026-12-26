@@ -10,7 +10,8 @@ import { setAudioLoading, useSongCover } from '../lib/library'
 import { connectAudio } from './analyser'
 import { evened, gainDb, useEven } from './loudness'
 import { GaplessFeed, gaplessContainer, type Segment } from './gapless'
-import { moveInQueue } from './queue'
+import { moveInQueue, queuedByHand } from './queue'
+import { isManual } from '../lib/queueOrigin'
 import { positionOf } from './position'
 import { nextIndex, prevIndex, shouldPreload } from './schedule'
 import { mediaArtwork } from './artwork'
@@ -48,7 +49,7 @@ export interface Player {
   /** Puts a queue back, paused at `position` of its track, without loading anything. */
   restore: (songs: Song[], index: number, position: number) => void
   /** `at`: seconds into the first song to start from (listening together). */
-  playSongs: (songs: Song[], start?: number, at?: number) => void
+  playSongs: (songs: Song[], start?: number, at?: number, alone?: boolean) => void
   playAt: (index: number) => void
   toggle: () => void
   next: () => void
@@ -412,8 +413,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   )
 
   const playSongs = useCallback(
-    (songs: Song[], start = 0, at = 0) => {
+    (songs: Song[], start = 0, at = 0, alone = false) => {
       if (!songs.length) return
+      const { q: was } = latest.current
+      const given = new Set(songs)
+      const mine = alone ? { next: [], later: [] } : queuedByHand(was.queue, was.index, (x) => isManual(x) && !given.has(x))
       // Always set: a start asked for and not yet used belongs to the song this one replaces.
       resumeAt.current = at > 0 ? at : null
       joinedLate.current = at > 0
@@ -422,10 +426,24 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       errorStreak.current = 0
       if (latest.current.shuffle) {
         const first = songs[start]!
-        load([first, ...shuffled(songs.filter((_, i) => i !== start))], 0, songs)
-      } else load(songs, start, null)
+        load([first, ...mine.next, ...shuffled(songs.filter((_, i) => i !== start)), ...mine.later], 0, [...songs, ...mine.next, ...mine.later])
+      } else load([...songs.slice(0, start + 1), ...mine.next, ...songs.slice(start + 1), ...mine.later], start, null)
+      const n = mine.next.length
+      if (n)
+        notify(n === 1 ? `“${mine.next[0]!.title}” still plays next` : `the ${n} songs you queued still play next`, 'info', {
+          action: {
+            label: n === 1 ? 'drop it' : 'drop them',
+            run: () => {
+              const gone = new Set(mine.next)
+              setQ((s) => {
+                const stay = (x: Song, i: number) => i <= s.index || !gone.has(x)
+                return { ...s, queue: s.queue.filter(stay), original: s.original && s.original.filter((x) => !gone.has(x)) }
+              })
+            },
+          },
+        })
     },
-    [load, el0, el1],
+    [load, el0, el1, notify],
   )
 
   const next = useCallback(
@@ -540,8 +558,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const cur = s.queue[s.index]
       if (!cur) return s
       if (!on) {
-        const rest = s.queue.filter((_, i) => i !== s.index)
-        return { ...s, queue: [cur, ...shuffled(rest)], index: 0, original: s.queue }
+        // What was put next by hand stays next.
+        const { next } = queuedByHand(s.queue, s.index, isManual)
+        const kept = new Set<Song>([cur, ...next])
+        return { ...s, queue: [cur, ...next, ...shuffled(s.queue.filter((x) => !kept.has(x)))], index: 0, original: s.queue }
       }
       const queue = s.original ?? s.queue
       return { ...s, queue, original: null, index: Math.max(0, queue.findIndex((x) => x.id === cur.id)) }
