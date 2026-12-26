@@ -10,7 +10,7 @@ import { usePlayer } from '../player/PlayerContext'
 import { positionOf } from '../player/position'
 import { connectAudio } from '../player/analyser'
 import { loadSongs } from '../lib/songs'
-import { comingUp, follow, names } from '../lib/together'
+import { comingUp, follow, lentRepeat, names, ownRepeat, turnRepeat } from '../lib/together'
 import { isManual, noted, noteOf } from '../lib/queueOrigin'
 import { commands } from '../lib/commands'
 import { navigate, useRoute } from '../lib/router'
@@ -251,9 +251,8 @@ function Guest({ host }: { host: string }) {
     stopRadio()
     // Repeating is the host's to do: repeat-one would hold this player back at every song's end,
     // repeat-all start over at the end of the queue. Back as it was afterwards.
-    const { repeat } = live.current
-    if (repeat !== 'off') live.current.cycleRepeat()
-    if (repeat === 'all') live.current.cycleRepeat()
+    lentRepeat(live.current.repeat)
+    turnRepeat(live.current, 'off')
 
     async function ask() {
       const sent = performance.now()
@@ -308,7 +307,7 @@ function Guest({ host }: { host: string }) {
         q.playSongs([room.song, ...room.next].flatMap(own), 0, room.position, true)
         return
       }
-      if (step === 'pause' && q.playing) q.toggle()
+      if (step === 'pause' && q.playing) q.pause()
       if (held.current) return
       if (step === 'play') {
         q.seek(room.position)
@@ -327,7 +326,13 @@ function Guest({ host }: { host: string }) {
     return () => {
       open = false
       clearTimeout(timer)
-      if (repeat === 'all' && live.current.repeat === 'off') live.current.cycleRepeat()
+      // Not between one room and the next.
+      setTimeout(() => {
+        const own = ownRepeat()
+        if (state?.role === 'guest' || !own) return
+        lentRepeat(undefined)
+        turnRepeat(live.current, own)
+      })
       void niche.leaveRoom(host).catch(() => {})
     }
   }, [client, niche, notify, host])

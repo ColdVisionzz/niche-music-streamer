@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RoomView } from '../api/niche'
-import { comingUp, follow, names, type Local } from './together'
+import { comingUp, follow, names, type Local, lentRepeat, ownRepeat, turnRepeat } from './together'
 
 const room = (r: Partial<RoomView> = {}): RoomView => ({ host: 'ann', song: 'a', position: 60, playing: true, next: ['b', 'c'], age: 1, guests: [], ...r })
 const me = (l: Partial<Local> = {}): Local => ({ song: 'a', next: 'b', position: 60, duration: 200, playing: true, ...l })
@@ -55,4 +55,15 @@ describe('names', () => {
   it('reads as a sentence', () => {
     expect([names([]), names(['a']), names(['a', 'b']), names(['a', 'b', 'c']), names(['a', 'b', 'c', 'd'])]).toEqual(['', 'a', 'a and b', 'a, b and c', 'a, b and 2 more'])
   })
+})
+
+it("a guest's own repeat is kept over two rooms and turned back to", () => {
+  const p = { repeat: 'all' as 'off' | 'all' | 'one', cycleRepeat: () => void (p.repeat = p.repeat === 'off' ? 'all' : p.repeat === 'all' ? 'one' : 'off') }
+  const join = () => (lentRepeat(p.repeat), turnRepeat({ repeat: p.repeat, cycleRepeat: p.cycleRepeat }, 'off'))
+  join()
+  join()
+  expect([p.repeat, ownRepeat()]).toEqual(['off', 'all'])
+  turnRepeat({ repeat: p.repeat, cycleRepeat: p.cycleRepeat }, ownRepeat()!)
+  lentRepeat(undefined)
+  expect([p.repeat, ownRepeat()]).toEqual(['all', undefined])
 })

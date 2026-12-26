@@ -54,6 +54,8 @@ export interface Player {
   playSongs: (songs: Song[], start?: number, at?: number, alone?: boolean) => void
   playAt: (index: number) => void
   toggle: () => void
+  /** Pauses, and keeps a stream that broke off from going on by itself. */
+  pause: () => void
   next: () => void
   previous: () => void
   seek: (seconds: number) => void
@@ -160,6 +162,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   /** `waiting`, for callbacks and the start effect: while it is set, nothing loads. */
   const waitingAt = useRef<number | null>(null)
   const [waiting, setWaitingState] = useState<number | null>(null)
+  /** Sound is wanted: the last word was play, not pause. A broken stream leaves it as it was. */
+  const wanted = useRef(false)
   /** The load at which the timeline ran into a song that is no longer next (crossed). */
   const missed = useRef<number>(undefined)
   const setWaiting = useCallback((at: number | null) => {
@@ -484,7 +488,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     (t: number) => {
       if (!audio || !Number.isFinite(t)) return
       if (waitingAt.current !== null) setWaiting(Math.min(Math.max(0, t), latest.current.current?.duration || t))
-      else if (brokenAt.current !== null) setBroken((resumeAt.current = Math.min(Math.max(0, t), latest.current.current?.duration || t)))
+      else if (brokenAt.current !== null && (audio.error || feedFailed.current || audio.readyState < 1)) setBroken((resumeAt.current = Math.min(Math.max(0, t), latest.current.current?.duration || t)))
       else if (feed && seg.current) feed.seek(seg.current, Math.min(Math.max(0, t), latest.current.current?.duration || t))
       else audio.currentTime = Math.max(0, Math.min(t, audio.duration || t))
     },
@@ -529,10 +533,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!lost) return
     const since = Date.now()
-    const back = () => Date.now() - since < 10 * 60_000 && toggle()
+    const back = () => {
+      // Not when it was paused meanwhile, nor over a try that is under way.
+      if (wanted.current && Date.now() - since < 10 * 60_000 && (audio?.error || feedFailed.current)) toggle()
+    }
     addEventListener('online', back)
     return () => removeEventListener('online', back)
-  }, [lost, toggle])
+  }, [lost, audio, toggle])
+
+  const pause = useCallback(() => {
+    wanted.current = false
+    audio?.pause()
+  }, [audio])
 
   const enqueue = useCallback(
     (songs: Song[]) => {
@@ -608,17 +620,31 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const setVolume = useCallback((v: number) => setVolumeState(Math.min(1, Math.max(0, Math.round(v * 100) / 100))), [])
   const seekBy = useCallback((d: number) => audio && seek(position(audio) + d), [audio, seek])
 
+  /** Not every browser says that an element with an error is paused. */
+  function silent() {
+    setPlaying(false)
+    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'
+  }
+
   /** A failed stream: the element's error, or (no element) the feed's. */
   async function handleError(el?: HTMLAudioElement) {
     const song = latest.current.current
     if (!song || (el && !el.error)) return
+    if (!wanted.current) {
+      // Broke off while paused: nothing to say, and nothing else to start. Play tries again.
+      const at = slot.current === 0 ? el0 : el1
+      return setBroken((resumeAt.current ??= at ? position(at) : 0))
+    }
     errorStreak.current++
+    // Something else chosen, or this tried again, while it asks: its answer is about the past.
+    const { loadId } = latest.current.q
+    const past = () => latest.current.q.loadId !== loadId || latest.current.current !== song
     try {
       // Find out why: if the server is fine, the file itself is the problem.
       await client.checkServer()
     } catch (err) {
       if (!(err instanceof SubsonicError) || err.kind !== 'network') return // auth failures sign the user out via the client
-      if (latest.current.current !== song) return // something else was chosen while it asked
+      if (past()) return
       // Without a connection, on to the next song kept on this device, if there is one.
       const { q, repeat } = latest.current
       const order = [...q.queue.keys()].slice(q.index + 1).concat(repeat === 'off' ? [] : [...q.queue.keys()].slice(0, q.index))
@@ -626,14 +652,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (here === undefined) {
         const at = slot.current === 0 ? el0 : el1
         setBroken((resumeAt.current ??= at ? position(at) : 0))
+        silent()
         return notify('connection lost. it goes on from here when you are back online, or press play', 'error')
       }
       notify('no connection: playing what you kept offline')
       playAt(here)
       return
     }
-    if (latest.current.current !== song) return
+    if (past()) return
     if (errorStreak.current >= 3) {
+      silent()
       notify('three songs in a row failed to play: stopped', 'error')
       return
     }
@@ -666,7 +694,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const ms = navigator.mediaSession
     const handlers: Array<[MediaSessionAction, MediaSessionActionHandler]> = [
       ['play', () => toggle()],
-      ['pause', () => audio?.pause()],
+      ['pause', () => pause()],
       ['previoustrack', () => previous()],
       ['nexttrack', () => next()],
       ['seekto', (d) => d.seekTime !== undefined && seek(d.seekTime)],
@@ -680,7 +708,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         /* action not supported by this browser */
       }
     }
-  }, [audio, toggle, previous, next, seek, seekBy])
+  }, [toggle, pause, previous, next, seek, seekBy])
 
   // Signed out: the lock screen's play button would start the last song again.
   useEffect(
@@ -756,6 +784,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // Maybe the file, maybe MSE: try once more without the feed, from the same place.
       plain.current.add(song.id)
       if (el0) resumeAt.current = position(el0) || null
+      // Paused: the try would start it. It waits for play instead.
+      if (!wanted.current) {
+        feedFailed.current = true
+        return setBroken(resumeAt.current ?? 0)
+      }
       playAt(latest.current.q.index)
       return
     }
@@ -816,6 +849,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       playAt(i)
     },
     toggle,
+    pause,
     next: () => next(),
     previous,
     seek,
@@ -840,10 +874,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const events = {
     onPlay: active(() => {
       setPlaying(true)
+      wanted.current = true
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing'
     }),
-    onPause: active(() => {
+    onPause: active((el) => {
       setPlaying(false)
+      // A stream that breaks off pauses too (Chromium says so); nobody asked for that.
+      if (!el.error && !feedFailed.current) wanted.current = false
       setAudioLoading(false) // paused before it started
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'
     }),
@@ -860,7 +897,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }),
     onPlaying: active(() => {
       setBuffering(false)
-      setBroken(null)
+      if (brokenAt.current !== null) {
+        resumeAt.current = null
+        setBroken(null)
+      }
       setAudioLoading(false)
       if (timing.current) {
         timing.current = false

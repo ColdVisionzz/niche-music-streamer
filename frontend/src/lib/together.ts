@@ -1,6 +1,7 @@
 // Listening together: what a guest's player does about where the host is. Pure; the keeper in
 // components/Together.tsx asks every couple of seconds and acts on the answer.
 import type { RoomView } from '../api/niche'
+import type { Repeat } from '../player/PlayerContext'
 
 /** Farther apart than this is heard as an echo between two rooms; closer isn't worth a seek, which costs a moment of silence. */
 export const DRIFT = 1.5
@@ -52,4 +53,15 @@ export function comingUp(queue: { id: string }[], index: number, repeat: 'off' |
 export function names(list: string[]): string {
   if (list.length > 3) return `${list.slice(0, 2).join(', ')} and ${list.length - 2} more`
   return list.length < 2 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`
+}
+
+// Repeating is the host's to do. A guest's own setting waits here, and is what gets saved meanwhile.
+let lent: Repeat | undefined
+export const ownRepeat = () => lent
+/** Keeps the first one given until undefined clears it: a second room must not take the first one's "off" for it. */
+export const lentRepeat = (r: Repeat | undefined) => void (lent = r && (lent ?? r))
+/** The player only cycles: off, all, one. */
+export function turnRepeat(p: { repeat: Repeat; cycleRepeat: () => void }, to: Repeat) {
+  const order: Repeat[] = ['off', 'all', 'one']
+  for (let n = (order.indexOf(to) - order.indexOf(p.repeat) + 3) % 3; n > 0; n--) p.cycleRepeat()
 }
