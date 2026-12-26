@@ -21,6 +21,7 @@ const OPEN_WRITES: Array<[string, RegExp]> = [
   ['POST', /^\/niche\/plays$/],
   ['POST', /^\/niche\/wishlist$/],
   ['PUT', /^\/niche\/wishlist\/[^/]+\/vote$/],
+  ['DELETE', /^\/niche\/wishlist\/[^/]+$/],
   ['PUT', /^\/niche\/room$/],
   ['DELETE', /^\/niche\/room$/],
   ['DELETE', /^\/niche\/room\/guest$/],

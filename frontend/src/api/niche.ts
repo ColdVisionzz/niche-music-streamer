@@ -238,6 +238,8 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     addWish: (wish: AlbumSnapshot & { note?: string }) => call<{ wishes: Wish[] }>('POST', 'wishlist', wish),
     /** 1 up, -1 down, 0 clears. */
     voteWish: (id: string, vote: 1 | -1 | 0) => call<{ wishes: Wish[] }>('PUT', `wishlist/${encodeURIComponent(id)}/vote`, { vote }),
+    /** Your own, while it is open. */
+    withdrawWish: (id: string) => call<{ wishes: Wish[] }>('DELETE', `wishlist/${encodeURIComponent(id)}`),
     /** Admin only; null reopens. */
     resolveWish: (id: string, outcome: 'added' | 'declined' | null) => call<{ wishes: Wish[] }>('PUT', `admin/wishlist/${encodeURIComponent(id)}`, { outcome }),
     /** Every sends call answers with the whole page. */

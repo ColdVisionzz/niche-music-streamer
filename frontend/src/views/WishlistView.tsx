@@ -35,7 +35,8 @@ function savedOrder(): Order {
  * Anyone posts and votes; admins lock a request as added or declined.
  */
 export function WishlistView() {
-  const { niche, notify } = useApp()
+  const { client, niche, notify } = useApp()
+  const me = client.credentials.username.toLowerCase()
   const isAdmin = useIsAdmin()
   const library = useLibrary()
   const [wishes, setWishes] = useState<Wish[]>()
@@ -87,7 +88,7 @@ export function WishlistView() {
     }
   }
 
-  if (!wishes) return <Status error={error} loading onRetry={() => (setError(undefined), setLoad((n) => n + 1))} />
+  if (!wishes) return <Status error={error} loading={!error} onRetry={() => (setError(undefined), setLoad((n) => n + 1))} />
 
   const posts = new Map<string, number>()
   for (const w of wishes) posts.set(w.by, (posts.get(w.by) ?? 0) + 1)
@@ -102,6 +103,7 @@ export function WishlistView() {
       albumId={inLibrary.get(w.id)}
       isAdmin={isAdmin === true}
       onVote={(v) => vote(w, v)}
+      onWithdraw={w.by === me && !w.resolved ? () => void change(() => niche.withdrawWish(w.id), 'Couldn’t withdraw the request').then((ok) => ok && notify(`withdrew “${w.name}”`)) : undefined}
       onResolve={(outcome) => void change(() => niche.resolveWish(w.id, outcome), 'Couldn’t update the request')}
     />
   )
@@ -152,12 +154,14 @@ export function WishlistView() {
   )
 }
 
-function Post({ wish: w, posts, albumId, isAdmin, onVote, onResolve }: {
+function Post({ wish: w, posts, albumId, isAdmin, onVote, onWithdraw, onResolve }: {
   wish: Wish
   posts: number
   albumId?: string
   isAdmin: boolean
   onVote: (v: 1 | -1) => void
+  /** Your own open request. */
+  onWithdraw?: () => void
   onResolve: (outcome: 'added' | 'declined' | null) => void
 }) {
   const title = `${w.artist} — ${w.name}${w.year ? ` (${w.year})` : ''}`
@@ -169,6 +173,7 @@ function Post({ wish: w, posts, albumId, isAdmin, onVote, onResolve }: {
         <strong>{w.by}</strong>
         <span>requests: {posts}</span>
         <time dateTime={w.at}>{posted(w.at)}</time>
+        {onWithdraw && <Withdraw votes={w.up + w.down - 1} onWithdraw={onWithdraw} />}
         {isAdmin && (
           <span className={s.modTools}>
             mod:
@@ -216,6 +221,30 @@ function Post({ wish: w, posts, albumId, isAdmin, onVote, onResolve }: {
         )}
       </div>
     </article>
+  )
+}
+
+/** Asks once more in place, as the votes go with it. */
+function Withdraw({ votes, onWithdraw }: { votes: number; onWithdraw: () => void }) {
+  const [sure, setSure] = useState(false)
+  if (!sure)
+    return (
+      <span className={s.modTools}>
+        <button className="link-button" onClick={() => setSure(true)}>
+          withdraw
+        </button>
+      </span>
+    )
+  return (
+    <span className={s.modTools}>
+      {votes > 0 ? `${plural(votes, 'vote')} go${votes === 1 ? 'es' : ''} too.` : 'sure?'}
+      <button className="link-button" autoFocus onClick={onWithdraw}>
+        withdraw
+      </button>
+      <button className="link-button" onClick={() => setSure(false)}>
+        keep
+      </button>
+    </span>
   )
 }
 

@@ -92,7 +92,6 @@ test('only admins change the shared files; anyone can read and sync', () => {
     ['GET', '/niche/admin/status'],
     ['GET', '/niche/admin/history'],
     ['PUT', '/niche/admin/wishlist/abc'],
-    ['DELETE', '/niche/wishlist/abc'],
     ['PUT', '/niche/wishlist/abc'],
     ['PUT', '/niche/wishlist/abc/vote/x'],
   ])
@@ -105,6 +104,7 @@ test('only admins change the shared files; anyone can read and sync', () => {
     ['GET', '/niche/wishlist'],
     ['POST', '/niche/wishlist'],
     ['PUT', '/niche/wishlist/abc/vote'],
+    ['DELETE', '/niche/wishlist/abc'],
     ['POST', '/niche/sends'],
     ['PUT', '/niche/sends/abc'],
     ['DELETE', '/niche/sends/abc'],

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addWish, emptyWishFile, OPEN_PER_USER, resolve, view, vote } from './wishlist.ts'
+import { addWish, emptyWishFile, OPEN_PER_USER, resolve, view, vote, withdraw } from './wishlist.ts'
 
 const at = '2026-12-05T12:00:00.000Z'
 
@@ -39,4 +39,16 @@ test('resolving closes a request to votes and frees its slot; null reopens it', 
   resolve(f, id, 'admin', { outcome: null }, at)
   assert.equal(f.wishes[0]!.resolved, undefined)
   assert.throws(() => resolve(f, id, 'admin', { outcome: 'maybe' }, at), /outcome/)
+})
+
+test('only the poster withdraws a request, and only while it is open', () => {
+  const f = emptyWishFile()
+  const { id } = addWish(f, { artist: 'Slowdive', name: 'Souvlaki' }, 'ann', at)
+  assert.throws(() => withdraw(f, id, 'bob'), /only who asked/)
+  resolve(f, id, 'admin', { outcome: 'added' }, at)
+  assert.throws(() => withdraw(f, id, 'ann'), /closed/)
+  resolve(f, id, 'admin', { outcome: null }, at)
+  withdraw(f, id, 'ann')
+  assert.deepEqual(f.wishes, [])
+  assert.throws(() => withdraw(f, id, 'ann'), /no such request/)
 })

@@ -13,7 +13,7 @@ import { isRatable, useRatings } from '../lib/ratings'
 import { Stars } from '../components/Stars'
 import { useIsAdmin } from '../lib/admin'
 import { usePicks } from '../lib/picks'
-import { Status } from '../components/Status'
+import { Missing } from '../components/Status'
 import { startRadio } from '../components/Radio'
 import { KeepButton } from '../components/Keep'
 import { affinityOf, similarAlbums } from '../lib/radio'
@@ -66,7 +66,7 @@ export function AlbumView({ id }: { id: string }) {
     return () => removeEventListener('keydown', onKey)
   }, [album, playSongs])
 
-  if (!album) return <Status error={error} loading={loading} onRetry={reload} />
+  if (!album) return <Missing what="album" error={error} loading={loading} onRetry={reload} />
 
   // Multi-disc albums restart track numbers; insert a disc label between groups.
   const discs = [...new Set(album.song.map((x) => x.discNumber ?? 1))]

@@ -64,6 +64,14 @@ export function vote(file: WishFile, id: string, user: string, body: unknown) {
   if (v === -1) wish.votes.down.push(user)
 }
 
+/** The poster takes their own request back while it is open. Someone else's stays, votes or not. */
+export function withdraw(file: WishFile, id: string, user: string) {
+  const wish = find(file, id)
+  if (wish.by !== user) throw new HttpError(409, 'only who asked can withdraw it')
+  if (wish.resolved) throw new HttpError(409, 'this request is closed')
+  file.wishes = file.wishes.filter((w) => w !== wish)
+}
+
 /** Admin only: close as added or declined, or reopen with outcome null. */
 export function resolve(file: WishFile, id: string, by: string, body: unknown, at: string) {
   const outcome = (body as { outcome?: unknown } | null)?.outcome
