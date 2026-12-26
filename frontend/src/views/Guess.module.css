@@ -1,0 +1,242 @@
+/* The guessing game (GuessView.tsx). */
+.page {
+  max-width: 860px;
+}
+.start {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: var(--s4);
+}
+.offer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.offer h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+.offer p {
+  margin: 0;
+}
+.offer .btn,
+.offer > button {
+  margin-top: auto;
+}
+.note {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.offer .blocks + .note {
+  display: block;
+  margin-top: var(--s2);
+}
+.score {
+  margin-right: var(--s3);
+  font-size: var(--fs-2xl);
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.blocks {
+  color: var(--accent);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.table table {
+  width: 100%;
+  max-width: 560px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.table :is(th, td) {
+  padding: var(--s3) var(--s4) var(--s3) 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: right;
+}
+.table tr > :first-child {
+  max-width: 14ch;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.table tr > :last-child {
+  padding-right: 0;
+}
+.table thead th {
+  padding-block: var(--s2);
+  font-size: var(--fs-xs);
+  color: var(--faint);
+}
+.table td:last-child {
+  color: var(--muted);
+}
+.table [data-me] th {
+  color: var(--accent);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+}
+.head h1 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--fs-2xl);
+  letter-spacing: -0.03em;
+}
+.head h1:focus {
+  outline: none;
+}
+.head h1 span {
+  color: var(--faint);
+  font-weight: 400;
+}
+.sum {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.clock {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+  min-height: 40px;
+  margin: var(--s4) 0;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.clock[data-off] {
+  color: var(--muted);
+}
+
+.options {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.options button {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--s2) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  transition:
+    border-color var(--t),
+    background-color var(--t),
+    opacity var(--t);
+}
+.options button > span {
+  flex: 1;
+  min-width: 0;
+}
+.options :is(strong, small),
+.known :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.options :is(strong, small) {
+  white-space: nowrap;
+}
+.options small,
+.known small {
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+@media (hover: hover) {
+  .options button:enabled:hover {
+    border-color: var(--accent-line);
+    background: var(--hover);
+  }
+}
+.options [data-is] {
+  opacity: 1;
+  cursor: default;
+}
+.options [data-is='right'] {
+  border-color: var(--accent);
+  background: var(--accent-surface);
+  color: var(--accent);
+}
+.options [data-is='wrong'] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.options [data-is='other'] {
+  opacity: 0.45;
+}
+
+/* Its room is there from the start: nothing jumps when the answer comes. */
+.reveal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  min-height: 96px;
+  margin-top: var(--s5);
+}
+.known {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: center;
+  gap: var(--s4);
+  min-width: 0;
+}
+.known > :first-child {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: var(--r-sm);
+}
+.known span {
+  min-width: 0;
+}
+
+.after {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-bottom: var(--s6);
+}
+.table + div {
+  margin-top: var(--s7);
+}
+.points {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 860px) {
+  .reveal {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .known {
+    flex: none;
+  }
+  .reveal > button {
+    justify-content: center;
+    min-height: 48px;
+  }
+  .options button {
+    min-height: 56px;
+  }
+}

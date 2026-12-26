@@ -217,6 +217,13 @@ export const Gift = () => (
     <path d="M3 9h18M12 9v11M12 9c-1.5-3.5-5-4-5-1.5S10 9 12 9zM12 9c1.5-3.5 5-4 5-1.5S14 9 12 9z" />
   </Svg>
 )
+/** A question: guess the song. */
+export const Guess = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M9.6 9.8a2.4 2.4 0 1 1 3.6 2.1c-.8.5-1.2.9-1.2 1.8M12 16.4v.1" />
+  </Svg>
+)
 /** Two circles that meet: a blend. */
 export const Blend = () => (
   <Svg>

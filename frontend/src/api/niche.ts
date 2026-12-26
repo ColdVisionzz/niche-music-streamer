@@ -144,6 +144,11 @@ export interface Send extends AlbumSnapshot {
   reply?: string
 }
 
+export interface GuessDays {
+  /** `marks`: one character per song, right (1) or wrong (0). */
+  days: Record<string, Array<{ who: string; score: number; marks: string }>>
+}
+
 export interface SendPage {
   /** Newest first. */
   sends: Send[]
@@ -286,6 +291,10 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     /** `was`: its id before a retag; it keeps its place. `at`: when it was put there, for one put back. */
     addLater: (albumId: string, snap: AlbumSnapshot & { was?: string; at?: string }) => call<PickEntry>('PUT', `later/${encodeURIComponent(albumId)}`, snap),
     dropLater: (albumId: string) => call<object>('DELETE', `later/${encodeURIComponent(albumId)}`),
+    /** The past week's scores at guessing songs, by date. */
+    guesses: () => call<GuessDays>('GET', 'guess'),
+    /** Your result of a day; the first one counts. */
+    putGuess: (result: { day: string; score: number; marks: string }) => call<GuessDays>('PUT', 'guess', result),
     handoff: () => call<{ last?: Handoff }>('GET', 'handoff'),
     /** `take`: picked up from the device before. `started`: someone pressed play here since the last one. `moved`: another device took it from this one. */
     reportHandoff: (now: Omit<Handoff, 'age'> & { take?: boolean; started?: boolean }) => call<{ moved?: string; to?: string }>('PUT', 'handoff', now),

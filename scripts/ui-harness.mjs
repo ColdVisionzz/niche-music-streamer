@@ -271,6 +271,8 @@ const rowsOf = () => {
   return r.sort((a, b) => b[0] - a[0])
 }
 // The shelf for later: three albums, one of them mostly heard since.
+const isoDay = (ago) => new Date(Date.now() - ago * 86400e3 - new Date().getTimezoneOffset() * 60e3).toISOString().slice(0, 10)
+const GUESS = process.env.EMPTY ? {} : { [isoDay(0)]: [{ who: 'alice', score: 612, marks: '1101110110' }, { who: 'kit', score: 348, marks: '0101100100' }], [isoDay(1)]: [{ who: 'owner', score: 540, marks: '1101100110' }, { who: 'alice', score: 405, marks: '1001100100' }] }
 const LATER = Object.fromEntries((process.env.EMPTY ? [] : [40, 41, 3]).flatMap((i, n) => (albums[i] ? [[albums[i].id, { artist: albums[i].artist, name: albums[i].name, year: albums[i].year, at: new Date(Date.now() - (n + 1) * 40 * 86400e3).toISOString() }]] : [])))
 const playPage = BIG?.page ?? { user: 'owner', artists: artists.map((a) => a.name), albums: albums.map((a) => a.name), tracks: allSongs.map((s) => s.title), rows: rowsOf() }
 
@@ -483,6 +485,10 @@ await ctx.route((u) => u.pathname.startsWith('/niche/'), async (r) => {
   }
   if (/^sends(\/|$)/.test(p)) return r.fulfill({ json: sendCall(r.request().method(), p.split('/')[1], r.request().postDataJSON()) })
   // HANDOFF=1: a phone is playing this queue, a minute in.
+  if (p === 'guess') {
+    if (r.request().method() === 'PUT') (GUESS[r.request().postDataJSON().day] ??= []).push({ who: 'owner', ...r.request().postDataJSON() })
+    return r.fulfill({ json: { days: GUESS } })
+  }
   if (p === 'later') return r.fulfill({ json: { version: 1, albums: LATER } })
   if (p.startsWith('later/')) {
     const id = p.split('/')[1]
