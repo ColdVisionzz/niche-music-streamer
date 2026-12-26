@@ -160,8 +160,9 @@ export function standing(s: Kept, what: { id: string; songCount: number } | 'lik
 
 let running: Promise<void> | null = null
 let again = false
-/** Songs the server refused this session. */
+/** Songs the server refused this session, or that broke off three times while others came through. */
 const refused = new Set<string>()
+const broken = new Map<string, number>()
 let stop = new AbortController()
 /** A failed download is tried again after this long: the connection can be down with the browser none the wiser. */
 const RETRY = 45_000
@@ -207,11 +208,20 @@ async function pass(run: App): Promise<boolean | void> {
     for (const r of await cache.keys()) if (!known.has(new URL(r.url).pathname)) await cache.delete(r)
   }
   let songs: Song[] = []
+  /** Something couldn't be asked or fetched: try again later. */
+  let left = false
   if (state.pins.albums.length) {
     songs = (await loadSongs(client).catch(() => undefined)) ?? []
     const known = new Set(songs.map((s) => s.albumId))
     // Newer than the cached list of songs.
-    for (const id of state.pins.albums) if (!known.has(id)) songs = [...songs, ...((await client.getAlbum(id).catch(() => undefined))?.song ?? [])]
+    for (const id of state.pins.albums)
+      if (!known.has(id))
+        try {
+          songs = [...songs, ...(await client.getAlbum(id)).song]
+        } catch (err) {
+          // Gone from the library, or no answer.
+          if (!(err instanceof SubsonicError) || err.kind === 'network') left = true
+        }
   }
   if (!live()) return
   const { get, drop, total } = plan(state, songs, likes)
@@ -221,7 +231,9 @@ async function pass(run: App): Promise<boolean | void> {
     const gone = new Set(drop)
     await change((k) => ({ ...k, songs: Object.fromEntries(Object.entries(k.songs).filter(([id]) => !gone.has(id))) }))
   }
-  const todo = get.filter((s) => !refused.has(s.id))
+  // One that broke off before goes last, so it doesn't hold up the rest.
+  const todo = get.filter((s) => !refused.has(s.id)).sort((a, b) => (broken.get(a.id) ?? 0) - (broken.get(b.id) ?? 0))
+  let failed: string[] = []
   if (todo.length) await keepShell()
   const covered = new Set<string>()
   for (const [i, song] of todo.entries()) {
@@ -235,6 +247,12 @@ async function pass(run: App): Promise<boolean | void> {
       if (app !== run) return
       fresh[song.id] = { song, bytes }
       set({ songs: { ...state.songs, [song.id]: { song, bytes } } })
+      // The connection works, so it was the song.
+      for (const id of failed) {
+        broken.set(id, (broken.get(id) ?? 0) + 1)
+        if (broken.get(id)! >= 3) refused.add(id)
+      }
+      failed = []
       if (Date.now() - freshAt > WRITE_EVERY) await saveFresh()
       if (!covered.has(song.albumId)) {
         covered.add(song.albumId)
@@ -249,9 +267,14 @@ async function pass(run: App): Promise<boolean | void> {
         return run.notify(problem, 'error')
       }
       if (err instanceof SubsonicError) refused.add(song.id)
-      else return false // the connection
+      else {
+        left = true
+        failed.push(song.id)
+        if (failed.length > 1) return false // the connection
+      }
     }
   }
+  return !left
 }
 
 let swept = false
@@ -345,6 +368,7 @@ export function OfflineKeeper() {
       loaded = false
       likes = undefined
       refused.clear()
+      broken.clear()
       state = NONE
     }
   }, [context])

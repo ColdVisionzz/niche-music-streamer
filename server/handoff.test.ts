@@ -23,7 +23,7 @@ test('picked up elsewhere: the first device is told once, then counts again', ()
   store(f, 'ann', says('laptop'))
   store(f, 'ann', says('phone', { take: true }))
   store(f, 'ann', says('phone')) // its next reports don't forget whom to tell
-  assert.deepEqual(store(f, 'ann', says('laptop')), { moved: 'phone' })
+  assert.deepEqual(store(f, 'ann', says('laptop')), { moved: 'phone', to: 'device-phone' })
   assert.equal(handoffOf(f, 'ann', now).last!.name, 'phone')
   assert.deepEqual(store(f, 'ann', says('laptop')), {})
   assert.equal(handoffOf(f, 'ann', now).last!.name, 'laptop')

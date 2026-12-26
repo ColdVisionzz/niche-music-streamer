@@ -587,6 +587,7 @@ function Year({ rows }: { rows: Scrobble[] }) {
   const [at, setAt] = useState<number>()
   // The readout is read out when arrow keys move it, not as a pointer crosses the days.
   const [keyed, setKeyed] = useState(false)
+  const mouse = useRef(false)
   const box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (box.current) box.current.scrollLeft = box.current.scrollWidth
@@ -681,9 +682,12 @@ function Year({ rows }: { rows: Scrobble[] }) {
               role="group"
               aria-label="Minutes listened per day, last 53 weeks. Arrow keys move between days, Enter opens one."
               onPointerMove={point}
-              onPointerDown={point}
+              onPointerDown={(e) => {
+                mouse.current = e.pointerType === 'mouse'
+                point(e)
+              }}
               // A finger chooses the day; the readout has the way there.
-              onClick={(e) => (e.nativeEvent as globalThis.PointerEvent).pointerType === 'mouse' && at !== undefined && open(at)}
+              onClick={() => mouse.current && at !== undefined && open(at)}
               onPointerLeave={(e) => e.pointerType === 'mouse' && setAt(undefined)}
               onFocus={() => at === undefined && setAt(cal.days.length - 1)}
               onKeyDown={key}

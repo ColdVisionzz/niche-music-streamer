@@ -11,7 +11,7 @@ import type { HomeItem } from '../lib/home'
 import { useLibrary } from '../lib/library'
 import { albumFinder, artistFinder } from '../lib/normalise'
 import { noted } from '../lib/queueOrigin'
-import { href, navigate } from '../lib/router'
+import { href } from '../lib/router'
 import { usePlayHistory } from '../lib/scrobbles'
 import { loadSongs } from '../lib/songs'
 import { topItems, type Scrobble } from '../lib/stats'
@@ -30,11 +30,13 @@ export function ThenView({ at }: { at?: string }) {
   const [now] = useState(() => new Date())
   const asked = at ? whenOf(at) : undefined
   // Without a time: this month a year ago, or one that has something in it.
-  const when = useMemo(() => {
-    if (asked || !rows?.length) return asked
+  // Chosen once: a play counted meanwhile doesn't send the page elsewhere.
+  const chosen = useRef<When>(undefined)
+  if (!asked && !chosen.current && rows?.length) {
     const year = monthOf(now.getFullYear() - 1, now.getMonth())
-    return rows.some((r) => r.uts >= year.from && r.uts < year.to) ? year : someMonth(rows, now)
-  }, [asked?.key, rows, now])
+    chosen.current = rows.some((r) => r.uts >= year.from && r.uts < year.to) ? year : someMonth(rows, now)
+  }
+  const when = asked ?? chosen.current
 
   if (!rows?.length || !when)
     return (
@@ -66,6 +68,7 @@ function Then({ rows, when, now }: { rows: Scrobble[]; when: When; now: Date }) 
   const then = useMemo(() => lookBack(rows, when, now.getTime() / 1000), [rows, when.key, now])
   const before = useMemo(() => beside(when, -1, rows), [rows, when.key])
   const after = useMemo(() => beside(when, 1, rows), [rows, when.key])
+  const elsewhere = useMemo(() => someMonth(rows, now, Math.random, when.key), [rows, now, when.key])
   const findAlbum = useMemo(() => albumFinder(albums ?? []), [albums])
   const findArtist = useMemo(() => artistFinder(albums ?? []), [albums])
   const counts = useMemo(() => (['artist', 'album', 'track'] as const).map((d) => topItems(then.rows, d, Infinity).length), [then])
@@ -134,18 +137,11 @@ function Then({ rows, when, now }: { rows: Scrobble[]; when: When; now: Date }) 
             ),
           )}
         </nav>
-        <button
-          className="btn"
-          onClick={() => {
-            // Not the one it is already on, while there is another.
-            for (let i = 0; i < 5; i++) {
-              const w = someMonth(rows, now)
-              if (w && w.key !== when.key) return navigate('/then/' + w.key)
-            }
-          }}
-        >
-          <I.Shuffle /> somewhere else
-        </button>
+        {elsewhere && (
+          <a className="btn" href={link(elsewhere)}>
+            <I.Shuffle /> somewhere else
+          </a>
+        )}
         {around(when).map((w) => (
           <a key={w.key} className="btn" href={link(w)}>
             {w.label}
@@ -238,9 +234,11 @@ function around(w: When): When[] {
 const level = (n: number, max: number) => (n ? Math.max(1, Math.ceil(Math.sqrt(n / max) * 4)) : 0)
 
 /** Arrow keys between the links of a grid; one Tab stop for all of it. */
-function useGridKeys(columns: number) {
+function useGridKeys() {
   const box = useRef<HTMLDivElement>(null)
   function onKeyDown(e: KeyboardEvent) {
+    // As many as fit across, without the years' own column.
+    const columns = getComputedStyle(box.current!).gridTemplateColumns.split(' ').length - (box.current!.querySelector('[data-year]') ? 1 : 0)
     const by = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns } as Record<string, number>)[e.key]
     if (!by || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
     const cells = [...box.current!.querySelectorAll<HTMLElement>('[data-cell]')]
@@ -257,7 +255,7 @@ function useGridKeys(columns: number) {
 function Years({ rows, when, now }: { rows: Scrobble[]; when: When; now: Date }) {
   const years = useMemo(() => yearRows(rows, now), [rows, now])
   const max = Math.max(1, ...years.flatMap((y) => y.months))
-  const keys = useGridKeys(12)
+  const keys = useGridKeys()
   const cells = years.flatMap(({ year, months }) => months.map((n, m) => ({ n, w: monthOf(year, m) })))
   const inside = (w: When) => w.from < when.to && w.to > when.from
   const stop = (cells.find((c) => c.n && inside(c.w)) ?? cells.find((c) => c.n))?.w.key
@@ -271,7 +269,7 @@ function Years({ rows, when, now }: { rows: Scrobble[]; when: When; now: Date })
       ))}
       {years.map(({ year, months }) => (
         <div key={year} className={s.row}>
-          <a className={s.year} href={href('then', String(year))} data-at={when.key === String(year) || undefined}>
+          <a className={s.year} data-year href={href('then', String(year))} data-at={when.key === String(year) || undefined}>
             {year}
           </a>
           {months.map((n, m) => {
@@ -291,7 +289,7 @@ function Years({ rows, when, now }: { rows: Scrobble[]; when: When; now: Date })
 
 /** A month's days, or those around a day, each a way in. */
 function Days({ rows, when }: { rows: Scrobble[]; when: When }) {
-  const keys = useGridKeys(7)
+  const keys = useGridKeys()
   const start = new Date(when.from * 1000)
   const [y, m] = [start.getFullYear(), start.getMonth()]
   const plays = useMemo(() => {

@@ -283,7 +283,7 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     putAwaySend: (id: string) => call<SendPage>('DELETE', `sends/${encodeURIComponent(id)}`),
     handoff: () => call<{ last?: Handoff }>('GET', 'handoff'),
     /** `take`: picked up from the device before. `started`: someone pressed play here since the last one. `moved`: another device took it from this one. */
-    reportHandoff: (now: Omit<Handoff, 'age'> & { take?: boolean; started?: boolean }) => call<{ moved?: string }>('PUT', 'handoff', now),
+    reportHandoff: (now: Omit<Handoff, 'age'> & { take?: boolean; started?: boolean }) => call<{ moved?: string; to?: string }>('PUT', 'handoff', now),
     /** A song's notes; writing one or taking one away answers with them too. */
     notes: (song: string) => call<{ notes: Note[] }>('GET', `notes?${new URLSearchParams({ song })}`),
     /** The newest by others, one per song. */

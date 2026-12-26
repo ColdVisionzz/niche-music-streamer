@@ -40,15 +40,15 @@ export function report(body: unknown, at: string): { now: Handoff; take: boolean
 }
 
 /**
- * Stores a report. A device whose queue was picked up elsewhere is told so once, by name, in place
+ * Stores a report. A device whose queue was picked up elsewhere is told so once, by name and id, in place
  * of being stored: it stops, and what it plays after that counts again. One that was closed
  * before it could hear isn't stopped when someone starts playing on it later.
  */
-export function store(file: HandoffFile, user: string, { now, take, started }: { now: Handoff; take: boolean; started?: boolean }): { moved?: string } {
+export function store(file: HandoffFile, user: string, { now, take, started }: { now: Handoff; take: boolean; started?: boolean }): { moved?: string; to?: string } {
   const had = Object.hasOwn(file.users, user) ? file.users[user] : undefined
   if (had && had.from === now.device && had.device !== now.device && !take && !started) {
     delete had.from
-    return { moved: had.name }
+    return { moved: had.name, to: had.device }
   }
   const from = take && had && had.device !== now.device ? had.device : had?.device === now.device ? had.from : undefined
   file.users[user] = { ...now, ...(from && { from }) }
