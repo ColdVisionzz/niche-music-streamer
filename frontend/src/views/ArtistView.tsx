@@ -16,7 +16,7 @@ import { shuffled } from '../lib/sort'
 import { Cover, GRID_COVER } from '../components/Cover'
 import { AlbumGrid } from '../components/AlbumGrid'
 import { TrackList } from '../components/TrackList'
-import { Status } from '../components/Status'
+import { Missing } from '../components/Status'
 import { startRadio } from '../components/Radio'
 import { startJourney } from '../components/Journey'
 import * as I from '../components/Icons'
@@ -59,7 +59,7 @@ export function ArtistView({ id }: { id: string }) {
     return uts.length ? { first: Math.min(...uts), months: playsPerMonth(uts, Date.now() / 1000) } : undefined
   }, [rows, library, albums])
 
-  if (!name) return <Status error={fetched.error} loading={fetched.loading} onRetry={fetched.reload} />
+  if (!name) return <Missing what="artist" error={fetched.error} loading={fetched.loading} onRetry={fetched.reload} />
 
   const bio = plainBiography(about?.biography)
   const years = albums.flatMap((a) => (a.year ? [a.year] : []))

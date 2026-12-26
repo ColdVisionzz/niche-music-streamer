@@ -171,6 +171,7 @@ const ADMIN = process.env.ADMIN !== '0'
 const daysAgo = (d) => new Date(Date.now() - d * 86400e3).toISOString()
 // Wishes from the last month or so; w9 matches a library album (home's request news), w9..w11 were added lately.
 const WISHES = [
+  { id: 'w12', artist: 'Grouper', name: 'Ruins', year: 2014, by: 'owner', at: daysAgo(3), up: 3, down: 0, mine: 1 },
   { id: 'w9', artist: albums[40].artist, name: albums[40].name, by: 'owner', at: daysAgo(36), up: 2, down: 0, mine: 1, resolved: { outcome: 'added', by: 'owner', at: daysAgo(2) } },
   { id: 'w10', artist: 'Broadcast', name: 'Tender Buttons', by: 'owner', at: daysAgo(33), up: 1, down: 0, mine: 1, resolved: { outcome: 'added', by: 'owner', at: daysAgo(1) } },
   { id: 'w11', artist: 'Stereolab', name: 'Emperor Tomato Ketchup', by: 'alice', at: daysAgo(33), up: 1, down: 0, mine: 0, resolved: { outcome: 'added', by: 'owner', at: daysAgo(1) } },

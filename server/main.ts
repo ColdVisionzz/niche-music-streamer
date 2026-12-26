@@ -16,7 +16,7 @@ import { JsonFile } from './store.ts'
 import { encodeSince, playRow, Plays } from './plays.ts'
 import { addSend, answer, emptySendFile, forgetSends, putAway, rekeySends, sendsOf, type SendFile } from './sends.ts'
 import { createStreamRelay } from './stream.ts'
-import { addWish, emptyWishFile, resolve, view, vote, type WishFile } from './wishlist.ts'
+import { addWish, emptyWishFile, resolve, view, vote, withdraw, type WishFile } from './wishlist.ts'
 
 const NAVIDROME = process.env.NAVIDROME_URL ?? 'http://navidrome:4533'
 const PORT = Number(process.env.PORT ?? 3000)
@@ -223,6 +223,11 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
       const file = await wishlist.update((f) => vote(f, id!, caller(req), body))
       return [200, { wishes: view(file, caller(req)) }]
     },
+  ],
+  [
+    'DELETE',
+    new RegExp(`^/niche/wishlist/${ID}$`),
+    async (req, [, id]) => [200, { wishes: view(await wishlist.update((f) => withdraw(f, id!, caller(req))), caller(req)) }],
   ],
   [
     'PUT',
