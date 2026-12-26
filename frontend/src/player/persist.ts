@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import type { Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
+import { originsOf, putOrigins, type Origins } from '../lib/queueOrigin'
 import { positionOf } from './position'
 import { usePlayer, type Player, type Repeat } from './PlayerContext'
 
@@ -20,6 +21,8 @@ export interface SavedQueue {
   shuffle: boolean
   repeat: Repeat
   at: number
+  /** Which were queued by hand, and why the others were picked. */
+  origins?: Origins
   /** When it last played: a paused queue is saved again and again. */
   played?: number
 }
@@ -30,12 +33,13 @@ export const FIELDS = ['id', 'title', 'album', 'albumId', 'artist', 'artistId', 
 export function snapshot(user: string, queue: Song[], index: number, position: number, shuffle: boolean, repeat: Repeat, at: number): SavedQueue {
   // A window of MAX_SONGS around the current track.
   const start = Math.max(0, Math.min(index - MAX_SONGS / 2, queue.length - MAX_SONGS))
-  const songs = queue.slice(start, start + MAX_SONGS).map((s) => {
+  const window = queue.slice(start, start + MAX_SONGS)
+  const songs = window.map((s) => {
     const out: Record<string, unknown> = {}
     for (const k of FIELDS) if (s[k] !== undefined) out[k] = s[k]
     return out as unknown as Song
   })
-  return { v: 1, user, songs, index: index - start, position: Math.max(0, position || 0), shuffle, repeat, at }
+  return { v: 1, user, songs, index: index - start, position: Math.max(0, position || 0), shuffle, repeat, at, origins: originsOf(window) }
 }
 
 /** The saved queue, if it is ours, current and well formed. */
@@ -55,6 +59,7 @@ const REPEATS: Repeat[] = ['off', 'all', 'one']
 
 /** Puts a saved queue back, paused where it was. */
 export function applySaved(player: Pick<Player, 'restore' | 'repeat' | 'cycleRepeat'>, saved: SavedQueue) {
+  if (saved.origins) putOrigins(saved.songs, saved.origins)
   player.restore(saved.songs, saved.index, saved.position)
   // cycleRepeat steps off → all → one → off; the updates compose, so step until it matches.
   const steps = (REPEATS.indexOf(saved.repeat) - REPEATS.indexOf(player.repeat) + 3) % 3

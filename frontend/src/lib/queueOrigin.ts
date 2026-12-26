@@ -23,6 +23,20 @@ export function noted(song: Song, note: Note): Song {
   return copy
 }
 
+/** What is known of a queue's entries beside the songs, by index, to be kept over a reload (player/persist.ts). */
+export interface Origins {
+  manual?: number[]
+  notes?: Array<[number, Note]>
+}
+export const originsOf = (songs: Song[]): Origins => ({
+  manual: songs.flatMap((s, i) => (manual.has(s) ? [i] : [])),
+  notes: songs.flatMap((s, i): Array<[number, Note]> => (notes.has(s) ? [[i, notes.get(s)!]] : [])),
+})
+export function putOrigins(songs: Song[], o: Origins) {
+  for (const i of o.manual ?? []) if (songs[i]) manual.add(songs[i])
+  for (const [i, note] of o.notes ?? []) if (songs[i]) notes.set(songs[i], note)
+}
+
 // Copies, so a song of the album playing, queued again, doesn't mark its album entry too.
 // An empty queue just plays the songs: they are the music, not an addition to it.
 const mark = (p: Player, songs: Song[]) =>
