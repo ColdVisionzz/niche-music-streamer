@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { Song } from '../api/subsonic'
 import { usePlaybackTime, usePlayer, type Player } from '../player/PlayerContext'
 import { nextIndex } from '../player/schedule'
@@ -16,6 +16,7 @@ import { canMini, MiniPlayer, toggleMini, useMiniOpen } from './MiniPlayer'
 import { useLyrics } from './Lyrics'
 import { openLyrics } from './LyricsFull'
 import { SoundButton } from './Sound'
+import { LoopBand, LoopPill } from './Loop'
 import { NotePassing, NoteTicks } from './Notes'
 import { TogetherButton } from './Together'
 import * as I from './Icons'
@@ -75,6 +76,7 @@ export function PlayerBar() {
           </span>
         </a>
         <HeartButton song={song} />
+        <LoopPill />
       </div>
 
       <div className={s.center}>
@@ -193,7 +195,8 @@ export function Transport({ compact }: { compact?: boolean }) {
   )
 }
 
-export function Progress({ className }: { className?: string }) {
+/** `children` go between the times. */
+export function Progress({ className, children }: { className?: string; children?: ReactNode }) {
   const p = usePlayer()
   const { position, duration } = usePlaybackTime()
   const pct = duration ? (position / duration) * 100 : 0
@@ -212,7 +215,9 @@ export function Progress({ className }: { className?: string }) {
         aria-valuetext={`${formatTime(position)} of ${formatTime(duration)}`}
         onChange={(e) => p.seek(Number(e.target.value))}
       />
+      <LoopBand />
       <NoteTicks />
+      {children}
       <span className={s.time}>{formatTime(duration)}</span>
     </div>
   )
