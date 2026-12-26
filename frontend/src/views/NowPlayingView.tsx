@@ -9,10 +9,12 @@ import { useTrackStats } from '../lib/playcounts'
 import { Cover } from '../components/Cover'
 import { Progress, Transport, skipSwipe } from '../components/PlayerBar'
 import { Facts, NowPanel } from '../components/NowPanel'
+import { NotePassing } from '../components/Notes'
 import { HeartButton } from '../components/TrackList'
 import { Visualizer } from '../components/Visualizer'
 import * as I from '../components/Icons'
 import { useRadio } from '../components/Radio'
+import n from '../components/Notes.module.css'
 import s from '../components/Player.module.css'
 
 export function NowPlayingView() {
@@ -71,6 +73,7 @@ export function NowPlayingView() {
           <div ref={slide}>
             <Cover id={song.coverArt} albumId={song.albumId} size={560} alt={`Cover of ${song.album}`} />
           </div>
+          <NotePassing className={n.onCover} />
         </div>
         <div className={s.npHead}>
           <div className={s.npText}>

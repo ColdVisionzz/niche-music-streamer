@@ -29,6 +29,7 @@ Some things did not fit in Navidrome's API, such as half-star album ratings and 
 - **Journeys** from the song playing to another artist, in small steps.
 - **Listen together:** open a room, and friends hear what you play, in time with you, and can add to the queue.
 - **Bring your history:** drop your Spotify, Last.fm or ListenBrainz export on the page, and stats, wrapped, mixes and radio know you from the first day. It also lists what you played most that the library lacks.
+- **Notes in the margin:** pin a few words to a moment of a song. Everyone here sees them on the seek bar, and as the song gets there.
 - **Blend:** one mix from what two of you play, the same for both and new every day. Only once both say yes.
 - **Send music to someone here:** an album or a song with a few words waits on their home; you hear back when they have played it or answered.
 - **Offline**: keep albums and your liked songs on your phone or laptop. The app itself opens without a connection too, and installs to the home screen.

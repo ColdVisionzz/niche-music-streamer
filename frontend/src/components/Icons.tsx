@@ -259,3 +259,9 @@ export const Keep = ({ filled }: { filled?: boolean }) => (
     <path d="M5 15v3.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V15" fill={filled ? 'currentColor' : 'none'} />
   </Svg>
 )
+/** A flag at a moment of a song: a note. */
+export const Note = () => (
+  <Svg>
+    <path d="M6 20V4.5M6 5h12.5l-3 4 3 4H6" />
+  </Svg>
+)

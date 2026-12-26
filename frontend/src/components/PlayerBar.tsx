@@ -16,6 +16,7 @@ import { canMini, MiniPlayer, toggleMini, useMiniOpen } from './MiniPlayer'
 import { useLyrics } from './Lyrics'
 import { openLyrics } from './LyricsFull'
 import { SoundButton } from './Sound'
+import { NotePassing, NoteTicks } from './Notes'
 import { TogetherButton } from './Together'
 import * as I from './Icons'
 import s from './Player.module.css'
@@ -104,6 +105,8 @@ export function PlayerBar() {
           </button>
         )}
       </div>
+      {/* Now Playing has it on the cover. */}
+      {!onNow && <NotePassing />}
       <MiniProgress />
       <MiniPlayer />
     </div>
@@ -209,6 +212,7 @@ export function Progress({ className }: { className?: string }) {
         aria-valuetext={`${formatTime(position)} of ${formatTime(duration)}`}
         onChange={(e) => p.seek(Number(e.target.value))}
       />
+      <NoteTicks />
       <span className={s.time}>{formatTime(duration)}</span>
     </div>
   )

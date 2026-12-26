@@ -382,6 +382,23 @@ function sendCall(method, id, body) {
   return sendPage()
 }
 
+// Notes in the margin: four on every song, two of them close together; home gets three.
+const noteOf = (song, at, who, text, i) => ({ id: `${song.id}-${i}`, who, mine: who === 'owner', albumId: song.albumId, artist: song.artist, name: song.album, song: { id: song.id, title: song.title }, at, text, made: new Date(Date.now() - (i + 1) * 5e6).toISOString() })
+const noted = new Map()
+const notesOf = (id) => {
+  const song = allSongs.find((x) => x.id === id)
+  if (!noted.has(id)) noted.set(id, process.env.EMPTY || !song ? [] : [noteOf(song, 4, 'alice', 'here it comes', 0), noteOf(song, 11, 'owner', 'the drums, finally', 1), noteOf(song, 60, 'kit', 'I have played this ten seconds more often than any other ten seconds, and I still cannot tell which of the two guitars does it', 2), noteOf(song, 63, 'mara', 'this bass', 3)])
+  return noted.get(id)
+}
+function noteCall(method, id, q, body) {
+  if (method === 'POST') {
+    noted.set(body.song.id, [...notesOf(body.song.id), { ...body, id: 'n' + Math.random(), who: 'owner', mine: true, made: new Date().toISOString() }].sort((a, b) => a.at - b.at))
+    return { notes: notesOf(body.song.id) }
+  }
+  if (method === 'DELETE') for (const [song, list] of noted) if (list.some((n) => n.id === id)) return noted.set(song, list.filter((n) => n.id !== id)), { notes: noted.get(song) }
+  return { notes: q.get('song') ? notesOf(q.get('song')) : process.env.EMPTY ? [] : [allSongs[40], allSongs[90], allSongs[300]].map((x, i) => notesOf(x.id)[[0, 2, 3][i]]) }
+}
+
 // Blends: alice's is on, kit asks, mara can be asked.
 let blends = process.env.EMPTY ? [] : [{ who: 'alice', state: 'on', at: new Date().toISOString() }, { who: 'kit', state: 'asks', at: new Date().toISOString() }]
 const digestOf = (skip) => allSongs.filter((_, i) => (i * 7919 + skip * 31) % 100 < 14).map((s, i) => [s.artist, s.album, s.title, 1 + ((i * 13 + skip) % 17)]).sort((a, b) => b[3] - a[3])
@@ -458,11 +475,12 @@ await ctx.route((u) => u.pathname.startsWith('/niche/'), async (r) => {
   const p = u.pathname.replace(/^\/niche\//, '')
   if (p.startsWith('stream')) return serveWav(r)
   // Two harnesses and a real sidecar listen together: SIDECAR=http://localhost:3100 USER_=alice.
-  if (process.env.SIDECAR && /^(rooms?|sends|blends?)(\/|$)/.test(p)) {
+  if (process.env.SIDECAR && /^(rooms?|sends|notes|blends?)(\/|$)/.test(p)) {
     const x = await fetch(process.env.SIDECAR + u.pathname + u.search, { method: r.request().method(), headers: { 'content-type': 'application/json' }, body: r.request().postData() ?? undefined })
     return r.fulfill({ status: x.status, json: await x.json() })
   }
   if (/^sends(\/|$)/.test(p)) return r.fulfill({ json: sendCall(r.request().method(), p.split('/')[1], r.request().postDataJSON()) })
+  if (/^notes(\/|$)/.test(p)) return r.fulfill({ json: noteCall(r.request().method(), p.split('/')[1], u.searchParams, r.request().postDataJSON()) })
   if (/^blends?$/.test(p)) return r.fulfill({ json: blendCall(r.request().method(), p, u.searchParams, r.request().postDataJSON()) })
   if (p === 'rooms') return r.fulfill({ json: { rooms: [] } })
   return r.fulfill({ json: niche(p, u.searchParams) })

@@ -151,6 +151,19 @@ export interface SendPage {
   people: string[]
 }
 
+/** A few words at a time in a song, for everyone here (server/notes.ts). */
+export interface Note extends AlbumSnapshot {
+  id: string
+  who: string
+  mine: boolean
+  albumId: string
+  song: { id: string; title: string }
+  /** Seconds into the song. */
+  at: number
+  text: string
+  made: string
+}
+
 /** Who you blend with (server/blends.ts): `on` once both said yes; until then you `asked`, or they do. */
 export interface BlendPage {
   blends: Array<{ who: string; state: 'on' | 'asked' | 'asks'; at: string }>
@@ -255,6 +268,12 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     answerSend: (id: string, answer: { heard: true } | { reply: string }) => call<SendPage>('PUT', `sends/${encodeURIComponent(id)}`, answer),
     /** Off your home; one you sent that was not heard yet is taken back. */
     putAwaySend: (id: string) => call<SendPage>('DELETE', `sends/${encodeURIComponent(id)}`),
+    /** A song's notes; writing one or taking one away answers with them too. */
+    notes: (song: string) => call<{ notes: Note[] }>('GET', `notes?${new URLSearchParams({ song })}`),
+    /** The newest by others, one per song. */
+    recentNotes: () => call<{ notes: Note[] }>('GET', 'notes'),
+    addNote: (note: AlbumSnapshot & Pick<Note, 'albumId' | 'song' | 'at' | 'text'>) => call<{ notes: Note[] }>('POST', 'notes', note),
+    dropNote: (id: string) => call<{ notes: Note[] }>('DELETE', `notes/${encodeURIComponent(id)}`),
     /** These three answer with the whole page. Asking someone who asked you is a yes. */
     blends: () => call<BlendPage>('GET', 'blends'),
     askBlend: (who: string) => call<BlendPage>('POST', 'blends', { with: who }),

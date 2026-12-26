@@ -14,6 +14,8 @@ export interface RadioSeed {
   name: string
   /** Played first. */
   songs: Song[]
+  /** Seconds into the first song to start from. */
+  at?: number
   /** The albums whose genre and era the station follows; the seed songs' albums when left out. */
   albumIds?: string[]
   /** Only these albums, as long as they have songs left: a mix stays the mix. */
