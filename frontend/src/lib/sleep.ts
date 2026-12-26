@@ -67,6 +67,10 @@ const EDGE = 0.4
 export const playedOut = (last: { left: number; index: number; id?: string }, queue: Song[], index: number) =>
   Number.isFinite(last.left) && index === last.index + 1 && queue[last.index]?.id === last.id
 
+/** The same for a queue that repeats: from the album's last song (seconds from its end by the last tick) back to the first. */
+export const wrapped = (last: { left: number; index: number; id?: string }, queue: Song[], index: number) =>
+  last.left < 90 && index === 0 && last.index > 0 && last.index === queue.length - 1 && queue[last.index]?.id === last.id
+
 /**
  * Runs the timer against the player and returns the whole seconds left (Infinity while unknown),
  * or null with no timer. Mount it once, where a track is loaded.
@@ -86,7 +90,8 @@ export function useSleepTimer(p: Player): number | null {
       const { audio, current, queue, index, playing, volume, setVolume, toggle } = latest.current
       // The song's own length: on a gapless run the element's duration spans several tracks.
       const duration = current?.duration || audio?.duration || 0
-      const l = sleepLeft(sleep, Date.now(), { song: current, next: queue[index + 1], left: duration - positionOf(latest.current) })
+      let l = sleepLeft(sleep, Date.now(), { song: current, next: queue[index + 1], left: duration - positionOf(latest.current) })
+      if ('end' in sleep && sleep.end === 'album' && wrapped(prev, queue, index)) l = 0
       setLeft(Number.isFinite(l) ? Math.ceil(l) : Infinity)
       // a track timer checks 4 times a second, so on a track change it can miss (a skip, a
       // throttled tab) the next track plays for up to a quarter second before the pause.

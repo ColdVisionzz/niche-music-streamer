@@ -31,12 +31,15 @@ interface Saved {
   answers: Answer[]
   /** The songs, to notice when the library has changed under it. */
   songs: string[]
+  /** Played to the end. */
+  result?: { score: number; marks: string }
+  sent?: boolean
 }
 const keyOf = (user: string) => `niche.guess.${user.toLowerCase()}`
-function saved(user: string, day: string): Saved | undefined {
+function saved(user: string): Saved | undefined {
   try {
     const had = JSON.parse(localStorage.getItem(keyOf(user)) ?? 'null') as Saved | null
-    return had?.day === day && Array.isArray(had.answers) && Array.isArray(had.songs) ? had : undefined
+    return had && typeof had.day === 'string' && Array.isArray(had.answers) && Array.isArray(had.songs) ? had : undefined
   } catch {
     return undefined
   }
@@ -55,7 +58,7 @@ export function GuessView() {
   const { songs, error, retry } = useAllSongs()
   const { albums } = useLibrary()
   const user = client.credentials.username
-  const [day] = useState(() => dayOf(new Date()))
+  const [day, setDay] = useState(() => dayOf(new Date()))
   const [game, setGame] = useState<Game>()
   const [scores, setScores] = useState<GuessDays>()
   const [failed, setFailed] = useState(false)
@@ -63,18 +66,31 @@ export function GuessView() {
   const heard = useMemo(() => songs?.filter((x) => x.playCount) ?? [], [songs])
   const mine = useMemo(() => new Set(heard.map((x) => x.artist)).size >= 10, [heard])
   const had = useMemo(() => {
-    const x = saved(user, day)
-    return x && daily && x.songs.join() === daily.map((r) => r.song.id).join() ? x : undefined
+    const x = saved(user)
+    return x?.day === day && daily && x.songs.join() === daily.map((r) => r.song.id).join() ? x : undefined
   }, [user, day, daily, game])
 
-  const send = useCallback(
-    (rs: Round[], answers: Answer[]) =>
-      niche.putGuess({ day, score: total(answers), marks: marksOf(rs, answers) }).then(
-        (x) => (setScores(x), setFailed(false)),
-        () => setFailed(true),
-      ),
-    [niche, day],
-  )
+  // A result goes out when the game ends, and if that failed, the next time this page opens.
+  const send = useCallback(async () => {
+    const x = saved(user)
+    if (!x?.result || x.sent) return
+    try {
+      setScores(await niche.putGuess({ day: x.day, ...x.result }))
+      setFailed(false)
+    } catch (err) {
+      // A day too old for the server to take is over.
+      if ((err as { code?: number }).code !== 400) return setFailed(true)
+    }
+    if (saved(user)?.day === x.day) save(user, { ...x, sent: true })
+  }, [niche, user])
+  useEffect(() => void send(), [send])
+  // Open past midnight: the next day's songs.
+  useEffect(() => {
+    const look = () => document.visibilityState === 'visible' && setDay(dayOf(new Date()))
+    document.addEventListener('visibilitychange', look)
+    const t = setInterval(look, 60_000)
+    return () => (document.removeEventListener('visibilitychange', look), clearInterval(t))
+  }, [])
   useEffect(() => {
     let live = true
     niche.guesses().then(
@@ -85,22 +101,18 @@ export function GuessView() {
   }, [niche])
   const table = scores && standings(scores, day)
   const me = table?.find((x) => x.who === user.toLowerCase())?.today
-  // Finished here, but the server never heard of it.
-  const unsent = !!had && !!daily && had.answers.length === daily.length && !!scores && !me
-  useEffect(() => {
-    if (unsent && !game) void send(daily!, had!.answers)
-  }, [unsent, game])
 
   const answered = (answer: Answer) => {
     if (!game) return
     const answers = [...game.answers, answer]
     setGame({ ...game, answers })
     if (!game.day) return
-    save(user, { day, answers, songs: game.rounds.map((r) => r.song.id) })
-    if (answers.length === game.rounds.length) void send(game.rounds, answers)
+    const over = answers.length === game.rounds.length
+    save(user, { day: game.day, answers, songs: game.rounds.map((r) => r.song.id), ...(over && { result: { score: total(answers), marks: marksOf(game.rounds, answers) } }) })
+    if (over) void send()
   }
   const practise = () => setGame({ id: Math.random(), rounds: rounds(mine ? heard : songs!, albums!, String(Math.random())), answers: [] })
-  const done = me ?? (had && daily && had.answers.length === daily.length ? { score: total(had.answers), marks: marksOf(daily, had.answers) } : undefined)
+  const done = me ?? had?.result
 
   if (game)
     return (
@@ -112,7 +124,7 @@ export function GuessView() {
         onAgain={practise}
         table={game.day ? table && <Table rows={table} me={user} /> : undefined}
         onShare={async () => {
-          const text = `guess ${day}: ${total(game.answers)} ${blocks(marksOf(game.rounds, game.answers))}`
+          const text = `guess ${game.day}: ${total(game.answers)} ${blocks(marksOf(game.rounds, game.answers))}`
           notify((await copy(text)) ? 'copied your result' : 'couldn’t copy it', 'info')
         }}
         failed={failed}

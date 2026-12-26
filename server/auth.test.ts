@@ -122,3 +122,15 @@ test('only admins change the shared files; anyone can read and sync', () => {
   ])
     assert.equal(needsAdmin(method!, path!), false, `${method} ${path}`)
 })
+
+test('a removed account is asked about again at once', async () => {
+  const nd = fakeNavidrome('ok')
+  const check = makeAuth('http://nd', nd.fetchFn)
+  await check(creds)
+  check.forget('someone')
+  await check(creds)
+  assert.equal(nd.calls.length, 1)
+  check.forget('ME')
+  await check(creds)
+  assert.equal(nd.calls.length, 2)
+})

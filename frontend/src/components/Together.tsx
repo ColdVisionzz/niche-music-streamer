@@ -249,8 +249,11 @@ function Guest({ host }: { host: string }) {
       return [copy]
     }
     stopRadio()
-    // Repeat-one here would hold this player back at every song's end.
-    if (live.current.repeat === 'one') live.current.cycleRepeat()
+    // Repeating is the host's to do: repeat-one would hold this player back at every song's end,
+    // repeat-all start over at the end of the queue. Back as it was afterwards.
+    const { repeat } = live.current
+    if (repeat !== 'off') live.current.cycleRepeat()
+    if (repeat === 'all') live.current.cycleRepeat()
 
     async function ask() {
       const sent = performance.now()
@@ -324,6 +327,7 @@ function Guest({ host }: { host: string }) {
     return () => {
       open = false
       clearTimeout(timer)
+      if (repeat === 'all' && live.current.repeat === 'off') live.current.cycleRepeat()
       void niche.leaveRoom(host).catch(() => {})
     }
   }, [client, niche, notify, host])

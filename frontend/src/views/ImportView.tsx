@@ -67,7 +67,7 @@ function Import() {
     }
   }
 
-  if (!library.albums || !ratings.albums) return <Status error={library.error ?? ratings.error} loading onRetry={library.retry} />
+  if (!library.albums || !ratings.albums) return <Status error={library.error ?? ratings.error} loading onRetry={() => (library.error && library.retry(), ratings.error && ratings.retry())} />
   return (
     <section>
       <header className={s.pageHead}>

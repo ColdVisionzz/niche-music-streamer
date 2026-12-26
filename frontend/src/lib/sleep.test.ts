@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Song } from '../api/subsonic'
-import { FADE, fadeStep, parseSleep, playedOut, sleepLeft } from './sleep'
+import { FADE, fadeStep, parseSleep, playedOut, sleepLeft, wrapped } from './sleep'
 
 const song = (id: string, albumId: string) => ({ id, albumId }) as Song
 
@@ -23,6 +23,14 @@ describe('sleepLeft', () => {
     expect(sleepLeft(a, 0, { song: song('s2', 'a'), left: 3 })).toBe(3)
     expect(sleepLeft(a, 0, { song: song('s3', 'b'), left: 200 })).toBe(0)
   })
+})
+
+it('an album on repeat that starts over between two ticks', () => {
+  const songs = ['a', 'b', 'c'].map((id) => ({ id, albumId: 'al' })) as Song[]
+  expect(wrapped({ left: 3, index: 2, id: 'c' }, songs, 0)).toBe(true)
+  expect(wrapped({ left: 200, index: 2, id: 'c' }, songs, 0)).toBe(false) // picked by hand, in the middle of the last song
+  expect(wrapped({ left: Infinity, index: 1, id: 'b' }, songs, 0)).toBe(false)
+  expect(wrapped({ left: 3, index: 2, id: 'c' }, songs, 1)).toBe(false)
 })
 
 describe('playedOut', () => {

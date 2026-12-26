@@ -93,14 +93,19 @@ export interface Standing {
   who: string
   /** Of `day`; missing when they have not played it. */
   today?: { score: number; marks: string }
-  /** Over the days the server keeps. */
+  /** Over seven days. */
   week: number
   played: number
 }
-/** Everyone's scores, the day's best first, then by the week's. */
+/** The day `n` days before. */
+const before = (day: string, n: number) => new Date(Date.parse(day) - n * 86400e3).toISOString().slice(0, 10)
+
+/** Everyone's scores of the seven days up to `day`, the day's best first, then by the week's. */
 export function standings({ days }: GuessDays, day: string): Standing[] {
   const out = new Map<string, Standing>()
-  for (const [d, table] of Object.entries(days))
+  const first = before(day, 6)
+  for (const [d, table] of Object.entries(days)) {
+    if (d < first) continue
     for (const { who, score, marks } of table) {
       const s = out.get(who) ?? { who, week: 0, played: 0 }
       s.week += score
@@ -108,5 +113,6 @@ export function standings({ days }: GuessDays, day: string): Standing[] {
       if (d === day) s.today = { score, marks }
       out.set(who, s)
     }
+  }
   return [...out.values()].sort((a, b) => (b.today?.score ?? -1) - (a.today?.score ?? -1) || b.week - a.week || (a.who < b.who ? -1 : 1))
 }

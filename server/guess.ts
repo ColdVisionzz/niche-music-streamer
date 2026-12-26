@@ -16,7 +16,7 @@ export interface GuessFile {
 export const emptyGuessFile = (): GuessFile => ({ version: 1, days: {} })
 
 const HOUR = 3600e3
-/** Days kept. */
+/** Days kept, today among them. */
 const KEEP = 7
 
 /** A result as sent, or a 400. The date is the player's own, so a day either way of the server's is fine. */
@@ -32,10 +32,12 @@ export function guessResult(body: unknown, now: number): { day: string; score: n
 }
 
 /** The first result of a day counts: another changes nothing. */
-export function putGuess(file: GuessFile, who: string, { day, score, marks }: ReturnType<typeof guessResult>) {
+export function putGuess(file: GuessFile, who: string, { day, score, marks }: ReturnType<typeof guessResult>, now: number) {
   const table = (file.days[day] ??= [])
   if (!table.some((s) => s.who === who)) table.push({ who, score, marks })
-  for (const old of Object.keys(file.days).sort().slice(0, -KEEP)) delete file.days[old]
+  // A day more than that: it may still be yesterday where someone plays.
+  const oldest = new Date(now - KEEP * 24 * HOUR).toISOString().slice(0, 10)
+  for (const d of Object.keys(file.days)) if (d < oldest) delete file.days[d]
 }
 
 export function forgetGuess(file: GuessFile, who: string) {

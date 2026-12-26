@@ -146,7 +146,15 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
     e.currentTarget.setPointerCapture(e.pointerId)
     pointerY.current = e.clientY
     setLift(undefined)
+    held.current = p.queue[i]
     setDrag(measure(e.clientY, i))
+  }
+  /** Moves the row that was picked up, wherever the queue has it now: a guest's song may have come in above it. */
+  const held = useRef<Song>(undefined)
+  function place(from: number, to: number) {
+    const by = held.current ? p.queue.indexOf(held.current) - from : 0
+    if (held.current && !p.queue.includes(held.current)) return
+    p.move(from + by, Math.max(0, Math.min(p.queue.length - 1, to + by)))
   }
   function onPointerMove(e: PointerEvent) {
     if (!drag) return
@@ -158,7 +166,7 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
     const to = Math.max(lowest(drag.from), dropIndex(drag))
     setDrag(undefined)
     if (to !== drag.from) {
-      p.move(drag.from, to)
+      place(drag.from, to)
       say(`Moved to position ${to + 1} of ${n}`)
     }
   }
@@ -199,6 +207,7 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
         return remove(i, '[data-handle]')
       }
       if (!drop) return
+      held.current = p.queue[i]
       setLift({ from: i, at: i })
       say(`Lifted ${title}, position ${i + 1} of ${n}. Up and down arrows move it, Space drops it, Escape cancels.`)
     } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -207,7 +216,7 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
       say(`Moved to position ${at + 1} of ${n}`)
     } else if (drop) {
       setLift(undefined)
-      p.move(lift.from, lift.at)
+      place(lift.from, lift.at)
       say(`Dropped at position ${lift.at + 1} of ${n}`)
     } else if (e.key === 'Escape') {
       setLift(undefined)

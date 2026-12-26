@@ -214,6 +214,13 @@ export function Progress({ className, children }: { className?: string; children
         aria-label="Seek"
         aria-valuetext={`${formatTime(position)} of ${formatTime(duration)}`}
         onChange={(e) => p.seek(Number(e.target.value))}
+        onKeyDown={(e) => {
+          // Its own step is a tenth of a second.
+          const by = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key]
+          if (!by || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return
+          e.preventDefault()
+          p.seekBy(by)
+        }}
       />
       <LoopBand />
       <NoteTicks />

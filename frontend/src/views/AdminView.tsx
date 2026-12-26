@@ -242,7 +242,7 @@ function Machine({ samples, status }: { samples: AdminSample[]; status: AdminSta
           </Gauge>
         )}
         <Gauge name="requests" now={`${status.requests.perMinute} / min`} values={samples.map((x) => x.rpm)}>
-          {status.requests.total.toLocaleString()} since the sidecar started
+          {status.requests.total.toLocaleString()} in the last hour
         </Gauge>
         <Gauge name="navidrome ping" now={status.navidrome.ok ? ms(status.navidrome.value.ms) : 'no answer'} values={samples.map((x) => x.pingMs)} />
         <Gauge name="sidecar" now={MB(status.sidecar.rss)} values={samples.map((x) => x.rss)}>

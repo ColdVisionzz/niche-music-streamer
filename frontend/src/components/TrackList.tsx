@@ -62,7 +62,7 @@ export function TrackList({ songs, queue = songs, numbered, stats, noArtist, tag
             <li key={`${song.id}-${i}`} className={cx(s.track, isCurrent && s.current, !online && !kept[song.id] && s.away)} data-i={i}>
               <button
                 className={s.trackMain}
-                onClick={() => (isCurrent && !p.audio?.ended ? p.toggle() : p.playSongs(queue, i))}
+                onClick={() => (isCurrent && !p.audio?.ended ? p.toggle() : p.playSongs(queue, queue[i] === song ? i : Math.max(0, queue.indexOf(song))))}
                 // A press is ~100 ms ahead of its click; a hover or focus earlier still.
                 onPointerDown={() => p.warm(song)}
                 onPointerEnter={() => p.warm(song, true)}
