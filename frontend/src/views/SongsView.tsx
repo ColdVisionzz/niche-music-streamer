@@ -22,7 +22,7 @@ const LABELS: Record<SongSort, string> = {
   title: 'a–z',
   added: 'recently added',
   listened: 'listened',
-  scrobbles: 'scrobbles',
+  scrobbles: 'plays',
   length: 'length',
   liked: 'recently liked',
 }

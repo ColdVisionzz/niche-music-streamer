@@ -185,6 +185,8 @@ export interface PeriodStats {
   from: number
   to: number
   days: number
+  /** All of the history; nothing came before it to compare with. */
+  all: boolean
   rows: Scrobble[]
   now: Totals
   prev: Totals
@@ -192,13 +194,21 @@ export interface PeriodStats {
   delta: Record<keyof Totals, number | null>
 }
 
+/** The last `days` days, or with 0 all of `rows` (newest first). */
 export function periodStats(rows: Scrobble[], days: number, now: number): PeriodStats {
+  if (!days) {
+    const from = rows.at(-1)?.uts ?? now
+    const span = Math.max(1, Math.ceil((now - from) / 86400))
+    const a = totals(rows, span)
+    const none = Object.fromEntries(Object.keys(a).map((k) => [k, null])) as PeriodStats['delta']
+    return { from, to: now, days: span, all: true, rows, now: a, prev: totals([], span), delta: none }
+  }
   const w = windowOf(days, now)
   const cur = between(rows, w.from, w.to + 1)
   const a = totals(cur, days)
   const b = totals(between(rows, w.prevFrom, w.from), days)
   const delta = Object.fromEntries((Object.keys(a) as Array<keyof Totals>).map((k) => [k, change(a[k], b[k])])) as PeriodStats['delta']
-  return { from: w.from, to: w.to, days, rows: cur, now: a, prev: b, delta }
+  return { from: w.from, to: w.to, days, all: false, rows: cur, now: a, prev: b, delta }
 }
 
 /** The chart grouping for a period, in days (null is all time). */

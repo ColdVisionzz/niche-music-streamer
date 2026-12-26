@@ -30,6 +30,9 @@ export interface RatingEntry extends AlbumSnapshot {
 /** Plays newer than `since`, dictionary-encoded: rows are [uts, artist, album, track] indexes. */
 export interface PlayPage {
   user: string
+  /** Plays in the whole log, and how many of them were brought from elsewhere. */
+  total?: number
+  imported?: number
   artists: string[]
   albums: string[]
   tracks: string[]
@@ -206,6 +209,10 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     plays: (since = 0) => call<PlayPage>('GET', `plays?since=${since}`),
     /** Record a play that counted, in the signed-in user's own log. */
     addPlay: (play: Play) => call<{ added: boolean }>('POST', 'plays', play),
+    /** Plays from another service, into the signed-in user's own log; those already there are skipped. */
+    importPlays: (via: string, plays: Play[]) => call<{ added: number }>('POST', 'plays/import', { via, plays }),
+    /** Takes every imported play out again. */
+    dropImported: () => call<{ removed: number }>('DELETE', 'plays/import'),
     /** Admin only: every user with a play log. */
     adminListeners: () => call<{ users: Listener[] }>('GET', 'admin/listeners'),
     /** Admin only: one user's plays. */

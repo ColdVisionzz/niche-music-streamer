@@ -33,6 +33,7 @@ test('routes drop their ids; stats per route with errors', () => {
   assert.equal(routeOf('GET', '/niche/ratings'), 'GET /niche/ratings')
   assert.equal(routeOf('DELETE', '/niche/picks/71K3ypbJ2ySf9zpPKUd2OB'), 'DELETE /niche/picks/:id')
   assert.equal(routeOf('PUT', '/niche/wishlist/0b1c/vote'), 'PUT /niche/wishlist/:id/vote')
+  assert.equal(routeOf('PUT', '/niche/sends/0b1c-2'), 'PUT /niche/sends/:id')
   assert.equal(routeOf('PUT', '/niche/admin/wishlist/0b1c'), 'PUT /niche/admin/wishlist/:id')
   const recs = [
     { at: 1, route: 'GET /a', status: 200, ms: 10 },

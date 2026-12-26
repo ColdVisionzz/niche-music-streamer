@@ -19,6 +19,8 @@ export const needsAdmin = (method: string, path: string) =>
 // Writes any signed-in user may make: their own plays, album requests and votes, their own part in a room (rooms.ts), what they send or got (sends.ts), and their blends (blends.ts).
 const OPEN_WRITES: Array<[string, RegExp]> = [
   ['POST', /^\/niche\/plays$/],
+  ['POST', /^\/niche\/plays\/import$/],
+  ['DELETE', /^\/niche\/plays\/import$/],
   ['POST', /^\/niche\/wishlist$/],
   ['PUT', /^\/niche\/wishlist\/[^/]+\/vote$/],
   ['DELETE', /^\/niche\/wishlist\/[^/]+$/],

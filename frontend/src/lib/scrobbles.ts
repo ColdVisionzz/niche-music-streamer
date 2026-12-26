@@ -84,6 +84,8 @@ interface State {
   rows?: Scrobble[]
   error?: Error
   loading: boolean
+  /** How many came from another service (views/BringView.tsx). */
+  imported?: number
 }
 
 let state: State = { loading: false }
@@ -115,15 +117,21 @@ async function load(niche: NicheClient, user: string) {
     if (cached && loadedFor === niche && !state.cache) set({ cache: cached, rows: decodeHistory(cached) })
   }
   try {
-    const page = await niche.plays(sinceFor(state.cache))
+    let page = await niche.plays(sinceFor(state.cache))
     if (loadedFor !== niche) return
-    const merged = mergeHistory(state.cache, page, user)
+    let merged = mergeHistory(state.cache, page, user)
+    // Older plays came or went, by an import here or on another device: the whole history once more.
+    if (page.total !== undefined && page.total !== merged.rows.length) {
+      page = await niche.plays()
+      if (loadedFor !== niche) return
+      merged = mergeHistory(undefined, page, user)
+    }
     // The merge and the render of what it brings in separate tasks.
     await new Promise((r) => setTimeout(r))
     if (loadedFor !== niche) return
     store(merged)
     synced = true
-    set({ loading: false })
+    set({ loading: false, imported: page.imported })
   } catch (error) {
     if (loadedFor === niche) set({ error: error as Error, loading: false })
   }
