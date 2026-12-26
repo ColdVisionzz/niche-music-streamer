@@ -245,6 +245,16 @@ export const Together = () => (
   </Svg>
 )
 /** Two places and the winding way between them: a journey. */
+export const Fit = () => (
+  <Svg>
+    <path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15" />
+  </Svg>
+)
+export const Map = () => (
+  <Svg>
+    <path d="M9 4.5 3.5 7v12.5L9 17l6 2.5 5.5-2.5V4.5L15 7zM9 4.5V17M15 7v12.5" />
+  </Svg>
+)
 export const Journey = () => (
   <Svg>
     <circle cx="5.5" cy="18.5" r="2" />

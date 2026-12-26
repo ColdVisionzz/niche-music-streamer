@@ -507,17 +507,21 @@
   margin-right: 4px;
 }
 
-@media (max-width: 860px) {
-  /* Two columns, scrobbles across the top: three cut "vs previous" short on a phone. */
+/* Two columns, plays across the top: three cut "vs previous" short on a phone. */
+@media (max-width: 640px) {
   .summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cell:first-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 860px) {
+  .summary {
     gap: var(--s2);
   }
   .cell {
     padding: var(--s3) var(--s4);
-  }
-  .cell:first-child {
-    grid-column: 1 / -1;
   }
   /* The chips say what they are (and the group's name says it to a reader): the label would wrap them. */
   .headSide .choice > :first-child {

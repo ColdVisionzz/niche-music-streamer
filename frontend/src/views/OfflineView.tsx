@@ -41,9 +41,11 @@ export function OfflineView() {
           <h1 className={lib.pageTitle}>offline</h1>
           <p className={lib.pageSub}>{songs.length ? `${plural(songs.length, 'song')} · ${formatBytes(bytes)} on this device` : 'music that plays without a connection'}</p>
         </div>
-        <button className="btn btn-primary" disabled={!songs.length} onClick={() => playSongs(shuffled(songs.map((x) => x.song)))}>
-          <I.Shuffle /> shuffle all
-        </button>
+        {songs.length > 0 && (
+          <button className="btn btn-primary" onClick={() => playSongs(shuffled(songs.map((x) => x.song)))}>
+            <I.Shuffle /> shuffle all
+          </button>
+        )}
       </header>
 
       {!canKeep() ? (
