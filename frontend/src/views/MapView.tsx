@@ -173,7 +173,8 @@ function Chart({ map, plays }: { map: ReturnType<typeof atlas>; plays: Map<strin
     }
     if (near) boxes.length = 0
 
-    // The dots.
+    // The dots. Names keep off them where there is a choice.
+    const dots: Array<[number, number]> = []
     for (const a of map.artists) {
       const [x, y] = [X(a.x), Y(a.y)]
       if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue
@@ -184,8 +185,10 @@ function Chart({ map, plays }: { map: ReturnType<typeof atlas>; plays: Map<strin
       g.beginPath()
       g.arc(x, y, r, 0, 2 * Math.PI)
       g.fill()
+      if (n) dots.push([x, y])
     }
     g.globalAlpha = 1
+    const covers = (l: number, y: number, tw: number) => dots.some(([dx, dy]) => dx > l - 4 && dx < l + tw + 4 && Math.abs(dy - y) < 11)
 
     for (const write of over) write()
 
@@ -199,9 +202,11 @@ function Chart({ map, plays }: { map: ReturnType<typeof atlas>; plays: Map<strin
       const label = (a === playing ? '▶ ' : '') + a.name
       const tw = g.measureText(label + who).width
       // To the left where the right edge would cut it.
-      const sides = [x + 10, x - 10 - tw]
+      const gap = a === chosen ? 16 : 10 // clear of its ring
+      const sides = [x + gap, x - gap - tw]
       if (sides[0]! + tw + 2 > w) sides.reverse()
-      const left = sides.find((l) => free(l - 3, y - 8, tw + 6, 16)) ?? (always ? sides[0]! : undefined)
+      const open = sides.filter((l) => l > 0 && free(l - 3, y - 8, tw + 6, 16))
+      const left = open.find((l) => dots.length > 600 || !covers(l, y, tw)) ?? open[0] ?? (always ? sides[0]! : undefined)
       if (left === undefined) return
       boxes.push([left - 3, y - 8, tw + 6, 16])
       g.textAlign = 'left'

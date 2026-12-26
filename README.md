@@ -8,7 +8,10 @@ A self-hosted music player for your own collection. It is a custom web app and a
 |---|---|
 | ![Home](docs/screenshots/home.png) | ![Albums](docs/screenshots/albums.png) |
 | ![Artists: who you played lately, then the index](docs/screenshots/artists.png) | ![The equalizer over the live spectrum](docs/screenshots/equalizer.png) |
-| ![Listening stats](docs/screenshots/stats.png) | <img src="docs/screenshots/phone-home.png" width="49%" alt="Home on a phone"> <img src="docs/screenshots/phone-now-playing.png" width="49%" alt="Now playing on a phone"> |
+| ![The map: the library's artists by how they sound, the heard ones lit](docs/screenshots/map.png) | ![Back then: a month of your history, and what was on](docs/screenshots/back-then.png) |
+| ![Listening stats](docs/screenshots/stats.png) | ![Guess: fifteen seconds of a song, four names](docs/screenshots/guess.png) |
+
+<p align="center"><img src="docs/screenshots/phone-home.png" width="24%" alt="Home on a phone"> <img src="docs/screenshots/phone-now-playing.png" width="24%" alt="Now playing on a phone"></p>
 
 ![Wrapped: the year as a full-screen story in the covers' colours](docs/screenshots/wrapped.png)
 
