@@ -57,6 +57,7 @@ export function HandoffKeeper() {
 
   // Look: at the start, on home, once a minute, and when the app comes back into view, while nothing plays here.
   useEffect(() => {
+    gone.current = false
     let live = true
     let looked = 0
     const told = new Set<string>()
@@ -90,6 +91,7 @@ export function HandoffKeeper() {
     document.addEventListener('visibilitychange', again)
     return () => {
       live = false
+      gone.current = true
       lookNow = undefined
       clearInterval(timer)
       document.removeEventListener('visibilitychange', again)
@@ -103,6 +105,9 @@ export function HandoffKeeper() {
   /** Stopped because it was picked up elsewhere: that device has the last word until this one plays again. */
   const quiet = useRef(false)
   if (playing) played.current = true
+  /** The last thing said was that it plays: not saying so before means someone pressed play since. */
+  const said = useRef(false)
+  const gone = useRef(false)
   const id = current?.id
   useEffect(() => {
     // What the last visit left waiting has been said by the last visit.
@@ -110,13 +115,15 @@ export function HandoffKeeper() {
     if (quiet.current && !playing) return
     quiet.current = false
     if (playing) setOffer(null)
-    let live = true
     const say = () => {
       const q = latest.current
       if (!q.current) return
       const start = Math.max(0, Math.min(q.index - SONGS_MAX / 5, q.queue.length - SONGS_MAX))
       const take = taking
       taking = false
+      const before = said.current
+      said.current = q.playing
+      const started = q.playing && !before
       niche
         .reportHandoff({
           device: deviceId(),
@@ -126,22 +133,35 @@ export function HandoffKeeper() {
           position: positionOf(q),
           playing: q.playing,
           ...(take && { take }),
+          ...(started && { started }),
         })
         .then(
           ({ moved }) => {
-            if (!moved || !live || !latest.current.playing) return
+            if (!moved || gone.current || !latest.current.playing) return
             quiet.current = true
             latest.current.toggle()
-            notify(`moved to ${moved === deviceName(navigator.userAgent, navigator.maxTouchPoints) ? `another ${moved}` : `your ${moved}`}`, 'info', { action: { label: 'play here', run: () => !latest.current.playing && latest.current.toggle() } })
+            notify(`moved to ${moved === deviceName(navigator.userAgent, navigator.maxTouchPoints) ? `another ${moved}` : `your ${moved}`}`, 'info', {
+              action: {
+                label: 'play here',
+                run: () => {
+                  if (latest.current.playing) return
+                  taking = true
+                  latest.current.toggle()
+                },
+              },
+            })
           },
-          () => void (take && (taking = true)), // said with the next one
+          () => {
+            // Said with the next one.
+            if (take) taking = true
+            said.current = before
+          },
         )
     }
     // Once the song's start has settled; a run of skips says one thing.
     const soon = setTimeout(say, 800)
     const timer = playing ? setInterval(say, EVERY * 1000) : undefined
     return () => {
-      live = false
       clearTimeout(soon)
       clearInterval(timer)
     }

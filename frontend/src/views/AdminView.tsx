@@ -525,7 +525,7 @@ function Library({ status }: { status: AdminStatus }) {
     setBusy(true)
     try {
       await client.startScan()
-      notify('Rescan started. New albums show up once it finishes and the page reloads.')
+      notify('rescan started: new albums show up once it finishes and the page reloads')
     } catch (err) {
       notify(err instanceof Error ? err.message : 'rescan failed', 'error')
     } finally {
@@ -589,7 +589,7 @@ function Browser({ users }: { users?: AdminStatus['users'] }) {
       document.execCommand('copy')
       area.remove()
     }
-    notify('Copied the report')
+    notify('copied the report')
   }
   return (
     <section aria-labelledby="browser-head">

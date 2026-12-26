@@ -523,6 +523,22 @@
   .headSide .choice > :first-child {
     display: none;
   }
+  /* All six periods on one line. */
+  .headSide,
+  .headSide .choice,
+  .headSide .choice > div {
+    width: 100%;
+  }
+  .headSide .choice > div {
+    flex-wrap: nowrap;
+    gap: var(--s1);
+  }
+  .headSide .choice button {
+    flex: 1;
+    justify-content: center;
+    min-width: 0;
+    padding: 0;
+  }
   .page,
   .stack {
     gap: 40px;

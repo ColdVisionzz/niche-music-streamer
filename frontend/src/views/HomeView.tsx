@@ -117,17 +117,18 @@ export function HomeView() {
       {ready && log && !log.length && <Starter day={day} />}
       <BlendAsks />
       <Sent />
-      <NotedLately />
       {!phone && tip}
       {socialAt < 0 && social}
       {phone && socialAt < 0 && tip}
       {mixesAt < 0 && after}
+      {mixesAt < 0 && <NotedLately />}
       {rows?.slice(0, later ? undefined : mixesAt + 1).map((row, i) => (
         <Fragment key={row.key}>
           <AlbumStrip id={`home-${row.key}`} label={row.label} how={HOW[row.key]} items={row.key === 'recent' ? jumpBack : row.items} eager={EAGER} />
           {i === socialAt && phone && social}
           {i === socialAt && phone && tip}
           {i === mixesAt && after}
+          {i === mixesAt && <NotedLately />}
           {i === socialAt && !phone && social}
         </Fragment>
       ))}

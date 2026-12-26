@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApp } from '../AppContext'
+import { useIsAdmin } from '../lib/admin'
 import { useLibrary } from '../lib/library'
 import { ratingsStore, useRatings } from '../lib/ratings'
 import { snapshotOf } from '../lib/albumState'
@@ -13,8 +14,21 @@ import s from '../components/Library.module.css'
 
 const line = (e: RymEntry) => `${e.artist} — ${e.title}`
 
-/** RYM ratings import: pick the export, check the preview, then write one batch. */
+/** RYM ratings import: pick the export, check the preview, then write one batch. The ratings are everyone's, so an admin's to write. */
 export function ImportView() {
+  if (useIsAdmin() === false)
+    return (
+      <section>
+        <header className={s.pageHead}>
+          <h1 className={s.pageTitle}>import ratings</h1>
+        </header>
+        <p>admins only.</p>
+      </section>
+    )
+  return <Import />
+}
+
+function Import() {
   const { niche, notify } = useApp()
   const library = useLibrary()
   const ratings = useRatings()
@@ -34,7 +48,7 @@ export function ImportView() {
       setPlan({ ...planImport(entries, library.albums, ratings.albums ?? {}), total: entries.length })
     } catch (err) {
       setPlan(undefined)
-      setError(err instanceof Error ? err.message : 'Could not read the file.')
+      setError(err instanceof Error ? err.message : 'could not read the file')
     }
   }
 
@@ -44,7 +58,7 @@ export function ImportView() {
     try {
       const res = await niche.setRatings(plan.assign.map((a) => ({ albumId: a.album.id, rating: a.rating, ...snapshotOf(a.album) })))
       await ratingsStore.load(niche)
-      setDone(`Imported ${res.applied} ratings. The previous ratings were saved as ${res.backup} in data/niche.`)
+      setDone(`imported ${res.applied} ratings. the previous ones were saved as ${res.backup} in data/niche.`)
       setPlan(undefined)
     } catch (err) {
       notify(err instanceof Error ? `Import failed: ${err.message}` : 'Import failed', 'error')
@@ -63,7 +77,7 @@ export function ImportView() {
       <div className={s.importDrop}>
         <I.Upload />
         <p className={s.importText}>
-          Pick a RateYourMusic export (JSON: <code>artist</code>, <code>title</code>, <code>rating</code> from 0.5 to 5). Nothing is saved until you confirm the preview.
+          pick a rateyourmusic export (json: <code>artist</code>, <code>title</code>, <code>rating</code> from 0.5 to 5). nothing is saved until you confirm the preview.
         </p>
         <label className={cx('btn', !plan && 'btn-primary', s.importFile)}>
           <input type="file" accept=".json,application/json" aria-label="RYM export file" onChange={(e) => pick(e.target.files?.[0])} />

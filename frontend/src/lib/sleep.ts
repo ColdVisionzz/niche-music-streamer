@@ -93,7 +93,7 @@ export function useSleepTimer(p: Player): number | null {
       if (l < EDGE) {
         // Other music chosen before the album ended: the timer ends without pausing it.
         const chosen = 'end' in sleep && sleep.end === 'album' && current && current.albumId !== sleep.id && !playedOut(prev, queue, index)
-        if (chosen) notify('Sleep timer cancelled')
+        if (chosen) notify('sleep timer cancelled')
         else if (playing) toggle()
         cancelSleep() // the cleanup below puts the volume back
         return

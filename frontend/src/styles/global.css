@@ -337,6 +337,12 @@ kbd {
 }
 
 /* Range input used for seek and volume; --pct is set inline for the filled part. */
+/* The browser would take its own monospace. */
+code {
+  font: inherit;
+  color: var(--text);
+}
+
 .slider {
   appearance: none;
   -webkit-appearance: none;
