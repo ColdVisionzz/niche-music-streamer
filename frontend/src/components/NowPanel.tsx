@@ -8,7 +8,9 @@ import { Lyrics, useLyrics } from './Lyrics'
 import { openLyrics } from './LyricsFull'
 import { QueueList } from './QueueList'
 import { RadioTag } from './Radio'
+import { NoteList } from './Notes'
 import { TogetherTag } from './Together'
+import { useNotes } from '../lib/notes'
 import * as I from './Icons'
 import s from './Player.module.css'
 
@@ -29,7 +31,11 @@ export function NowPanel({ className }: { className?: string }) {
   const list = useRef<HTMLOListElement>(null)
   const lyrics = useLyrics(song, p.queue[p.index + 1])
   const [tab, setTab] = useState(() => localStorage.getItem('niche.npTab') ?? 'lyrics')
-  const showLyrics = !!lyrics && tab === 'lyrics'
+  // The notes are a look aside: the next visit opens on the queue or the lyrics again.
+  const [notesOpen, setNotesOpen] = useState(false)
+  const notes = useNotes(song?.id)
+  const showLyrics = !!lyrics && tab === 'lyrics' && !notesOpen
+  const shown = notesOpen ? 'notes' : showLyrics ? 'lyrics' : 'queue'
   // On open, on each new track, and on going back from the lyrics, scroll the queue (not the
   // page) so the current track is at the top and "up next" is what you see first. Played tracks
   // sit above it. A reorder keeps the track, so a drag isn't yanked.
@@ -39,45 +45,48 @@ export function NowPanel({ className }: { className?: string }) {
     // From its "now playing" label, the row before it that isn't a track.
     const label = row?.previousElementSibling as HTMLElement | null | undefined
     if (el && row) el.scrollTop = (label && !label.dataset.i ? label : row).offsetTop
-  }, [song?.id, showLyrics])
+  }, [song?.id, shown])
   if (!song) return null
 
   // After this track, as the player sees it: repeat-all loops, repeat-one plays it again.
   const after = nextIndex(p.queue.length, p.index, p.repeat, true)
   return (
-    <section className={cx(s.queue, className)} aria-label={showLyrics ? 'Lyrics' : 'Queue'}>
+    <section className={cx(s.queue, className)} aria-label={shown}>
       <TogetherTag />
       <RadioTag />
       <QueueProgress
-        meta={!showLyrics}
+        meta={shown === 'queue'}
         tabs={
-          lyrics && (
-            <>
-              <span className={s.tabs} role="group" aria-label="Show">
-                {['queue', 'lyrics'].map((t) => (
-                  <button
-                    key={t}
-                    className="chip"
-                    aria-pressed={(t === 'lyrics') === showLyrics}
-                    onClick={() => {
-                      localStorage.setItem('niche.npTab', t)
-                      setTab(t)
-                    }}
-                  >
-                    {t === 'queue' ? <I.Queue /> : <I.Lyrics />}
-                    {t}
-                  </button>
-                ))}
-              </span>
+          <>
+            <span className={s.tabs} role="group" aria-label="Show">
+              {(lyrics ? ['queue', 'lyrics', 'notes'] : ['queue', 'notes']).map((t) => (
+                <button
+                  key={t}
+                  className="chip"
+                  aria-pressed={t === shown}
+                  onClick={() => {
+                    setNotesOpen(t === 'notes')
+                    if (t === 'notes') return
+                    localStorage.setItem('niche.npTab', t)
+                    setTab(t)
+                  }}
+                >
+                  {t === 'queue' ? <I.Queue /> : t === 'lyrics' ? <I.Lyrics /> : <I.Note />}
+                  {t === 'notes' && notes.length ? `notes ${notes.length}` : t}
+                </button>
+              ))}
+            </span>
+            {lyrics && (
               <button className="icon-button" aria-haspopup="dialog" aria-label="Full screen lyrics" title="full screen" onClick={openLyrics}>
                 <Expand />
               </button>
-            </>
-          )
+            )}
+          </>
         }
       />
       {showLyrics && <Lyrics key={song.id} lyrics={lyrics} />}
-      <div className={s.queueBox} hidden={showLyrics}>
+      {notesOpen && <NoteList song={song} />}
+      <div className={s.queueBox} hidden={shown !== 'queue'}>
         {after === null ? (
           <p className={s.queueNote}>the queue ends after this track.</p>
         ) : after === p.index ? (
@@ -103,11 +112,10 @@ export function Facts({ song, stat }: { song: Song; stat: TrackStat | undefined 
 }
 
 /**
- * Track N of M, time through the whole queue, and a bar for it; `tabs` takes the place of the
- * label when there are lyrics, and the counts show on the queue tab only (`meta`). Its own
+ * What the panel shows (`tabs`), track N of M, time through the whole queue, and a bar for it; the counts show on the queue tab only (`meta`). Its own
  * component: it re-renders on every timeupdate.
  */
-function QueueProgress({ tabs, meta }: { tabs?: ReactNode; meta: boolean }) {
+function QueueProgress({ tabs, meta }: { tabs: ReactNode; meta: boolean }) {
   const { queue, index } = usePlayer()
   const { position } = usePlaybackTime()
   const sum = (songs: typeof queue) => songs.reduce((t, x) => t + (x.duration || 0), 0)
@@ -116,10 +124,7 @@ function QueueProgress({ tabs, meta }: { tabs?: ReactNode; meta: boolean }) {
   return (
     <>
       <div className={s.queueHead}>
-        {/* With tabs it's controls, not a heading: the section is already named. */}
-        <h2 className={s.queueTitle} role={tabs ? 'none' : undefined}>
-          {tabs || 'queue'}
-        </h2>
+        <div className={s.queueTitle}>{tabs}</div>
         {meta && (
           <p className={cx('dots', s.queueMeta)}>
             <span>

@@ -14,6 +14,7 @@ import { BATCH, coverIds, emptyPlaceholders, fetchPlaceholder, merge, PX, type P
 import { createRooms } from './rooms.ts'
 import { JsonFile } from './store.ts'
 import { encodeSince, importRows, playRow, Plays } from './plays.ts'
+import { addNote, dropNote, emptyNoteFile, forgetNotes, notesOn, recentNotes, rekeyNotes, type NoteFile } from './notes.ts'
 import { addSend, answer, emptySendFile, forgetSends, putAway, rekeySends, sendsOf, type SendFile } from './sends.ts'
 import { createStreamRelay } from './stream.ts'
 import { addWish, emptyWishFile, resolve, view, vote, withdraw, type WishFile } from './wishlist.ts'
@@ -37,6 +38,8 @@ const placeholders = new JsonFile<PlaceholderFile>(join(DATA, 'placeholders.json
 // Album requests: anyone posts and votes; resolving is admin-only (needsAdmin).
 const wishlist = new JsonFile<WishFile>(join(DATA, 'wishlist.json'), emptyWishFile)
 
+// What users wrote in the margin of songs (notes.ts).
+const notes = new JsonFile<NoteFile>(join(DATA, 'notes.json'), emptyNoteFile)
 // Albums and songs users sent each other (sends.ts).
 const sends = new JsonFile<SendFile>(join(DATA, 'sends.json'), emptySendFile)
 
@@ -274,6 +277,36 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
   ],
   ['DELETE', new RegExp(`^/niche/sends/${ID}$`), async (req, [, id]) => [200, await sendPage(await sends.update((f) => putAway(f, id!, caller(req))), caller(req))]],
 
+  // Notes on songs: one song's with ?song=, else the newest by others. A change answers with the song's.
+  [
+    'GET',
+    /^\/niche\/notes$/,
+    async (req) => {
+      const song = new URL(req.url ?? '/', 'http://niche').searchParams.get('song')
+      const file = await notes.read()
+      return [200, { notes: song ? notesOn(file, song, caller(req)) : recentNotes(file, caller(req), Date.now()) }]
+    },
+  ],
+  [
+    'POST',
+    /^\/niche\/notes$/,
+    async (req) => {
+      const body = await readJson(req)
+      let song = ''
+      const file = await notes.update((f) => void (song = addNote(f, body, caller(req), new Date().toISOString()).song.id))
+      return [200, { notes: notesOn(file, song, caller(req)) }]
+    },
+  ],
+  [
+    'DELETE',
+    new RegExp(`^/niche/notes/${ID}$`),
+    async (req, [, id]) => {
+      let song = ''
+      const file = await notes.update((f) => void (song = dropNote(f, id!, caller(req)).song.id))
+      return [200, { notes: notesOn(file, song, caller(req)) }]
+    },
+  ],
+
   // Blends. /niche/blend is one of them: both digests, so both sides work out the same mix.
   ['GET', /^\/niche\/blends$/, async (req) => [200, await blendPage(await blends.read(), caller(req))]],
   [
@@ -333,7 +366,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
       const body = (await readJson(req)) as { adminPassword?: unknown; user?: unknown }
       const gone = await accounts.remove(user(req), body?.adminPassword, body?.user)
       // the auth cache keeps the removed account's /niche requests valid for up to 5 minutes; Navidrome refuses /rest at once.
-      await Promise.all([plays.retire(gone.user), admin.forget(gone.user), sends.update((f) => forgetSends(f, gone.user.toLowerCase())), blends.update((f) => forgetBlends(f, gone.user.toLowerCase()))]).catch(() => console.error('removed an account, but cannot retire its play log, last-seen entry, sends or blends'))
+      await Promise.all([plays.retire(gone.user), admin.forget(gone.user), sends.update((f) => forgetSends(f, gone.user.toLowerCase())), notes.update((f) => forgetNotes(f, gone.user.toLowerCase())), blends.update((f) => forgetBlends(f, gone.user.toLowerCase()))]).catch(() => console.error('removed an account, but cannot retire its play log, last-seen entry, sends, notes or blends'))
       return [200, gone]
     },
   ],
@@ -373,6 +406,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
       let moved = 0
       for (const file of [listened, ratings, picks]) await file.update((f) => void (moved += rekey(f, moves)))
       await sends.update((f) => rekeySends(f, moves))
+      await notes.update((f) => rekeyNotes(f, moves))
       return [200, { moved }]
     },
   ],

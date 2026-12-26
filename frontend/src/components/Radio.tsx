@@ -142,7 +142,7 @@ function Station({ seed }: { seed: RadioSeed }) {
       if (!p.playing) p.toggle()
     } else {
       head.current = first[0]
-      p.playSongs([...first, ...picks])
+      p.playSongs([...first, ...picks], 0, seed.at)
     }
   }, [])
 

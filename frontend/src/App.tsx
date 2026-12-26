@@ -31,6 +31,7 @@ import { RadioKeeper } from './components/Radio'
 import { TogetherKeeper } from './components/Together'
 import { JourneyKeeper } from './components/Journey'
 import { SendKeeper } from './components/Send'
+import { NotesKeeper } from './components/Notes'
 
 export function App() {
   const [creds, setCreds] = useState(loadSession)
@@ -112,6 +113,7 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
         <JourneyKeeper />
         <TogetherKeeper />
         <SendKeeper />
+        <NotesKeeper />
         <PersistQueue />
         <OfflineKeeper />
         {actions && <TrackActions of={actions} onClose={() => setActions(null)} />}

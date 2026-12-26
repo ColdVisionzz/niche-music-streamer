@@ -140,6 +140,16 @@
   gap: var(--s2);
   width: 100%;
 }
+/* Placed by hand: the notes' ticks share the bar's cell. */
+.progress > * {
+  grid-row: 1;
+}
+.progress input {
+  grid-column: 2;
+}
+.progress .time:last-child {
+  grid-column: 3;
+}
 .barProgress {
   max-width: 620px;
 }
@@ -255,6 +265,7 @@
   text-underline-offset: 3px;
 }
 .npArt {
+  position: relative;
   width: 100%;
   justify-self: center;
   overflow: hidden;
@@ -341,7 +352,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 0;
 }
-.npProgress input {
+.npProgress :is(input, input + span:not(:last-child)) {
   grid-row: 1;
   grid-column: 1 / -1;
 }
@@ -350,6 +361,7 @@
   text-align: left;
 }
 .npProgress .time:last-child {
+  grid-column: 2;
   text-align: right;
 }
 .npHero .transport {
