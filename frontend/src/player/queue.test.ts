@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { moveInQueue, queueWindow, restoreAt, undoAt } from './queue'
+import { moveInQueue, queuedByHand, queueWindow, restoreAt, undoAt } from './queue'
 
 const q = (index: number, original: string[] | null = null) => ({ queue: ['a', 'b', 'c', 'd', 'e'], index, original, loadId: 7 })
 const at = (s: { queue: string[]; index: number }) => s.queue[s.index]
@@ -108,5 +108,17 @@ describe('undoAt', () => {
   })
   it('picks the nearest copy of a neighbour queued twice', () => {
     expect(undoAt([a, b, d, c, d], 1, d, 3)).toBe(4)
+  })
+})
+
+describe('queuedByHand', () => {
+  const up = (x: string) => x === x.toUpperCase()
+  it('tells what plays next from what was put at the end', () => {
+    expect(queuedByHand(['a', 'B', 'c', 'D', 'E', 'f', 'g', 'H'], 2, up)).toEqual({ next: ['D', 'E'], later: ['H'] })
+    expect(queuedByHand(['a', 'b', 'C'], 0, up)).toEqual({ next: [], later: ['C'] })
+  })
+  it('takes the rest as next when nothing else is left, and nothing from an empty queue', () => {
+    expect(queuedByHand(['a', 'B', 'C'], 0, up)).toEqual({ next: ['B', 'C'], later: [] })
+    expect(queuedByHand([], 0, up)).toEqual({ next: [], later: [] })
   })
 })

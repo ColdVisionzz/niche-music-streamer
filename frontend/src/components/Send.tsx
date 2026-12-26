@@ -13,6 +13,7 @@ import { href, useBackCloses } from '../lib/router'
 import { arrived, forHome, getSends, heardBy, setSends, updateSends, useSends } from '../lib/sends'
 import { cx } from '../lib/format'
 import { Cover } from './Cover'
+import { playOne } from './Radio'
 import * as I from './Icons'
 import lib from './Library.module.css'
 import s from './Send.module.css'
@@ -111,7 +112,8 @@ function usePlaySend() {
       const { song: songs } = await client.getAlbum(x.albumId)
       const list = x.song ? songs.filter((y) => y.id === x.song!.id) : songs
       if (!list.length) return notify(`“${titleOf(x)}” is no longer in the library`, 'error')
-      playSongs(list)
+      if (x.song) playOne(list[0]!)
+      else playSongs(list)
     } catch (err) {
       notify(said(err), 'error')
     }

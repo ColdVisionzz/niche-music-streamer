@@ -302,7 +302,7 @@ function Guest({ host }: { host: string }) {
         if (held.current) return
         if (q.shuffle) q.toggleShuffle()
         here.current = true
-        q.playSongs([room.song, ...room.next].flatMap(own), 0, room.position)
+        q.playSongs([room.song, ...room.next].flatMap(own), 0, room.position, true)
         return
       }
       if (step === 'pause' && q.playing) q.toggle()

@@ -6,7 +6,7 @@ import { cx, plural } from '../lib/format'
 import { enqueueFrom, playNextFrom } from '../lib/queueOrigin'
 import { href, useBackCloses } from '../lib/router'
 import { shuffled } from '../lib/sort'
-import { startRadio } from './Radio'
+import { playOne, startRadio } from './Radio'
 import { startJourney } from './Journey'
 import { useHearts } from '../lib/hearts'
 import { artistKey } from '../lib/radio'
@@ -204,7 +204,7 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
         </div>
       </div>
       <div className={s.menuGroup}>
-        <Item k="p" icon={<I.Play />} disabled={busy} onClick={() => (playSongs(songs!), close())}>
+        <Item k="p" icon={<I.Play />} disabled={busy} onClick={() => (song ? playOne(song) : playSongs(songs!), close())}>
           play
         </Item>
         {album && (

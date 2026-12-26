@@ -11,6 +11,7 @@ import { useBackCloses } from '../lib/router'
 import { cx, formatTime } from '../lib/format'
 import { enqueueFrom, playNextFrom } from '../lib/queueOrigin'
 import { Cover } from './Cover'
+import { playOne } from './Radio'
 import { Key, MOD, openShortcuts } from './Shortcuts'
 import * as I from './Icons'
 import s from './Library.module.css'
@@ -189,7 +190,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   function choose(h: Hit | Recent, place?: Place) {
     if (place && h.kind !== 'artist') return void queue(h, place)
     remember(h)
-    if (h.kind === 'song') playSongs([h.song])
+    if (h.kind === 'song') playOne(h.song)
     else leave(`/${h.kind}/${h.id}`)
     ref.current?.close()
     // On a new page the opener (a sidebar link, the search button) is the wrong target. close() just

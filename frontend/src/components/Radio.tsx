@@ -11,7 +11,7 @@ import { useTrackPlays } from '../lib/playcounts'
 import { ratingsStore } from '../lib/ratings'
 import { pickRadio, TUNES, type RadioSeed, type Tune } from '../lib/radio'
 import { getSkips, onSkip } from '../lib/skips'
-import { noted } from '../lib/queueOrigin'
+import { isManual, noted } from '../lib/queueOrigin'
 import { cx } from '../lib/format'
 import { commands } from '../lib/commands'
 import * as I from './Icons'
@@ -41,6 +41,8 @@ export const isRadioSong = (song: Song) => mine.has(song)
 
 /** Starts a station from a song, an album or an artist: the seed's songs play first. */
 export const startRadio = (seed: RadioSeed) => void (seed.songs.length && set({ seed, n: ++started }))
+/** A song on its own, from search or a list of plays: the radio follows it, or it would play over and over. */
+export const playOne = (song: Song) => startRadio({ name: song.title, songs: [song] })
 export const stopRadio = () => set(null)
 commands.push(
   {
@@ -132,10 +134,11 @@ function Station({ seed }: { seed: RadioSeed }) {
     filled.current = picks.length > 0
     if (keep) {
       const rest = [...first.slice(1), ...picks]
+      const queued = p.queue.slice(p.index + 1).filter(isManual)
       kept.current = keep
       head.current = rest[0] ?? keep
       p.clearAfter()
-      p.enqueue(rest)
+      p.enqueue([...queued, ...rest])
       if (!p.playing) p.toggle()
     } else {
       head.current = first[0]
