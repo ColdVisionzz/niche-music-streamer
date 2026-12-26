@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
@@ -18,7 +19,7 @@ import s from './Library.module.css'
  * from its index when given (the songs page: the whole list, of which `songs` are the first rows).
  * `noArtist` leaves the artist out where it is the page's own (the artist page).
  */
-export function TrackList({ songs, queue = songs, numbered, stats, noArtist }: { songs: Song[]; queue?: Song[]; numbered?: boolean; stats?: boolean; noArtist?: boolean }) {
+export function TrackList({ songs, queue = songs, numbered, stats, noArtist, tag }: { songs: Song[]; queue?: Song[]; numbered?: boolean; stats?: boolean; noArtist?: boolean; /** A column of the page's own in the place of `stats`. */ tag?: { label: string; of: (song: Song) => ReactNode } }) {
   const { openActions } = useApp()
   const p = usePlayer()
   const plays = useTrackPlays()
@@ -31,9 +32,9 @@ export function TrackList({ songs, queue = songs, numbered, stats, noArtist }: {
     return !!song
   })
   // Column names over the long lists (an album, the songs page), not over a short shelf of five.
-  const head = numbered || (stats && !noArtist)
+  const head = numbered || ((stats || tag) && !noArtist)
   return (
-    <div className={cx(s.tracks, numbered && s.numbered, !numbered && stats && s.withStats, noArtist && s.noArtist)}>
+    <div className={cx(s.tracks, numbered && s.numbered, !numbered && (stats || tag) && s.withStats, noArtist && s.noArtist)}>
       {head && (
         // Visual only: each row's button already says what it plays.
         <div className={cx(s.track, s.trackHead)} aria-hidden="true">
@@ -47,7 +48,7 @@ export function TrackList({ songs, queue = songs, numbered, stats, noArtist }: {
               <span className={s.trackMeta}>album</span>
             </>
           )}
-          {(numbered || stats) && <span className={s.trackPlays}>plays</span>}
+          {(numbered || stats || tag) && <span className={s.trackPlays}>{tag?.label ?? 'plays'}</span>}
           <span className={s.trackTime}>
             <I.Clock />
           </span>
@@ -102,6 +103,7 @@ export function TrackList({ songs, queue = songs, numbered, stats, noArtist }: {
               )}
               {/* A bare count: the column says what it counts. */}
               {numbered && <span className={s.trackPlays}>{plays?.(song) || ''}</span>}
+              {tag && <span className={s.trackPlays}>{tag.of(song)}</span>}
               {!numbered && stats && (
                 <span className={cx(s.trackPlays, s.trackStats)}>
                   {[formatPlays(plays?.(song)), formatListenedShort((plays?.(song) ?? 0) * song.duration)]

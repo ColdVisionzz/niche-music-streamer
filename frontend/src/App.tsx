@@ -13,6 +13,7 @@ import { resetPlayHistory } from './lib/scrobbles'
 import { resetPlayCounts } from './lib/playcounts'
 import { resetResolvedPlays } from './lib/home'
 import { resetAdmin } from './lib/admin'
+import { resetBlends } from './lib/blends'
 import { listenedStore } from './lib/listened'
 import { picksStore } from './lib/picks'
 import { ratingsStore } from './lib/ratings'
@@ -48,6 +49,7 @@ export function App() {
     resetPlayCounts()
     resetResolvedPlays()
     resetAdmin()
+    resetBlends()
     resetRekey()
     resetPlaceholders()
     applyTheme(null) // the sign-in page in the palette chosen, not the last cover's

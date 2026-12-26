@@ -8,6 +8,7 @@ import { albumId, applyRating, emptyAlbumFile, HttpError, rating, ratingBatch, r
 import { createAccounts } from './accounts.ts'
 import { createAdmin } from './admin.ts'
 import { makeAuth, needsAdmin } from './auth.ts'
+import { askBlend, blendsOf, digest, emptyBlendFile, endBlend, forgetBlends, needBlend, type BlendFile } from './blends.ts'
 import { parseSize } from './perf.ts'
 import { BATCH, coverIds, emptyPlaceholders, fetchPlaceholder, merge, PX, type PlaceholderFile } from './placeholders.ts'
 import { createRooms } from './rooms.ts'
@@ -39,6 +40,9 @@ const wishlist = new JsonFile<WishFile>(join(DATA, 'wishlist.json'), emptyWishFi
 // Albums and songs users sent each other (sends.ts).
 const sends = new JsonFile<SendFile>(join(DATA, 'sends.json'), emptySendFile)
 
+// Who blends with whom (blends.ts).
+const blends = new JsonFile<BlendFile>(join(DATA, 'blends.json'), emptyBlendFile)
+
 // Every user's plays, in plays/<user>.ndjson.
 const plays = new Plays(join(DATA, 'plays'))
 
@@ -64,6 +68,11 @@ const hostOf = (req: IncomingMessage) => new URL(req.url ?? '/', 'http://niche')
 
 /** Who the caller can send to: the names on the server, no more than a request or a room shows anyone. */
 const others = async (me: string) => (await plays.names()).filter((n) => n !== me)
+
+/** The other half of a blend: a query parameter, like hostOf. */
+const withOf = (req: IncomingMessage) => (new URL(req.url ?? '/', 'http://niche').searchParams.get('with') ?? '').toLowerCase()
+
+const blendPage = async (file: BlendFile, me: string) => ({ blends: blendsOf(file, me), people: await others(me) })
 
 const sendPage = async (file: SendFile, me: string) => ({ sends: sendsOf(file, me), people: await others(me) })
 
@@ -254,6 +263,30 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
   ],
   ['DELETE', new RegExp(`^/niche/sends/${ID}$`), async (req, [, id]) => [200, await sendPage(await sends.update((f) => putAway(f, id!, caller(req))), caller(req))]],
 
+  // Blends. /niche/blend is one of them: both digests, so both sides work out the same mix.
+  ['GET', /^\/niche\/blends$/, async (req) => [200, await blendPage(await blends.read(), caller(req))]],
+  [
+    'POST',
+    /^\/niche\/blends$/,
+    async (req) => {
+      const me = caller(req)
+      const [body, people] = await Promise.all([readJson(req), others(me)])
+      return [200, await blendPage(await blends.update((f) => askBlend(f, body, me, people, new Date().toISOString())), me)]
+    },
+  ],
+  ['DELETE', /^\/niche\/blends$/, async (req) => [200, await blendPage(await blends.update((f) => endBlend(f, caller(req), withOf(req))), caller(req))]],
+  [
+    'GET',
+    /^\/niche\/blend$/,
+    async (req) => {
+      const [me, who] = [caller(req), withOf(req)]
+      needBlend(await blends.read(), me, who)
+      const now = Date.now() / 1000
+      const [mine, theirs] = await Promise.all([plays.rows(me), plays.rows(who)])
+      return [200, { mine: digest(mine, now), theirs: digest(theirs, now) }]
+    },
+  ],
+
   // Admin only: `handle` checks adminRole before these run (see needsAdmin).
   ['GET', /^\/niche\/admin\/status$/, async (req) => [200, await admin.status(new URL(req.url ?? '/', 'http://niche').searchParams)]],
   ['GET', /^\/niche\/admin\/history$/, async () => [200, { samples: admin.history() }]],
@@ -289,7 +322,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
       const body = (await readJson(req)) as { adminPassword?: unknown; user?: unknown }
       const gone = await accounts.remove(user(req), body?.adminPassword, body?.user)
       // the auth cache keeps the removed account's /niche requests valid for up to 5 minutes; Navidrome refuses /rest at once.
-      await Promise.all([plays.retire(gone.user), admin.forget(gone.user), sends.update((f) => forgetSends(f, gone.user.toLowerCase()))]).catch(() => console.error('removed an account, but cannot retire its play log, last-seen entry or what it sent'))
+      await Promise.all([plays.retire(gone.user), admin.forget(gone.user), sends.update((f) => forgetSends(f, gone.user.toLowerCase())), blends.update((f) => forgetBlends(f, gone.user.toLowerCase()))]).catch(() => console.error('removed an account, but cannot retire its play log, last-seen entry, sends or blends'))
       return [200, gone]
     },
   ],

@@ -1,0 +1,91 @@
+/* The blend pages (BlendView.tsx). */
+.blends,
+.asks,
+.people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.blends {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--s5);
+  max-width: 900px;
+}
+.blends a {
+  display: grid;
+  gap: var(--s2);
+  font-weight: 700;
+}
+.blends a:hover {
+  color: var(--accent);
+}
+.asks {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s5);
+}
+.note {
+  max-width: 70ch;
+  margin: 0 0 var(--s4);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.people {
+  max-width: 560px;
+}
+.people li {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.waiting {
+  font-size: var(--fs-sm);
+  color: var(--faint);
+}
+.match {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+}
+.play {
+  display: flex;
+  gap: var(--s2);
+}
+.meet {
+  margin: 0 0 var(--s1);
+}
+.meet b {
+  font-weight: 400;
+  color: var(--accent);
+}
+.legend {
+  margin: 0 0 var(--s4);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.from {
+  display: inline-block;
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.from[data-from='both'] {
+  color: var(--accent);
+}
+.from[data-from='them'] {
+  color: var(--text);
+}
+.end {
+  margin: var(--s7) 0 0;
+}
