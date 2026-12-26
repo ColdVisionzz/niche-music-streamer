@@ -83,6 +83,14 @@ describe('windowOf', () => {
   })
 })
 
+it('periodStats with 0 days is the whole history, with nothing to compare', () => {
+  const now = 1_700_000_000
+  const rows = [now - 10, now - 5 * 86400 + 60].map((uts) => ({ uts, artist: 'A', album: 'B', track: 'C' }))
+  const p = periodStats(rows, 0, now)
+  expect(p).toMatchObject({ all: true, days: 5, from: rows[1]!.uts, now: { scrobbles: 2, perDay: 0.4 }, delta: { scrobbles: null } })
+  expect(periodStats([], 0, now)).toMatchObject({ days: 1, now: { scrobbles: 0 } })
+})
+
 describe('periodStats', () => {
   const now = local(2026, 11, 29, 12)
   const rows = [

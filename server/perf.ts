@@ -61,7 +61,7 @@ export function userStats(records: RequestRecord[], now: number): UserStats[] {
 
 /** A route without its ids, so /niche/ratings/abc and /niche/ratings/xyz share a row. */
 export function routeOf(method: string, path: string): string {
-  return `${method} ${path.replace(/^(\/niche\/(?:listened|ratings|picks))\/[^/]+$/, '$1/:id').replace(/^(\/niche\/(?:admin\/)?wishlist)\/[^/]+/, '$1/:id')}`
+  return `${method} ${path.replace(/^(\/niche\/(?:listened|ratings|picks|sends))\/[^/]+$/, '$1/:id').replace(/^(\/niche\/(?:admin\/)?wishlist)\/[^/]+/, '$1/:id')}`
 }
 
 export interface RouteStats {

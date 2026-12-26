@@ -129,9 +129,14 @@ export function HomeView() {
         <div className={s.empty}>
           <h2 className="section-title">nothing played yet</h2>
           <p>what you play shows up here, with mixes made from it.</p>
-          <a className="btn btn-primary" href={href('albums')}>
-            <I.Albums /> browse albums
-          </a>
+          <div className={s.emptyWays}>
+            <a className="btn btn-primary" href={href('albums')}>
+              <I.Albums /> browse albums
+            </a>
+            <a className="btn" href={href('bring')}>
+              <I.Upload /> bring your history
+            </a>
+          </div>
         </div>
       )}
       <Status error={ready ? undefined : library.error} onRetry={library.retry} loading={!ready && !library.error} />

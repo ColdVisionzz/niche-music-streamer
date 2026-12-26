@@ -568,3 +568,27 @@
   vector-effect: non-scaling-stroke;
   stroke-linejoin: round;
 }
+
+/* The way to bring a history along: a line under the stats, or the page while there are none. */
+.bring {
+  margin: var(--s7) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.bring a {
+  color: var(--accent);
+}
+.none {
+  display: grid;
+  justify-items: start;
+  gap: var(--s3);
+}
+.none p {
+  max-width: 64ch;
+  margin: 0;
+  color: var(--muted);
+}
+.see {
+  color: var(--accent);
+  font-size: inherit;
+}

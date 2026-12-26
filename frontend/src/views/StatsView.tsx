@@ -36,7 +36,10 @@ import * as I from '../components/Icons'
 import lib from '../components/Library.module.css'
 import s from '../components/Lastfm.module.css'
 
-const PERIODS = [7, 30, 90, 180, 365] as const
+/** In days; 0 is all of it. */
+const PERIODS = [7, 30, 90, 180, 365, 0] as const
+/** "last 30 days", or "all time". */
+const span = (s: PeriodStats) => (s.all ? 'all time' : `last ${s.days} days`)
 const PERIOD_KEY = 'niche.lastfmPeriod' // the old tab's name, so the saved choice survives
 const DIMS: Array<[Dimension, string]> = [
   ['artist', 'artists'],
@@ -48,7 +51,8 @@ const perDay = (n: number, days: number) => (n / days).toFixed(n / days >= 10 ? 
 
 function savedPeriod(): number {
   try {
-    const n = Number(localStorage.getItem(PERIOD_KEY))
+    const saved = localStorage.getItem(PERIOD_KEY)
+    const n = saved === null ? 30 : Number(saved)
     return (PERIODS as readonly number[]).includes(n) ? n : 30
   } catch {
     return 30
@@ -71,7 +75,7 @@ function usePeriod(): Period {
   return [days, pick]
 }
 
-const PeriodChoice = ({ period: [days, pick] }: { period: Period }) => <Choice label="period" options={PERIODS.map((n): [number, string] => [n, `${n}d`])} value={days} onChange={pick} />
+const PeriodChoice = ({ period: [days, pick] }: { period: Period }) => <Choice label="period" options={PERIODS.map((n): [number, string] => [n, n ? `${n}d` : 'all'])} value={days} onChange={pick} />
 
 /** The stats tab: the signed-in user's own play history. */
 export function StatsView() {
@@ -83,7 +87,7 @@ export function StatsView() {
       <header className={lib.pageHead}>
         <h1 className={lib.pageTitle}>stats</h1>
         <div className={s.headSide}>
-          <PeriodChoice period={period} />
+          {!!history.rows?.length && <PeriodChoice period={period} />}
           {history.rows?.length ? (
             <a className="btn" href={href('wrapped')}>
               wrapped
@@ -92,7 +96,24 @@ export function StatsView() {
         </div>
       </header>
       {problem && <p className={s.problem}>{problem}</p>}
-      {history.rows ? <Stats rows={history.rows} period={period} /> : !problem && <p className={s.faint}>loading…</p>}
+      {history.rows?.length ? (
+        <>
+          <Stats rows={history.rows} period={period} />
+          <p className={s.bring}>
+            played elsewhere before? <a href={href('bring')}>bring your history</a> from spotify, last.fm or listenbrainz.
+          </p>
+        </>
+      ) : history.rows ? (
+        <div className={s.none}>
+          <p>no plays yet. what you play is counted here: top lists, a listening clock, the year day by day.</p>
+          <p>played elsewhere before? bring it along, and the stats, mixes and radio know you from the start.</p>
+          <a className="btn btn-primary" href={href('bring')}>
+            <I.Upload /> bring your history
+          </a>
+        </div>
+      ) : (
+        !problem && <p className={s.faint}>loading…</p>
+      )}
     </section>
   )
 }
@@ -104,7 +125,7 @@ export function StatsView() {
  */
 export function Stats({ rows, period }: { rows: Scrobble[]; period?: Period }) {
   const own = usePeriod()
-  const [days] = period ?? own
+  const [days, pick] = period ?? own
   const stats = useMemo(() => periodStats(rows, days, Date.now() / 1000), [rows, days])
 
   return (
@@ -114,8 +135,20 @@ export function Stats({ rows, period }: { rows: Scrobble[]; period?: Period }) {
           <PeriodChoice period={own} />
         </div>
       )}
-      <Summary stats={stats} />
-      <TopLists stats={stats} />
+      {!stats.rows.length && rows.length > 0 && (
+        <p className={s.faint}>
+          nothing played in the {span(stats)}.{' '}
+          <button className={cx('link-button', s.see)} onClick={() => pick(0)}>
+            see all time
+          </button>
+        </p>
+      )}
+      {(stats.rows.length > 0 || !rows.length) && (
+        <>
+          <Summary stats={stats} />
+          <TopLists stats={stats} />
+        </>
+      )}
       <Clock rows={rows} stats={stats} />
       <Year rows={rows} />
       <OverTime rows={rows} stats={stats} />
@@ -125,7 +158,7 @@ export function Stats({ rows, period }: { rows: Scrobble[]; period?: Period }) {
 }
 
 const CELLS: Array<[keyof Totals, string]> = [
-  ['scrobbles', 'scrobbles'],
+  ['scrobbles', 'plays'],
   ['perDay', 'per day'],
   ['artists', 'artists'],
   ['albums', 'albums'],
@@ -136,7 +169,7 @@ function Summary({ stats }: { stats: PeriodStats }) {
   return (
     <section aria-labelledby="summary-head">
       <h2 className="section-title" id="summary-head">
-        summary · last {stats.days} days
+        summary · {span(stats)}
       </h2>
       <dl className={s.summary}>
         {CELLS.map(([k, label]) => (
@@ -156,7 +189,7 @@ function TopLists({ stats }: { stats: PeriodStats }) {
   return (
     <section aria-labelledby="top-head">
       <h2 className="section-title" id="top-head">
-        top · last {stats.days} days
+        top · {span(stats)}
       </h2>
       <div className={cx(s.controls, s.tabs)}>
         <Choice label="show" options={DIMS} value={tab} onChange={setTab} />
@@ -246,7 +279,7 @@ function TopList({ dim, label, stats, active }: { dim: Dimension; label: string;
   return (
     <div className={cx(s.column, active && s.activeColumn)}>
       <h3 className={s.columnHead}>{label}</h3>
-      {!items.length && <p className={s.faint}>no scrobbles in this period.</p>}
+      {!items.length && <p className={s.faint}>no plays in this period.</p>}
       <ol className={s.list}>{shown.map((item, i) => row(item, i + 1))}</ol>
       {items.length > 10 && (
         <button className={cx('btn', s.more)} aria-expanded={more} onClick={() => setMore((m) => !m)}>
@@ -260,10 +293,11 @@ function TopList({ dim, label, stats, active }: { dim: Dimension; label: string;
 function OverTime({ rows, stats }: { rows: Scrobble[]; stats: PeriodStats }) {
   const [dim, setDim] = useState<Dimension>('artist')
   const [n, setN] = useState(5)
-  const [all, setAll] = useState(false)
+  const [every, setAll] = useState(false)
+  const all = every || stats.all
   const chart = useMemo(() => {
     const source = all ? rows : stats.rows
-    const g = granularityFor(all ? null : stats.days)
+    const g = granularityFor(all || stats.all ? null : stats.days)
     const top = topItems(source, dim, n)
     const keep = top.map((t) => t.name)
     const { starts, series } = toSeries(buildBuckets(source, dim, g, keep), g, keep, all ? { to: stats.to } : { from: stats.from, to: stats.to })
@@ -286,21 +320,23 @@ function OverTime({ rows, stats }: { rows: Scrobble[]; stats: PeriodStats }) {
           value={n}
           onChange={setN}
         />
-        <Choice
-          label="range"
-          options={[
-            [false, `${stats.days}d`],
-            [true, 'all'],
-          ]}
-          value={all}
-          onChange={setAll}
-        />
+        {!stats.all && (
+          <Choice
+            label="range"
+            options={[
+              [false, `${stats.days}d`],
+              [true, 'all'],
+            ]}
+            value={all}
+            onChange={setAll}
+          />
+        )}
         <span className={s.faint}>per {chart.g}</span>
       </div>
       {chart.series.length && chart.starts.length ? (
         <StackedChart starts={chart.starts} series={chart.series} granularity={chart.g} title={`Top ${chart.series.length} ${noun} per ${chart.g}`} />
       ) : (
-        <p className={s.faint}>no scrobbles to chart.</p>
+        <p className={s.faint}>no plays to chart.</p>
       )}
     </section>
   )
@@ -344,7 +380,9 @@ type ClockRange = 'period' | 'all' | number
  */
 function Clock({ rows, stats }: { rows: Scrobble[]; stats: PeriodStats }) {
   const [view, setView] = useState<ClockView>('week')
-  const [range, setRange] = useState<ClockRange>('period')
+  const [chosen, setRange] = useState<ClockRange>('period')
+  // The page's own period is all of it: one button, not two.
+  const range = chosen === 'period' && stats.all ? 'all' : chosen
   const [at, setAt] = useState<string>()
   // Rows are newest first.
   const years = useMemo(() => {
@@ -358,7 +396,7 @@ function Clock({ rows, stats }: { rows: Scrobble[]; stats: PeriodStats }) {
   // Month × hour needs months to compare: not for a short period.
   const long = range !== 'period' || stats.days >= 180
   const face = view === 'year' && !long ? 'week' : view
-  const label = range === 'period' ? `last ${stats.days} days` : range === 'all' ? 'all time' : String(range)
+  const label = range === 'period' ? span(stats) : range === 'all' ? 'all time' : String(range)
 
   const hours = clock.week[0]!.map((_, h) => sum(clock.week.map((d) => d[h]!)))
   const days = clock.week.map(sum)
@@ -386,10 +424,10 @@ function Clock({ rows, stats }: { rows: Scrobble[]; stats: PeriodStats }) {
           value={face}
           onChange={(v) => (setView(v), setAt(undefined))}
         />
-        <Choice label="range" options={[['period', `${stats.days}d`], ...years.map((y): [number, string] => [y, String(y)]), ['all', 'all']]} value={range} onChange={(v) => (setRange(v), setAt(undefined))} />
+        <Choice label="range" options={[...(stats.all ? [] : [['period', `${stats.days}d`] as [ClockRange, string]]), ...years.map((y): [number, string] => [y, String(y)]), ['all', 'all']]} value={range} onChange={(v) => (setRange(v), setAt(undefined))} />
       </div>
       {!total ? (
-        <p className={s.faint}>no scrobbles in this range.</p>
+        <p className={s.faint}>no plays in this range.</p>
       ) : (
         <div>
           <dl className={s.facts}>
@@ -567,7 +605,7 @@ function Year({ rows }: { rows: Scrobble[] }) {
     return (
       <section aria-labelledby="year-head">
         {head}
-        <p className={s.faint}>no scrobbles in the last 53 weeks.</p>
+        <p className={s.faint}>no plays in the last 53 weeks.</p>
       </section>
     )
   const byMonth = new Map<string, CalendarDay[]>()

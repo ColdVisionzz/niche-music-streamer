@@ -147,7 +147,7 @@ export function StackedChart({ starts, series, granularity, title }: { starts: n
   }
 
   const total = series.reduce((n, v) => n + v.data.reduce((a, b) => a + b, 0), 0)
-  const summary = `${title}: ${series.length} series over ${starts.length} ${granularity}s from ${starts[0] ? periodLabel(starts[0], granularity) : ''} to ${starts.at(-1) ? periodLabel(starts.at(-1)!, granularity) : ''}, ${total} scrobbles. Top: ${series[0]?.label ?? 'none'}.`
+  const summary = `${title}: ${series.length} series over ${starts.length} ${granularity}s from ${starts[0] ? periodLabel(starts[0], granularity) : ''} to ${starts.at(-1) ? periodLabel(starts.at(-1)!, granularity) : ''}, ${total} plays. Top: ${series[0]?.label ?? 'none'}.`
   const tip = hover !== undefined && hover >= z0 && hover <= z1 ? hover : undefined
   const ticks = count > 1 ? [z0, Math.round(z0 + (count - 1) / 2), z1].filter((v, i, a) => a.indexOf(v) === i) : [z0]
 

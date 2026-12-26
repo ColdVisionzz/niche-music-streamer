@@ -102,6 +102,10 @@
   gap: 0 1.5ch;
   margin-left: auto;
 }
+/* Yours to withdraw and yours to moderate, side by side. */
+.modTools + .modTools {
+  margin-left: 1ch;
+}
 /* Small pills, so they read as buttons and not as part of the byline. */
 .modTools button {
   height: 24px;

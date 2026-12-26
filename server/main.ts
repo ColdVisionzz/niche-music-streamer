@@ -13,7 +13,7 @@ import { parseSize } from './perf.ts'
 import { BATCH, coverIds, emptyPlaceholders, fetchPlaceholder, merge, PX, type PlaceholderFile } from './placeholders.ts'
 import { createRooms } from './rooms.ts'
 import { JsonFile } from './store.ts'
-import { encodeSince, playRow, Plays } from './plays.ts'
+import { encodeSince, importRows, playRow, Plays } from './plays.ts'
 import { addSend, answer, emptySendFile, forgetSends, putAway, rekeySends, sendsOf, type SendFile } from './sends.ts'
 import { createStreamRelay } from './stream.ts'
 import { addWish, emptyWishFile, resolve, view, vote, withdraw, type WishFile } from './wishlist.ts'
@@ -78,7 +78,9 @@ const sendPage = async (file: SendFile, me: string) => ({ sends: sendsOf(file, m
 
 async function playsPage(req: IncomingMessage, who: string) {
   const since = Math.max(0, Math.trunc(Number(new URL(req.url ?? '/', 'http://niche').searchParams.get('since') ?? 0)) || 0)
-  return { user: who, ...encodeSince(await plays.rows(who), since) }
+  const rows = await plays.rows(who)
+  // `total` tells the app when rows older than its copy came or went: an import on another device.
+  return { user: who, total: rows.length, imported: rows.reduce((n, r) => n + (r.via ? 1 : 0), 0), ...encodeSince(rows, since) }
 }
 
 async function readJson(req: IncomingMessage): Promise<unknown> {
@@ -202,6 +204,10 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
       return [200, { added: await plays.add(user(req), row) }]
     },
   ],
+
+  // A listening history from another service, into the caller's own log; DELETE takes all of it out again.
+  ['POST', /^\/niche\/plays\/import$/, async (req) => [200, { added: await plays.addMany(user(req), importRows(await readJson(req))) }]],
+  ['DELETE', /^\/niche\/plays\/import$/, async (req) => [200, { removed: await plays.dropImported(user(req)) }]],
 
   // Every wishlist route answers with the whole list as the caller sees it (wishlist.ts). Names
   // are lowercased: Navidrome signs in "Ann" and "ann" as one user, who gets one vote.

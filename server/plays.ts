@@ -6,6 +6,7 @@
 import { appendFile, mkdir, readdir, readFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { HttpError } from './albums.ts'
+import { writeAtomic } from './store.ts'
 
 export interface Scrobble {
   uts: number
@@ -13,7 +14,12 @@ export interface Scrobble {
   album: string
   track: string
   mbid?: string
+  /** Brought from elsewhere (POST /niche/plays/import), and from where. */
+  via?: Via
 }
+
+export const VIAS = ['spotify', 'lastfm', 'listenbrainz'] as const
+export type Via = (typeof VIAS)[number]
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
@@ -55,6 +61,18 @@ export function playRow(body: unknown, now = Date.now()): Scrobble {
  * contains a "/".
  */
 export const fileFor = (user: string) => `${encodeURIComponent(user.toLowerCase())}.ndjson`
+
+/** Plays in one import request; the app sends a long history in several. */
+export const IMPORT_MAX = 5000
+
+/** A piece of a history from another service: { via, plays: [{ uts, artist, album, track }] }. */
+export function importRows(body: unknown, now = Date.now()): Scrobble[] {
+  const b = (body && typeof body === 'object' ? body : {}) as { via?: unknown; plays?: unknown }
+  const via = VIAS.find((v) => v === b.via)
+  if (!via) throw new HttpError(400, `via must be ${VIAS.join(', ')}`)
+  if (!Array.isArray(b.plays) || b.plays.length > IMPORT_MAX) throw new HttpError(400, `plays must be a list of at most ${IMPORT_MAX}`)
+  return b.plays.map((p) => ({ ...playRow(p, now), via }))
+}
 
 interface Log {
   path: string
@@ -134,6 +152,53 @@ export class Plays {
       const i = log.rows.findIndex((r) => r.uts <= row.uts)
       log.rows.splice(i < 0 ? log.rows.length : i, 0, row)
       return true
+    })
+    this.#queue = run.catch(() => {})
+    return run
+  }
+
+  /** Adds many at once, without those already stored. Resolves to how many were new. */
+  addMany(user: string, rows: Scrobble[]): Promise<number> {
+    const run = this.#queue.then(async () => {
+      const log = await this.#log(user)
+      const fresh = new Map<string, Scrobble>()
+      for (const r of rows) {
+        const k = rowKey(r)
+        if (!log.keys.has(k)) fresh.set(k, r)
+      }
+      if (!fresh.size) return 0
+      try {
+        await mkdir(this.dir, { recursive: true })
+        await appendFile(log.path, (log.torn ? '\n' : '') + [...fresh.values()].map((r) => JSON.stringify(r) + '\n').join(''))
+      } catch {
+        throw new HttpError(500, 'cannot write the play log')
+      }
+      log.torn = false
+      for (const k of fresh.keys()) log.keys.add(k)
+      log.rows = [...log.rows, ...fresh.values()].sort((a, b) => b.uts - a.uts)
+      return fresh.size
+    })
+    this.#queue = run.catch(() => {})
+    return run
+  }
+
+  /** Takes out everything that was brought from elsewhere. Resolves to how many went. */
+  dropImported(user: string): Promise<number> {
+    const run = this.#queue.then(async () => {
+      const log = await this.#log(user)
+      const stay = log.rows.filter((r) => !r.via)
+      const gone = log.rows.length - stay.length
+      if (!gone) return 0
+      try {
+        // Oldest first, as it was written.
+        await writeAtomic(log.path, stay.map((r) => JSON.stringify(r) + '\n').reverse().join(''))
+      } catch {
+        throw new HttpError(500, 'cannot write the play log')
+      }
+      log.torn = false
+      log.rows = stay
+      log.keys = new Set(stay.map(rowKey))
+      return gone
     })
     this.#queue = run.catch(() => {})
     return run

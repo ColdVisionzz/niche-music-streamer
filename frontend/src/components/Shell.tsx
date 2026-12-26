@@ -32,6 +32,7 @@ const ImportView = lazy(() => import('../views/ImportView').then((m) => ({ defau
 const WishlistView = lazy(() => import('../views/WishlistView').then((m) => ({ default: m.WishlistView })))
 const BlendView = lazy(() => import('../views/BlendView').then((m) => ({ default: m.BlendView })))
 const BlendPage = lazy(() => import('../views/BlendView').then((m) => ({ default: m.BlendPage })))
+const BringView = lazy(() => import('../views/BringView').then((m) => ({ default: m.BringView })))
 const OfflineView = lazy(() => import('../views/OfflineView').then((m) => ({ default: m.OfflineView })))
 const WrappedView = lazy(() => import('../views/WrappedView').then((m) => ({ default: m.WrappedView })))
 const ThemeDebugView = lazy(() => import('../views/ThemeDebugView').then((m) => ({ default: m.ThemeDebugView })))
@@ -297,6 +298,8 @@ function RouteView({ route }: { route: string[] }) {
       return <JoinView />
     case 'blend':
       return id ? <BlendPage key={id} who={id.toLowerCase()} /> : <BlendView />
+    case 'bring':
+      return <BringView />
     case 'offline':
       return <OfflineView />
     case 'wishlist':

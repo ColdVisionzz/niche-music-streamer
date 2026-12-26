@@ -294,6 +294,13 @@ button.tilePlay {
   color: var(--muted);
 }
 
+/* Where to start, or what you played before. */
+.emptyWays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
 /* Phones: request news and listening now as one line after "jump back in", open to show them. */
 .fold {
   margin: var(--s4) 0 0;

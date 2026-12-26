@@ -128,6 +128,7 @@ export const commands: Command[] = [
   go('stats'),
   go('wishlist'),
   go('now'),
+  { id: 'bring', title: 'bring your history', keywords: ['import', 'spotify', 'last.fm', 'listenbrainz', 'scrobbles'], run: (c) => c.go('/bring') },
   { id: 'shortcuts', title: 'shortcuts', keywords: ['keys', 'help', '?'], run: (c) => c.openShortcuts() },
 ]
 
