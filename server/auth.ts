@@ -16,7 +16,7 @@ export type AuthResult = 'ok' | 'denied' | 'unavailable'
 export const needsAdmin = (method: string, path: string) =>
   path.startsWith('/niche/admin/') || (method !== 'GET' && !OPEN_WRITES.some(([m, re]) => m === method && re.test(path)))
 
-// Writes any signed-in user may make: their own plays, album requests and votes, and their own part in a room (rooms.ts).
+// Writes any signed-in user may make: their own plays, album requests and votes, their own part in a room (rooms.ts), and what they send or got (sends.ts).
 const OPEN_WRITES: Array<[string, RegExp]> = [
   ['POST', /^\/niche\/plays$/],
   ['POST', /^\/niche\/wishlist$/],
@@ -25,6 +25,9 @@ const OPEN_WRITES: Array<[string, RegExp]> = [
   ['DELETE', /^\/niche\/room$/],
   ['DELETE', /^\/niche\/room\/guest$/],
   ['POST', /^\/niche\/room\/songs$/],
+  ['POST', /^\/niche\/sends$/],
+  ['PUT', /^\/niche\/sends\/[^/]+$/],
+  ['DELETE', /^\/niche\/sends\/[^/]+$/],
 ]
 
 type Body = { 'subsonic-response'?: { status?: string; user?: { adminRole?: boolean } } }

@@ -126,6 +126,28 @@ export interface RoomView {
   guests: string[]
 }
 
+/** An album or a song one user sent another (server/sends.ts), as the caller sees it. */
+export interface Send extends AlbumSnapshot {
+  id: string
+  /** The other side: who sent it, or for your own (`mine`) who got it. */
+  who: string
+  mine: boolean
+  albumId: string
+  /** One song of the album; without it, the album. */
+  song?: { id: string; title: string }
+  note?: string
+  at: string
+  heard?: string
+  reply?: string
+}
+
+export interface SendPage {
+  /** Newest first. */
+  sends: Send[]
+  /** Everyone else here, lowercased. */
+  people: string[]
+}
+
 export interface AlbumFile<E> {
   version: 1
   albums: Record<string, E>
@@ -204,6 +226,12 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     voteWish: (id: string, vote: 1 | -1 | 0) => call<{ wishes: Wish[] }>('PUT', `wishlist/${encodeURIComponent(id)}/vote`, { vote }),
     /** Admin only; null reopens. */
     resolveWish: (id: string, outcome: 'added' | 'declined' | null) => call<{ wishes: Wish[] }>('PUT', `admin/wishlist/${encodeURIComponent(id)}`, { outcome }),
+    /** Every sends call answers with the whole page. */
+    sends: () => call<SendPage>('GET', 'sends'),
+    send: (what: AlbumSnapshot & { to: string; albumId: string; song?: { id: string; title: string }; note?: string }) => call<SendPage>('POST', 'sends', what),
+    answerSend: (id: string, answer: { heard: true } | { reply: string }) => call<SendPage>('PUT', `sends/${encodeURIComponent(id)}`, answer),
+    /** Off your home; one you sent that was not heard yet is taken back. */
+    putAwaySend: (id: string) => call<SendPage>('DELETE', `sends/${encodeURIComponent(id)}`),
     /** Every open room. */
     rooms: () => call<{ rooms: RoomView[] }>('GET', 'rooms'),
     /** Your own room: opens with the first report. `ack` is the last added song you have queued. */

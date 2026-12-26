@@ -17,7 +17,7 @@ export const emptyAlbumFile = <E extends Snapshot>(): AlbumFile<E> => ({ version
 
 // Navidrome ids are base62. Requiring an alphanumeric first character also rules out
 // "__proto__" and friends as object keys.
-const ALBUM_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
+export const ALBUM_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 
 export class HttpError extends Error {
   status: number

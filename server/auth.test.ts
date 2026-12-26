@@ -105,6 +105,9 @@ test('only admins change the shared files; anyone can read and sync', () => {
     ['GET', '/niche/wishlist'],
     ['POST', '/niche/wishlist'],
     ['PUT', '/niche/wishlist/abc/vote'],
+    ['POST', '/niche/sends'],
+    ['PUT', '/niche/sends/abc'],
+    ['DELETE', '/niche/sends/abc'],
   ])
     assert.equal(needsAdmin(method!, path!), false, `${method} ${path}`)
 })

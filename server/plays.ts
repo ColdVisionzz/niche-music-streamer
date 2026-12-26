@@ -165,18 +165,20 @@ export class Plays {
     return run
   }
 
-  /** Everyone with a play log: most plays first. */
-  async users(): Promise<Array<{ user: string; plays: number; lastUts: number }>> {
-    let names: string[] = []
+  /** The names with a play log: every account that has played something, or was made in the app. */
+  async names(): Promise<string[]> {
     try {
-      names = await readdir(this.dir)
+      return (await readdir(this.dir)).filter((n) => n.endsWith('.ndjson')).map((n) => decodeURIComponent(n.slice(0, -'.ndjson'.length)))
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
+      return []
     }
+  }
+
+  /** Everyone with a play log: most plays first. */
+  async users(): Promise<Array<{ user: string; plays: number; lastUts: number }>> {
     const out = []
-    for (const name of names) {
-      if (!name.endsWith('.ndjson')) continue
-      const user = decodeURIComponent(name.slice(0, -'.ndjson'.length))
+    for (const user of await this.names()) {
       const rows = await this.rows(user)
       out.push({ user, plays: rows.length, lastUts: rows[0]?.uts ?? 0 })
     }

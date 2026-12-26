@@ -28,6 +28,7 @@ Some things did not fit in Navidrome's API, such as half-star album ratings and 
 - **Radio** from what you play together and **mixes** from the genres and moods you play, with no outside service. A dial goes from familiar to new, every pick says why it is there, and skips teach it.
 - **Journeys** from the song playing to another artist, in small steps.
 - **Listen together:** open a room, and friends hear what you play, in time with you, and can add to the queue.
+- **Send music to someone here:** an album or a song with a few words waits on their home; you hear back when they have played it or answered.
 - **Offline**: keep albums and your liked songs on your phone or laptop. The app itself opens without a connection too, and installs to the home screen.
 - **An equalizer** with ten bands, headphone profiles from AutoEq, and even loudness between songs.
 - **Search** that opens when you type, with filters such as `year:90s` and `genre:shoegaze`, and commands after `>`.
