@@ -32,6 +32,7 @@ export function Stars({ value, onChange, label }: { value: number; onChange: (v:
           className={shown >= i + 0.5 ? s.starOn : undefined}
           onPointerMove={(e) => e.pointerType !== 'touch' && setHover(at(e, i))}
           onPointerUp={(e) => {
+            if (e.button) return
             const left = e.nativeEvent.offsetX < e.currentTarget.offsetWidth / 2
             onChange(ratingFromPress(value, i, left, e.pointerType === 'touch'))
             setHover(undefined)

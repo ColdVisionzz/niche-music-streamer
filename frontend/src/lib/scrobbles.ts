@@ -140,6 +140,8 @@ async function load(niche: NicheClient, user: string) {
 /** A play the sidecar just stored: shown at once, without a fetch. */
 export function addPlayToHistory(play: Play, user: string) {
   if (synced && state.cache?.user === user) store(mergeHistory(state.cache, pageOf(play), user))
+  // The history could not be loaded before, and the server is back: it took a play.
+  else if (!synced && loadedFor && !state.loading) void load(loadedFor, user)
 }
 
 /** The signed-in user's play history. Loads once per sign-in. */
@@ -148,6 +150,11 @@ export function usePlayHistory() {
   const user = client.credentials.username
   useEffect(() => {
     if (loadedFor !== niche) void load(niche, user)
+    // Not loaded because the server was away: again when there is reason to think it is back.
+    const again = () => loadedFor === niche && !synced && !state.loading && document.visibilityState === 'visible' && void load(niche, user)
+    addEventListener('online', again)
+    document.addEventListener('visibilitychange', again)
+    return () => (removeEventListener('online', again), document.removeEventListener('visibilitychange', again))
   }, [niche, user])
   const snapshot = useSyncExternalStore(
     (cb) => {

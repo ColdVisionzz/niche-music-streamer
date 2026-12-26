@@ -81,7 +81,7 @@ const PeriodChoice = ({ period: [days, pick] }: { period: Period }) => <Choice l
 export function StatsView() {
   const history = usePlayHistory()
   const period = usePeriod()
-  const problem = history.error && `Can’t reach the server for new plays: ${history.error.message}${history.rows ? ' Showing the cached history.' : ''}`
+  const problem = history.error && `can’t reach the server for new plays: ${history.error.message}${history.rows ? '. showing the ones saved here.' : ''}`
   return (
     <section className={s.page}>
       <header className={lib.pageHead}>
@@ -100,7 +100,14 @@ export function StatsView() {
           ) : null}
         </div>
       </header>
-      {problem && <p className={s.problem}>{problem}</p>}
+      {problem && (
+        <p className={s.problem}>
+          {problem}{' '}
+          <button className="link-button" onClick={history.reload}>
+            try again
+          </button>
+        </p>
+      )}
       {history.rows?.length ? (
         <>
           <Stats rows={history.rows} period={period} />

@@ -247,6 +247,8 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    // Enter and the arrows are the input method's while it is composing (Japanese, Chinese, Korean).
+    if (e.nativeEvent.isComposing) return
     if (command) {
       const m = commands[active]
       const next = searchMove(

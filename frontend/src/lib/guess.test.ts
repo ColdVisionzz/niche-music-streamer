@@ -42,6 +42,6 @@ it('marks, the day, and the table', () => {
   const rs = rounds(songs, albums, 'x', 2)
   expect(blocks(marksOf(rs, [{ pick: rs[0]!.song.id, points: 90 }, { pick: 'no', points: 0 }]))).toBe('■□')
   expect(dayOf(new Date(2026, 0, 5))).toBe('2026-01-05')
-  const days = { '2026-12-25': [{ who: 'ann', score: 900, marks: '1' }], '2026-12-26': [{ who: 'bob', score: 300, marks: '1' }] }
+  const days = { '2026-12-19': [{ who: 'ann', score: 5, marks: '1' }], '2026-12-25': [{ who: 'ann', score: 900, marks: '1' }], '2026-12-26': [{ who: 'bob', score: 300, marks: '1' }] }
   expect(standings({ days }, '2026-12-26').map((s) => [s.who, s.today?.score, s.week])).toEqual([['bob', 300, 300], ['ann', undefined, 900]])
 })

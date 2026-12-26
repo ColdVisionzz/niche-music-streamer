@@ -44,10 +44,10 @@ const OPEN_WRITES: Array<[string, RegExp]> = [
 type Body = { 'subsonic-response'?: { status?: string; user?: { adminRole?: boolean } } }
 
 export function makeAuth(navidrome: string, fetchFn: typeof fetch = fetch, now: () => number = Date.now) {
-  const valid = new Map<string, number>() // key -> expiry
+  const valid = new Map<string, { exp: number; user: string }>()
   // Admin rights, cached the same way: key -> { admin, expiry }. A valid
   // non-admin is cached too; failures never are.
-  const roles = new Map<string, { admin: boolean; exp: number }>()
+  const roles = new Map<string, { admin: boolean; exp: number; user: string }>()
 
   function parts(params: URLSearchParams) {
     const u = params.get('u')
@@ -67,19 +67,19 @@ export function makeAuth(navidrome: string, fetchFn: typeof fetch = fetch, now: 
     }
   }
 
-  function prune(map: Map<string, number | { exp: number }>) {
-    for (const [k, v] of map) if ((typeof v === 'number' ? v : v.exp) <= now()) map.delete(k)
+  function prune(map: Map<string, { exp: number }>) {
+    for (const [k, v] of map) if (v.exp <= now()) map.delete(k)
   }
 
   async function check(params: URLSearchParams): Promise<AuthResult> {
     const p = parts(params)
     if (!p) return 'denied'
-    if ((valid.get(p.key) ?? 0) > now()) return 'ok'
+    if ((valid.get(p.key)?.exp ?? 0) > now()) return 'ok'
     const body = await ask('ping.view', p.q)
     if (body === 'unavailable') return body
     if (body['subsonic-response']?.status !== 'ok') return 'denied'
     prune(valid)
-    valid.set(p.key, now() + TTL)
+    valid.set(p.key, { exp: now() + TTL, user: p.u.toLowerCase() })
     return 'ok'
   }
 
@@ -97,9 +97,14 @@ export function makeAuth(navidrome: string, fetchFn: typeof fetch = fetch, now: 
     if (r?.status !== 'ok' || !r.user) return 'denied'
     const isAdmin = r.user.adminRole === true
     prune(roles)
-    roles.set(p.key, { admin: isAdmin, exp: now() + TTL })
+    roles.set(p.key, { admin: isAdmin, exp: now() + TTL, user: p.u.toLowerCase() })
     return isAdmin ? 'ok' : 'forbidden'
   }
 
-  return Object.assign(check, { admin })
+  /** An account that is gone: ask Navidrome again at its next request, not in five minutes. */
+  function forget(user: string) {
+    for (const map of [valid, roles] as Array<Map<string, { user: string }>>) for (const [k, v] of map) if (v.user === user.toLowerCase()) map.delete(k)
+  }
+
+  return Object.assign(check, { admin, forget })
 }

@@ -95,12 +95,12 @@ async function playsPage(req: IncomingMessage, who: string) {
   return { user: who, total: rows.length, imported: rows.reduce((n, r) => n + (r.via ? 1 : 0), 0), ...encodeSince(rows, since) }
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
+async function readJson(req: IncomingMessage, max = MAX_BODY): Promise<unknown> {
   let size = 0
   const chunks: Buffer[] = []
   for await (const chunk of req as AsyncIterable<Buffer>) {
     size += chunk.length
-    if (size > MAX_BODY) throw new HttpError(413, 'request body too large')
+    if (size > max) throw new HttpError(413, 'request body too large')
     chunks.push(chunk)
   }
   try {
@@ -316,7 +316,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
     /^\/niche\/guess$/,
     async (req) => {
       const result = guessResult(await readJson(req), Date.now())
-      return [200, { days: (await guesses.update((f) => putGuess(f, caller(req), result))).days }]
+      return [200, { days: (await guesses.update((f) => putGuess(f, caller(req), result, Date.now()))).days }]
     },
   ],
 
@@ -421,7 +421,8 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
     async (req) => {
       const body = (await readJson(req)) as { adminPassword?: unknown; user?: unknown }
       const gone = await accounts.remove(user(req), body?.adminPassword, body?.user)
-      // the auth cache keeps the removed account's /niche requests valid for up to 5 minutes; Navidrome refuses /rest at once.
+      // Before the rest, or their open app would bring some of it back within the five minutes a sign-in is trusted.
+      auth.forget(gone.user)
       await Promise.all([plays.retire(gone.user), admin.forget(gone.user), sends.update((f) => forgetSends(f, gone.user.toLowerCase())), notes.update((f) => forgetNotes(f, gone.user.toLowerCase())), handoffs.update((f) => forgetHandoff(f, gone.user.toLowerCase())), later.update((f) => forgetLater(f, gone.user.toLowerCase())), guesses.update((f) => forgetGuess(f, gone.user.toLowerCase())), blends.update((f) => forgetBlends(f, gone.user.toLowerCase()))]).catch(() => console.error('removed an account, but cannot retire its play log, last-seen entry, sends, notes, queue, shelf, scores or blends'))
       return [200, gone]
     },
@@ -435,7 +436,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
     'POST',
     /^\/niche\/placeholders$/,
     async (req) => {
-      const ids = coverIds(await readJson(req))
+      const ids = coverIds(await readJson(req, 8 * MAX_BODY))
       const have = (await placeholders.read()).covers
       const missing = ids.filter((id) => !Object.hasOwn(have, id))
       const creds = new URL(req.url ?? '/', 'http://niche').searchParams

@@ -135,7 +135,7 @@ export function AlbumView({ id }: { id: string }) {
         discs.map((d) => (
           <section key={d}>
             <h2 className={s.discLabel}>disc {d}</h2>
-            <TrackList songs={album.song.filter((x) => (x.discNumber ?? 1) === d)} numbered />
+            <TrackList songs={album.song.filter((x) => (x.discNumber ?? 1) === d)} queue={album.song} numbered />
           </section>
         ))
       ) : (

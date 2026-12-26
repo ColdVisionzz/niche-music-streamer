@@ -43,6 +43,8 @@ export interface Player {
   buffering: boolean
   /** Where the last session's track waits, in seconds, from `restore` until something plays; nothing is loaded. Else null. */
   waiting: number | null
+  /** Where the current track's stream broke off, in seconds, while it is silent for that. */
+  broken: number | null
   shuffle: boolean
   repeat: Repeat
   volume: number
@@ -83,7 +85,7 @@ export function usePlayer() {
 
 /** Current position, read straight from the audio element so only subscribers re-render. */
 export function usePlaybackTime(): { position: number; duration: number } {
-  const { audio, current, trackStart, waiting } = usePlayer()
+  const { audio, current, trackStart, waiting, broken } = usePlayer()
   const position = useSyncExternalStore(
     (cb) => {
       if (!audio) return () => {}
@@ -91,7 +93,7 @@ export function usePlaybackTime(): { position: number; duration: number } {
       events.forEach((e) => audio.addEventListener(e, cb))
       return () => events.forEach((e) => audio.removeEventListener(e, cb))
     },
-    () => positionOf({ audio, trackStart, waiting }),
+    () => positionOf({ audio, trackStart, waiting, broken }),
   )
   return { position, duration: current?.duration || audio?.duration || 0 }
 }
@@ -158,9 +160,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   /** `waiting`, for callbacks and the start effect: while it is set, nothing loads. */
   const waitingAt = useRef<number | null>(null)
   const [waiting, setWaitingState] = useState<number | null>(null)
+  /** The load at which the timeline ran into a song that is no longer next (crossed). */
+  const missed = useRef<number>(undefined)
   const setWaiting = useCallback((at: number | null) => {
     waitingAt.current = at
     setWaitingState(at)
+  }, [])
+  /** Where the stream broke off, while there is no sound: play goes on from there. */
+  const brokenAt = useRef<number | null>(null)
+  const [broken, setBrokenState] = useState<number | null>(null)
+  const setBroken = useCallback((at: number | null) => {
+    brokenAt.current = at
+    setBrokenState(at)
   }, [])
   // Perf marks run from a new src until its first `playing`, not on resume after a pause.
   const timing = useRef(false)
@@ -200,7 +211,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [el0])
 
   /** Position in the current track, in seconds. */
-  const position = (el: HTMLAudioElement) => waitingAt.current ?? Math.max(0, el.currentTime - startSec.current)
+  const position = (el: HTMLAudioElement) => waitingAt.current ?? brokenAt.current ?? Math.max(0, el.currentTime - startSec.current)
 
   /** The current track began to sound: count it for scrobbles, and let the next one load. */
   const trackStarted = useCallback(
@@ -254,7 +265,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       feedFailed.current = false
       if (target) {
         seg.current = target
-        setTrackStart(target.start / feed.rate)
+        // No rate yet: nothing of the first song has arrived, and it starts at 0.
+        setTrackStart(feed.rate ? target.start / feed.rate : 0)
         feed.seek(target, 0)
         if (!active.paused) {
           timing.current = false
@@ -388,17 +400,24 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const load = useCallback(
     (queue: Song[], index: number, original: Song[] | null) => {
       setWaiting(null)
+      setBroken(null)
       setQ((s) => ({ queue, index, original, loadId: s.loadId + 1 }))
     },
-    [setWaiting],
+    [setWaiting, setBroken],
   )
 
   const playAt = useCallback(
     (index: number) => {
+      // Where a broken stream was to go on is that song's alone.
+      if (index !== latest.current.q.index) {
+        resumeAt.current = null
+        joinedLate.current = false
+        setBroken(null)
+      }
       setWaiting(null)
       setQ((s) => ({ ...s, index, loadId: s.loadId + 1 }))
     },
-    [setWaiting],
+    [setWaiting, setBroken],
   )
 
   const restore = useCallback(
@@ -465,10 +484,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     (t: number) => {
       if (!audio || !Number.isFinite(t)) return
       if (waitingAt.current !== null) setWaiting(Math.min(Math.max(0, t), latest.current.current?.duration || t))
+      else if (brokenAt.current !== null) setBroken((resumeAt.current = Math.min(Math.max(0, t), latest.current.current?.duration || t)))
       else if (feed && seg.current) feed.seek(seg.current, Math.min(Math.max(0, t), latest.current.current?.duration || t))
       else audio.currentTime = Math.max(0, Math.min(t, audio.duration || t))
     },
-    [audio, feed, setWaiting],
+    [audio, feed, setWaiting, setBroken],
   )
 
   const previous = useCallback(() => {
@@ -497,11 +517,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       playAt(nextIndex(latest.current.q.queue.length, latest.current.q.index, 'off', false) ?? 0)
     } else if (audio.error || feedFailed.current) {
       // The stream died (e.g. network drop). Reload it and continue where it stopped.
-      resumeAt.current = position(audio)
+      // Tried and failed again already: that try never got as far as the place it was given.
+      resumeAt.current ??= position(audio)
       playAt(latest.current.q.index)
     } else if (audio.paused) audio.play().catch(() => {})
     else audio.pause()
   }, [audio, playAt, el0, el1])
+
+  // Out of the tunnel: on by itself, unless that took so long that sound would come as a surprise.
+  const lost = broken !== null
+  useEffect(() => {
+    if (!lost) return
+    const since = Date.now()
+    const back = () => Date.now() - since < 10 * 60_000 && toggle()
+    addEventListener('online', back)
+    return () => removeEventListener('online', back)
+  }, [lost, toggle])
 
   const enqueue = useCallback(
     (songs: Song[]) => {
@@ -517,7 +548,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setQ((s) => {
         const queue = [...s.queue]
         queue.splice(s.index + 1, 0, ...songs)
-        return { ...s, queue, original: s.original && [...s.original, ...songs] }
+        // Next in the unshuffled order too.
+        const original = s.original && [...s.original]
+        const cur = s.queue[s.index]
+        original?.splice(cur ? original.findIndex((x) => x.id === cur.id) + 1 || original.length : original.length, 0, ...songs)
+        return { ...s, queue, original }
       })
     },
     [playSongs],
@@ -588,18 +623,26 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const { q, repeat } = latest.current
       const order = [...q.queue.keys()].slice(q.index + 1).concat(repeat === 'off' ? [] : [...q.queue.keys()].slice(0, q.index))
       const here = isKept(song.id) ? undefined : order.find((i) => isKept(q.queue[i]!.id))
-      if (here === undefined) return notify('Connection lost. Press play to resume when you are back online.', 'error')
+      if (here === undefined) {
+        const at = slot.current === 0 ? el0 : el1
+        setBroken((resumeAt.current ??= at ? position(at) : 0))
+        return notify('connection lost. it goes on from here when you are back online, or press play', 'error')
+      }
       notify('no connection: playing what you kept offline')
       playAt(here)
       return
     }
     if (latest.current.current !== song) return
     if (errorStreak.current >= 3) {
-      notify('Several tracks in a row failed to play. Playback stopped.', 'error')
+      notify('three songs in a row failed to play: stopped', 'error')
       return
     }
     notify(`couldn’t play “${song.title}”: on to the next`, 'error')
-    next(true)
+    // Not next(true): repeat-one would try the broken one again.
+    const { q, repeat } = latest.current
+    const i = nextIndex(q.queue.length, q.index, repeat, false)
+    if (i !== null) playAt(i)
+    else audio?.pause()
   }
 
   // Media Session: OS media keys, lock screen and notification controls.
@@ -638,6 +681,30 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
     }
   }, [audio, toggle, previous, next, seek, seekBy])
+
+  // Signed out: the lock screen's play button would start the last song again.
+  useEffect(
+    () => () => {
+      for (const el of [el0, el1]) {
+        if (!el) continue
+        el.pause()
+        el.removeAttribute('src')
+        el.load()
+      }
+      if (!el0 || !('mediaSession' in navigator)) return
+      const ms = navigator.mediaSession
+      ms.metadata = null
+      ms.playbackState = 'none'
+      for (const action of ['play', 'pause', 'previoustrack', 'nexttrack', 'seekto', 'seekbackward', 'seekforward'] as const) {
+        try {
+          ms.setActionHandler(action, null)
+        } catch {
+          /* action not supported by this browser */
+        }
+      }
+    },
+    [el0, el1],
+  )
 
   function settle(el: HTMLAudioElement) {
     if (!started.current) return
@@ -706,7 +773,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const { q, repeat } = latest.current
     const i = nextIndex(q.queue.length, q.index, repeat, true)
     const song = i === null ? undefined : q.queue[i]
-    if (i === null || song?.id !== next.id) return
+    if (i === null || song?.id !== next.id) {
+      // The queue changed in the last second, too late to take the appended song away: on to the right one.
+      if (missed.current === q.loadId) return
+      missed.current = q.loadId
+      if (i !== null) return playAt(i)
+      // Nothing follows any more. Back at the song's end, or the wrong one would go on from here.
+      el.pause()
+      feed.unchain(now!)
+      return
+    }
     feed.segments.splice(0, feed.segments.indexOf(next)) // the played ones; the browser frees their bytes
     seg.current = next
     setTrackStart(next.start / feed.rate)
@@ -728,6 +804,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     playing,
     buffering,
     waiting,
+    broken,
     shuffle,
     repeat,
     volume,
@@ -783,6 +860,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }),
     onPlaying: active(() => {
       setBuffering(false)
+      setBroken(null)
       setAudioLoading(false)
       if (timing.current) {
         timing.current = false
@@ -808,7 +886,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }),
     onTimeUpdate: active((el) => {
       crossed(el)
-      tracker.progress(position(el))
+      // Silent, and the place shown is only where it goes on: nothing is being heard.
+      if (brokenAt.current === null) tracker.progress(position(el))
+      else tracker.seeked()
       if (!feed) settle(el)
       updatePositionState(el)
     }),

@@ -15,12 +15,17 @@ test('a result has a date near today and a score its marks allow', () => {
 
 test('the first of a day counts, a week is kept', () => {
   const f = emptyGuessFile()
-  putGuess(f, 'ann', { day: '2026-12-01', score: 10, marks: '1' })
-  putGuess(f, 'ann', { day: '2026-12-01', score: 90, marks: '1' })
-  putGuess(f, 'bob', { day: '2026-12-01', score: 50, marks: '1' })
+  const at = (day: string) => Date.parse(day + 'T12:00:00Z')
+  const put = (who: string, day: string, score: number) => putGuess(f, who, { day, score, marks: '1' }, at(day))
+  put('ann', '2026-12-01', 10)
+  put('ann', '2026-12-01', 90)
+  put('bob', '2026-12-01', 50)
   assert.deepEqual(f.days['2026-12-01'], [{ who: 'ann', score: 10, marks: '1' }, { who: 'bob', score: 50, marks: '1' }])
   forgetGuess(f, 'bob')
   assert.equal(f.days['2026-12-01']!.length, 1)
-  for (let d = 2; d <= 8; d++) putGuess(f, 'ann', { day: `2026-12-0${d}`, score: 1, marks: '1' })
-  assert.deepEqual([Object.keys(f.days).length, f.days['2026-12-01']], [7, undefined])
+  put('ann', '2026-12-08', 1)
+  assert.deepEqual(Object.keys(f.days), ['2026-12-01', '2026-12-08'])
+  // By the calendar, not by how many days were played.
+  put('ann', '2026-12-09', 1)
+  assert.deepEqual(Object.keys(f.days), ['2026-12-08', '2026-12-09'])
 })
