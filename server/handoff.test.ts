@@ -29,6 +29,15 @@ test('picked up elsewhere: the first device is told once, then counts again', ()
   assert.equal(handoffOf(f, 'ann', now).last!.name, 'laptop')
 })
 
+test('a device closed before it heard is not stopped when someone plays on it later', () => {
+  const f = emptyHandoffFile()
+  store(f, 'ann', says('laptop'))
+  store(f, 'ann', says('phone', { take: true }))
+  assert.deepEqual(store(f, 'ann', says('laptop', { started: true })), {})
+  assert.equal(handoffOf(f, 'ann', now).last!.name, 'laptop')
+  assert.deepEqual(store(f, 'ann', says('phone')), {})
+})
+
 test('without a pick-up two devices leave each other alone', () => {
   const f = emptyHandoffFile()
   store(f, 'ann', says('laptop'))

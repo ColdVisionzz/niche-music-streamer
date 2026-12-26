@@ -363,7 +363,7 @@ function Loudness() {
               aria-pressed={on === x}
               onClick={() => {
                 setEven(x)
-                if (x && current && g === null) notify('This track has no loudness tags, so it plays as it is.')
+                if (x && current && g === null) notify('this track has no loudness tags, so it plays as it is')
               }}
             >
               {x ? 'on' : 'off'}

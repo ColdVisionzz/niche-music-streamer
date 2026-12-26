@@ -14,8 +14,8 @@ describe('parseRym', () => {
   })
 
   it('refuses anything else with a readable message', () => {
-    expect(() => parseRym('artist,title')).toThrow('not a JSON file')
-    expect(() => parseRym('{"a":1}')).toThrow('JSON array')
+    expect(() => parseRym('artist,title')).toThrow('not a json file')
+    expect(() => parseRym('{"a":1}')).toThrow('json list')
     expect(() => parseRym('[{"artist":"a","title":"b","rating":4.3}]')).toThrow('half steps')
     expect(() => parseRym('[{"artist":"a","title":"b","rating":0}]')).toThrow('half steps')
     expect(() => parseRym('[{"artist":"","title":"b","rating":4}]')).toThrow('no artist or title')

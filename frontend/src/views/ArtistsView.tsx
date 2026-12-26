@@ -101,7 +101,7 @@ export function ArtistsView() {
           )}
         </div>
       </div>
-      {needsPlays && history.error && <p className={s.playsNote}>Your play history can’t be loaded ({history.error.message}): by name for now.</p>}
+      {needsPlays && history.error && <p className={s.playsNote}>your play history can’t be loaded ({history.error.message}): by name for now.</p>}
       {front.length > 2 && !filtering && sort === 'name' && <Front artists={front} plays={plays!} />}
       {sort === 'name' && index && (
         // Wide screens: a strip under the toolbar that sticks while scrolling. Phones: a column down the

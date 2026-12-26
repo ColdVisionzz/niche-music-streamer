@@ -548,7 +548,7 @@ function Dial({ hours, peak, label, onAt }: { hours: number[]; peak: number; lab
       {/* A table ignores width, so the clipped box is a wrapper; the table alone widened the page. */}
       <div className="sr-only">
         <table>
-          <caption>Scrobbles by hour, {label}</caption>
+          <caption>Plays by hour, {label}</caption>
           <tbody>
             {hours.map((c, h) => (
               <tr key={h}>

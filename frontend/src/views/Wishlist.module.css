@@ -118,8 +118,8 @@
 .modTools button:hover {
   background: var(--hover);
 }
-/* Touch: the mod tools on a line of their own, 44 px to press. Static, so the
-   link-button's absolute hit area doesn't pull a button onto the line above. */
+/* Touch: the mod tools on a line of their own, 44 px to press: 6 px
+   over and under what is drawn. */
 @media (pointer: coarse) {
   .modTools {
     flex-basis: 100%;
@@ -127,11 +127,15 @@
     gap: 0 3ch;
     margin-left: 0;
   }
+  .modTools {
+    padding: 6px 0;
+  }
   .modTools button {
-    min-height: 44px;
+    height: 32px;
+    padding: 0 var(--s3);
   }
   .modTools button::after {
-    position: static;
+    inset: -6px 0;
   }
 }
 

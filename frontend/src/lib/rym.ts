@@ -18,9 +18,9 @@ export function parseRym(text: string): RymEntry[] {
   try {
     data = JSON.parse(text.replace(/^﻿/, ''))
   } catch {
-    throw new Error('This is not a JSON file.')
+    throw new Error('this is not a json file')
   }
-  if (!Array.isArray(data)) throw new Error('Expected a JSON array of ratings.')
+  if (!Array.isArray(data)) throw new Error('expected a json list of ratings')
   return data.map((x: Record<string, unknown>, i) => {
     const rating = Number(x?.rating)
     if (typeof x?.artist !== 'string' || typeof x.title !== 'string' || !x.artist.trim() || !x.title.trim())
