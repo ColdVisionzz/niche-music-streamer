@@ -121,7 +121,7 @@ export function AlbumView({ id }: { id: string }) {
             title={picks.isPicked(album.id) ? 'remove from staff picks' : 'add to staff picks'}
             onClick={() => picks.toggle(album)}
           >
-            {picks.isPicked(album.id) ? <I.Check /> : <I.Plus />}
+            <I.Pin filled={picks.isPicked(album.id)} />
           </button>
         )}
         <KeepButton of={album} />

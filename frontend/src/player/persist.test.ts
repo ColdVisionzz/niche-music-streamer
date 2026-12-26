@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Song } from '../api/subsonic'
+import { isManual, noted, noteOf, playNextFrom } from '../lib/queueOrigin'
+import type { Player } from './PlayerContext'
 import { applySaved, parseSaved, snapshot } from './persist'
 
 const song = (i: number) => ({ id: `s${i}`, title: `t${i}`, album: 'a', albumId: 'al', artist: 'x', duration: 100, path: '/m/x.flac', bitRate: 900 }) as Song
@@ -49,4 +51,16 @@ describe('applySaved', () => {
     expect(p.restore).toHaveBeenCalledWith(saved.songs, 2, 30)
     expect(p.cycleRepeat).toHaveBeenCalledTimes(2) // all → one → off
   })
+})
+
+it('what was queued by hand, and why a song was picked, is known after a reload', () => {
+  const queue = songs(4)
+  const put = (list: Song[]) => (queue.splice(2, 0, ...list), undefined)
+  playNextFrom({ queue, playNext: put } as unknown as Player, [{ ...queue[3]!, id: 'hand' }])
+  queue[4] = noted(queue[4]!, { why: 'like the last one' })
+  const saved = parseSaved(JSON.stringify(snapshot('u', queue, 0, 0, false, 'all', 1)), 'u', 2)!
+  let back: Song[] = []
+  applySaved({ restore: (s: Song[]) => void (back = s), repeat: 'all', cycleRepeat: () => {} } as unknown as Player, saved)
+  expect(back.map(isManual)).toEqual([false, false, true, false, false])
+  expect(noteOf(back[4]!)?.why).toBe('like the last one')
 })

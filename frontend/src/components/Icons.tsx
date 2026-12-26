@@ -245,6 +245,13 @@ export const Together = () => (
   </Svg>
 )
 /** Two places and the winding way between them: a journey. */
+/** A drawing pin: a staff pick, up on the board. */
+export const Pin = ({ filled }: { filled?: boolean }) => (
+  <Svg>
+    <path d="M9 4h6l-.75 6 3 3.5H6.75l3-3.5z" fill={filled ? 'currentColor' : undefined} />
+    <path d="M12 13.5V20" />
+  </Svg>
+)
 export const Fit = () => (
   <Svg>
     <path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15" />

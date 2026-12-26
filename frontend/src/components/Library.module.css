@@ -435,7 +435,7 @@
     margin-left: auto;
   }
   /* The icons line up with the text's left edge; their round hover sits in the gutter. */
-  .actionRow > :global(.icon-button):first-of-type {
+  .actionRow > :global(.play-button) + :global(.icon-button) {
     margin-left: calc(-1 * var(--s3));
   }
 }
