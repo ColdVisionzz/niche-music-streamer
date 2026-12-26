@@ -76,7 +76,7 @@ export function WishlistView() {
   function vote(w: Wish, v: 1 | -1) {
     const next = w.mine === v ? 0 : v
     const moved = { ...w, mine: next, up: w.up - (w.mine === 1 ? 1 : 0) + (next === 1 ? 1 : 0), down: w.down - (w.mine === -1 ? 1 : 0) + (next === -1 ? 1 : 0) } as Wish
-    void change(() => niche.voteWish(w.id, next), 'Couldn’t vote', wishes?.map((x) => (x.id === w.id ? moved : x)))
+    void change(() => niche.voteWish(w.id, next), 'couldn’t vote', wishes?.map((x) => (x.id === w.id ? moved : x)))
   }
 
   function pick(o: Order) {
@@ -88,7 +88,15 @@ export function WishlistView() {
     }
   }
 
-  if (!wishes) return <Status error={error} loading={!error} onRetry={() => (setError(undefined), setLoad((n) => n + 1))} />
+  if (!wishes)
+    return (
+      <section>
+        <header className={l.pageHead}>
+          <h1 className={l.pageTitle}>wishlist</h1>
+        </header>
+        <Status error={error} loading={!error} onRetry={() => (setError(undefined), setLoad((n) => n + 1))} />
+      </section>
+    )
 
   const posts = new Map<string, number>()
   for (const w of wishes) posts.set(w.by, (posts.get(w.by) ?? 0) + 1)
@@ -103,8 +111,8 @@ export function WishlistView() {
       albumId={inLibrary.get(w.id)}
       isAdmin={isAdmin === true}
       onVote={(v) => vote(w, v)}
-      onWithdraw={w.by === me && !w.resolved ? () => void change(() => niche.withdrawWish(w.id), 'Couldn’t withdraw the request').then((ok) => ok && notify(`withdrew “${w.name}”`)) : undefined}
-      onResolve={(outcome) => void change(() => niche.resolveWish(w.id, outcome), 'Couldn’t update the request')}
+      onWithdraw={w.by === me && !w.resolved ? () => void change(() => niche.withdrawWish(w.id), 'couldn’t withdraw the request').then((ok) => ok && notify(`withdrew “${w.name}”`)) : undefined}
+      onResolve={(outcome) => void change(() => niche.resolveWish(w.id, outcome), 'couldn’t update the request')}
     />
   )
 
@@ -148,7 +156,7 @@ export function WishlistView() {
             {closed.map(post)}
           </details>
         )}
-        <Reply onPost={(wish) => change(() => niche.addWish(wish), 'Couldn’t post the request')} />
+        <Reply onPost={(wish) => change(() => niche.addWish(wish), 'couldn’t post the request')} />
       </div>
     </section>
   )

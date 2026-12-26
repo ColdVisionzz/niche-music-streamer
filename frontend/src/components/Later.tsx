@@ -8,7 +8,8 @@ import { rekeyMoves, snapshotOf } from '../lib/albumState'
 import { commands } from '../lib/commands'
 import { cx } from '../lib/format'
 import type { AlbumPlay } from '../lib/home'
-import { laterStore, shelf } from '../lib/later'
+import { changeLater, laterStore, shelf } from '../lib/later'
+import { href } from '../lib/router'
 import { loadedAlbum, useLibrary } from '../lib/library'
 import { AlbumStrip } from './AlbumStrip'
 import * as I from './Icons'
@@ -16,18 +17,9 @@ import * as I from './Icons'
 type What = Pick<Album, 'id' | 'artist' | 'name' | 'year'>
 type App = { niche: NicheClient; notify: AppContextValue['notify'] }
 
-async function change({ niche, notify }: App, what: What, on: boolean) {
-  const was = laterStore.get().albums?.[what.id]
-  laterStore.put(what.id, on ? { at: new Date().toISOString(), ...snapshotOf(what) } : undefined)
-  try {
-    if (on) laterStore.put(what.id, await niche.addLater(what.id, snapshotOf(what)))
-    else await niche.dropLater(what.id)
-    return true
-  } catch (err) {
-    laterStore.put(what.id, was)
-    notify(`couldn’t change your shelf${err instanceof Error ? `: ${err.message}` : ''}`, 'error')
-  }
-}
+/** `at`: for one put back, when it was put there before. */
+const change = ({ niche, notify }: App, what: What, on: boolean, at = new Date().toISOString()) =>
+  changeLater(niche, what.id, on ? { at, ...snapshotOf(what) } : undefined, (err) => notify(`couldn’t change your shelf${err instanceof Error ? `: ${err.message}` : ''}`, 'error'))
 
 export function useLater() {
   const { niche, notify } = useApp()
@@ -38,10 +30,11 @@ export function useLater() {
     ready: !!albums,
     isLater: (id: string) => !!albums && Object.hasOwn(albums, id),
     toggle: async (what: What) => {
-      const on = !(albums && Object.hasOwn(albums, what.id))
+      const was = laterStore.get().albums?.[what.id]
+      const on = !was
       if (!(await change(app, what, on))) return
       if (on) notify(`“${what.name}” is on your shelf for later`)
-      else notify(`“${what.name}” is off your shelf`, 'info', { action: { label: 'undo', run: () => void change(app, what, true) } })
+      else notify(`“${what.name}” is off your shelf`, 'info', { action: { label: 'undo', run: () => void change(app, what, true, was.at) } })
     },
   }
 }
@@ -57,48 +50,61 @@ export function LaterButton({ album }: { album: Album }) {
   )
 }
 
+const ROW = 24
+
 /** Home's row. What has been heard since goes off the shelf, with a word. */
 export function ForLater({ plays }: { plays?: AlbumPlay[] }) {
   const { niche, notify } = useApp()
   const { albums } = laterStore.use()
   const library = useLibrary().albums
   const { items, heard } = useMemo(() => (albums && library && plays ? shelf(albums, library, plays) : { items: [], heard: [] }), [albums, library, plays])
-  const done = heard.map((a) => a.id).join()
+  const done = heard.map((h) => h.id).join()
+  // Once each per visit: one that could not be taken off now is on the next.
+  const tried = useRef(new Set<string>())
   useEffect(() => {
-    if (!heard.length) return
-    const app = { niche, notify }
-    void Promise.all(heard.map((a) => change(app, a, false))).then((ok) => {
-      if (!ok.every(Boolean)) return
-      const what = heard.length > 1 ? `${heard.length} albums` : `“${heard[0]!.name}”`
-      notify(`heard ${what}: off your shelf`, 'info', { action: { label: 'keep', run: () => heard.forEach((a) => void change(app, a, true)) } })
+    const off = heard.filter((h) => !tried.current.has(h.id + h.at))
+    if (!off.length) return
+    for (const h of off) tried.current.add(h.id + h.at)
+    void Promise.all(off.map((h) => changeLater(niche, h.id, undefined))).then((ok) => {
+      const gone = off.filter((_, i) => ok[i])
+      if (!gone.length) return
+      const what = gone.length > 1 ? `${gone.length} albums` : `“${gone[0]!.album.name}”`
+      notify(`heard ${what}: off your shelf`, 'info', { action: { label: 'keep', run: () => gone.forEach((h) => void change({ niche, notify }, h.album, true)) } })
     })
   }, [done])
   if (!items.length) return null
-  return <AlbumStrip id="home-later" label="for later" how="what you put on your shelf" items={items.slice(0, 40)} />
+  return <AlbumStrip id="home-later" label="for later" how={items.length > ROW ? <a href={href('albums') + '?shelf=1'}>all {items.length}</a> : 'what you put on your shelf'} items={items.slice(0, ROW)} />
 }
 
 let app: App | undefined
 export function LaterKeeper() {
   const { niche, notify } = useApp()
-  const { albums } = laterStore.use()
-  const library = useLibrary().albums
+  const { albums, error, retry } = laterStore.use()
+  const { albums: library, fresh } = useLibrary()
   useEffect(() => {
     app = { niche, notify }
     return () => void (app = undefined)
   }, [niche, notify])
-  // Albums whose tags changed have a new id: the shelf follows, once per sign-in.
+  // The shelf did not load: again in a while.
+  useEffect(() => {
+    if (!error || albums) return
+    const t = setTimeout(retry, 30_000)
+    return () => clearTimeout(t)
+  }, [error, albums])
+  // Albums whose tags changed have a new id: the shelf follows, once per sign-in. By the server's
+  // list: the copy of the last visit still has the old ids.
   const followed = useRef<NicheClient>(undefined)
   useEffect(() => {
-    if (!albums || !library?.length || followed.current === niche) return
+    if (!albums || !library?.length || !fresh || followed.current === niche) return
     followed.current = niche
     for (const { from, to } of rekeyMoves(albums, library)) {
       const { at: _, ...snap } = albums[from]!
       niche.addLater(to, { ...snap, was: from }).then(
-        (entry) => (laterStore.put(from, undefined), laterStore.put(to, entry)),
+        (entry) => laterStore.loaded(niche) && (laterStore.put(from, undefined), laterStore.put(to, entry)),
         () => {},
       )
     }
-  }, [albums, library, niche])
+  }, [albums, library, fresh, niche])
   return null
 }
 
@@ -109,7 +115,13 @@ commands.push({
   run: ({ player: p }) => {
     const album = p.current && loadedAlbum(p.current.albumId)
     if (!album || !app) return 'nothing is playing: puts its album on your shelf'
-    const { notify } = app
-    void change(app, album, true).then((ok) => ok && notify(`“${album.name}” is on your shelf for later`))
+    void put(app, album)
   },
 })
+
+async function put(app: App, album: Album) {
+  if (!laterStore.loaded(app.niche)) await laterStore.load(app.niche)
+  if (!laterStore.loaded(app.niche)) return app.notify('couldn’t load your shelf', 'error')
+  if (laterStore.get().albums![album.id]) return app.notify(`“${album.name}” is on your shelf already`)
+  if (await change(app, album, true)) app.notify(`“${album.name}” is on your shelf for later`)
+}

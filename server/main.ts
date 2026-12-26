@@ -17,7 +17,7 @@ import { encodeSince, importRows, playRow, Plays } from './plays.ts'
 import { emptyHandoffFile, forgetHandoff, handoffOf, report as handoffReport, store as storeHandoff, type HandoffFile } from './handoff.ts'
 import { addNote, dropNote, emptyNoteFile, forgetNotes, notesOn, recentNotes, rekeyNotes, type NoteFile } from './notes.ts'
 import { addSend, answer, emptySendFile, forgetSends, putAway, rekeySends, sendsOf, type SendFile } from './sends.ts'
-import { dropLater, emptyLaterFile, forgetLater, putLater, rekeyLater, shelfOf, type Later, type LaterFile } from './later.ts'
+import { dropLater, emptyLaterFile, forgetLater, putAt, putLater, rekeyLater, shelfOf, type Later, type LaterFile } from './later.ts'
 import { createStreamRelay } from './stream.ts'
 import { addWish, emptyWishFile, resolve, view, vote, withdraw, type WishFile } from './wishlist.ts'
 
@@ -283,7 +283,6 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
   ],
   ['DELETE', new RegExp(`^/niche/sends/${ID}$`), async (req, [, id]) => [200, await sendPage(await sends.update((f) => putAway(f, id!, caller(req))), caller(req))]],
 
-  // The caller's queue on the last device that played it, to go on with on another.
   // Your shelf of albums to hear later.
   ['GET', /^\/niche\/later$/, async (req) => [200, shelfOf(await later.read(), caller(req))]],
   [
@@ -292,7 +291,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
     async (req, [, raw]) => {
       const id = albumId(raw!)
       const body = await readJson(req)
-      let entry: Later = { ...snapshot(body), at: new Date().toISOString() }
+      let entry: Later = { ...snapshot(body), at: putAt((body as { at?: unknown }).at, Date.now()) }
       await later.update((f) => void (entry = putLater(f, caller(req), id, entry, (body as { was?: unknown }).was)))
       return [200, entry]
     },
@@ -307,6 +306,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
     },
   ],
 
+  // The caller's queue on the last device that played it, to go on with on another.
   ['GET', /^\/niche\/handoff$/, async (req) => [200, handoffOf(await handoffs.read(), caller(req), Date.now())]],
   [
     'PUT',

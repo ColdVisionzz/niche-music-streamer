@@ -598,7 +598,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       notify('Several tracks in a row failed to play. Playback stopped.', 'error')
       return
     }
-    notify(`Couldn’t play “${song.title}”. Skipping to the next track.`, 'error')
+    notify(`couldn’t play “${song.title}”: on to the next`, 'error')
     next(true)
   }
 

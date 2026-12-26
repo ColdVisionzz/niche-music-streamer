@@ -278,12 +278,19 @@ function Chart({ map, plays }: { map: ReturnType<typeof atlas>; plays: Map<strin
     },
     [],
   )
+  const goTo = useCallback((a: MapArtist) => fly({ x: a.x, y: a.y, z: Math.max(CLOSE, cam.current?.z ?? 0) }), [fly])
   /** To someone; the page's address keeps who. */
-  const choose = (a: MapArtist | undefined) => setQuery(new URLSearchParams(a && { at: a.id }), false)
+  const choose = (a: MapArtist | undefined) => {
+    // Chosen already, and perhaps out of sight.
+    if (a && a === chosen) goTo(a)
+    else setQuery(new URLSearchParams(a && { at: a.id }), false)
+  }
+  /** From a button that goes away with it: the keys go on from the map. */
+  const chooseHere = (a: MapArtist | undefined) => (choose(a), canvas.current!.focus({ preventScroll: true }))
   // Wherever the choice came from: a click, a key, a link here, Back.
   useEffect(() => {
-    if (chosen) fly({ x: chosen.x, y: chosen.y, z: Math.max(CLOSE, cam.current?.z ?? 0) })
-  }, [chosen, fly])
+    if (chosen) goTo(chosen)
+  }, [chosen, goTo])
 
   const zoom = (by: number, px?: number, py?: number) => {
     const el = canvas.current!
@@ -365,7 +372,6 @@ function Chart({ map, plays }: { map: ReturnType<typeof atlas>; plays: Map<strin
     if (e.key === '+' || e.key === '=') return e.preventDefault(), fly(clamp(zoom(1.5)))
     if (e.key === '-') return e.preventDefault(), fly(clamp(zoom(1 / 1.5)))
     if (e.key === 'Enter' && chosen) return e.preventDefault(), void (location.hash = href('artist', chosen.id))
-    if (e.key === 'Escape' && chosen) return e.preventDefault(), choose(undefined)
   }
 
   function search() {
@@ -395,13 +401,18 @@ function Chart({ map, plays }: { map: ReturnType<typeof atlas>; plays: Map<strin
     setBusy(false)
   }
 
+  const escape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !chosen || e.target instanceof HTMLInputElement) return
+    e.preventDefault()
+    chooseHere(undefined)
+  }
   const card = chosen && index?.get(chosen.id)
   const around = useMemo(() => (chosen ? closest(chosen, map.artists, 4, (a) => !plays.get(a.id)) : []), [chosen, map, plays])
   const anyNew = map.artists.some((a) => !plays.get(a.id))
 
   return (
     <>
-      <div className={s.tools}>
+      <div className={s.tools} onKeyDown={escape}>
         <form
           className={lib.search}
           role="search"
@@ -424,7 +435,7 @@ function Chart({ map, plays }: { map: ReturnType<typeof atlas>; plays: Map<strin
           </button>
         )}
       </div>
-      <div className={s.box}>
+      <div className={s.box} onKeyDown={escape}>
         <canvas
           ref={canvas}
           className={s.map}
@@ -476,14 +487,14 @@ function Chart({ map, plays }: { map: ReturnType<typeof atlas>; plays: Map<strin
                   {around.map((a, i) => (
                     <span key={a.id}>
                       {i > 0 && ', '}
-                      <button className="link-button" onClick={() => choose(a)}>
+                      <button className="link-button" onClick={() => chooseHere(a)}>
                         {a.name}
                       </button>
                     </span>
                   ))}
                 </p>
               )}
-              <button className={`icon-button ${s.close}`} aria-label="Close" onClick={() => choose(undefined)}>
+              <button className={`icon-button ${s.close}`} aria-label="Close" onClick={() => chooseHere(undefined)}>
                 <I.Close />
               </button>
             </div>

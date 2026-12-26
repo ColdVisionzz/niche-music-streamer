@@ -283,8 +283,8 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     putAwaySend: (id: string) => call<SendPage>('DELETE', `sends/${encodeURIComponent(id)}`),
     /** The albums on your shelf to hear later. */
     later: () => call<AlbumFile<PickEntry>>('GET', 'later'),
-    /** `was`: its id before a retag; it keeps its place. */
-    addLater: (albumId: string, snap: AlbumSnapshot & { was?: string }) => call<PickEntry>('PUT', `later/${encodeURIComponent(albumId)}`, snap),
+    /** `was`: its id before a retag; it keeps its place. `at`: when it was put there, for one put back. */
+    addLater: (albumId: string, snap: AlbumSnapshot & { was?: string; at?: string }) => call<PickEntry>('PUT', `later/${encodeURIComponent(albumId)}`, snap),
     dropLater: (albumId: string) => call<object>('DELETE', `later/${encodeURIComponent(albumId)}`),
     handoff: () => call<{ last?: Handoff }>('GET', 'handoff'),
     /** `take`: picked up from the device before. `started`: someone pressed play here since the last one. `moved`: another device took it from this one. */

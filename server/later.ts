@@ -11,17 +11,26 @@ export const SHELF_MAX = 500
 
 export const shelfOf = (file: LaterFile, user: string): AlbumFile<Later> => (Object.hasOwn(file.users, user) ? file.users[user]! : emptyAlbumFile())
 
-/** `was`: the id the album had before its tags changed; it keeps its place. */
+/**
+ * One already there keeps its date, and what was heard since with it. `was`: the id the album had
+ * before its tags changed; it keeps its place too.
+ */
 export function putLater(file: LaterFile, user: string, id: string, entry: Later, was?: unknown): Later {
   const shelf = shelfOf(file, user)
-  if (typeof was === 'string' && ALBUM_ID.test(was) && Object.hasOwn(shelf.albums, was)) {
-    entry = { ...entry, at: shelf.albums[was]!.at }
-    delete shelf.albums[was]
-  }
-  if (!Object.hasOwn(shelf.albums, id) && Object.keys(shelf.albums).length >= SHELF_MAX) throw new HttpError(409, `the shelf is full: ${SHELF_MAX} albums`)
+  const old = typeof was === 'string' && ALBUM_ID.test(was) && was !== id && Object.hasOwn(shelf.albums, was) ? was : undefined
+  const there = Object.hasOwn(shelf.albums, id) ? shelf.albums[id] : old && shelf.albums[old]
+  if (there) entry = { ...entry, at: there.at }
+  if (old) delete shelf.albums[old]
+  if (!there && Object.keys(shelf.albums).length >= SHELF_MAX) throw new HttpError(409, `the shelf is full: ${SHELF_MAX} albums`)
   shelf.albums[id] = entry
   file.users[user] = shelf
   return entry
+}
+
+/** The date it was put there: the one given when it is put back, else now. */
+export function putAt(given: unknown, now: number): string {
+  const at = typeof given === 'string' ? Date.parse(given) : NaN
+  return new Date(at > 0 && at < now ? at : now).toISOString()
 }
 
 export function dropLater(file: LaterFile, user: string, id: string) {

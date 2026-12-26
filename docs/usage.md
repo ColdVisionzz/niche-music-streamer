@@ -43,7 +43,7 @@ Shortcuts are ignored while you type in a field. On a phone, the `search` tab op
 
 **Artists and songs.** Artists open with who you played most in the last two months, then the index: each name with its records and your plays. They sort by name, plays, last heard, albums and newest, and filter by name and genre. Songs filter by genre, decade and when you last heard them: `never`, `not for a year`, `in the last month`. The filters are in the address, so Back undoes one and a link keeps them. **shuffle** plays what is left.
 
-**For later.** The hourglass on an album page (also in the menu of an album or a song, or `>hear later` for what is playing) puts the album on your shelf. The shelf is a row on home; an album leaves it once you have heard most of it since, or when you press the hourglass again.
+**For later.** The hourglass on an album page (also in the menu of an album or a song, or `>hear later` for what is playing) puts the album on your shelf. The shelf is a row on home, and **for later** on the albums page shows all of it; an album leaves it once you have heard most of it since, or when you press the hourglass again.
 
 **Map.** **map** on the artists page (or `>map`, or the folded map on an artist's page) shows the library as a map: styles are its places, near each other when they share artists. Lit dots are artists you have heard, bigger with more plays; the small grey ones you haven't. Drag to move, scroll or pinch to zoom, tap someone for their radio, a journey there, and who is close by that you haven't heard. **somewhere new** goes to an unheard artist near what you play most. Others who are listening stand where their song is. With the keyboard: arrows go from one artist to the next, + and − zoom, Enter opens.
 
