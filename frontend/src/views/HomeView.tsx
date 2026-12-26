@@ -29,6 +29,7 @@ import { ListeningNow } from '../components/ListeningNow'
 import { BlendAsks } from '../components/Blend'
 import { NotedLately } from '../components/Notes'
 import { Sent } from '../components/Send'
+import { Starter } from '../components/Starter'
 import { Tip } from '../components/Tip'
 import s from './Home.module.css'
 
@@ -111,6 +112,7 @@ export function HomeView() {
         )}
       </header>
       <Shortcuts recent={recent} wrapYear={wrapYear} phone={phone} />
+      {ready && log && !log.length && <Starter day={day} />}
       <BlendAsks />
       <Sent />
       <NotedLately />
@@ -127,20 +129,6 @@ export function HomeView() {
           {i === socialAt && !phone && social}
         </Fragment>
       ))}
-      {rows && !rows.length && (
-        <div className={s.empty}>
-          <h2 className="section-title">nothing played yet</h2>
-          <p>what you play shows up here, with mixes made from it.</p>
-          <div className={s.emptyWays}>
-            <a className="btn btn-primary" href={href('albums')}>
-              <I.Albums /> browse albums
-            </a>
-            <a className="btn" href={href('bring')}>
-              <I.Upload /> bring your history
-            </a>
-          </div>
-        </div>
-      )}
       <Status error={ready ? undefined : library.error} onRetry={library.retry} loading={!ready && !library.error} />
     </section>
   )
