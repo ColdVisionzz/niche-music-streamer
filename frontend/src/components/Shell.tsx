@@ -32,6 +32,7 @@ const AdminView = lazy(() => import('../views/AdminView').then((m) => ({ default
 const ImportView = lazy(() => import('../views/ImportView').then((m) => ({ default: m.ImportView })))
 const WishlistView = lazy(() => import('../views/WishlistView').then((m) => ({ default: m.WishlistView })))
 const BlendView = lazy(() => import('../views/BlendView').then((m) => ({ default: m.BlendView })))
+const GuessView = lazy(() => import('../views/GuessView').then((m) => ({ default: m.GuessView })))
 const BlendPage = lazy(() => import('../views/BlendView').then((m) => ({ default: m.BlendPage })))
 const MapView = lazy(() => import('../views/MapView').then((m) => ({ default: m.MapView })))
 const ThenView = lazy(() => import('../views/ThenView').then((m) => ({ default: m.ThenView })))
@@ -54,6 +55,7 @@ const NAV: NavItem[] = [
 const EXTRA: NavItem[] = [
   { key: 'stats', label: 'stats', icon: I.Stats },
   { key: 'blend', label: 'blend', icon: I.Blend },
+  { key: 'guess', label: 'guess', icon: I.Guess },
   { key: 'offline', label: 'offline', icon: () => <I.Keep /> },
   { key: 'wishlist', label: 'wishlist', icon: I.Wishlist },
 ]
@@ -66,7 +68,7 @@ const ADMIN: NavItem[] = [
 // The phone tab bar's links; search and "more" follow them. "more" holds the sections below.
 // Home took the first tab and stats moved into "more", so the bar keeps six.
 const TABS = NAV
-const MORE = ['stats', 'blend', 'offline', 'wishlist', 'admin', 'import']
+const MORE = ['stats', 'blend', 'guess', 'offline', 'wishlist', 'admin', 'import']
 
 /** The wordmark's mark: three level bars, the app's one logo. */
 const Mark = () => (
@@ -311,6 +313,8 @@ function RouteView({ route }: { route: string[] }) {
       return <OfflineView />
     case 'wishlist':
       return <WishlistView />
+    case 'guess':
+      return <GuessView />
     case 'map':
       return <MapView />
     case 'then':

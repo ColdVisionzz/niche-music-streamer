@@ -16,7 +16,7 @@ export type AuthResult = 'ok' | 'denied' | 'unavailable'
 export const needsAdmin = (method: string, path: string) =>
   path.startsWith('/niche/admin/') || (method !== 'GET' && !OPEN_WRITES.some(([m, re]) => m === method && re.test(path)))
 
-// Writes any signed-in user may make: their own plays, album requests and votes, their own part in a room (rooms.ts), what they send or got (sends.ts), their notes on songs (notes.ts), their own queue (handoff.ts), their shelf (later.ts), and their blends (blends.ts).
+// Writes any signed-in user may make: their own plays, album requests and votes, their own part in a room (rooms.ts), what they send or got (sends.ts), their notes on songs (notes.ts), their own queue (handoff.ts), their shelf (later.ts), their score of the day (guess.ts), and their blends (blends.ts).
 const OPEN_WRITES: Array<[string, RegExp]> = [
   ['POST', /^\/niche\/plays$/],
   ['POST', /^\/niche\/plays\/import$/],
@@ -34,6 +34,7 @@ const OPEN_WRITES: Array<[string, RegExp]> = [
   ['PUT', /^\/niche\/later\/[^/]+$/],
   ['DELETE', /^\/niche\/later\/[^/]+$/],
   ['PUT', /^\/niche\/handoff$/],
+  ['PUT', /^\/niche\/guess$/],
   ['POST', /^\/niche\/notes$/],
   ['DELETE', /^\/niche\/notes\/[^/]+$/],
   ['POST', /^\/niche\/blends$/],

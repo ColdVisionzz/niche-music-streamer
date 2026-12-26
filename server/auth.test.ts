@@ -113,6 +113,7 @@ test('only admins change the shared files; anyone can read and sync', () => {
     ['PUT', '/niche/later/abc'],
     ['DELETE', '/niche/later/abc'],
     ['PUT', '/niche/handoff'],
+    ['PUT', '/niche/guess'],
     ['POST', '/niche/notes'],
     ['DELETE', '/niche/notes/abc'],
     ['POST', '/niche/blends'],
