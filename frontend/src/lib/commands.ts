@@ -6,6 +6,7 @@ import type { Player } from '../player/PlayerContext'
 import { fuzzy } from './fuzzy'
 import { cancelSleep, parseSleep, startSleep } from './sleep'
 import { PALETTES, setPalette, type PaletteName } from './theme'
+import { parseWhen } from './then'
 
 export interface CommandContext {
   player: Player
@@ -128,6 +129,18 @@ export const commands: Command[] = [
   go('stats'),
   go('wishlist'),
   go('now'),
+  {
+    id: 'back-to',
+    title: 'back to',
+    args: '<july 2019|summer 2016|a year ago>',
+    keywords: ['back then', 'time machine', 'memories', 'history', 'year', 'month'],
+    run: (c, arg) => {
+      if (!arg.trim()) return c.go('/then')
+      const w = parseWhen(arg, new Date())
+      if (!w) return `no time called “${arg.trim()}”: try july 2019, summer 2016 or a year ago`
+      c.go('/then/' + w.key)
+    },
+  },
   { id: 'bring', title: 'bring your history', keywords: ['import', 'spotify', 'last.fm', 'listenbrainz', 'scrobbles'], run: (c) => c.go('/bring') },
   { id: 'shortcuts', title: 'shortcuts', keywords: ['keys', 'help', '?'], run: (c) => c.openShortcuts() },
 ]

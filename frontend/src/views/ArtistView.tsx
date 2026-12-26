@@ -12,6 +12,7 @@ import { resolvePlays } from '../lib/home'
 import { affinityOf, artistKey } from '../lib/radio'
 import { closeArtists, playsPerMonth } from '../lib/artistHistory'
 import { href } from '../lib/router'
+import { isoDate } from '../lib/stats'
 import { shuffled } from '../lib/sort'
 import { Cover, GRID_COVER } from '../components/Cover'
 import { AlbumGrid } from '../components/AlbumGrid'
@@ -69,8 +70,12 @@ export function ArtistView({ id }: { id: string }) {
     plural(albums.length, 'album'),
     years.length ? (from === to ? from : `${from}–${to}`) : '',
     formatPlays(plays),
-    // Non-breaking hyphens: a phone wrapped the date after "2025-".
-    yours && `first played ${new Date(yours.first * 1000).toLocaleDateString('sv-SE').replace(/-/g, '\u2011')}`,
+    yours && (
+      <a href={href('then', isoDate(new Date(yours.first * 1000)))} title="that day">
+        {/* Non-breaking hyphens: a phone wrapped the date after "2025-". */}
+        first played {isoDate(new Date(yours.first * 1000)).replace(/-/g, '\u2011')}
+      </a>
+    ),
   ].filter(Boolean)
 
   async function play(shuffle: boolean) {

@@ -30,6 +30,7 @@ Some things did not fit in Navidrome's API, such as half-star album ratings and 
 - **Listen together:** open a room, and friends hear what you play, in time with you, and can add to the queue.
 - **A first listen:** a new account picks a few artists on home and a mix of them starts.
 - **Bring your history:** drop your Spotify, Last.fm or ListenBrainz export on the page, and stats, wrapped, mixes and radio know you from the first day. It also lists what you played most that the library lacks.
+- **Back then:** go to any day, month, summer or year of your history, see what you played, who was new to you and what you left behind there, and play it again. `>back to summer 2016`
 - **Pick up on another device:** leave the desk and the phone offers to go on from the same second; the desk falls silent.
 - **Notes in the margin:** pin a few words to a moment of a song. Everyone here sees them on the seek bar, and as the song gets there.
 - **Loop and speed:** `[` and `]` repeat a stretch of the song; `>speed 0.8 tape` slows it down, pitch and all.

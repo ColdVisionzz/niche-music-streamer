@@ -14,7 +14,7 @@ import lib from './Library.module.css'
 import s from './AlbumStrip.module.css'
 
 /** A labelled row of album cards that scrolls sideways: home's rows and the album page's. */
-export function AlbumStrip({ id, label, how, items, eager = 0 }: { id: string; label: string; /** A few words after it: what the row holds. */ how?: string; items: HomeItem[]; /** Covers loaded at once; the rest when scrolled near (Cover). */ eager?: number }) {
+export function AlbumStrip({ id, label, how, items, eager = 0 }: { id: string; label: string; /** A few words after it: what the row holds. */ how?: ReactNode; items: HomeItem[]; /** Covers loaded at once; the rest when scrolled near (Cover). */ eager?: number }) {
   // Left and right across the row, one Tab stop for it; up and down stay the page's.
   const strip = useRef<HTMLUListElement>(null)
   const ids = items.map((i) => i.album.id).join()

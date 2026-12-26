@@ -48,7 +48,15 @@ const subscribePhone = (cb: () => void) => {
 const usePhone = () => useSyncExternalStore(subscribePhone, () => matchMedia(PHONE).matches)
 
 /** What is in a row whose name leaves it open. */
-const HOW: Record<string, string> = { unfinished: 'albums with songs left to hear', rediscover: 'loved, but not lately' }
+const HOW: Record<string, ReactNode> = {
+  unfinished: 'albums with songs left to hear',
+  rediscover: 'loved, but not lately',
+  day: (
+    <a className={s.more} href={href('then')}>
+      go further back
+    </a>
+  ),
+}
 
 /** The first screen: a greeting, then rows of albums to put on next. */
 export function HomeView() {

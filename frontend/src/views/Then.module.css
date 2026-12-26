@@ -1,0 +1,158 @@
+/* Back then (ThenView.tsx). */
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s6);
+}
+.page > * {
+  margin: 0;
+}
+.steps {
+  display: flex;
+  gap: var(--s1);
+}
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.link {
+  color: var(--accent);
+}
+
+/* A year a row, a month a cell. */
+.years {
+  display: grid;
+  grid-template-columns: 5ch repeat(12, minmax(0, 48px));
+  gap: 3px;
+  align-items: center;
+  font-size: var(--fs-sm);
+}
+.row {
+  display: contents;
+}
+.month {
+  color: var(--muted);
+  font-size: 11px;
+}
+.year {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+.year:hover,
+.year[data-at] {
+  color: var(--accent);
+}
+.years [data-cell],
+.days [data-cell] {
+  border-radius: 3px;
+  background: var(--c);
+}
+.years [data-cell] {
+  height: 24px;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 3px;
+  max-width: calc(5ch + 12 * 51px);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.days [data-cell] {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.days a[data-cell] {
+  color: var(--text);
+}
+/* The number stays readable on the fuller ones. */
+.days a[data-level='3'],
+.days a[data-level='4'] {
+  color: var(--bg);
+}
+.page [data-level='0'] {
+  --c: var(--surface);
+}
+.page [data-level='1'] {
+  --c: color-mix(in oklab, var(--accent) 22%, var(--bg));
+}
+.page [data-level='2'] {
+  --c: color-mix(in oklab, var(--accent) 42%, var(--bg));
+}
+.page [data-level='3'] {
+  --c: color-mix(in oklab, var(--accent) 70%, var(--bg));
+}
+.page [data-level='4'] {
+  --c: var(--accent);
+}
+.years [data-at],
+.days [data-at] {
+  outline: 2px solid var(--text);
+  outline-offset: 0;
+}
+.year[data-at] {
+  outline: 0 !important;
+}
+.years a[data-cell]:hover,
+.days a[data-cell]:hover {
+  outline: 1px solid var(--text);
+}
+.page a[data-cell]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--s7);
+  align-items: start;
+}
+.side {
+  display: grid;
+  gap: var(--s6);
+}
+/* No rank column: cover, name, count. */
+.short > * {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+}
+.aside {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.columns section > h2 {
+  margin-bottom: var(--s3);
+}
+.quiet {
+  margin: 0 0 var(--s3);
+  color: var(--muted);
+}
+@media (max-width: 860px) {
+  .years {
+    grid-template-columns: 4.5ch repeat(12, minmax(0, 1fr));
+  }
+  .years [data-cell] {
+    height: 32px;
+  }
+  .month {
+    width: 1ch;
+    overflow: hidden;
+  }
+  .days {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .days [data-cell] {
+    height: 40px;
+  }
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s6);
+  }
+}
