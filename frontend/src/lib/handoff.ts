@@ -51,6 +51,8 @@ export interface Offer {
   live: boolean
 }
 
+const whose = (name: string, mine: string) => (name === mine ? `another ${name}` : `your ${name}`)
+
 /**
  * What there is to pick up: another device's queue, newer than what this one last played (`playedAt`,
  * ms), with the songs still in the library.
@@ -64,8 +66,13 @@ export function offerFrom(last: Handoff | undefined, me: { device: string; name:
   const song = here[index]
   if (!at || song?.id !== at) return null
   const live = last.playing && last.age < EVERY * 2.5
+  // Stopped at the end of a song: on with the next, and after the last there is nothing to go on with.
+  if (!last.playing && song.duration && last.position > song.duration - 3) {
+    if (index === here.length - 1) return null
+    return { device: last.device, where: whose(last.name, me.name), songs: here, index: index + 1, position: 0, live }
+  }
   const position = Math.min(last.position + (last.playing ? Math.min(last.age, EVERY) : 0), Math.max(0, (song.duration || Infinity) - 2))
-  return { device: last.device, where: last.name === me.name ? `another ${last.name}` : `your ${last.name}`, songs: here, index, position, live }
+  return { device: last.device, where: whose(last.name, me.name), songs: here, index, position, live }
 }
 
 let offer: (Offer & { at: number }) | null = null
@@ -78,5 +85,14 @@ export function setOffer(next: Offer | null) {
 }
 export const getOffer = () => offer
 export const useOffer = () => useSyncExternalStore(subscribe, () => offer)
-/** Where it is by now. */
-export const offerPosition = (o: Offer & { at: number }, now = Date.now()) => o.position + (o.live ? (now - o.at) / 1000 : 0)
+/** Where it is by now: a song or more further on when it still plays there. */
+export function offerNow(o: Pick<Offer, 'songs' | 'index' | 'position' | 'live'> & { at: number }, now = Date.now()): { index: number; position: number } {
+  let { index } = o
+  let position = o.position + (o.live ? (now - o.at) / 1000 : 0)
+  for (let d = o.songs[index]!.duration; d && position >= d; d = o.songs[index]!.duration) {
+    if (index === o.songs.length - 1) return { index, position: 0 }
+    position -= d
+    index++
+  }
+  return { index, position }
+}

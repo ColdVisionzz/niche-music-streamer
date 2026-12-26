@@ -253,9 +253,9 @@ export function yearRows(rows: Pick<Scrobble, 'uts'>[], now: Date): YearRow[] {
   return out
 }
 
-/** A time to go to without one in mind: a month of `rows` with enough plays in it, at least half a year ago when there is one. */
-export function someMonth(rows: Pick<Scrobble, 'uts'>[], now: Date, random: () => number = Math.random): When | undefined {
-  const all = yearRows(rows, now).flatMap(({ year, months }) => months.map((plays, m) => ({ w: monthOf(year, m), plays })))
+/** A time to go to without one in mind: a month of `rows` with enough plays in it, at least half a year ago when there is one, and not `but`. */
+export function someMonth(rows: Pick<Scrobble, 'uts'>[], now: Date, random: () => number = Math.random, but?: string): When | undefined {
+  const all = yearRows(rows, now).flatMap(({ year, months }) => months.map((plays, m) => ({ w: monthOf(year, m), plays }))).filter((x) => x.w.key !== but)
   const good = all.filter((x) => x.plays >= 20)
   const old = good.filter((x) => x.w.to < dayStart(now.getTime() / 1000) - 180 * 86_400)
   const from = old.length ? old : good.length ? good : all.filter((x) => x.plays)

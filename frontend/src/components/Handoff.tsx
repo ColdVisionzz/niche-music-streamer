@@ -7,7 +7,7 @@ import { usePlayer, type Player } from '../player/PlayerContext'
 import { parseSaved, QUEUE_KEY } from '../player/persist'
 import { positionOf } from '../player/position'
 import { commands } from '../lib/commands'
-import { deviceId, deviceName, EVERY, getOffer, offerFrom, offerPosition, setOffer } from '../lib/handoff'
+import { deviceId, deviceName, EVERY, getOffer, offerFrom, offerNow, setOffer } from '../lib/handoff'
 import { formatTime } from '../lib/format'
 import { loadSongs } from '../lib/songs'
 import { stopRadio } from './Radio'
@@ -17,11 +17,15 @@ const SONGS_MAX = 500
 /** Between looks: a tab flicked to and fro asks once. */
 const LOOK = 5000
 const IDLE = 60_000
+/** A device that plays again after this long is news again. */
+const AGAIN = 10 * 60_000
 /** Home opens with what is there. */
 let lookNow: (() => void) | undefined
 export const lookForHandoff = () => lookNow?.()
 
 let taking = false
+/** When each other device was last seen playing (0: only what it left), by its id. */
+const told = new Map<string, number>()
 /** Goes on here with what another device plays or played. Call from a click or key. */
 export function pickUp(p: Player) {
   const o = getOffer()
@@ -31,7 +35,8 @@ export function pickUp(p: Player) {
   stopRadio()
   // In the order it had there.
   if (p.shuffle) p.toggleShuffle()
-  p.playSongs(o.songs, o.index, offerPosition(o), true)
+  const { index, position } = offerNow(o)
+  p.playSongs(o.songs, index, position, true)
 }
 
 commands.push({
@@ -60,7 +65,6 @@ export function HandoffKeeper() {
     gone.current = false
     let live = true
     let looked = 0
-    const told = new Set<string>()
     const look = async () => {
       if (document.visibilityState !== 'visible' || latest.current.playing || Date.now() - looked < LOOK) return
       looked = Date.now()
@@ -69,14 +73,17 @@ export function HandoffKeeper() {
         if (!live || !last || last.device === deviceId()) return void (live && setOffer(null))
         const songs = await loadSongs(client)
         if (!live || latest.current.playing || !songs) return
-        const playedAt = parseSaved(localStorage.getItem(QUEUE_KEY + user), user, Date.now())?.at ?? 0
+        const mine = parseSaved(localStorage.getItem(QUEUE_KEY + user), user, Date.now())
+        const playedAt = mine?.played ?? mine?.at ?? 0
         const offer = offerFrom(last, { device: deviceId(), name: deviceName(navigator.userAgent, navigator.maxTouchPoints), playedAt }, new Map(songs.map((s) => [s.id, s])), Date.now())
         setOffer(offer)
         if (!offer) return
-        const { title, id } = offer.songs[offer.index]!
-        const what = `${offer.device} ${id} ${offer.live}`
-        if (told.has(what)) return
-        told.add(what)
+        // Said once, not for each song it goes on to; home's tile keeps up.
+        const known = told.get(offer.device)
+        if (offer.live) told.set(offer.device, Date.now())
+        else if (known === undefined) told.set(offer.device, 0)
+        if (offer.live ? Date.now() - (known ?? 0) < AGAIN : known !== undefined) return
+        const { title } = offer.songs[offer.index]!
         notify(offer.live ? `“${title}” is playing on ${offer.where}` : `you left “${title}” at ${formatTime(offer.position)} on ${offer.where}`, 'info', {
           action: { label: offer.live ? 'play here' : 'pick up', run: () => pickUp(latest.current) },
         })
@@ -96,6 +103,7 @@ export function HandoffKeeper() {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', again)
       setOffer(null)
+      told.clear()
       taking = false
     }
   }, [client, niche, notify, user])
@@ -136,9 +144,11 @@ export function HandoffKeeper() {
           ...(started && { started }),
         })
         .then(
-          ({ moved }) => {
+          ({ moved, to }) => {
             if (!moved || gone.current || !latest.current.playing) return
             quiet.current = true
+            // The one it moved to isn't news here.
+            if (to) told.set(to, Date.now())
             latest.current.toggle()
             notify(`moved to ${moved === deviceName(navigator.userAgent, navigator.maxTouchPoints) ? `another ${moved}` : `your ${moved}`}`, 'info', {
               action: {
@@ -154,7 +164,8 @@ export function HandoffKeeper() {
           () => {
             // Said with the next one.
             if (take) taking = true
-            said.current = before
+            // A pause that wasn't heard is still a pause: the next play is someone's.
+            if (q.playing) said.current = before
           },
         )
     }

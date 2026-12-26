@@ -20,6 +20,8 @@ export interface SavedQueue {
   shuffle: boolean
   repeat: Repeat
   at: number
+  /** When it last played: a paused queue is saved again and again. */
+  played?: number
 }
 
 // Songs arrive as raw API objects with paths, sizes, bit rates; keep what the app reads.
@@ -78,12 +80,15 @@ export function PersistQueue(): null {
   const tried = useRef(false)
   const had = useRef(false)
   const lastId = useRef<string>(undefined)
+  const played = useRef<number>(undefined)
 
   const save = useRef((position?: number) => {
     const p = latest.current
     if (!p.current || (p.waiting !== null && p.queue === restored.current)) return
+    const now = Date.now()
+    if (p.playing) played.current = now
     try {
-      localStorage.setItem(key, JSON.stringify(snapshot(user, p.queue, p.index, position ?? positionOf(p), p.shuffle, p.repeat, Date.now())))
+      localStorage.setItem(key, JSON.stringify({ ...snapshot(user, p.queue, p.index, position ?? positionOf(p), p.shuffle, p.repeat, now), played: played.current }))
     } catch {
       /* quota or storage unavailable: the queue just won't survive this reload */
     }
@@ -101,6 +106,7 @@ export function PersistQueue(): null {
     }
     if (!saved) return
     restored.current = saved.songs
+    played.current = saved.played ?? saved.at
     lastId.current = saved.songs[saved.index]?.id
     applySaved(latest.current, saved)
   }, [key, user])
