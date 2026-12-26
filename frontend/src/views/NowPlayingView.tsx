@@ -9,6 +9,7 @@ import { useTrackStats } from '../lib/playcounts'
 import { Cover } from '../components/Cover'
 import { Progress, Transport, skipSwipe } from '../components/PlayerBar'
 import { Facts, NowPanel } from '../components/NowPanel'
+import { LoopPill } from '../components/Loop'
 import { NotePassing } from '../components/Notes'
 import { HeartButton } from '../components/TrackList'
 import { Visualizer } from '../components/Visualizer'
@@ -90,7 +91,9 @@ export function NowPlayingView() {
           </button>
         </div>
         <Facts song={song} stat={stats?.(song)} />
-        <Progress className={s.npProgress} />
+        <Progress className={s.npProgress}>
+          <LoopPill />
+        </Progress>
         <Transport />
       </div>
       <Visualizer />

@@ -7,6 +7,7 @@ import { lazy } from '../lib/lazy'
 import { useIsAdmin } from '../lib/admin'
 import { PlayerBar } from './PlayerBar'
 import { SidePanel, toggleQueue } from './SidePanel'
+import { loopKey } from './Loop'
 import { LyricsFull, openLyrics } from './LyricsFull'
 import { openSound, Sound } from './Sound'
 import { getHearts, setHeart } from '../lib/hearts'
@@ -415,6 +416,10 @@ function useKeyboardShortcuts(openSearch?: (initial: string) => void) {
           break
         case '?':
           openShortcuts()
+          break
+        case '[':
+        case ']':
+          loopKey(e.key, p)
           break
         case '\\':
           if (p.current) toggleQueue()

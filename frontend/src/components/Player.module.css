@@ -207,6 +207,15 @@
   content: '×';
   color: var(--muted);
 }
+/* The stretch that repeats, behind the notes' ticks; open to the right until it has an end. */
+.loopBand {
+  position: absolute;
+  inset-block: 0;
+  min-width: 2px;
+  border-inline: 2px solid var(--accent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
 /* A 44 px target on touch, without a bigger tab. */
 @media (pointer: coarse) {
   .sleep::before {
@@ -352,17 +361,26 @@
   grid-template-columns: 1fr 1fr;
   gap: 0;
 }
-.npProgress :is(input, input + span:not(:last-child)) {
+.npProgress :is(input, input ~ span:not(:last-child)) {
   grid-row: 1;
   grid-column: 1 / -1;
 }
 .npProgress .time {
   grid-row: 2;
+  grid-column: 1;
   text-align: left;
 }
 .npProgress .time:last-child {
   grid-column: 2;
   text-align: right;
+}
+.npProgress .sleep {
+  position: relative;
+  inset: auto;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  justify-self: center;
+  height: 28px;
 }
 .npHero .transport {
   justify-content: space-between;
@@ -1232,6 +1250,10 @@
     right: var(--s2);
     bottom: calc(100% + var(--s1));
   }
+  .sleep[data-loop] {
+    right: auto;
+    left: var(--s2);
+  }
   /* Now Playing has the full transport: the mini bar would say it twice. It stays mounted,
      for the sleep timer, whose tab then sits on the tab bar. */
   :global(:root):has(.bar[data-now]) {
@@ -1240,7 +1262,7 @@
   .bar[data-now] {
     visibility: hidden;
   }
-  .bar[data-now] .sleep {
+  .bar[data-now] .sleep:not([data-loop]) {
     visibility: visible;
   }
   /* A 44 px target round the smaller circle. */

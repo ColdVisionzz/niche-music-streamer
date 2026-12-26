@@ -29,6 +29,7 @@ const KEYS: [keys: string[], action: string][] = [
   [['↑', '↓'], 'volume up / down'],
   [['Shift', 'L'], 'like / unlike the playing track'],
   [['Shift', 'Y'], 'lyrics, full screen'],
+  [['[', ']'], 'loop from here / to here; ] again ends it'],
   [['/'], 'search'],
   [['a–z', '0–9'], 'search, starting with that character'],
   [['>'], 'commands: sleep 30, eq bass, go stats …'],
