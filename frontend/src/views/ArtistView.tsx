@@ -134,6 +134,9 @@ export function ArtistView({ id }: { id: string }) {
         <button className="icon-button" aria-label={`Start radio from ${name}`} title="radio" onClick={radio} disabled={!albums.length}>
           <I.Radio />
         </button>
+        <a className="icon-button" href={`${href('map')}?at=${encodeURIComponent(id)}`} aria-label={`${name} on the map`} title="on the map">
+          <I.Map />
+        </a>
         {current && artistKey(current.artist) !== artistKey(name) && (
           <button className="icon-button" aria-label={`Journey from ${current.artist} to ${name}`} title={`journey here from ${current.artist}`} onClick={() => startJourney({ artist: name })}>
             <I.Journey />

@@ -68,6 +68,9 @@ export function ArtistsView() {
           <h1 className={s.pageTitle}>artists</h1>
           <p className={s.pageSub}>{list ? `${filtering || list.artists.length !== index!.size ? `${list.artists.length.toLocaleString()} of ` : ''}${index!.size.toLocaleString()} artists${plays && plays.size < index!.size ? ` · ${plays.size.toLocaleString()} heard` : ''}` : '\u00a0'}</p>
         </div>
+        <a className="btn" href={href('map')}>
+          <I.Map /> map
+        </a>
       </header>
       <div className={s.toolbar}>
         <label className={s.search}>
