@@ -28,6 +28,7 @@ Some things did not fit in Navidrome's API, such as half-star album ratings and 
 - **Radio** from what you play together and **mixes** from the genres and moods you play, with no outside service. A dial goes from familiar to new, every pick says why it is there, and skips teach it.
 - **Journeys** from the song playing to another artist, in small steps.
 - **Listen together:** open a room, and friends hear what you play, in time with you, and can add to the queue.
+- **A first listen:** a new account picks a few artists on home and a mix of them starts.
 - **Bring your history:** drop your Spotify, Last.fm or ListenBrainz export on the page, and stats, wrapped, mixes and radio know you from the first day. It also lists what you played most that the library lacks.
 - **Notes in the margin:** pin a few words to a moment of a song. Everyone here sees them on the seek bar, and as the song gets there.
 - **Loop and speed:** `[` and `]` repeat a stretch of the song; `>speed 0.8 tape` slows it down, pitch and all.
