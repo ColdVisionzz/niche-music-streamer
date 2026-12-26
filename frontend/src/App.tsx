@@ -32,6 +32,7 @@ import { TogetherKeeper } from './components/Together'
 import { JourneyKeeper } from './components/Journey'
 import { SendKeeper } from './components/Send'
 import { LoopKeeper } from './components/Loop'
+import { HandoffKeeper } from './components/Handoff'
 import { NotesKeeper } from './components/Notes'
 
 export function App() {
@@ -117,6 +118,7 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
         <NotesKeeper />
         <LoopKeeper />
         <PersistQueue />
+        <HandoffKeeper />
         <OfflineKeeper />
         {actions && <TrackActions of={actions} onClose={() => setActions(null)} />}
       </PlayerProvider>

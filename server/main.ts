@@ -14,6 +14,7 @@ import { BATCH, coverIds, emptyPlaceholders, fetchPlaceholder, merge, PX, type P
 import { createRooms } from './rooms.ts'
 import { JsonFile } from './store.ts'
 import { encodeSince, importRows, playRow, Plays } from './plays.ts'
+import { emptyHandoffFile, forgetHandoff, handoffOf, report as handoffReport, store as storeHandoff, type HandoffFile } from './handoff.ts'
 import { addNote, dropNote, emptyNoteFile, forgetNotes, notesOn, recentNotes, rekeyNotes, type NoteFile } from './notes.ts'
 import { addSend, answer, emptySendFile, forgetSends, putAway, rekeySends, sendsOf, type SendFile } from './sends.ts'
 import { createStreamRelay } from './stream.ts'
@@ -38,6 +39,8 @@ const placeholders = new JsonFile<PlaceholderFile>(join(DATA, 'placeholders.json
 // Album requests: anyone posts and votes; resolving is admin-only (needsAdmin).
 const wishlist = new JsonFile<WishFile>(join(DATA, 'wishlist.json'), emptyWishFile)
 
+// Where each user's queue is, on the last device that played (handoff.ts).
+const handoffs = new JsonFile<HandoffFile>(join(DATA, 'handoff.json'), emptyHandoffFile)
 // What users wrote in the margin of songs (notes.ts).
 const notes = new JsonFile<NoteFile>(join(DATA, 'notes.json'), emptyNoteFile)
 // Albums and songs users sent each other (sends.ts).
@@ -277,6 +280,19 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
   ],
   ['DELETE', new RegExp(`^/niche/sends/${ID}$`), async (req, [, id]) => [200, await sendPage(await sends.update((f) => putAway(f, id!, caller(req))), caller(req))]],
 
+  // The caller's queue on the last device that played it, to go on with on another.
+  ['GET', /^\/niche\/handoff$/, async (req) => [200, handoffOf(await handoffs.read(), caller(req), Date.now())]],
+  [
+    'PUT',
+    /^\/niche\/handoff$/,
+    async (req) => {
+      const said = handoffReport(await readJson(req), new Date().toISOString())
+      let answer = {}
+      await handoffs.update((f) => void (answer = storeHandoff(f, caller(req), said)))
+      return [200, answer]
+    },
+  ],
+
   // Notes on songs: one song's with ?song=, else the newest by others. A change answers with the song's.
   [
     'GET',
@@ -366,7 +382,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
       const body = (await readJson(req)) as { adminPassword?: unknown; user?: unknown }
       const gone = await accounts.remove(user(req), body?.adminPassword, body?.user)
       // the auth cache keeps the removed account's /niche requests valid for up to 5 minutes; Navidrome refuses /rest at once.
-      await Promise.all([plays.retire(gone.user), admin.forget(gone.user), sends.update((f) => forgetSends(f, gone.user.toLowerCase())), notes.update((f) => forgetNotes(f, gone.user.toLowerCase())), blends.update((f) => forgetBlends(f, gone.user.toLowerCase()))]).catch(() => console.error('removed an account, but cannot retire its play log, last-seen entry, sends, notes or blends'))
+      await Promise.all([plays.retire(gone.user), admin.forget(gone.user), sends.update((f) => forgetSends(f, gone.user.toLowerCase())), notes.update((f) => forgetNotes(f, gone.user.toLowerCase())), handoffs.update((f) => forgetHandoff(f, gone.user.toLowerCase())), blends.update((f) => forgetBlends(f, gone.user.toLowerCase()))]).catch(() => console.error('removed an account, but cannot retire its play log, last-seen entry, sends, notes, queue or blends'))
       return [200, gone]
     },
   ],
