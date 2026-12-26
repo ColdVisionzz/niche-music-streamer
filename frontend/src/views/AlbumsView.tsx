@@ -150,7 +150,7 @@ export function AlbumsView() {
         error={sorted ? undefined : error}
         onRetry={retry}
         loading={!sorted && !error}
-        empty={sorted && !sorted.length ? (sort === 'unlistened' ? 'Nothing left: every album with 2 or more tracks has a rating.' : sort === 'picks' ? 'No staff picks yet. An admin can add one from any album page.' : 'No albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.') : undefined}
+        empty={sorted && !sorted.length ? (sort === 'unlistened' ? 'nothing left: every album with 2 or more tracks has a rating.' : sort === 'picks' ? 'no staff picks yet. an admin can add one from any album page.' : 'no albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.') : undefined}
       />
     </section>
   )

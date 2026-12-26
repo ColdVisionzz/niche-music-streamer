@@ -83,7 +83,7 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
     try {
       playSongs((await client.getAlbum(album.id)).song)
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not load album', 'error')
+      notify(err instanceof Error ? err.message : 'could not load album', 'error')
     }
   }
 

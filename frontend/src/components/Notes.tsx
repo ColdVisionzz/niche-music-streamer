@@ -20,7 +20,7 @@ import s from './Notes.module.css'
 const TEXT_MAX = 140
 /** Started from home, a song comes in this many seconds before the note. */
 const LEAD = 6
-const said = (err: unknown) => (err instanceof Error ? err.message : 'That did not work')
+const said = (err: unknown) => (err instanceof Error ? err.message : 'that did not work')
 
 async function write(song: Song, at: number, text: string, notify: CommandContext['notify']) {
   const note = await addNote(song, at, text)

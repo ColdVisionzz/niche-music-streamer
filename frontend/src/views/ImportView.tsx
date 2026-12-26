@@ -61,7 +61,7 @@ function Import() {
       setDone(`imported ${res.applied} ratings. the previous ones were saved as ${res.backup} in data/niche.`)
       setPlan(undefined)
     } catch (err) {
-      notify(err instanceof Error ? `Import failed: ${err.message}` : 'Import failed', 'error')
+      notify(err instanceof Error ? `import failed: ${err.message}` : 'import failed', 'error')
     } finally {
       setBusy(false)
     }

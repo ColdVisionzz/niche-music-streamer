@@ -131,7 +131,7 @@ function AlbumCard({ item: { album, note, start = 0 }, eager }: { item: HomeItem
     try {
       playSongs((await client.getAlbum(album.id)).song, start)
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not load album', 'error')
+      notify(err instanceof Error ? err.message : 'could not load album', 'error')
     }
   }
   const text = (title: ReactNode) => (

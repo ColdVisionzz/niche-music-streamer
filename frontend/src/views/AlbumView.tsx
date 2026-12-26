@@ -15,6 +15,7 @@ import { useIsAdmin } from '../lib/admin'
 import { usePicks } from '../lib/picks'
 import { Missing } from '../components/Status'
 import { startRadio } from '../components/Radio'
+import { LaterButton } from '../components/Later'
 import { KeepButton } from '../components/Keep'
 import { affinityOf, similarAlbums } from '../lib/radio'
 import { usePlayHistory } from '../lib/scrobbles'
@@ -124,6 +125,7 @@ export function AlbumView({ id }: { id: string }) {
             <I.Pin filled={picks.isPicked(album.id)} />
           </button>
         )}
+        <LaterButton album={album} />
         <KeepButton of={album} />
         <button className="icon-button" aria-label="More actions for this album" aria-haspopup="dialog" title="more" onClick={() => openAlbum(album)}>
           <I.More />

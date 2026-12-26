@@ -43,7 +43,7 @@ commands.push({
 
 const POLL = 60_000
 const NOTE_MAX = 280
-const said = (err: unknown) => (err instanceof Error ? err.message : 'That did not work')
+const said = (err: unknown) => (err instanceof Error ? err.message : 'that did not work')
 const titleOf = (x: Send) => x.song?.title ?? x.name
 
 /** Asks now, unless it just did: home opens with what is there. */

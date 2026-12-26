@@ -350,7 +350,7 @@ function Accounts({ seen }: { seen: AdminStatus['users'] }) {
       setPick(next(user.toLowerCase()))
       return true
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'That did not work.', 'error')
+      notify(err instanceof Error ? err.message : 'that did not work.', 'error')
       return false
     }
   }

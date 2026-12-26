@@ -14,6 +14,7 @@ import { cancelSleep, parseSleep, startSleep, useSleep } from '../lib/sleep'
 import { canKeep, useKept } from '../lib/offline'
 import { Cover } from './Cover'
 import { useKeep } from './Keep'
+import { useLater } from './Later'
 import { openSend } from './Send'
 import * as I from './Icons'
 import s from './Library.module.css'
@@ -86,6 +87,7 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
   const { playSongs } = player
   const hearts = useHearts()
   const keep = useKeep()
+  const later = useLater()
   const pins = useKept().pins
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -127,7 +129,7 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
     let live = true
     client.getAlbum(album.id).then(
       (a) => live && setLoaded(a.song),
-      (err) => live && notify(err instanceof Error ? err.message : 'Could not load album', 'error'),
+      (err) => live && notify(err instanceof Error ? err.message : 'could not load album', 'error'),
     )
     return () => void (live = false)
   }, [album, client, notify])
@@ -148,7 +150,7 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
   }
   async function copyLink() {
     const ok = await copy(location.origin + location.pathname + href('album', albumId!), ref.current!)
-    notify(ok ? 'Link copied' : 'Could not copy the link', ok ? 'info' : 'error')
+    notify(ok ? 'link copied' : 'could not copy the link', ok ? 'info' : 'error')
     close()
   }
 
@@ -257,6 +259,11 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
           {album && canKeep() && (
             <Item k="o" icon={<I.Keep filled={keptHere} />} onClick={() => (keep(album, !keptHere), close())}>
               {keptHere ? 'remove from this device' : 'keep offline'}
+            </Item>
+          )}
+          {albumId && later.ready && (
+            <Item k="w" icon={<I.Later filled={later.isLater(albumId)} />} onClick={() => (void later.toggle(album ?? { id: albumId, artist: song!.displayAlbumArtist ?? song!.artist, name: song!.album, year: song!.year }), close())}>
+              {later.isLater(albumId) ? 'off the shelf for later' : album ? 'hear later' : 'hear its album later'}
             </Item>
           )}
           {(song || album) && albumId && (

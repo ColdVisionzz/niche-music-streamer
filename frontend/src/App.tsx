@@ -16,6 +16,7 @@ import { resetAdmin } from './lib/admin'
 import { cancelSleep } from './lib/sleep'
 import { resetBlends } from './lib/blends'
 import { listenedStore } from './lib/listened'
+import { laterStore } from './lib/later'
 import { picksStore } from './lib/picks'
 import { ratingsStore } from './lib/ratings'
 import { resetRekey } from './lib/albumState'
@@ -33,6 +34,7 @@ import { JourneyKeeper } from './components/Journey'
 import { SendKeeper } from './components/Send'
 import { LoopKeeper } from './components/Loop'
 import { HandoffKeeper } from './components/Handoff'
+import { LaterKeeper } from './components/Later'
 import { NotesKeeper } from './components/Notes'
 
 export function App() {
@@ -49,6 +51,7 @@ export function App() {
     listenedStore.reset()
     ratingsStore.reset()
     picksStore.reset()
+    laterStore.reset()
     resetPlayHistory()
     resetPlayCounts()
     resetResolvedPlays()
@@ -119,6 +122,7 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
         <LoopKeeper />
         <PersistQueue />
         <HandoffKeeper />
+        <LaterKeeper />
         <OfflineKeeper />
         {actions && <TrackActions of={actions} onClose={() => setActions(null)} />}
       </PlayerProvider>

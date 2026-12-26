@@ -181,7 +181,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
       const songs = h.kind === 'song' ? [h.song] : (await client.getAlbum(h.id)).song
       ;(place === 'next' ? playNextFrom : enqueueFrom)(player, songs)
     } catch (err) {
-      return notify(err instanceof Error ? err.message : 'Could not load the album', 'error')
+      return notify(err instanceof Error ? err.message : 'could not load the album', 'error')
     }
     setQueued((x) => ({ ...x, [`${h.kind}:${h.id}`]: place }))
     setAdded(place === 'next' ? `“${h.title}” plays next` : `Added “${h.title}” to the queue`)
@@ -242,7 +242,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     ref.current?.close()
     client.getAlbum(h.id).then(
       (a) => playSongs(a.song),
-      (err) => notify(err instanceof Error ? err.message : 'Could not load the album', 'error'),
+      (err) => notify(err instanceof Error ? err.message : 'could not load the album', 'error'),
     )
   }
 

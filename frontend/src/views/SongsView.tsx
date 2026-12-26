@@ -142,7 +142,7 @@ export function SongsView() {
         error={list ? undefined : error}
         onRetry={retry}
         loading={!list && !error}
-        empty={list && !list.length ? (q ? `Nothing matches “${q}”.` : filter.genre || filter.decade !== undefined || filter.heard ? 'No songs match.' : liked ? 'No liked songs yet: ♥ one and it shows here.' : 'No songs yet.') : undefined}
+        empty={list && !list.length ? (q ? `nothing matches “${q}”.` : filter.genre || filter.decade !== undefined || filter.heard ? 'no songs match.' : liked ? 'no liked songs yet: ♥ one and it shows here.' : 'no songs yet.') : undefined}
       />
     </section>
   )

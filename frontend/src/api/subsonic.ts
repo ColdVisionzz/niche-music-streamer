@@ -186,16 +186,16 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
     try {
       res = await fetch(buildUrl(creds, endpoint, { ...params, f: 'json' }))
     } catch {
-      throw new SubsonicError('Cannot reach the server', 'network')
+      throw new SubsonicError('cannot reach the server', 'network')
     }
-    if (res.status === 429) throw new SubsonicError('Too many requests right now. Wait a minute and try again.', 'rate-limit')
-    if (!res.ok) throw new SubsonicError(`Server error (HTTP ${res.status})`, res.status >= 502 ? 'network' : 'server')
+    if (res.status === 429) throw new SubsonicError('too many requests right now. wait a minute and try again.', 'rate-limit')
+    if (!res.ok) throw new SubsonicError(`server error (HTTP ${res.status})`, res.status >= 502 ? 'network' : 'server')
 
     const body = (await res.json())['subsonic-response']
     if (body?.status !== 'ok') {
       const code: number | undefined = body?.error?.code
       const err = AUTH_ERROR_CODES.has(code ?? -1)
-        ? new SubsonicError('Your session is no longer valid. Please sign in again.', 'auth', code)
+        ? new SubsonicError('your session is no longer valid. please sign in again.', 'auth', code)
         : new SubsonicError(body?.error?.message ?? 'Unexpected server response', 'server', code)
       if (err.kind === 'auth') onAuthFailure?.(err)
       throw err

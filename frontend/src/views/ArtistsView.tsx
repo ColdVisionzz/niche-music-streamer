@@ -135,7 +135,7 @@ export function ArtistsView() {
         error={index ? undefined : error}
         loading={(!index && !error) || (!!index && waiting)}
         onRetry={retry}
-        empty={index && !index.size ? 'No artists yet.' : list && !waiting && !list.artists.length ? (filtering ? 'no artists match.' : 'Nobody yet: play something and they show here.') : undefined}
+        empty={index && !index.size ? 'no artists yet.' : list && !waiting && !list.artists.length ? (filtering ? 'no artists match.' : 'nobody yet: play something and they show here.') : undefined}
       />
       {[...groups].map(([letter, artists]) => (
         <section key={letter} id={`ix-${letter}`} className={s.indexGroup}>
@@ -166,7 +166,7 @@ function usePlayArtist() {
     try {
       playSongs(shuffled((await Promise.all(a.albums.map((al) => client.getAlbum(al.id)))).flatMap((al) => al.song)))
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not load albums', 'error')
+      notify(err instanceof Error ? err.message : 'could not load albums', 'error')
     }
   }
 }

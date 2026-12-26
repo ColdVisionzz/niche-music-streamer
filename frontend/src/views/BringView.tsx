@@ -100,7 +100,7 @@ export function BringView() {
       setDone(undefined)
       notify(`took out ${n(removed)} imported ${removed === 1 ? 'play' : 'plays'}`)
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'That did not work', 'error')
+      notify(err instanceof Error ? err.message : 'that did not work', 'error')
     }
   }
 

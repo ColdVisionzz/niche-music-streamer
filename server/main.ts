@@ -17,6 +17,7 @@ import { encodeSince, importRows, playRow, Plays } from './plays.ts'
 import { emptyHandoffFile, forgetHandoff, handoffOf, report as handoffReport, store as storeHandoff, type HandoffFile } from './handoff.ts'
 import { addNote, dropNote, emptyNoteFile, forgetNotes, notesOn, recentNotes, rekeyNotes, type NoteFile } from './notes.ts'
 import { addSend, answer, emptySendFile, forgetSends, putAway, rekeySends, sendsOf, type SendFile } from './sends.ts'
+import { dropLater, emptyLaterFile, forgetLater, putLater, rekeyLater, shelfOf, type Later, type LaterFile } from './later.ts'
 import { createStreamRelay } from './stream.ts'
 import { addWish, emptyWishFile, resolve, view, vote, withdraw, type WishFile } from './wishlist.ts'
 
@@ -41,6 +42,8 @@ const wishlist = new JsonFile<WishFile>(join(DATA, 'wishlist.json'), emptyWishFi
 
 // Where each user's queue is, on the last device that played (handoff.ts).
 const handoffs = new JsonFile<HandoffFile>(join(DATA, 'handoff.json'), emptyHandoffFile)
+// The albums each user means to hear (later.ts).
+const later = new JsonFile<LaterFile>(join(DATA, 'later.json'), emptyLaterFile)
 // What users wrote in the margin of songs (notes.ts).
 const notes = new JsonFile<NoteFile>(join(DATA, 'notes.json'), emptyNoteFile)
 // Albums and songs users sent each other (sends.ts).
@@ -281,6 +284,29 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
   ['DELETE', new RegExp(`^/niche/sends/${ID}$`), async (req, [, id]) => [200, await sendPage(await sends.update((f) => putAway(f, id!, caller(req))), caller(req))]],
 
   // The caller's queue on the last device that played it, to go on with on another.
+  // Your shelf of albums to hear later.
+  ['GET', /^\/niche\/later$/, async (req) => [200, shelfOf(await later.read(), caller(req))]],
+  [
+    'PUT',
+    new RegExp(`^/niche/later/${ID}$`),
+    async (req, [, raw]) => {
+      const id = albumId(raw!)
+      const body = await readJson(req)
+      let entry: Later = { ...snapshot(body), at: new Date().toISOString() }
+      await later.update((f) => void (entry = putLater(f, caller(req), id, entry, (body as { was?: unknown }).was)))
+      return [200, entry]
+    },
+  ],
+  [
+    'DELETE',
+    new RegExp(`^/niche/later/${ID}$`),
+    async (req, [, raw]) => {
+      const id = albumId(raw!)
+      await later.update((f) => dropLater(f, caller(req), id))
+      return [200, {}]
+    },
+  ],
+
   ['GET', /^\/niche\/handoff$/, async (req) => [200, handoffOf(await handoffs.read(), caller(req), Date.now())]],
   [
     'PUT',
@@ -382,7 +408,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
       const body = (await readJson(req)) as { adminPassword?: unknown; user?: unknown }
       const gone = await accounts.remove(user(req), body?.adminPassword, body?.user)
       // the auth cache keeps the removed account's /niche requests valid for up to 5 minutes; Navidrome refuses /rest at once.
-      await Promise.all([plays.retire(gone.user), admin.forget(gone.user), sends.update((f) => forgetSends(f, gone.user.toLowerCase())), notes.update((f) => forgetNotes(f, gone.user.toLowerCase())), handoffs.update((f) => forgetHandoff(f, gone.user.toLowerCase())), blends.update((f) => forgetBlends(f, gone.user.toLowerCase()))]).catch(() => console.error('removed an account, but cannot retire its play log, last-seen entry, sends, notes, queue or blends'))
+      await Promise.all([plays.retire(gone.user), admin.forget(gone.user), sends.update((f) => forgetSends(f, gone.user.toLowerCase())), notes.update((f) => forgetNotes(f, gone.user.toLowerCase())), handoffs.update((f) => forgetHandoff(f, gone.user.toLowerCase())), later.update((f) => forgetLater(f, gone.user.toLowerCase())), blends.update((f) => forgetBlends(f, gone.user.toLowerCase()))]).catch(() => console.error('removed an account, but cannot retire its play log, last-seen entry, sends, notes, queue, shelf or blends'))
       return [200, gone]
     },
   ],
@@ -423,6 +449,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
       for (const file of [listened, ratings, picks]) await file.update((f) => void (moved += rekey(f, moves)))
       await sends.update((f) => rekeySends(f, moves))
       await notes.update((f) => rekeyNotes(f, moves))
+      await later.update((f) => rekeyLater(f, moves))
       return [200, { moved }]
     },
   ],

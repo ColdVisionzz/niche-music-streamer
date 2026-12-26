@@ -252,6 +252,12 @@ export const Pin = ({ filled }: { filled?: boolean }) => (
     <path d="M12 13.5V20" />
   </Svg>
 )
+/** An hourglass: for later. */
+export const Later = ({ filled }: { filled?: boolean }) => (
+  <Svg>
+    <path d="M6.5 4h11M6.5 20h11M8 4v3.5l4 4.5 4-4.5V4M8 20v-3.5l4-4.5 4 4.5V20" fill={filled ? 'currentColor' : undefined} />
+  </Svg>
+)
 export const Fit = () => (
   <Svg>
     <path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15" />
