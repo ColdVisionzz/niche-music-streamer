@@ -206,21 +206,21 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
         body: body === undefined ? undefined : JSON.stringify(body),
       })
     } catch {
-      throw new SubsonicError('Cannot reach the server', 'network')
+      throw new SubsonicError('cannot reach the server', 'network')
     }
     if (res.status === 401) {
-      const err = new SubsonicError('Your session is no longer valid. Please sign in again.', 'auth', 40)
+      const err = new SubsonicError('your session is no longer valid. please sign in again.', 'auth', 40)
       onAuthFailure?.(err)
       throw err
     }
-    if (res.status === 403) throw new SubsonicError('Admins only.', 'server', 403)
+    if (res.status === 403) throw new SubsonicError('admins only.', 'server', 403)
     // A refused write (a duplicate album request, a bad field) says why.
     if (res.status === 400 || res.status === 404 || res.status === 409) {
       const body = (await res.json().catch(() => null)) as { error?: unknown } | null
-      throw new SubsonicError(typeof body?.error === 'string' ? body.error : `Server error (HTTP ${res.status})`, 'server', res.status)
+      throw new SubsonicError(typeof body?.error === 'string' ? body.error : `server error (HTTP ${res.status})`, 'server', res.status)
     }
-    if (res.status === 429) throw new SubsonicError('Too many requests right now. Wait a minute and try again.', 'rate-limit')
-    if (!res.ok) throw new SubsonicError(`Server error (HTTP ${res.status})`, res.status >= 502 ? 'network' : 'server')
+    if (res.status === 429) throw new SubsonicError('too many requests right now. wait a minute and try again.', 'rate-limit')
+    if (!res.ok) throw new SubsonicError(`server error (HTTP ${res.status})`, res.status >= 502 ? 'network' : 'server')
     return (await res.json()) as T
   }
 
@@ -281,6 +281,11 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     answerSend: (id: string, answer: { heard: true } | { reply: string }) => call<SendPage>('PUT', `sends/${encodeURIComponent(id)}`, answer),
     /** Off your home; one you sent that was not heard yet is taken back. */
     putAwaySend: (id: string) => call<SendPage>('DELETE', `sends/${encodeURIComponent(id)}`),
+    /** The albums on your shelf to hear later. */
+    later: () => call<AlbumFile<PickEntry>>('GET', 'later'),
+    /** `was`: its id before a retag; it keeps its place. */
+    addLater: (albumId: string, snap: AlbumSnapshot & { was?: string }) => call<PickEntry>('PUT', `later/${encodeURIComponent(albumId)}`, snap),
+    dropLater: (albumId: string) => call<object>('DELETE', `later/${encodeURIComponent(albumId)}`),
     handoff: () => call<{ last?: Handoff }>('GET', 'handoff'),
     /** `take`: picked up from the device before. `started`: someone pressed play here since the last one. `moved`: another device took it from this one. */
     reportHandoff: (now: Omit<Handoff, 'age'> & { take?: boolean; started?: boolean }) => call<{ moved?: string; to?: string }>('PUT', 'handoff', now),

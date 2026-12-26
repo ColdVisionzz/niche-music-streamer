@@ -29,6 +29,7 @@ import { Status } from '../components/Status'
 import { ListeningNow } from '../components/ListeningNow'
 import { BlendAsks } from '../components/Blend'
 import { lookForHandoff, pickUp } from '../components/Handoff'
+import { ForLater } from '../components/Later'
 import { NotedLately } from '../components/Notes'
 import { Sent } from '../components/Send'
 import { Starter } from '../components/Starter'
@@ -128,6 +129,7 @@ export function HomeView() {
       {!phone && tip}
       {socialAt < 0 && social}
       {phone && socialAt < 0 && tip}
+      {mixesAt < 0 && later && <ForLater plays={plays} />}
       {mixesAt < 0 && after}
       {mixesAt < 0 && <NotedLately />}
       {rows?.slice(0, later ? undefined : mixesAt + 1).map((row, i) => (
@@ -135,6 +137,7 @@ export function HomeView() {
           <AlbumStrip id={`home-${row.key}`} label={row.label} how={HOW[row.key]} items={row.key === 'recent' ? jumpBack : row.items} eager={EAGER} />
           {i === socialAt && phone && social}
           {i === socialAt && phone && tip}
+          {i === mixesAt && later && <ForLater plays={plays} />}
           {i === mixesAt && after}
           {i === mixesAt && <NotedLately />}
           {i === socialAt && !phone && social}
@@ -257,7 +260,7 @@ function Shortcuts({ recent, wrapYear, phone }: { recent: HomeItem[]; wrapYear?:
     try {
       player.playSongs((await client.getAlbum(album.id)).song)
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not load album', 'error')
+      notify(err instanceof Error ? err.message : 'could not load album', 'error')
     }
   }
   for (const { album } of recent.slice(0, Math.max(0, (phone ? tiles.length + (tiles.length % 2) : 8) - tiles.length)))

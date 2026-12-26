@@ -83,7 +83,7 @@ export function ArtistView({ id }: { id: string }) {
       const songs = (await Promise.all(albums.map((a) => client.getAlbum(a.id)))).flatMap((a) => a.song)
       playSongs(shuffle ? shuffled(songs) : songs)
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not load albums', 'error')
+      notify(err instanceof Error ? err.message : 'could not load albums', 'error')
     }
   }
 
@@ -93,7 +93,7 @@ export function ArtistView({ id }: { id: string }) {
       const first = (songs && trackPlays && mostPlayed(songs, trackPlays, albums, id)[0]) || (await client.getAlbum(albums[0]!.id)).song[0]
       if (first) startRadio({ name: name!, songs: [first], albumIds: albums.map((a) => a.id) })
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not load albums', 'error')
+      notify(err instanceof Error ? err.message : 'could not load albums', 'error')
     }
   }
 

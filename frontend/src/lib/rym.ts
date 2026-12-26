@@ -24,8 +24,8 @@ export function parseRym(text: string): RymEntry[] {
   return data.map((x: Record<string, unknown>, i) => {
     const rating = Number(x?.rating)
     if (typeof x?.artist !== 'string' || typeof x.title !== 'string' || !x.artist.trim() || !x.title.trim())
-      throw new Error(`Entry ${i + 1} has no artist or title.`)
-    if (!(rating > 0 && rating <= 5 && Number.isInteger(rating * 2))) throw new Error(`Entry ${i + 1} (“${x.title}”) has rating ${String(x.rating)}; expected 0.5 to 5 in half steps.`)
+      throw new Error(`entry ${i + 1} has no artist or title.`)
+    if (!(rating > 0 && rating <= 5 && Number.isInteger(rating * 2))) throw new Error(`entry ${i + 1} (“${x.title}”) has rating ${String(x.rating)}; expected 0.5 to 5 in half steps.`)
     return { artist: x.artist, title: x.title, rating, ...(typeof x.rym_url === 'string' && { url: x.rym_url }) }
   })
 }

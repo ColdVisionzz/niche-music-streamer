@@ -22,7 +22,7 @@ export function usePlayTrack() {
       if (hit) playOne(hit)
       else notify(`“${title}” isn’t in the library`, 'error')
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Search failed', 'error')
+      notify(err instanceof Error ? err.message : 'search failed', 'error')
     }
   }
 }

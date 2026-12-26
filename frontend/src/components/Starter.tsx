@@ -35,10 +35,10 @@ export function Starter({ day }: { day: number }) {
     try {
       const chosen = all.filter((a) => picked.includes(a.id))
       const songs = starterQueue(chosen, (await loadSongs(client)) ?? [], FIRST)
-      if (!songs.length) throw new Error('Could not load their songs')
+      if (!songs.length) throw new Error('could not load their songs')
       startRadio({ name: chosen.length > 2 ? `${chosen[0]!.name} and ${chosen.length - 1} more` : chosen.map((a) => a.name).join(' and '), songs, albumIds: chosen.flatMap((a) => a.albums.map((al) => al.id)) })
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not load their songs', 'error')
+      notify(err instanceof Error ? err.message : 'could not load their songs', 'error')
     }
     setBusy(false)
   }

@@ -270,6 +270,8 @@ const rowsOf = () => {
   for (let d = 0; d < 8; d++) { const t0 = now - (4 + d * 6) * DAYS - 8 * 3600; [6, 8, 9, 11, 18, 20].forEach((al, k) => add(al, t0 - k * 240, d + k)) }
   return r.sort((a, b) => b[0] - a[0])
 }
+// The shelf for later: three albums, one of them mostly heard since.
+const LATER = Object.fromEntries((process.env.EMPTY ? [] : [40, 41, 3]).flatMap((i, n) => (albums[i] ? [[albums[i].id, { artist: albums[i].artist, name: albums[i].name, year: albums[i].year, at: new Date(Date.now() - (n + 1) * 40 * 86400e3).toISOString() }]] : [])))
 const playPage = BIG?.page ?? { user: 'owner', artists: artists.map((a) => a.name), albums: albums.map((a) => a.name), tracks: allSongs.map((s) => s.title), rows: rowsOf() }
 
 // BIG=1: a large library. 180 artists (a few with many albums), 500 albums, several thousand songs,
@@ -475,12 +477,19 @@ await ctx.route((u) => u.pathname.startsWith('/niche/'), async (r) => {
   const p = u.pathname.replace(/^\/niche\//, '')
   if (p.startsWith('stream')) return serveWav(r)
   // Two harnesses and a real sidecar listen together: SIDECAR=http://localhost:3100 USER_=alice.
-  if (process.env.SIDECAR && /^(rooms?|sends|notes|handoff|blends?)(\/|$)/.test(p)) {
+  if (process.env.SIDECAR && /^(rooms?|sends|notes|handoff|later|blends?)(\/|$)/.test(p)) {
     const x = await fetch(process.env.SIDECAR + u.pathname + u.search, { method: r.request().method(), headers: { 'content-type': 'application/json' }, body: r.request().postData() ?? undefined })
     return r.fulfill({ status: x.status, json: await x.json() })
   }
   if (/^sends(\/|$)/.test(p)) return r.fulfill({ json: sendCall(r.request().method(), p.split('/')[1], r.request().postDataJSON()) })
   // HANDOFF=1: a phone is playing this queue, a minute in.
+  if (p === 'later') return r.fulfill({ json: { version: 1, albums: LATER } })
+  if (p.startsWith('later/')) {
+    const id = p.split('/')[1]
+    if (r.request().method() === 'DELETE') delete LATER[id]
+    else LATER[id] = { ...r.request().postDataJSON(), at: new Date().toISOString() }
+    return r.fulfill({ json: LATER[id] ?? {} })
+  }
   if (p === 'handoff') return r.fulfill({ json: r.request().method() === 'GET' && process.env.HANDOFF ? { last: { device: 'phone-0000', name: 'iphone', songs: allSongs.slice(100, 140).map((x) => x.id), index: 3, position: 62, playing: true, age: 4 } } : {} })
   if (/^notes(\/|$)/.test(p)) return r.fulfill({ json: noteCall(r.request().method(), p.split('/')[1], u.searchParams, r.request().postDataJSON()) })
   if (/^blends?$/.test(p)) return r.fulfill({ json: blendCall(r.request().method(), p, u.searchParams, r.request().postDataJSON()) })

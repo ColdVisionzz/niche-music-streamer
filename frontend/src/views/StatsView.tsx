@@ -224,7 +224,7 @@ function TopList({ dim, label, stats, active }: { dim: Dimension; label: string;
     try {
       playSongs((await client.getAlbum(id)).song)
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not load the album', 'error')
+      notify(err instanceof Error ? err.message : 'could not load the album', 'error')
     }
   }
 
@@ -465,7 +465,7 @@ function Clock({ rows, stats }: { rows: Scrobble[]; stats: PeriodStats }) {
           {face === 'day' ? (
             <Dial hours={hours} peak={peakHour} label={label} onAt={setAt} />
           ) : (
-            <Heat grid={face === 'week' ? clock.week : clock.year} rowNames={face === 'week' ? DAYS : MONTHS} caption={`Scrobbles by ${face === 'week' ? 'weekday' : 'month'} and hour, ${label}`} onAt={setAt} />
+            <Heat grid={face === 'week' ? clock.week : clock.year} rowNames={face === 'week' ? DAYS : MONTHS} caption={`Plays by ${face === 'week' ? 'weekday' : 'month'} and hour, ${label}`} onAt={setAt} />
           )}
         </div>
       )}
@@ -525,7 +525,7 @@ function Dial({ hours, peak, label, onAt }: { hours: number[]; peak: number; lab
   }
   return (
     <div className={s.dialBox}>
-      <svg viewBox={`0 0 ${2 * C} ${2 * C}`} className={s.dial} role="img" aria-label={`Scrobbles by hour, ${label}. Busiest hour ${hh(peak)}.`}>
+      <svg viewBox={`0 0 ${2 * C} ${2 * C}`} className={s.dial} role="img" aria-label={`Plays by hour, ${label}. Busiest hour ${hh(peak)}.`}>
         {hours.map((c, h) => {
           const text = `${hh(h)} · ${fmt(c)} · ${pct(c, total)}`
           return (
