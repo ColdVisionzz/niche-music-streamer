@@ -128,7 +128,8 @@ function Station({ seed }: { seed: RadioSeed }) {
   // with shuffle on, playSongs reshuffles the picks and so loosens the artist cap; top-ups stay in order.
   // A station from the song playing lets it play on: the tracks after it make way for the station.
   useEffect(() => {
-    const keep = p.current?.id === seed.songs[0]!.id ? p.current : undefined
+    // One that has played out starts again.
+    const keep = p.current?.id === seed.songs[0]!.id && !p.audio?.ended ? p.current : undefined
     const first = keep ? [keep, ...seed.songs.slice(1).map((s) => own(s))] : seed.songs.map((s) => own(s))
     const picks = pick(first, FIRST)
     filled.current = picks.length > 0

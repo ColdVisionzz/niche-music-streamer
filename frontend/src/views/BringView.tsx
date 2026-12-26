@@ -59,10 +59,9 @@ export function BringView() {
         }
       }
       if (!got.some((b) => b.plays.length)) throw new Error(got.length ? 'no plays in there that count' : 'no listening history in there that this knows')
-      const all = got.flatMap((b) => b.plays.map((p) => ({ ...p, via: b.via })))
-      const via = new Map(all.map((p) => [p, p.via]))
+      const all = got.map((b) => b.plays.map((p) => ({ ...p, via: b.via })))
       const sum = (k: 'short' | 'other') => got.reduce((t, b) => t + b[k], 0)
-      setPlan({ plays: onlyNew(all, history.rows).map((p) => ({ ...p, via: via.get(p as (typeof all)[number])! })), found: all.length, short: sum('short'), other: sum('other') })
+      setPlan({ plays: onlyNew(all, history.rows), found: all.reduce((t, x) => t + x.length, 0), short: sum('short'), other: sum('other') })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'could not read the file')
     } finally {
@@ -222,7 +221,7 @@ export function BringView() {
 
 function Left({ plan }: { plan: Plan }) {
   const twice = plan.found - plan.plays.length
-  const parts = [plan.short && `${n(plan.short)} under 30 seconds`, plan.other && `${n(plan.other)} without a song, like podcasts`, plan.plays.length && twice && `${n(twice)} here already or listed twice`].filter(Boolean)
+  const parts = [plan.short && `${n(plan.short)} under 30 seconds`, plan.other && `${n(plan.other)} without a song or a date, like podcasts`, plan.plays.length && twice && `${n(twice)} here already or listed twice`].filter(Boolean)
   return parts.length ? <p className={s.note}>left out: {parts.join(', ')}.</p> : null
 }
 
@@ -237,7 +236,7 @@ function TakeOut({ count, onTake }: { count: number; onTake: () => Promise<void>
           <button className="btn" onClick={() => (setSure(false), void onTake())}>
             yes, take them out
           </button>
-          <button className="btn" onClick={() => setSure(false)}>
+          <button className="btn" autoFocus onClick={() => setSure(false)}>
             keep them
           </button>
         </>

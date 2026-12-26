@@ -112,27 +112,28 @@ export function NoteList({ song }: { song: Song }) {
       ) : (
         <p className={s.none}>nobody has said anything about this one yet. what you pin to a moment shows up for everyone here when the song gets there.</p>
       )}
-      <Write key={song.id} song={song} />
+      <Write song={song} />
     </div>
   )
 }
 
-/** The time in front runs with the song, and stops where it was when you began to type. */
-function Write({ song }: { song: Song }) {
+/** The time in front runs with the song, and stops where it was when you began to type; what is half written stays with its song when the next one starts. */
+function Write({ song: playing }: { song: Song }) {
   const { notify } = useApp()
   const player = usePlayer()
   const { position } = usePlaybackTime()
   const [text, setText] = useState('')
-  const [at, setAt] = useState<number>()
+  const [pin, setPin] = useState<{ song: Song; at: number }>()
+  const { song, at } = pin ?? { song: playing, at: position }
   const busy = useRef(false)
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!text.trim() || busy.current) return
     busy.current = true
     try {
-      await write(song, at ?? position, text.trim(), notify)
+      await write(song, at, text.trim(), notify)
       setText('')
-      setAt(undefined)
+      setPin(undefined)
     } catch (err) {
       notify(said(err), 'error')
     }
@@ -140,7 +141,8 @@ function Write({ song }: { song: Song }) {
   }
   return (
     <form className={s.write} onSubmit={submit}>
-      <time aria-hidden="true">{formatTime(at ?? position)}</time>
+      {song.id !== playing.id && <span className={s.late}>on {song.title},</span>}
+      <time aria-hidden="true">{formatTime(at)}</time>
       <span className={s.prompt} aria-hidden="true">
         {'>'}
       </span>
@@ -148,13 +150,13 @@ function Write({ song }: { song: Song }) {
         value={text}
         maxLength={TEXT_MAX}
         placeholder="say something here"
-        aria-label={`a note at ${formatTime(at ?? position)}, for everyone here`}
+        aria-label={`a note on ${song.title} at ${formatTime(at)}, for everyone here`}
         autoComplete="off"
         enterKeyHint="send"
         onChange={(e) => {
           const v = e.target.value
-          if (!v) setAt(undefined)
-          else if (at === undefined) setAt(positionOf(player))
+          if (!v) setPin(undefined)
+          else if (!pin) setPin({ song: playing, at: positionOf(player) })
           setText(v)
         }}
       />
@@ -178,7 +180,7 @@ export function NotedLately() {
   if (!notes.length) return null
   async function play(n: Note) {
     const at = Math.max(0, n.at - LEAD)
-    if (player.current?.id === n.song.id) {
+    if (player.current?.id === n.song.id && !player.audio?.ended) {
       player.seek(at)
       if (!player.playing) player.toggle()
       return

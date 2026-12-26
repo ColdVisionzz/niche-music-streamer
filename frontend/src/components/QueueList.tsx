@@ -226,7 +226,7 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
     cancel: () => setDrag(undefined),
     key: onHandleKey,
     blur: (e) => lift && e.relatedTarget && (setLift(undefined), say('Cancelled')),
-    play: (i) => (i === p.index ? p.toggle() : p.playAt(i)),
+    play: (i) => (i === p.index && !p.audio?.ended ? p.toggle() : p.playAt(i)),
     menu: setMenu,
     remove,
   }

@@ -156,7 +156,8 @@ export function usePlayHistory() {
     },
     () => state,
   )
-  return { ...snapshot, reload: () => void load(niche, user) }
+  return { ...snapshot, /** Not for a sign-in that is over: an import can outlast it. */
+    reload: () => void (loadedFor === niche && load(niche, user)) }
 }
 
 /** The history loaded so far, outside React (a command). */

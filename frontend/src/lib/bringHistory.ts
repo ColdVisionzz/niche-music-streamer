@@ -102,7 +102,7 @@ export function parseHistory(name: string, text: string): Brought | null {
   const add = (uts: number, artist: unknown, album: unknown, track: unknown) => {
     const p = { uts, artist: str(artist), album: str(album), track: str(track) }
     // Players with a wrong clock send plays from 1970.
-    if (!(uts > 1e9) || !p.artist || !p.track) return void out.other++
+    if (!(uts > 1e9 && uts < Date.now() / 1000 + 86400) || !p.artist || !p.track) return void out.other++
     out.plays.push(p)
   }
   if ('ms_played' in sample || 'msPlayed' in sample) {
@@ -134,28 +134,30 @@ export function parseHistory(name: string, text: string): Brought | null {
   return out
 }
 
-/** One song twice within this is the same play in two files, or here already. */
+/** One song within this of a play in another file, or here already, is that play. In one file it is the next one. */
 const SAME = 120
 
-/** The plays without repeats among them and without those in `have`, oldest first. */
-export function onlyNew(plays: Play[], have: Scrobble[]): Play[] {
+/** The files' plays without repeats among them and without those in `have`, oldest first. */
+export function onlyNew<P extends Play>(files: P[][], have: Scrobble[]): P[] {
   const times = new Map<string, number[]>()
   const keyOf = (p: Pick<Play, 'artist' | 'track'>) => trackKeys(p.artist, p.track).base
-  for (const h of have) {
-    const k = keyOf(h)
-    const t = times.get(k)
-    if (t) t.push(h.uts)
-    else times.set(k, [h.uts])
-  }
-  const out: Play[] = []
-  // One with its album over one without: the short Spotify history has none.
-  for (const p of [...plays].sort((a, b) => Number(!a.album) - Number(!b.album) || a.uts - b.uts)) {
+  const note = (p: Play) => {
     const k = keyOf(p)
     const t = times.get(k)
-    if (t?.some((u) => Math.abs(u - p.uts) < SAME)) continue
     if (t) t.push(p.uts)
     else times.set(k, [p.uts])
-    out.push(p)
+  }
+  have.forEach(note)
+  const out: P[] = []
+  const bare = (list: P[]) => list.filter((p) => !p.album).length / (list.length || 1)
+  // Files with albums first: the short Spotify history has none.
+  for (const list of [...files].sort((a, b) => bare(a) - bare(b))) {
+    const own = new Map<string, P>()
+    for (const p of list) if (!times.get(keyOf(p))?.some((u) => Math.abs(u - p.uts) < SAME)) own.set(keyOf(p) + '\0' + p.uts, p)
+    for (const p of own.values()) {
+      note(p)
+      out.push(p)
+    }
   }
   return out.sort((a, b) => a.uts - b.uts)
 }
