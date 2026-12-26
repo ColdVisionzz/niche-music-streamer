@@ -149,7 +149,7 @@ export function HandoffKeeper() {
             quiet.current = true
             // The one it moved to isn't news here.
             if (to) told.set(to, Date.now())
-            latest.current.toggle()
+            latest.current.pause()
             notify(`moved to ${moved === deviceName(navigator.userAgent, navigator.maxTouchPoints) ? `another ${moved}` : `your ${moved}`}`, 'info', {
               action: {
                 label: 'play here',

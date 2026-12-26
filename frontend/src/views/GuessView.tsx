@@ -111,6 +111,13 @@ export function GuessView() {
     save(user, { day: game.day, answers, songs: game.rounds.map((r) => r.song.id), ...(over && { result: { score: total(answers), marks: marksOf(game.rounds, answers) } }) })
     if (over) void send()
   }
+  // Back from a game: its button is gone, the keys go on from the title.
+  const title = useRef<HTMLHeadingElement>(null)
+  const played = useRef(false)
+  useEffect(() => {
+    if (!game && played.current) title.current?.focus()
+    played.current = !!game
+  }, [game])
   const practise = () => setGame({ id: Math.random(), rounds: rounds(mine ? heard : songs!, albums!, String(Math.random())), answers: [] })
   const done = me ?? had?.result
 
@@ -134,7 +141,9 @@ export function GuessView() {
     <section className={s.page}>
       <header className={lib.pageHead}>
         <div>
-          <h1 className={lib.pageTitle}>guess</h1>
+          <h1 className={lib.pageTitle} ref={title} tabIndex={-1}>
+            guess
+          </h1>
           <p className={lib.pageSub}>{CLIP} seconds of a song, four names. the sooner, the more it counts</p>
         </div>
       </header>
@@ -212,7 +221,7 @@ const ENCORE = 30
 
 function Play({ game, onAnswer, onLeave, onAgain, onShare, table, failed }: { game: Game; onAnswer: (a: Answer) => void; onLeave: () => void; onAgain: () => void; onShare: () => void; table?: React.ReactNode; failed: boolean }) {
   const { niche } = useApp()
-  const { playing, toggle, volume, playSongs } = usePlayer()
+  const { playing, pause, volume, playSongs } = usePlayer()
   // Which song is on: after an answer it stays until "next".
   const [n, setN] = useState(game.answers.length)
   const round = game.rounds[n]
@@ -227,7 +236,7 @@ function Play({ game, onAnswer, onLeave, onAgain, onShare, table, failed }: { ga
   // The player stops for the game, and the game for the player.
   const quiet = useRef(false)
   useEffect(() => {
-    if (playing && !quiet.current) toggle()
+    if (!quiet.current) pause()
     else if (playing) audio.current?.pause()
     quiet.current = true
   }, [playing])

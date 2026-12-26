@@ -87,7 +87,7 @@ export function useSleepTimer(p: Player): number | null {
     if (!sleep) return
     let prev: { left: number; index: number; id?: string } = { left: Infinity, index: -1 }
     const tick = () => {
-      const { audio, current, queue, index, playing, volume, setVolume, toggle } = latest.current
+      const { audio, current, queue, index, playing, volume, setVolume, pause } = latest.current
       // The song's own length: on a gapless run the element's duration spans several tracks.
       const duration = current?.duration || audio?.duration || 0
       let l = sleepLeft(sleep, Date.now(), { song: current, next: queue[index + 1], left: duration - positionOf(latest.current) })
@@ -97,9 +97,9 @@ export function useSleepTimer(p: Player): number | null {
       // throttled tab) the next track plays for up to a quarter second before the pause.
       if (l < EDGE) {
         // Other music chosen before the album ended: the timer ends without pausing it.
-        const chosen = 'end' in sleep && sleep.end === 'album' && current && current.albumId !== sleep.id && !playedOut(prev, queue, index)
+        const chosen = 'end' in sleep && sleep.end === 'album' && current && current.albumId !== sleep.id && !playedOut(prev, queue, index) && !wrapped(prev, queue, index)
         if (chosen) notify('sleep timer cancelled')
-        else if (playing) toggle()
+        else pause() // also when the connection is gone: it would go on by itself later
         cancelSleep() // the cleanup below puts the volume back
         return
       }

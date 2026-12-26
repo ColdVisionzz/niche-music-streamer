@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import type { Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { originsOf, putOrigins, type Origins } from '../lib/queueOrigin'
+import { ownRepeat } from '../lib/together'
 import { positionOf } from './position'
 import { usePlayer, type Player, type Repeat } from './PlayerContext'
 
@@ -93,7 +94,7 @@ export function PersistQueue(): null {
     const now = Date.now()
     if (p.playing) played.current = now
     try {
-      localStorage.setItem(key, JSON.stringify({ ...snapshot(user, p.queue, p.index, position ?? positionOf(p), p.shuffle, p.repeat, now), played: played.current }))
+      localStorage.setItem(key, JSON.stringify({ ...snapshot(user, p.queue, p.index, position ?? positionOf(p), p.shuffle, ownRepeat() ?? p.repeat, now), played: played.current }))
     } catch {
       /* quota or storage unavailable: the queue just won't survive this reload */
     }
