@@ -367,6 +367,20 @@ function big() {
   return { artists, albums, songs, page: { user: 'owner', ...names_, rows } }
 }
 
+// What people sent each other: changes to it are kept for the run.
+let sends = process.env.EMPTY ? [] : [
+  { id: 'x1', who: 'alice', mine: false, albumId: 'al12', artist: '', name: '', note: 'the last two songs. headphones, lights off', at: new Date(Date.now() - 36e5).toISOString() },
+  { id: 'x2', who: 'kit', mine: true, albumId: 'al20', artist: '', name: '', at: new Date(Date.now() - 9e7).toISOString(), heard: new Date(Date.now() - 8e7).toISOString(), reply: 'ok this is unreal, how did I miss it' },
+  { id: 'x3', who: 'mara', mine: true, albumId: 'al21', artist: '', name: '', at: new Date().toISOString() },
+]
+const sendPage = () => ({ people: process.env.EMPTY ? [] : ['alice', 'kit', 'mara'], sends: sends.map((x) => (x.name ? x : { ...x, artist: albums.find((a) => a.id === x.albumId)?.artist, name: albums.find((a) => a.id === x.albumId)?.name })) })
+function sendCall(method, id, body) {
+  if (method === 'POST') sends = [{ id: 'n' + sends.length, who: body.to, mine: true, at: new Date().toISOString(), ...body }, ...sends]
+  if (method === 'PUT') sends = sends.map((x) => (x.id === id ? { ...x, ...(body.heard && { heard: new Date().toISOString() }), ...(body.reply && { reply: body.reply }) } : x))
+  if (method === 'DELETE') sends = sends.filter((x) => x.id !== id)
+  return sendPage()
+}
+
 function niche(path, q = new URLSearchParams()) {
   if (path === 'listened' || path === 'picks' || path === 'ratings') return { version: 1, albums: path === 'ratings' ? { al1: { rating: 4.5, artist: 'x', name: 'y', at: '2025-01-01' }, al20: { rating: 5, artist: 'x', name: 'y', at: '2025-01-01' } } : path === 'picks' && !process.env.EMPTY ? { al3: { at: daysAgo(40), artist: 'x', name: 'y' }, al22: { at: daysAgo(10), artist: 'x', name: 'y' }, al27: { at: daysAgo(70), artist: 'x', name: 'y' } } : {} }
   // Only the rows from `since` on, as the sidecar answers (dictionaries whole: the client re-indexes them).
@@ -433,10 +447,11 @@ await ctx.route((u) => u.pathname.startsWith('/niche/'), async (r) => {
   const p = u.pathname.replace(/^\/niche\//, '')
   if (p.startsWith('stream')) return serveWav(r)
   // Two harnesses and a real sidecar listen together: SIDECAR=http://localhost:3100 USER_=alice.
-  if (process.env.SIDECAR && /^rooms?(\/|$)/.test(p)) {
+  if (process.env.SIDECAR && /^(rooms?|sends)(\/|$)/.test(p)) {
     const x = await fetch(process.env.SIDECAR + u.pathname + u.search, { method: r.request().method(), headers: { 'content-type': 'application/json' }, body: r.request().postData() ?? undefined })
     return r.fulfill({ status: x.status, json: await x.json() })
   }
+  if (/^sends(\/|$)/.test(p)) return r.fulfill({ json: sendCall(r.request().method(), p.split('/')[1], r.request().postDataJSON()) })
   if (p === 'rooms') return r.fulfill({ json: { rooms: [] } })
   return r.fulfill({ json: niche(p, u.searchParams) })
 })

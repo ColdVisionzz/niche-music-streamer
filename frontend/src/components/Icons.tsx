@@ -217,6 +217,12 @@ export const Gift = () => (
     <path d="M3 9h18M12 9v11M12 9c-1.5-3.5-5-4-5-1.5S10 9 12 9zM12 9c1.5-3.5 5-4 5-1.5S14 9 12 9z" />
   </Svg>
 )
+/** A paper plane: send it to someone. */
+export const Send = () => (
+  <Svg>
+    <path d="M20.5 3.5L10.5 13.5M20.5 3.5L14 20.5l-3.5-7-7-3.5z" />
+  </Svg>
+)
 /** Three faders: the sound sheet. */
 export const Faders = () => (
   <Svg>

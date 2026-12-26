@@ -13,6 +13,7 @@ import { BATCH, coverIds, emptyPlaceholders, fetchPlaceholder, merge, PX, type P
 import { createRooms } from './rooms.ts'
 import { JsonFile } from './store.ts'
 import { encodeSince, playRow, Plays } from './plays.ts'
+import { addSend, answer, emptySendFile, forgetSends, putAway, rekeySends, sendsOf, type SendFile } from './sends.ts'
 import { createStreamRelay } from './stream.ts'
 import { addWish, emptyWishFile, resolve, view, vote, type WishFile } from './wishlist.ts'
 
@@ -34,6 +35,9 @@ const picks = new JsonFile<AlbumFile<Picked>>(join(DATA, 'picks.json'), emptyAlb
 const placeholders = new JsonFile<PlaceholderFile>(join(DATA, 'placeholders.json'), emptyPlaceholders)
 // Album requests: anyone posts and votes; resolving is admin-only (needsAdmin).
 const wishlist = new JsonFile<WishFile>(join(DATA, 'wishlist.json'), emptyWishFile)
+
+// Albums and songs users sent each other (sends.ts).
+const sends = new JsonFile<SendFile>(join(DATA, 'sends.json'), emptySendFile)
 
 // Every user's plays, in plays/<user>.ndjson.
 const plays = new Plays(join(DATA, 'plays'))
@@ -57,6 +61,11 @@ const caller = (req: IncomingMessage) => user(req).toLowerCase()
 
 /** The room a guest means: a query parameter, so no username is in a path, which is logged. */
 const hostOf = (req: IncomingMessage) => new URL(req.url ?? '/', 'http://niche').searchParams.get('host') ?? ''
+
+/** Who the caller can send to: the names on the server, no more than a request or a room shows anyone. */
+const others = async (me: string) => (await plays.names()).filter((n) => n !== me)
+
+const sendPage = async (file: SendFile, me: string) => ({ sends: sendsOf(file, me), people: await others(me) })
 
 async function playsPage(req: IncomingMessage, who: string) {
   const since = Math.max(0, Math.trunc(Number(new URL(req.url ?? '/', 'http://niche').searchParams.get('since') ?? 0)) || 0)
@@ -224,6 +233,27 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
   ['DELETE', /^\/niche\/room\/guest$/, async (req) => (rooms.leave(hostOf(req), caller(req)), [200, {}])],
   ['POST', /^\/niche\/room\/songs$/, async (req) => (rooms.add(hostOf(req), caller(req), await readJson(req)), [200, {}])],
 
+  // Music from one user to another. Each answers with what the caller has: sent, received, and who there is to send to.
+  ['GET', /^\/niche\/sends$/, async (req) => [200, await sendPage(await sends.read(), caller(req))]],
+  [
+    'POST',
+    /^\/niche\/sends$/,
+    async (req) => {
+      const me = caller(req)
+      const [body, people] = await Promise.all([readJson(req), others(me)])
+      return [200, await sendPage(await sends.update((f) => void addSend(f, body, me, people, new Date().toISOString())), me)]
+    },
+  ],
+  [
+    'PUT',
+    new RegExp(`^/niche/sends/${ID}$`),
+    async (req, [, id]) => {
+      const body = await readJson(req)
+      return [200, await sendPage(await sends.update((f) => answer(f, id!, caller(req), body, new Date().toISOString())), caller(req))]
+    },
+  ],
+  ['DELETE', new RegExp(`^/niche/sends/${ID}$`), async (req, [, id]) => [200, await sendPage(await sends.update((f) => putAway(f, id!, caller(req))), caller(req))]],
+
   // Admin only: `handle` checks adminRole before these run (see needsAdmin).
   ['GET', /^\/niche\/admin\/status$/, async (req) => [200, await admin.status(new URL(req.url ?? '/', 'http://niche').searchParams)]],
   ['GET', /^\/niche\/admin\/history$/, async () => [200, { samples: admin.history() }]],
@@ -259,7 +289,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
       const body = (await readJson(req)) as { adminPassword?: unknown; user?: unknown }
       const gone = await accounts.remove(user(req), body?.adminPassword, body?.user)
       // the auth cache keeps the removed account's /niche requests valid for up to 5 minutes; Navidrome refuses /rest at once.
-      await Promise.all([plays.retire(gone.user), admin.forget(gone.user)]).catch(() => console.error('removed an account, but cannot retire its play log or last-seen entry'))
+      await Promise.all([plays.retire(gone.user), admin.forget(gone.user), sends.update((f) => forgetSends(f, gone.user.toLowerCase()))]).catch(() => console.error('removed an account, but cannot retire its play log, last-seen entry or what it sent'))
       return [200, gone]
     },
   ],
@@ -298,6 +328,7 @@ const routes: Array<[method: string, path: RegExp, handler: Handler]> = [
       const moves = await readJson(req)
       let moved = 0
       for (const file of [listened, ratings, picks]) await file.update((f) => void (moved += rekey(f, moves)))
+      await sends.update((f) => rekeySends(f, moves))
       return [200, { moved }]
     },
   ],

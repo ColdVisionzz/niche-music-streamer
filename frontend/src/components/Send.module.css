@@ -1,0 +1,202 @@
+/* Sending music to someone (Send.tsx): the sheet, and home's list, which reads like a chat log. */
+/* Phones keep the shared sheet's full width. */
+@media (min-width: 601px) {
+  .sheet {
+    width: min(480px, calc(100vw - 32px));
+  }
+}
+.form {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s5);
+}
+.form > :global(.btn) {
+  justify-self: start;
+}
+.what {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.whatArt {
+  width: 64px;
+  height: 64px;
+  flex: none;
+}
+.whatText {
+  flex: 1;
+  min-width: 0;
+}
+.whatTitle {
+  margin: 0;
+  font-size: var(--fs-lg);
+  line-height: 1.3;
+}
+.whatTitle,
+.whatText p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.whatText p {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.what > :global(.icon-button) {
+  align-self: start;
+}
+.people {
+  align-items: center;
+  max-height: 30dvh;
+  overflow-y: auto;
+}
+.people .person {
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: none;
+}
+.prompt {
+  flex: none;
+  color: var(--accent);
+}
+/* A line at a prompt. 16 px on touch, or iOS zooms in on it. */
+.line {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  min-height: 40px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.line:focus-within {
+  border-color: var(--accent);
+}
+.line input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--s2) 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.line input::placeholder {
+  color: var(--faint);
+}
+.nobody,
+.error {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.error {
+  color: var(--danger);
+}
+
+.sent {
+  margin-top: var(--s7);
+}
+.sent h2 {
+  margin-bottom: var(--s3);
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+/* Not played yet: a bar in the accent down its side. */
+.row[data-new] {
+  box-shadow: inset 2px 0 var(--accent);
+}
+.art,
+.art > * {
+  display: block;
+  width: 64px;
+  height: 64px;
+}
+.text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.text p {
+  margin: 0;
+}
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name a {
+  font-weight: 700;
+}
+.name a:hover {
+  color: var(--accent);
+}
+.by {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.said {
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+/* <ann> as a chat log has it. */
+.said b {
+  font-weight: 400;
+  color: var(--accent);
+}
+.said b::before {
+  content: '<';
+  content: '<' / '';
+}
+.said b::after {
+  content: '>';
+  content: '>' / ':';
+}
+.own b {
+  color: var(--muted);
+}
+.said time {
+  margin-left: 1ch;
+  font-size: var(--fs-xs);
+  color: var(--faint);
+  white-space: nowrap;
+}
+.actions {
+  display: flex;
+}
+.play {
+  color: var(--accent);
+}
+
+/* Phones: the buttons go under the words, where a thumb is. */
+@media (max-width: 600px) {
+  .row {
+    align-items: start;
+    row-gap: 0;
+  }
+  .row:not([data-mine]) .actions {
+    grid-column: 2 / -1;
+    margin-left: calc(-1 * var(--s3));
+  }
+}
+@media (pointer: coarse) {
+  .line input {
+    font-size: 16px;
+  }
+}

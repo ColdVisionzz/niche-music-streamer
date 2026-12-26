@@ -14,6 +14,7 @@ import { cancelSleep, parseSleep, startSleep, useSleep } from '../lib/sleep'
 import { canKeep, useKept } from '../lib/offline'
 import { Cover } from './Cover'
 import { useKeep } from './Keep'
+import { openSend } from './Send'
 import * as I from './Icons'
 import s from './Library.module.css'
 
@@ -151,6 +152,12 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
     close()
   }
 
+  /** The other sheet, once this one's Back entry is gone (useBackCloses), or going back would close it. */
+  function send() {
+    addEventListener('popstate', () => openSend(album ? { album } : { song: song! }), { once: true })
+    close()
+  }
+
   /** Arrows, Home and End move through the rows; a row's letter picks it. */
   function onKeyDown(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -250,6 +257,11 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
           {album && canKeep() && (
             <Item k="o" icon={<I.Keep filled={keptHere} />} onClick={() => (keep(album, !keptHere), close())}>
               {keptHere ? 'remove from this device' : 'keep offline'}
+            </Item>
+          )}
+          {(song || album) && albumId && (
+            <Item k="t" icon={<I.Send />} onClick={send}>
+              send to someone
             </Item>
           )}
           {albumId && (
