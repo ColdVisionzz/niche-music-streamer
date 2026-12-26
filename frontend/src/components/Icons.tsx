@@ -217,6 +217,13 @@ export const Gift = () => (
     <path d="M3 9h18M12 9v11M12 9c-1.5-3.5-5-4-5-1.5S10 9 12 9zM12 9c1.5-3.5 5-4 5-1.5S14 9 12 9z" />
   </Svg>
 )
+/** Two circles that meet: a blend. */
+export const Blend = () => (
+  <Svg>
+    <circle cx="9" cy="12" r="5.5" />
+    <circle cx="15" cy="12" r="5.5" />
+  </Svg>
+)
 /** A paper plane: send it to someone. */
 export const Send = () => (
   <Svg>

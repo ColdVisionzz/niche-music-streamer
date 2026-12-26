@@ -1,0 +1,66 @@
+/* Someone asks to blend, on home and on the blend page. */
+.asks {
+  list-style: none;
+  margin: var(--s6) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3) var(--s5);
+  padding: var(--s4);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-md);
+  background: var(--accent-surface);
+}
+.ask p {
+  flex: 1 1 32ch;
+  margin: 0;
+}
+.ask b {
+  font-weight: 400;
+  color: var(--accent);
+}
+.ask small {
+  display: block;
+  margin-top: var(--s1);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.answers {
+  display: flex;
+  gap: var(--s2);
+}
+
+/* Home's card: where a mix shows covers, the two initials. */
+.card {
+  display: block;
+}
+.card:hover .cardTitle {
+  color: var(--accent);
+}
+.initials {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-sm);
+  background: var(--accent-surface);
+  color: var(--accent);
+  text-transform: lowercase;
+}
+.initials b {
+  font-size: 44cqi;
+  line-height: 1;
+}
+.initials i {
+  font-size: 22cqi;
+  font-style: normal;
+  color: var(--text);
+}

@@ -381,6 +381,16 @@ function sendCall(method, id, body) {
   return sendPage()
 }
 
+// Blends: alice's is on, kit asks, mara can be asked.
+let blends = process.env.EMPTY ? [] : [{ who: 'alice', state: 'on', at: new Date().toISOString() }, { who: 'kit', state: 'asks', at: new Date().toISOString() }]
+const digestOf = (skip) => allSongs.filter((_, i) => (i * 7919 + skip * 31) % 100 < 14).map((s, i) => [s.artist, s.album, s.title, 1 + ((i * 13 + skip) % 17)]).sort((a, b) => b[3] - a[3])
+function blendCall(method, path, q, body) {
+  if (path === 'blend') return { mine: digestOf(1), theirs: digestOf(2) }
+  if (method === 'POST') blends = blends.some((b) => b.who === body.with) ? blends.map((b) => (b.who === body.with ? { ...b, state: 'on' } : b)) : [...blends, { who: body.with, state: 'asked', at: new Date().toISOString() }]
+  if (method === 'DELETE') blends = blends.filter((b) => b.who !== q.get('with'))
+  return { blends, people: sendPage().people }
+}
+
 function niche(path, q = new URLSearchParams()) {
   if (path === 'listened' || path === 'picks' || path === 'ratings') return { version: 1, albums: path === 'ratings' ? { al1: { rating: 4.5, artist: 'x', name: 'y', at: '2025-01-01' }, al20: { rating: 5, artist: 'x', name: 'y', at: '2025-01-01' } } : path === 'picks' && !process.env.EMPTY ? { al3: { at: daysAgo(40), artist: 'x', name: 'y' }, al22: { at: daysAgo(10), artist: 'x', name: 'y' }, al27: { at: daysAgo(70), artist: 'x', name: 'y' } } : {} }
   // Only the rows from `since` on, as the sidecar answers (dictionaries whole: the client re-indexes them).
@@ -447,11 +457,12 @@ await ctx.route((u) => u.pathname.startsWith('/niche/'), async (r) => {
   const p = u.pathname.replace(/^\/niche\//, '')
   if (p.startsWith('stream')) return serveWav(r)
   // Two harnesses and a real sidecar listen together: SIDECAR=http://localhost:3100 USER_=alice.
-  if (process.env.SIDECAR && /^(rooms?|sends)(\/|$)/.test(p)) {
+  if (process.env.SIDECAR && /^(rooms?|sends|blends?)(\/|$)/.test(p)) {
     const x = await fetch(process.env.SIDECAR + u.pathname + u.search, { method: r.request().method(), headers: { 'content-type': 'application/json' }, body: r.request().postData() ?? undefined })
     return r.fulfill({ status: x.status, json: await x.json() })
   }
   if (/^sends(\/|$)/.test(p)) return r.fulfill({ json: sendCall(r.request().method(), p.split('/')[1], r.request().postDataJSON()) })
+  if (/^blends?$/.test(p)) return r.fulfill({ json: blendCall(r.request().method(), p, u.searchParams, r.request().postDataJSON()) })
   if (p === 'rooms') return r.fulfill({ json: { rooms: [] } })
   return r.fulfill({ json: niche(p, u.searchParams) })
 })

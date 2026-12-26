@@ -148,6 +148,20 @@ export interface SendPage {
   people: string[]
 }
 
+/** Who you blend with (server/blends.ts): `on` once both said yes; until then you `asked`, or they do. */
+export interface BlendPage {
+  blends: Array<{ who: string; state: 'on' | 'asked' | 'asks'; at: string }>
+  /** Everyone else here, lowercased. */
+  people: string[]
+}
+
+/** The songs someone plays most: artist, album, title, plays. */
+export type Digest = Array<[string, string, string, number]>
+export interface BlendData {
+  mine: Digest
+  theirs: Digest
+}
+
 export interface AlbumFile<E> {
   version: 1
   albums: Record<string, E>
@@ -232,6 +246,11 @@ export function createNicheClient(creds: Credentials, onAuthFailure?: (err: Subs
     answerSend: (id: string, answer: { heard: true } | { reply: string }) => call<SendPage>('PUT', `sends/${encodeURIComponent(id)}`, answer),
     /** Off your home; one you sent that was not heard yet is taken back. */
     putAwaySend: (id: string) => call<SendPage>('DELETE', `sends/${encodeURIComponent(id)}`),
+    /** These three answer with the whole page. Asking someone who asked you is a yes. */
+    blends: () => call<BlendPage>('GET', 'blends'),
+    askBlend: (who: string) => call<BlendPage>('POST', 'blends', { with: who }),
+    endBlend: (who: string) => call<BlendPage>('DELETE', `blends?${new URLSearchParams({ with: who })}`),
+    blend: (who: string) => call<BlendData>('GET', `blend?${new URLSearchParams({ with: who })}`),
     /** Every open room. */
     rooms: () => call<{ rooms: RoomView[] }>('GET', 'rooms'),
     /** Your own room: opens with the first report. `ack` is the last added song you have queued. */

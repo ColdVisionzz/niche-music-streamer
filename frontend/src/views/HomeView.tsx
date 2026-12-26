@@ -26,6 +26,7 @@ import { Cover } from '../components/Cover'
 import * as I from '../components/Icons'
 import { Status } from '../components/Status'
 import { ListeningNow } from '../components/ListeningNow'
+import { BlendAsks } from '../components/Blend'
 import { Sent } from '../components/Send'
 import { Tip } from '../components/Tip'
 import s from './Home.module.css'
@@ -109,6 +110,7 @@ export function HomeView() {
         )}
       </header>
       <Shortcuts recent={recent} wrapYear={wrapYear} phone={phone} />
+      <BlendAsks />
       <Sent />
       {!phone && tip}
       {socialAt < 0 && social}

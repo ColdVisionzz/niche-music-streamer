@@ -30,6 +30,8 @@ const StatsView = lazy(() => import('../views/StatsView').then((m) => ({ default
 const AdminView = lazy(() => import('../views/AdminView').then((m) => ({ default: m.AdminView })))
 const ImportView = lazy(() => import('../views/ImportView').then((m) => ({ default: m.ImportView })))
 const WishlistView = lazy(() => import('../views/WishlistView').then((m) => ({ default: m.WishlistView })))
+const BlendView = lazy(() => import('../views/BlendView').then((m) => ({ default: m.BlendView })))
+const BlendPage = lazy(() => import('../views/BlendView').then((m) => ({ default: m.BlendPage })))
 const OfflineView = lazy(() => import('../views/OfflineView').then((m) => ({ default: m.OfflineView })))
 const WrappedView = lazy(() => import('../views/WrappedView').then((m) => ({ default: m.WrappedView })))
 const ThemeDebugView = lazy(() => import('../views/ThemeDebugView').then((m) => ({ default: m.ThemeDebugView })))
@@ -47,6 +49,7 @@ const NAV: NavItem[] = [
 // The sidebar's second group, and the phone's "more" sheet: the same sections in both.
 const EXTRA: NavItem[] = [
   { key: 'stats', label: 'stats', icon: I.Stats },
+  { key: 'blend', label: 'blend', icon: I.Blend },
   { key: 'offline', label: 'offline', icon: () => <I.Keep /> },
   { key: 'wishlist', label: 'wishlist', icon: I.Wishlist },
 ]
@@ -59,7 +62,7 @@ const ADMIN: NavItem[] = [
 // The phone tab bar's links; search and "more" follow them. "more" holds the sections below.
 // Home took the first tab and stats moved into "more", so the bar keeps six.
 const TABS = NAV
-const MORE = ['stats', 'offline', 'wishlist', 'admin', 'import']
+const MORE = ['stats', 'blend', 'offline', 'wishlist', 'admin', 'import']
 
 /** The wordmark's mark: three level bars, the app's one logo. */
 const Mark = () => (
@@ -292,6 +295,8 @@ function RouteView({ route }: { route: string[] }) {
       return <ImportView />
     case 'join':
       return <JoinView />
+    case 'blend':
+      return id ? <BlendPage key={id} who={id.toLowerCase()} /> : <BlendView />
     case 'offline':
       return <OfflineView />
     case 'wishlist':

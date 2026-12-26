@@ -7,6 +7,7 @@ import { loadSongs } from '../lib/songs'
 import { useTrackPlays } from '../lib/playcounts'
 import { discoverySongs, discoveryStation, mixCovers, mixLine, mixSongs, type Mix } from '../lib/mixes'
 import { startRadio } from './Radio'
+import { BlendCards } from './Blend'
 import { Strip } from './AlbumStrip'
 import { Cover, GRID_COVER } from './Cover'
 import * as I from './Icons'
@@ -89,6 +90,7 @@ export function MixStrip({ mixes, unheard, day }: { mixes: Mix[]; unheard: Album
             </button>
           </li>
         ))}
+        <BlendCards />
         <li className={cx(lib.card, strip.card)} data-cover={art[0]?.coverArt}>
           <button
             className={s.mix}
