@@ -6,7 +6,7 @@ import { usePlayHistory } from '../lib/scrobbles'
 import { useAllSongs } from '../lib/songs'
 import { songSeconds } from '../lib/playcounts'
 import { albumFinder, artistFinder } from '../lib/normalise'
-import { href } from '../lib/router'
+import { href, navigate } from '../lib/router'
 import { cx } from '../lib/format'
 import {
   between,
@@ -89,9 +89,14 @@ export function StatsView() {
         <div className={s.headSide}>
           {!!history.rows?.length && <PeriodChoice period={period} />}
           {history.rows?.length ? (
-            <a className="btn" href={href('wrapped')}>
-              wrapped
-            </a>
+            <>
+              <a className="btn" href={href('then')}>
+                back then
+              </a>
+              <a className="btn" href={href('wrapped')}>
+                wrapped
+              </a>
+            </>
           ) : null}
         </div>
       </header>
@@ -620,7 +625,9 @@ function Year({ rows }: { rows: Scrobble[] }) {
     if (x >= 0 && y >= 0 && y < 7 * STEP && cal.days[i]) setAt(i)
     setKeyed(false)
   }
+  const open = (i: number) => cal.days[i]!.plays && navigate('/then/' + cal.days[i]!.date)
   function key(e: KeyboardEvent) {
+    if (e.key === 'Enter' && at !== undefined) return open(at)
     const by = ({ ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 } as Record<string, number>)[e.key]
     const last = cal.days.length - 1
     const next = e.key === 'Home' ? 0 : e.key === 'End' ? last : by === undefined ? undefined : Math.min(last, Math.max(0, (at ?? last) + by))
@@ -656,6 +663,14 @@ function Year({ rows }: { rows: Scrobble[] }) {
         </dl>
         <p className={s.readout} aria-live={keyed ? 'polite' : 'off'}>
           {day ? dayText(day) : 'hover or tap a day'}
+          {!!day?.plays && (
+            <>
+              {' '}
+              <a className={s.see} href={href('then', day.date)}>
+                look back
+              </a>
+            </>
+          )}
         </p>
         <div className={s.yearBox} ref={box}>
             <svg
@@ -664,9 +679,11 @@ function Year({ rows }: { rows: Scrobble[] }) {
               className={s.yearSvg}
               tabIndex={0}
               role="group"
-              aria-label="Minutes listened per day, last 53 weeks. Arrow keys move between days."
+              aria-label="Minutes listened per day, last 53 weeks. Arrow keys move between days, Enter opens one."
               onPointerMove={point}
               onPointerDown={point}
+              // A finger chooses the day; the readout has the way there.
+              onClick={(e) => (e.nativeEvent as globalThis.PointerEvent).pointerType === 'mouse' && at !== undefined && open(at)}
               onPointerLeave={(e) => e.pointerType === 'mouse' && setAt(undefined)}
               onFocus={() => at === undefined && setAt(cal.days.length - 1)}
               onKeyDown={key}

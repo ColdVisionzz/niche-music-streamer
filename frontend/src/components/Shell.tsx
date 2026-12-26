@@ -33,6 +33,7 @@ const ImportView = lazy(() => import('../views/ImportView').then((m) => ({ defau
 const WishlistView = lazy(() => import('../views/WishlistView').then((m) => ({ default: m.WishlistView })))
 const BlendView = lazy(() => import('../views/BlendView').then((m) => ({ default: m.BlendView })))
 const BlendPage = lazy(() => import('../views/BlendView').then((m) => ({ default: m.BlendPage })))
+const ThenView = lazy(() => import('../views/ThenView').then((m) => ({ default: m.ThenView })))
 const BringView = lazy(() => import('../views/BringView').then((m) => ({ default: m.BringView })))
 const OfflineView = lazy(() => import('../views/OfflineView').then((m) => ({ default: m.OfflineView })))
 const WrappedView = lazy(() => import('../views/WrappedView').then((m) => ({ default: m.WrappedView })))
@@ -83,8 +84,12 @@ const Who = ({ name }: { name: string }) => (
   </span>
 )
 
+/** Pages reached from another: its place in the menu stays lit. */
+const PARENT: Record<string, string> = { then: 'stats', wrapped: 'stats', bring: 'stats', album: 'albums', artist: 'artists' }
+const isUnder = (section: string, key: string) => section === key || PARENT[section] === key
+
 const navLink = (n: NavItem, section: string) => (
-  <a key={n.key} href={href(n.key)} className={cx(s.navLink, section === n.key && s.active)} aria-current={section === n.key ? 'page' : undefined}>
+  <a key={n.key} href={href(n.key)} className={cx(s.navLink, isUnder(section, n.key) && s.active)} aria-current={section === n.key ? 'page' : undefined}>
     <n.icon />
     {n.label}
   </a>
@@ -104,7 +109,7 @@ export function Shell() {
   const extra = isAdmin ? [...EXTRA, ...ADMIN] : EXTRA
   // Phones: the tab bar keeps the main sections; the rest of the sidebar sits behind "more".
   const [more, setMore] = useState(false)
-  const inMore = MORE.includes(section)
+  const inMore = MORE.some((k) => isUnder(section, k))
 
   // #/search still works as a link: it opens the overlay over home.
   useEffect(() => {
@@ -175,7 +180,7 @@ export function Shell() {
 
       <nav className={s.tabs} aria-label="Library">
         {TABS.map((n) => (
-          <a key={n.key} href={href(n.key)} className={cx(s.tab, section === n.key && s.active)} aria-current={section === n.key ? 'page' : undefined}>
+          <a key={n.key} href={href(n.key)} className={cx(s.tab, isUnder(section, n.key) && s.active)} aria-current={section === n.key ? 'page' : undefined}>
             <n.icon />
             {n.label}
           </a>
@@ -215,7 +220,7 @@ function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: b
             <a
               key={n.key}
               href={href(n.key)}
-              className={cx(s.navLink, section === n.key && s.active)}
+              className={cx(s.navLink, isUnder(section, n.key) && s.active)}
               aria-current={section === n.key ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault()
@@ -305,6 +310,8 @@ function RouteView({ route }: { route: string[] }) {
       return <OfflineView />
     case 'wishlist':
       return <WishlistView />
+    case 'then':
+      return <ThenView key={id} at={id} />
     case 'wrapped':
       return <WrappedView key={id} year={id} />
     case 'debug':

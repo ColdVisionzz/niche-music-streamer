@@ -411,3 +411,18 @@ button.tilePlay {
 .fold .news {
   margin-bottom: var(--s5);
 }
+/* A row's way on, beside its name. */
+.more {
+  position: relative;
+  color: var(--muted);
+}
+.more:hover {
+  color: var(--accent);
+}
+@media (pointer: coarse) {
+  .more::after {
+    content: '';
+    position: absolute;
+    inset: -14px -8px;
+  }
+}
