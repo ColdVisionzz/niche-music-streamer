@@ -1,0 +1,83 @@
+/* The library check (TidyView.tsx). */
+.page {
+  max-width: 960px;
+}
+.check {
+  margin-bottom: var(--s7);
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+.head h2 {
+  margin: 0;
+}
+.count {
+  margin-left: var(--s1);
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.why {
+  margin: var(--s1) 0 var(--s3);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.rows {
+  margin: 0 0 var(--s2);
+  padding: 0;
+  list-style: none;
+}
+.rows li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 var(--s5);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+}
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.name a:hover {
+  color: var(--accent);
+}
+.by {
+  margin-left: var(--s2);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.what {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.faint {
+  color: var(--faint);
+}
+.clear {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.clear li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.clear svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.head button {
+  flex: none;
+  white-space: nowrap;
+}

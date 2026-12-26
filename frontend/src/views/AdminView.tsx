@@ -12,6 +12,7 @@ import { Status } from '../components/Status'
 import { Stats } from './StatsView'
 import * as I from '../components/Icons'
 import lib from '../components/Library.module.css'
+import { href } from '../lib/router'
 import s from '../components/Perf.module.css'
 
 const MB = (n: number) => `${Math.round(n / 1e6)} MB`
@@ -547,9 +548,14 @@ function Library({ status }: { status: AdminStatus }) {
         <h2 className={cx('section-title', s.head)} id="lib-head">
           library <span className={s.how}>{scan.ok ? (scanning ? 'scanning…' : `scanned ${when(scan.value.lastScan)}`) : `unavailable (${scan.reason})`}</span>
         </h2>
-        <button className="btn" disabled={busy || scanning} onClick={rescan}>
-          rescan
-        </button>
+        <span className={s.headSide}>
+          <a className="btn" href={href('tidy')}>
+            check the tags
+          </a>
+          <button className="btn" disabled={busy || scanning} onClick={rescan}>
+            rescan
+          </button>
+        </span>
       </div>
       <dl className={s.facts}>
         {facts.map(

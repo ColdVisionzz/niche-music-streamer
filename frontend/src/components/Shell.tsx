@@ -32,6 +32,7 @@ const AdminView = lazy(() => import('../views/AdminView').then((m) => ({ default
 const ImportView = lazy(() => import('../views/ImportView').then((m) => ({ default: m.ImportView })))
 const WishlistView = lazy(() => import('../views/WishlistView').then((m) => ({ default: m.WishlistView })))
 const BlendView = lazy(() => import('../views/BlendView').then((m) => ({ default: m.BlendView })))
+const TidyView = lazy(() => import('../views/TidyView').then((m) => ({ default: m.TidyView })))
 const GuessView = lazy(() => import('../views/GuessView').then((m) => ({ default: m.GuessView })))
 const BlendPage = lazy(() => import('../views/BlendView').then((m) => ({ default: m.BlendPage })))
 const MapView = lazy(() => import('../views/MapView').then((m) => ({ default: m.MapView })))
@@ -88,7 +89,7 @@ const Who = ({ name }: { name: string }) => (
 )
 
 /** Pages reached from another: its place in the menu stays lit. */
-const PARENT: Record<string, string> = { then: 'stats', wrapped: 'stats', bring: 'stats', album: 'albums', artist: 'artists', map: 'artists' }
+const PARENT: Record<string, string> = { then: 'stats', wrapped: 'stats', bring: 'stats', album: 'albums', artist: 'artists', map: 'artists', tidy: 'admin' }
 const isUnder = (section: string, key: string) => section === key || PARENT[section] === key
 
 const navLink = (n: NavItem, section: string) => (
@@ -313,6 +314,8 @@ function RouteView({ route }: { route: string[] }) {
       return <OfflineView />
     case 'wishlist':
       return <WishlistView />
+    case 'tidy':
+      return <TidyView />
     case 'guess':
       return <GuessView />
     case 'map':

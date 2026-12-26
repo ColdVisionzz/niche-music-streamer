@@ -30,6 +30,7 @@ Some things did not fit in Navidrome's API, such as half-star album ratings and 
 - **Listen together:** open a room, and friends hear what you play, in time with you, and can add to the queue.
 - **A first listen:** a new account picks a few artists on home and a mix of them starts.
 - **Bring your history:** drop your Spotify, Last.fm or ListenBrainz export on the page, and stats, wrapped, mixes and radio know you from the first day. It also lists what you played most that the library lacks.
+- **Library check:** albums with tracks missing, albums split in two, artists and genres spelled two ways, no year, low quality: a list to take to a tag editor.
 - **Guess:** fifteen seconds of a song, four names. Ten a day, the same for everyone on the server, with a table of scores; or as many as you like from what you've played.
 - **For later:** put an album on your shelf with the hourglass; it waits on home and leaves by itself once you have heard most of it.
 - **Map:** your artists laid out by how they sound, with styles for places. What you have heard is lit, what you haven't is there to find: *somewhere new* takes you to an unheard artist close to what you play most.
