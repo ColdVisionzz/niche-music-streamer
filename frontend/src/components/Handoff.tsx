@@ -1,0 +1,150 @@
+// The queue follows you from device to device (lib/handoff.ts, server/handoff.ts): this one says
+// what it plays, looks for something newer from another when it opens or comes back into view, and
+// stops when what it plays is picked up elsewhere. Mounted once in App.tsx.
+import { useEffect, useRef } from 'react'
+import { useApp } from '../AppContext'
+import { usePlayer, type Player } from '../player/PlayerContext'
+import { parseSaved, QUEUE_KEY } from '../player/persist'
+import { positionOf } from '../player/position'
+import { commands } from '../lib/commands'
+import { deviceId, deviceName, EVERY, getOffer, offerFrom, offerPosition, setOffer } from '../lib/handoff'
+import { formatTime } from '../lib/format'
+import { loadSongs } from '../lib/songs'
+import { stopRadio } from './Radio'
+import { useTogether } from './Together'
+
+const SONGS_MAX = 500
+/** Between looks: a tab flicked to and fro asks once. */
+const LOOK = 5000
+const IDLE = 60_000
+/** Home opens with what is there. */
+let lookNow: (() => void) | undefined
+export const lookForHandoff = () => lookNow?.()
+
+let taking = false
+/** Goes on here with what another device plays or played. Call from a click or key. */
+export function pickUp(p: Player) {
+  const o = getOffer()
+  if (!o) return
+  taking = true
+  setOffer(null)
+  stopRadio()
+  // In the order it had there.
+  if (p.shuffle) p.toggleShuffle()
+  p.playSongs(o.songs, o.index, offerPosition(o), true)
+}
+
+commands.push({
+  id: 'pick-up',
+  title: 'pick up',
+  keywords: ['continue', 'device', 'handoff', 'transfer', 'phone'],
+  run: ({ player }) => {
+    const o = getOffer()
+    if (!o) return 'nothing newer on another device'
+    pickUp(player)
+  },
+})
+
+export function HandoffKeeper() {
+  const { client, niche, notify } = useApp()
+  const p = usePlayer()
+  const latest = useRef(p)
+  latest.current = p
+  const user = client.credentials.username
+  // A guest's queue is the host's.
+  const guest = useTogether()?.role === 'guest'
+  const { current, playing, waiting } = p
+
+  // Look: at the start, on home, once a minute, and when the app comes back into view, while nothing plays here.
+  useEffect(() => {
+    let live = true
+    let looked = 0
+    const told = new Set<string>()
+    const look = async () => {
+      if (document.visibilityState !== 'visible' || latest.current.playing || Date.now() - looked < LOOK) return
+      looked = Date.now()
+      try {
+        const { last } = await niche.handoff()
+        if (!live || !last || last.device === deviceId()) return void (live && setOffer(null))
+        const songs = await loadSongs(client)
+        if (!live || latest.current.playing || !songs) return
+        const playedAt = parseSaved(localStorage.getItem(QUEUE_KEY + user), user, Date.now())?.at ?? 0
+        const offer = offerFrom(last, { device: deviceId(), name: deviceName(navigator.userAgent, navigator.maxTouchPoints), playedAt }, new Map(songs.map((s) => [s.id, s])), Date.now())
+        setOffer(offer)
+        if (!offer) return
+        const { title, id } = offer.songs[offer.index]!
+        const what = `${offer.device} ${id} ${offer.live}`
+        if (told.has(what)) return
+        told.add(what)
+        notify(offer.live ? `“${title}” is playing on ${offer.where}` : `you left “${title}” at ${formatTime(offer.position)} on ${offer.where}`, 'info', {
+          action: { label: offer.live ? 'play here' : 'pick up', run: () => pickUp(latest.current) },
+        })
+      } catch {
+        /* no connection, or a server without it: nothing to offer */
+      }
+    }
+    const again = () => void look()
+    again()
+    lookNow = again
+    const timer = setInterval(again, IDLE)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      live = false
+      lookNow = undefined
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', again)
+      setOffer(null)
+      taking = false
+    }
+  }, [client, niche, notify, user])
+
+  // Say: on each song, on play and pause, and every so often between.
+  const played = useRef(false)
+  /** Stopped because it was picked up elsewhere: that device has the last word until this one plays again. */
+  const quiet = useRef(false)
+  if (playing) played.current = true
+  const id = current?.id
+  useEffect(() => {
+    // What the last visit left waiting has been said by the last visit.
+    if (!id || !played.current || waiting !== null || guest) return
+    if (quiet.current && !playing) return
+    quiet.current = false
+    if (playing) setOffer(null)
+    let live = true
+    const say = () => {
+      const q = latest.current
+      if (!q.current) return
+      const start = Math.max(0, Math.min(q.index - SONGS_MAX / 5, q.queue.length - SONGS_MAX))
+      const take = taking
+      taking = false
+      niche
+        .reportHandoff({
+          device: deviceId(),
+          name: deviceName(navigator.userAgent, navigator.maxTouchPoints),
+          songs: q.queue.slice(start, start + SONGS_MAX).map((s) => s.id),
+          index: q.index - start,
+          position: positionOf(q),
+          playing: q.playing,
+          ...(take && { take }),
+        })
+        .then(
+          ({ moved }) => {
+            if (!moved || !live || !latest.current.playing) return
+            quiet.current = true
+            latest.current.toggle()
+            notify(`moved to ${moved === deviceName(navigator.userAgent, navigator.maxTouchPoints) ? `another ${moved}` : `your ${moved}`}`, 'info', { action: { label: 'play here', run: () => !latest.current.playing && latest.current.toggle() } })
+          },
+          () => void (take && (taking = true)), // said with the next one
+        )
+    }
+    // Once the song's start has settled; a run of skips says one thing.
+    const soon = setTimeout(say, 800)
+    const timer = playing ? setInterval(say, EVERY * 1000) : undefined
+    return () => {
+      live = false
+      clearTimeout(soon)
+      clearInterval(timer)
+    }
+  }, [id, playing, waiting, guest, niche, notify])
+  return null
+}

@@ -475,11 +475,13 @@ await ctx.route((u) => u.pathname.startsWith('/niche/'), async (r) => {
   const p = u.pathname.replace(/^\/niche\//, '')
   if (p.startsWith('stream')) return serveWav(r)
   // Two harnesses and a real sidecar listen together: SIDECAR=http://localhost:3100 USER_=alice.
-  if (process.env.SIDECAR && /^(rooms?|sends|notes|blends?)(\/|$)/.test(p)) {
+  if (process.env.SIDECAR && /^(rooms?|sends|notes|handoff|blends?)(\/|$)/.test(p)) {
     const x = await fetch(process.env.SIDECAR + u.pathname + u.search, { method: r.request().method(), headers: { 'content-type': 'application/json' }, body: r.request().postData() ?? undefined })
     return r.fulfill({ status: x.status, json: await x.json() })
   }
   if (/^sends(\/|$)/.test(p)) return r.fulfill({ json: sendCall(r.request().method(), p.split('/')[1], r.request().postDataJSON()) })
+  // HANDOFF=1: a phone is playing this queue, a minute in.
+  if (p === 'handoff') return r.fulfill({ json: r.request().method() === 'GET' && process.env.HANDOFF ? { last: { device: 'phone-0000', name: 'iphone', songs: allSongs.slice(100, 140).map((x) => x.id), index: 3, position: 62, playing: true, age: 4 } } : {} })
   if (/^notes(\/|$)/.test(p)) return r.fulfill({ json: noteCall(r.request().method(), p.split('/')[1], u.searchParams, r.request().postDataJSON()) })
   if (/^blends?$/.test(p)) return r.fulfill({ json: blendCall(r.request().method(), p, u.searchParams, r.request().postDataJSON()) })
   if (p === 'rooms') return r.fulfill({ json: { rooms: [] } })

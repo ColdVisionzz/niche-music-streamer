@@ -16,6 +16,7 @@ import { useHearts } from '../lib/hearts'
 import { shuffled } from '../lib/sort'
 import { greeting, homeRows, lastWeek, resolvePlays, started, unfinished, unheard, wishNews, type AlbumPlay, type HomeItem } from '../lib/home'
 import { matchLibrary } from '../lib/matchLibrary'
+import { useOffer } from '../lib/handoff'
 import { useNowPlaying } from '../lib/nowPlaying'
 import { offeredYear } from '../lib/wrapped'
 import { affinityOf } from '../lib/radio'
@@ -27,6 +28,7 @@ import * as I from '../components/Icons'
 import { Status } from '../components/Status'
 import { ListeningNow } from '../components/ListeningNow'
 import { BlendAsks } from '../components/Blend'
+import { lookForHandoff, pickUp } from '../components/Handoff'
 import { NotedLately } from '../components/Notes'
 import { Sent } from '../components/Send'
 import { Starter } from '../components/Starter'
@@ -189,6 +191,22 @@ function Shortcuts({ recent, wrapYear, phone }: { recent: HomeItem[]; wrapYear?:
   const tiles: ReactNode[] = []
   // The last session's track, until something plays.
   const song = player.current
+  // Newer than that: what another device plays, or left off.
+  const offer = useOffer()
+  useEffect(lookForHandoff, [])
+  const there = offer?.songs[offer.index]
+  if (offer && there)
+    tiles.push(
+      <li key="handoff" className={s.tile} data-resume>
+        <button className={s.tileLink} onClick={() => pickUp(player)}>
+          <Cover id={there.coverArt} albumId={there.albumId} size={64} className={s.tileArt} />
+          <TileText name={there.title} sub={offer.live ? `on ${offer.where}` : `${formatTime(offer.position)} · from ${offer.where}`} />
+          <span className={cx(s.tilePlay, s.tilePlayOn)} aria-hidden="true">
+            <I.Play />
+          </span>
+        </button>
+      </li>,
+    )
   if (player.waiting !== null && song)
     tiles.push(
       <li key="resume" className={s.tile} data-resume>
