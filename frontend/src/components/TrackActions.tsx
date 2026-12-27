@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import type { Album, Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
+import { webOrigin } from '../lib/desktop'
 import { cx, plural } from '../lib/format'
 import { enqueueFrom, playNextFrom } from '../lib/queueOrigin'
 import { href, useBackCloses } from '../lib/router'
@@ -149,7 +150,7 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
     close()
   }
   async function copyLink() {
-    const ok = await copy(location.origin + location.pathname + href('album', albumId!), ref.current!)
+    const ok = await copy(webOrigin() + location.pathname + href('album', albumId!), ref.current!)
     notify(ok ? 'link copied' : 'could not copy the link', ok ? 'info' : 'error')
     close()
   }

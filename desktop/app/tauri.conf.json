@@ -1,0 +1,17 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "niche",
+  "identifier": "io.github.coldvisionzz.niche",
+  "build": { "frontendDist": "../../frontend/dist" },
+  "app": { "windows": [], "security": { "csp": null } },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "ColdVisionzz",
+    "homepage": "https://github.com/ColdVisionzz/niche-music-streamer",
+    "category": "Music",
+    "shortDescription": "Your own music, from your own server",
+    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "windows": { "webviewInstallMode": { "type": "downloadBootstrapper" }, "nsis": { "installMode": "currentUser" } }
+  }
+}

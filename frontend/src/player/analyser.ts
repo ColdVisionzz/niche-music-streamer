@@ -3,7 +3,10 @@
 // undone and can stop background or lock-screen playback on phones (iOS Safari in particular), so
 // on a phone this only happens once the equalizer is turned on there, and anywhere only inside a
 // user gesture (a play click or key).
+// The desktop app has all of this in Rust (desktop/audio): it only gets the filters, and tells the levels.
+import { desktopApp } from '../lib/desktop'
 import { filtersOf, getEq, preamp, subscribeEq, type Filter } from '../lib/eq'
+import type { Native } from '../lib/native'
 
 let ctx: AudioContext | null = null
 let input: GainNode | null = null
@@ -16,11 +19,12 @@ const GLIDE = 0.03
 
 // An iPad with a trackpad matches hover + fine pointer too, so any touch support counts as a phone.
 // touchscreen laptops lose the visualizer as well; acceptable for the safe default.
-export const desktop = () => typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches && navigator.maxTouchPoints === 0
+export const desktop = () => !!desktopApp || typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches && navigator.maxTouchPoints === 0
 
 /** Call from a user gesture. Routes the elements once and resumes a suspended context. */
 export function connectAudio(from: Array<HTMLMediaElement | null> = elements) {
   elements = from
+  if (desktopApp) return
   if ((!desktop() && !getEq().on) || typeof AudioContext === 'undefined') return
   try {
     ctx ??= new AudioContext()
@@ -50,6 +54,11 @@ export function connectAudio(from: Array<HTMLMediaElement | null> = elements) {
  * is; the nodes are only rebuilt when a profile changes what filters there are.
  */
 function applyEq() {
+  if (desktopApp) {
+    const eq = getEq()
+    const filters = filtersOf(eq)
+    return desktopApp.port.tell('eq', { preamp: preamp(eq, filters), filters: filters.map((f) => ({ ...f, gain: eq.on ? f.gain : 0 })) })
+  }
   if (!ctx || !input || !analyser) return
   const eq = getEq()
   // One at or past half the sample rate can't be made: it would be clamped, and act elsewhere.
@@ -78,6 +87,36 @@ function applyEq() {
   glide(input.gain, 10 ** (preamp(eq, want) / 20))
 }
 subscribeEq(applyEq)
+if (desktopApp) applyEq()
+
+/** What the visualizers use of an AnalyserNode. */
+export type Levels = Pick<AnalyserNode, 'frequencyBinCount' | 'getByteFrequencyData'> & { context: Pick<BaseAudioContext, 'sampleRate'> }
+
+/** The levels the desktop app measures, for as long as somebody looks at them. */
+export function nativeLevels(port: Pick<Native, 'tell' | 'on'>): Levels {
+  let last = new Uint8Array(1024)
+  let stop: ReturnType<typeof setTimeout> | undefined
+  const context = { sampleRate: 44100 }
+  port.on('spectrum', (m) => {
+    const { levels, rate } = m as { levels: string; rate: number }
+    last = Uint8Array.from(atob(levels), (c) => c.charCodeAt(0))
+    context.sampleRate = rate
+  })
+  return {
+    frequencyBinCount: 1024,
+    context,
+    getByteFrequencyData(into) {
+      into.set(last.subarray(0, into.length))
+      if (stop === undefined) port.tell('spectrum', { on: true })
+      clearTimeout(stop)
+      stop = setTimeout(() => {
+        stop = undefined
+        port.tell('spectrum', { on: false })
+      }, 2000)
+    },
+  }
+}
+const levels = desktopApp && nativeLevels(desktopApp.port)
 
 /** The analyser, once audio has been routed through it; null on phones or before the first play. */
-export const getAnalyser = () => analyser
+export const getAnalyser = (): Levels | null => levels ?? analyser
