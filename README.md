@@ -25,7 +25,7 @@ Some things did not fit in Navidrome's API, such as half-star album ratings and 
 
 ## What it does
 
-- **Gapless playback** for MP3s in Chrome, Edge and Firefox.
+- **Gapless playback** for MP3s in Chrome, Edge and Firefox, and for every format in the desktop app.
 - **A theme from the album cover.** The whole app takes its colours from the playing cover, with contrast checks so text stays readable.
 - **Listening history and stats**, stored on your server: top lists, a listening clock, charts and a yearly summary.
 - **Radio** from what you play together and **mixes** from the genres and moods you play, with no outside service. A dial goes from familiar to new, every pick says why it is there, and skips teach it.
@@ -45,6 +45,7 @@ Some things did not fit in Navidrome's API, such as half-star album ratings and 
 - **Send music to someone here:** an album or a song with a few words waits on their home; you hear back when they have played it or answered.
 - **Offline**: keep albums and your liked songs on your phone or laptop. The app itself opens without a connection too, and installs to the home screen.
 - **Android app**: the same screens as an APK. Downloads go on with the app closed, and the lock screen has the controls. [How to build it](android/README.md).
+- **Desktop app** for Windows and Linux: the same screens with a player in Rust behind them. Gapless for FLAC and every other format, media keys, a tray icon, and offline without HTTPS. [How to build it](desktop/README.md).
 - **An equalizer** with ten bands, headphone profiles from AutoEq, and even loudness between songs.
 - **Search** that opens when you type, with filters such as `year:90s` and `genre:shoegaze`, and commands after `>`.
 - **Synced lyrics**, a sleep timer, a queue you can reorder, and a mini player.
@@ -129,7 +130,7 @@ To update, make a backup, then run `git pull` and start the stack again with `up
 
 ## Known limitations
 
-- Safari, iOS and files other than MP3 have a short gap between tracks.
+- In a browser, Safari, iOS and files other than MP3 have a short gap between tracks.
 - There are no playlists in the app.
 - The spectrum shows on desktop only, because it can stop background playback on phones. The equalizer works on phones too, but with it on, playback may stop when the screen locks.
 - Even loudness needs ReplayGain tags in the files, and does nothing on iPhones and iPads, where a page can't set the volume.
