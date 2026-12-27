@@ -32,6 +32,14 @@ try {
     const k = m.t === 'audio' ? m.e : m.t
     heard[k] = (heard[k] ?? 0) + 1
   })
+  // Search, and the page it leads to: WebKit once went straight back from there.
+  await until('the search button', () => find('button[aria-keyshortcuts="/"]')).then((b) => b.click())
+  fill(await until('the search field', () => find('dialog input')), 'velvet')
+  await until('a result', () => find('dialog [role=option]'))
+  find('dialog input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+  await sleep(1000)
+  if (!/^#\/(artist|album)\//.test(location.hash)) throw new Error(`search led to ${location.hash || 'nowhere'}`)
+  await report('searched', { address: location.hash })
   location.hash = '#/album/al1'
   const play = await until('a play button', () => [...document.querySelectorAll('main button')].find((b) => /^play/i.test(b.getAttribute('aria-label') || b.innerText)))
   play.click()

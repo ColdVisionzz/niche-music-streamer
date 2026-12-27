@@ -85,6 +85,8 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   useEffect(() => {
     opener.current = document.activeElement as HTMLElement | null
     ref.current?.showModal()
+    // After the letter that opened it. WebKit puts the caret before it, and the next ones too.
+    input.current?.setSelectionRange(initial.length, initial.length)
     return () => opener.current?.focus?.({ preventScroll: true })
   }, [])
 

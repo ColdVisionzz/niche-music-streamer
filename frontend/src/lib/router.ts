@@ -142,5 +142,10 @@ export function useBackCloses(close: () => void) {
       setTimeout(() => !live.current && (history.state as { overlay?: number } | null)?.overlay === id.current && history.back())
     }
   }, [])
-  return (path: string) => location.replace('#' + path)
+  // Not location.replace: WebKit (Safari, the app on Linux and Mac) does that later and with the
+  // overlay's state still on the entry, so the clean-up above would go back from the new page.
+  return (path: string) => {
+    history.replaceState(null, '', '#' + path)
+    dispatchEvent(new HashChangeEvent('hashchange'))
+  }
 }
