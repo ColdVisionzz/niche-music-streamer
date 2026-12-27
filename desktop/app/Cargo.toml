@@ -14,6 +14,7 @@ tauri-build = "2"
 
 [dependencies]
 base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png", "webp"] }
 niche-audio = { path = "../audio" }
 keyring = "4"
 opener = "0.9"
