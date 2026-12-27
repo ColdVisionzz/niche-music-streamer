@@ -53,7 +53,7 @@ pub async fn respond(app: &App, req: Request<Vec<u8>>) -> Answer {
 
 /// The port of lib/native.ts. One call at a time, each with all there is to say: calls side by side could overtake each other.
 fn script(app: &App) -> String {
-    let about = json!({ "server": app.server(), "session": app.memory.sign_in(), "version": env!("CARGO_PKG_VERSION") });
+    let about = json!({ "server": app.server(), "session": app.memory.sign_in(), "version": app.version() });
     // As JSON it is a JavaScript value; nothing in it can end the script, which is a file of its own.
     format!(
         r"(() => {{

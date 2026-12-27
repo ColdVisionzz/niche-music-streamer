@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
         })
         addWebView()
         app.downloads.listener = { m -> runOnUiThread { tell(m) } }
+        app.updates.listener = { tellUpdate() }
         app.playback.control = { action, at -> runOnUiThread { tell(JSONObject().put("t", "action").put("action", action).put("seekTime", at)) } }
         // The page has a history entry per page and per open sheet. At its start, back leaves the music playing.
         onBackPressedDispatcher.addCallback(this) { if (web.canGoBack()) web.goBack() else moveTaskToBack(true) }
@@ -158,10 +159,16 @@ class MainActivity : ComponentActivity() {
         if (::web.isInitialized) web.url?.let { Uri.parse(it).encodedFragment }?.let { out.putString("route", "#$it") }
     }
 
+    override fun onStart() {
+        super.onStart()
+        app.updates.look()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         if (!::web.isInitialized) return
         app.downloads.listener = null
+        app.updates.listener = null
         app.playback.control = { _, _ -> }
         app.playback.stop()
         web.destroy()
@@ -171,6 +178,10 @@ class MainActivity : ComponentActivity() {
 
     private fun tell(m: JSONObject) = page?.postMessage(m.toString())
     private fun reply(m: JSONObject, value: Any?) = runOnUiThread { tell(JSONObject().put("t", "reply").put("id", m.getInt("id")).put("value", value ?: JSONObject.NULL)) }
+
+    private fun tellUpdate() {
+        app.updates.newer?.let { tell(JSONObject().put("t", "update").put("kind", "app").put("version", it)) }
+    }
 
     private fun hear(m: JSONObject) {
         val downloads = app.downloads
@@ -193,6 +204,8 @@ class MainActivity : ComponentActivity() {
             "clear" -> background { downloads.clear() }
             "copy" -> getSystemService<ClipboardManager>()!!.setPrimaryClip(ClipData.newPlainText("niche", m.getString("text")))
             "share" -> share(m)
+            "updates" -> tellUpdate() // it has just begun, and listens now
+            "update" -> app.updates.newer?.let { browse(Uri.parse(Updates.apk(it))) }
             "connect" -> thread {
                 try {
                     val found = Server.find(m.getString("address"))
@@ -240,6 +253,13 @@ class MainActivity : ComponentActivity() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    private fun browse(url: Uri) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: ActivityNotFoundException) {
+        }
+    }
+
     private fun share(m: JSONObject) {
         val folder = File(cacheDir, "share").apply { mkdirs() }
         val file = File(folder, m.getString("name").replace(Regex("[^A-Za-z0-9._-]"), "_"))
@@ -258,11 +278,7 @@ class MainActivity : ComponentActivity() {
         /** Last.fm, MusicBrainz and the like open in the browser. */
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (originOf(request.url) == origin) return false
-            if (request.url.scheme in listOf("http", "https", "mailto"))
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                } catch (_: ActivityNotFoundException) {
-                }
+            if (request.url.scheme in listOf("http", "https", "mailto")) browse(request.url)
             return true
         }
 

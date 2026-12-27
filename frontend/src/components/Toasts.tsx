@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { cx } from '../lib/format'
+import { updates, updateText } from '../lib/update'
 import s from './Shell.module.css'
 
 /** A toast's one button, e.g. undo. */
@@ -21,6 +22,31 @@ export function Toasts({ toasts, dismiss }: { toasts: Toast[]; dismiss: (id: num
       {toasts.map((t) => (
         <ToastItem key={t.id} t={t} dismiss={dismiss} />
       ))}
+      <UpdateNotice />
+    </div>
+  )
+}
+
+/** A newer app or newer screens (lib/update.ts). It waits for an answer: nothing restarts by itself. */
+function UpdateNotice() {
+  const now = useSyncExternalStore(updates.subscribe, updates.get)
+  if (!now) return null
+  const { message, button } = updateText(now.update, now.asked)
+  return (
+    <div className={cx(s.toast, s.toastWithAction, now.update.kind === 'failed' && s.toastError)}>
+      {message}
+      {!now.asked && (
+        <span className={s.toastActions}>
+          <button className={cx(s.toastAction, button && s.toastLater)} onClick={updates.later}>
+            {button ? 'later' : 'ok'}
+          </button>
+          {button && (
+            <button className={s.toastAction} onClick={updates.take}>
+              {button}
+            </button>
+          )}
+        </span>
+      )}
     </div>
   )
 }

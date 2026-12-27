@@ -1,5 +1,6 @@
 // A server for the app to talk to: the fake library of scripts/ui-harness.mjs, over HTTP, with short songs.
 // What page.js reports is printed. usage: node mock.mjs [port]
+// UPDATES=<folder> is served at /updates/, for update.mjs; SCREENS=<folder> as the server's own frontend.
 import fs from 'fs'
 import http from 'http'
 import os from 'os'
@@ -16,6 +17,7 @@ const SECONDS = 12
 const song = lib.wav(SECONDS, 44100, (t) => Math.sin(2 * Math.PI * 330 * t) * 0.2)
 const short = (o) => JSON.stringify(o, (k, v) => (k === 'duration' ? SECONDS : k === 'suffix' ? 'wav' : v))
 const start = Date.now()
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' }
 
 http
   .createServer(async (req, res) => {
@@ -53,6 +55,11 @@ http
       if (p === 'later') return json({ version: 1, albums: lib.LATER })
       if (p === 'handoff') return json({})
       return json(lib.niche(p, u.searchParams))
+    }
+    for (const [at, dir] of [['/updates/', process.env.UPDATES], ['/', process.env.SCREENS]]) {
+      if (!dir || !u.pathname.startsWith(at)) continue
+      const file = path.join(dir, u.pathname.slice(at.length) || 'index.html')
+      if (fs.existsSync(file)) return res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' }), res.end(fs.readFileSync(file))
     }
     res.writeHead(404).end()
   })

@@ -18,7 +18,7 @@ document.addEventListener('visibilitychange', () => report('visibility', { is: d
 try {
   await until('a page', () => find('input[type=password]') || find('main h1, main h2'))
   const asked = !!find('input[type=password]')
-  await report('start', { address: location.href, agent: navigator.userAgent, asked })
+  await report('start', { address: location.href, agent: navigator.userAgent, version: NicheNative.desktop.version, built: (await (await fetch('/shell.json')).json()).built, asked })
   if (asked) {
     fill(find('input[autocomplete=username]'), 'owner')
     fill(find('input[type=password]'), 'x')
@@ -32,6 +32,14 @@ try {
     const k = m.t === 'audio' ? m.e : m.t
     heard[k] = (heard[k] ?? 0) + 1
   })
+  // Search, and the page it leads to: WebKit once went straight back from there.
+  await until('the search button', () => find('button[aria-keyshortcuts="/"]')).then((b) => b.click())
+  fill(await until('the search field', () => find('dialog input')), 'velvet')
+  await until('a result', () => find('dialog [role=option]'))
+  find('dialog input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+  await sleep(1000)
+  if (!/^#\/(artist|album)\//.test(location.hash)) throw new Error(`search led to ${location.hash || 'nowhere'}`)
+  await report('searched', { address: location.hash })
   location.hash = '#/album/al1'
   const play = await until('a play button', () => [...document.querySelectorAll('main button')].find((b) => /^play/i.test(b.getAttribute('aria-label') || b.innerText)))
   play.click()
@@ -39,6 +47,12 @@ try {
   for (let i = 0; ; i++, await sleep(1000)) {
     if (document.title === was && i % 10) continue
     was = document.title
+    // A newer version is on offer: yes, once this one has played a little.
+    const yes = [...document.querySelectorAll('[role=status] button')].find((b) => /^(restart|reload|get it)$/.test(b.innerText))
+    if (yes && heard.time > 8) {
+      await report('updating', { notice: yes.closest('[role=status]').innerText })
+      yes.click()
+    }
     await report('now', { title: was, visible: document.visibilityState, letters: document.body.innerText.length, heard: { ...heard } })
   }
 } catch (e) {

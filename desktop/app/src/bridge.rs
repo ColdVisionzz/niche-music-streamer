@@ -13,6 +13,7 @@ use crate::App;
 use crate::downloads::Wanted;
 use crate::media::{Say, Song as Playing};
 use crate::server::{self, Song};
+use crate::updates;
 
 #[derive(Deserialize)]
 #[serde(tag = "t", rename_all = "camelCase")]
@@ -50,6 +51,10 @@ pub enum FromPage {
     Bars {
         light: bool,
     },
+    /// A page is there to hear of a newer version (updates.rs).
+    Updates,
+    /// Yes to the one it was told of.
+    Update,
     // --- only here ---
     /// Who is signed in, to keep; null for nobody.
     Session {
@@ -174,9 +179,9 @@ fn obey(app: &App, m: FromPage) {
             tauri::async_runtime::spawn(async move {
                 match server::find(&app.client, &address).await {
                     Ok(origin) => {
-                        app.set_server(Some(origin.clone()));
+                        app.set_server(Some(origin));
                         app.reload();
-                        app.web.update(&app.client, &origin).await;
+                        updates::screens(&app).await;
                     }
                     Err(why) => app.reply(id, Err(why)),
                 }
@@ -198,6 +203,8 @@ fn obey(app: &App, m: FromPage) {
         }
         FromPage::Position { duration, position, rate } => app.say(Say::Position { duration, position, rate }),
         FromPage::Bars { light } => app.paint(light),
+        FromPage::Updates => updates::offer(app),
+        FromPage::Update => updates::take(app),
         FromPage::Session { session } => app.memory.set_sign_in(session.as_ref()),
         FromPage::Load { deck, key, url, at } => {
             if let Some(media) = song(app, &url) {

@@ -38,6 +38,8 @@ import { HandoffKeeper } from './components/Handoff'
 import { LaterKeeper } from './components/Later'
 import { NotesKeeper } from './components/Notes'
 
+const NONE: Toast[] = []
+
 export function App() {
   const [creds, setCreds] = useState(loadSession)
   const [reason, setReason] = useState<string>()
@@ -68,14 +70,18 @@ export function App() {
 
   if (!creds)
     return (
-      <LoginView
-        notice={reason}
-        onSignedIn={(c, stay) => {
-          saveSession(c, stay)
-          setReason(undefined)
-          setCreds(c)
-        }}
-      />
+      <>
+        <LoginView
+          notice={reason}
+          onSignedIn={(c, stay) => {
+            saveSession(c, stay)
+            setReason(undefined)
+            setCreds(c)
+          }}
+        />
+        {/* For the notice of a newer app: it may be what makes signing in work again. */}
+        <Toasts toasts={NONE} dismiss={() => {}} />
+      </>
     )
   return <SignedIn key={creds.token} creds={creds} signOut={signOut} />
 }

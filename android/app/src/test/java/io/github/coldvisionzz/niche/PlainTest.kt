@@ -20,6 +20,19 @@ class PlainTest {
         assertEquals(false, Server.atHome("172.32.0.1"))
     }
 
+    @Test fun `a newer version, number by number`() {
+        assertEquals(true, Updates.isNewer("0.1.2", "0.1.0"))
+        assertEquals(true, Updates.isNewer("0.10.0", "0.9.9"))
+        assertEquals(true, Updates.isNewer("1.0.0", "0.99.99"))
+        assertEquals(false, Updates.isNewer("0.1.0", "0.1.0"))
+        assertEquals(false, Updates.isNewer("0.1.9", "0.2.0"))
+        for (odd in listOf("", "1.0", "1.0.0.0", "v1.0.0", "1.0.0-beta", "1.0.0\n", " 1.0.0", "1.0.0/../../x", "١.٠.٠", "99999999999.0.0")) assertEquals(odd, false, Updates.isNewer(odd, "0.1.0"))
+    }
+
+    @Test fun `where its APK is`() {
+        assertEquals("https://github.com/ColdVisionzz/niche-music-streamer/releases/download/v0.1.2/niche-0.1.2.apk", Updates.apk("0.1.2"))
+    }
+
     @Test fun `ranges of a kept song`() {
         assertEquals(null, Local.rangeOf(null, 100))
         assertEquals(0L..99L, Local.rangeOf("bytes=0-", 100))

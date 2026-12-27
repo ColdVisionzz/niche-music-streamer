@@ -33,9 +33,9 @@ impl Tray {
         // In a Mac's menu bar an icon is a shape in the bar's own colour, and any click opens its menu.
         let mac = cfg!(target_os = "macos");
         let picture: &[u8] = if mac { include_bytes!("../icons/menubar.png") } else { include_bytes!("../icons/tray.png") };
-        let icon = TrayIconBuilder::with_id("niche")
-            .icon(tauri::image::Image::from_bytes(picture)?)
-            .icon_as_template(mac)
+        let picture = tauri::image::Image::from_bytes(picture)?;
+        let icon = TrayIconBuilder::with_id("niche");
+        let icon = if mac { icon.icon_templated(picture) } else { icon.icon(picture) }
             .tooltip("niche")
             .menu(&menu)
             .show_menu_on_left_click(mac)

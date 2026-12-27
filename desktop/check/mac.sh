@@ -32,6 +32,7 @@ sleep 1
 
 start
 wait_for '"signed in"'; ok "signs in" $?
+wait_for '"searched"'; ok "searches" $?
 wait_for '"now".*"time":'; ok "plays" $?
 sleep 20; shot playing
 [ "$(grep '"now"' "$out/mock.log" | grep -o '"title":"[^"]*' | sort -u | wc -l)" -ge 2 ]; ok "goes on to the next song" $?
