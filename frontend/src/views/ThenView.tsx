@@ -6,6 +6,7 @@ import * as I from '../components/Icons'
 import { usePlayTrack } from '../components/RecentScrobbles'
 import lib from '../components/Library.module.css'
 import lf from '../components/Lastfm.module.css'
+import { useCredits } from '../lib/credits'
 import { cx, formatPlays, plural } from '../lib/format'
 import type { HomeItem } from '../lib/home'
 import { useLibrary } from '../lib/library'
@@ -14,7 +15,7 @@ import { noted } from '../lib/queueOrigin'
 import { href } from '../lib/router'
 import { usePlayHistory } from '../lib/scrobbles'
 import { loadSongs } from '../lib/songs'
-import { topItems, type Scrobble } from '../lib/stats'
+import { topItems, type As, type Scrobble } from '../lib/stats'
 import { beside, dayOf, lookBack, monthOf, playAgain, someMonth, whenOf, yearRows, type When } from '../lib/then'
 import { usePlayer } from '../player/PlayerContext'
 import s from './Then.module.css'
@@ -65,20 +66,21 @@ function Then({ rows, when, now }: { rows: Scrobble[]; when: When; now: Date }) 
   const { playSongs } = usePlayer()
   const { albums } = useLibrary()
   const [busy, setBusy] = useState(false)
+  const as = useCredits(rows)
   const then = useMemo(() => lookBack(rows, when, now.getTime() / 1000), [rows, when.key, now])
   const before = useMemo(() => beside(when, -1, rows), [rows, when.key])
   const after = useMemo(() => beside(when, 1, rows), [rows, when.key])
   const elsewhere = useMemo(() => someMonth(rows, now, Math.random, when.key), [rows, now, when.key])
   const findAlbum = useMemo(() => albumFinder(albums ?? []), [albums])
   const findArtist = useMemo(() => artistFinder(albums ?? []), [albums])
-  const counts = useMemo(() => (['artist', 'album', 'track'] as const).map((d) => topItems(then.rows, d, Infinity).length), [then])
+  const counts = useMemo(() => (['artist', 'album', 'track'] as const).map((d) => topItems(then.rows, d, Infinity, as).length), [then, as])
   const strip = useMemo(
     () =>
-      topItems(then.rows, 'album', 60).flatMap(({ artist, title, total }): HomeItem[] => {
+      topItems(then.rows, 'album', 60, as).flatMap(({ artist, title, total }): HomeItem[] => {
         const album = findAlbum(artist, title)
         return album ? [{ album, note: formatPlays(total) ?? '' }] : []
       }),
-    [then, findAlbum],
+    [then, findAlbum, as],
   )
   const seen = new Set<string>()
   const cards = strip.filter((i) => !seen.has(i.album.id) && seen.add(i.album.id)).slice(0, 20)
@@ -160,7 +162,7 @@ function Then({ rows, when, now }: { rows: Scrobble[]; when: When; now: Date }) 
         <>
           {cards.length > 0 && <AlbumStrip id="then-albums" label="albums" items={cards} eager={6} />}
           <div className={s.columns}>
-            <Songs then={then.rows} findAlbum={findAlbum} isDay={isDay} />
+            <Songs then={then.rows} as={as} findAlbum={findAlbum} isDay={isDay} />
             {(met.length > 0 || then.left.length > 0) && (
               <div className={s.side}>
                 {met.length > 0 && (
@@ -322,15 +324,18 @@ function Days({ rows, when }: { rows: Scrobble[]; when: When }) {
 
 const FIRST = 12
 /** The songs played most, or a day's as they came. */
-function Songs({ then, findAlbum, isDay }: { then: Scrobble[]; findAlbum: ReturnType<typeof albumFinder<NonNullable<ReturnType<typeof useLibrary>['albums']>[number]>>; isDay: boolean }) {
+function Songs({ then, as, findAlbum, isDay }: { then: Scrobble[]; as: As; findAlbum: ReturnType<typeof albumFinder<NonNullable<ReturnType<typeof useLibrary>['albums']>[number]>>; isDay: boolean }) {
   const playTrack = usePlayTrack()
   const [shown, setShown] = useState(FIRST)
   const items = useMemo(
     () =>
       isDay
-        ? [...then].reverse().map((r) => ({ key: String(r.uts) + r.track, artist: r.artist, track: r.track, album: r.album, side: new Date(r.uts * 1000).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) }))
-        : topItems(then, 'track', 100).map((t) => ({ key: t.name, artist: t.artist, track: t.title, album: t.album, side: formatPlays(t.total) ?? '' })),
-    [then, isDay],
+        ? [...then].reverse().map((r) => {
+            const { artist, track, album } = as(r, 'track')
+            return { key: String(r.uts) + r.track, artist, track, album, side: new Date(r.uts * 1000).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) }
+          })
+        : topItems(then, 'track', 100, as).map((t) => ({ key: t.name, artist: t.artist, track: t.title, album: t.album, side: formatPlays(t.total) ?? '' })),
+    [then, isDay, as],
   )
   return (
     <section aria-labelledby="then-songs">

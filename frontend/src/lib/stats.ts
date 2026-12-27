@@ -54,7 +54,7 @@ export function itemName(s: Scrobble, dim: Dimension): string {
 
 /** The row a play counts as in a list, so one song credited in two ways is one entry (lib/credits.ts). */
 export type As = (s: Scrobble, dim: Dimension) => Scrobble
-const asIs: As = (s) => s
+export const asIs: As = (s) => s
 
 export interface TopItem {
   name: string

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import type { Album, Song } from '../api/subsonic'
 import { combineCredits } from './credits'
 import { buildBuckets, periodStats, topItems, type Scrobble } from './stats'
+import { wrapped } from './wrapped'
 
 let uts = 1_700_000_000
 const plays = (n: number, artist: string, album: string, track: string): Scrobble[] => Array.from({ length: n }, () => ({ uts: uts++, artist, album, track }))
@@ -12,6 +14,23 @@ describe('combineCredits', () => {
   it('one song or album credited in several ways is one entry, named as it was played most', () => {
     expect(top(rows, 'track')).toEqual([['Ann', 'heat', 9], ['Cat', 'Heat', 2]])
     expect(top(rows, 'album')).toEqual([['Ann', 'Heat', 8], ['Cat', 'Heat', 2], ['Ann & Bob', '(no album)', 1]])
+  })
+
+  const albums: Album[] = [{ id: 'h', name: 'HEAT', artist: 'Ann & Bob', songCount: 1, duration: 1 }]
+  const songs: Song[] = [{ id: 's', title: 'HEAT', album: 'HEAT', albumId: 'h', artist: 'Ann & Bob', duration: 1 }]
+
+  it('is named as the library has it, so a guest most plays left out is there', () => {
+    const as = combineCredits(rows, albums, songs)
+    expect(topItems(rows, 'track', 1, as)[0]).toMatchObject({ artist: 'Ann & Bob', title: 'HEAT', total: 9 })
+    expect(topItems(rows, 'album', 1, as)[0]).toMatchObject({ artist: 'Ann & Bob', title: 'HEAT', total: 8 })
+    expect(topItems(rows, 'track', 2, as)[1]).toMatchObject({ artist: 'Cat', total: 2 })
+  })
+
+  it('wrapped counts every credit of a song, an album and the song of a day', () => {
+    const w = wrapped(rows, new Date(rows[0]!.uts * 1000).getFullYear(), (r) => (r.album && r.artist !== 'Cat' ? 'h' : undefined), () => 1, undefined, combineCredits(rows, albums, songs))
+    expect(w.topSongs[0]).toEqual({ artist: 'Ann & Bob', track: 'HEAT', plays: 9, albumId: 'h' })
+    expect(w.topAlbums[0]).toEqual({ artist: 'Ann & Bob', album: 'HEAT', plays: 8, albumId: 'h' })
+    expect(w.loopDay).toMatchObject({ song: { artist: 'Ann & Bob' }, count: 9 })
   })
 
   it('artists stay as they are credited', () => {

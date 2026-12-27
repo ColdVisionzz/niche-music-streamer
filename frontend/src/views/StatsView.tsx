@@ -5,7 +5,7 @@ import { useLibrary } from '../lib/library'
 import { usePlayHistory } from '../lib/scrobbles'
 import { useAllSongs } from '../lib/songs'
 import { songSeconds } from '../lib/playcounts'
-import { combineCredits } from '../lib/credits'
+import { useCredits } from '../lib/credits'
 import { albumFinder, artistFinder } from '../lib/normalise'
 import { href, navigate } from '../lib/router'
 import { cx } from '../lib/format'
@@ -139,7 +139,7 @@ export function StatsView() {
 export function Stats({ rows, period }: { rows: Scrobble[]; period?: Period }) {
   const own = usePeriod()
   const [days, pick] = period ?? own
-  const as = useMemo(() => combineCredits(rows), [rows])
+  const as = useCredits(rows)
   const stats = useMemo(() => periodStats(rows, days, Date.now() / 1000, as), [rows, days, as])
 
   return (
