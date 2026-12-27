@@ -142,8 +142,9 @@ function sum(rows: CountRow[]): TrackStat {
 }
 
 /** The album, the same for every edition of it; the artist is compared on its own. */
-const albumKey = (album: string) => normalise('', withoutEdition(album) || album)
-const artistKeys = (artists: string[]) => new Set(artists.flatMap(creditedArtists).map((a) => normalise(a, '')))
+export const albumKey = (album: string) => normalise('', withoutEdition(album) || album)
+/** Every credited artist, as keys to compare. */
+export const artistKeys = (artists: string[]) => new Set(artists.flatMap(creditedArtists).map((a) => normalise(a, '')))
 
 /**
  * Play lookup for songs. Rows are keyed by artist and title (see trackKeys).
@@ -152,7 +153,7 @@ const artistKeys = (artists: string[]) => new Set(artists.flatMap(creditedArtist
  *
  * Players credit one song differently ("A" on the phone, "A & B" on the computer),
  * so rows of the same title and album that share an artist with the song are added too: an album counts
- * them all. The album has to agree, or an "Intro" with a guest would count for the one without.
+ * them all, and so do that credit's plays without an album. The album has to agree, or an "Intro" with a guest would count for the one without.
  */
 export function trackStats(rows: CountRow[]): (song: Asked) => TrackStat | undefined {
   const exact = new Map<string, CountRow[]>()
@@ -191,7 +192,14 @@ export function trackStats(rows: CountRow[]): (song: Asked) => TrackStat | undef
     if (!rest?.length) return sum(mine)
     const album = albumKey(song.album!)
     const names = artistKeys(artists)
-    return sum([...mine, ...rest.filter((r) => albumKey(r.album!) === album && [...artistKeys([r.artist])].some((a) => names.has(a)))])
+    const all = new Set(mine)
+    for (const r of rest) {
+      if (albumKey(r.album!) !== album || ![...artistKeys([r.artist])].some((a) => names.has(a))) continue
+      all.add(r)
+      // Its plays logged without an album are the same song.
+      for (const x of exact.get(trackKeys(r.artist, r.name).exact)!) if (!x.album) all.add(x)
+    }
+    return sum([...all])
   }
 }
 

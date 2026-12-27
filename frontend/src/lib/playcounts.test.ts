@@ -90,9 +90,11 @@ describe('trackStats', () => {
       { artist: 'A & B', album: 'Two', name: 'Intro', playcount: 4 },
       { artist: 'A & B', album: 'One (Deluxe)', name: 'Intro', playcount: 2 },
       { artist: 'A & B', album: 'One', name: 'Intro (Live)', playcount: 1 },
+      { artist: 'A & B', album: '', name: 'Intro', playcount: 3 },
+      { artist: 'A & D', album: '', name: 'Intro', playcount: 20 },
       { artist: 'C', album: 'One', name: 'Intro', playcount: 50 },
     ])
-    expect(count({ artist: 'A', title: 'Intro', album: 'One' })).toBe(12)
+    expect(count({ artist: 'A', title: 'Intro', album: 'One' })).toBe(15)
     expect(count({ artist: 'A & B', title: 'Intro (Live)', album: 'One' })).toBe(1)
   })
 
