@@ -1,5 +1,5 @@
 //! The system's own controls: media keys and what shows the song beside the clock. MPRIS on Linux
-//! (mpris.rs), the media controls of Windows through souvlaki (smtc.rs). On a thread of its own, since
+//! (mpris.rs), those of Windows and macOS through souvlaki (flyout.rs). On a thread of its own, since
 //! the picture may have to come from the server first.
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -10,10 +10,10 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 
 use crate::App;
+#[cfg(any(windows, target_os = "macos"))]
+use crate::flyout::Controls;
 #[cfg(target_os = "linux")]
 use crate::mpris::Controls;
-#[cfg(windows)]
-use crate::smtc::Controls;
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct Song {
