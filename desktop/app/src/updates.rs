@@ -123,7 +123,6 @@ fn install(app: &App, newer: Newer) {
 
 #[cfg(target_os = "linux")]
 async fn look(app: &App) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    use tauri::Manager;
     // The same address as elsewhere, from tauri.conf.json.
     let config = app.handle.config().plugins.0.get("updater").and_then(|u| u["endpoints"][0].as_str()).ok_or("no address")?;
     // Unlike the client for the server this one follows GitHub to where it keeps the files.
