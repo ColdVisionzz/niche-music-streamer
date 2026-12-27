@@ -14,7 +14,7 @@ import { makeAudio, NativeFeed, type Feed, type NativeAudio } from './nativeAudi
 import { desktopApp } from '../lib/desktop'
 import { moveInQueue, queuedByHand } from './queue'
 import { isManual } from '../lib/queueOrigin'
-import { positionOf } from './position'
+import { positionStore } from './position'
 import { nextIndex, prevIndex, shouldPreload } from './schedule'
 import { mediaArtwork } from './artwork'
 import { ScrobbleTracker } from './scrobble'
@@ -90,15 +90,8 @@ export function usePlayer() {
 /** Current position, read straight from the audio element so only subscribers re-render. */
 export function usePlaybackTime(): { position: number; duration: number } {
   const { audio, current, trackStart, waiting, broken } = usePlayer()
-  const position = useSyncExternalStore(
-    (cb) => {
-      if (!audio) return () => {}
-      const events = ['timeupdate', 'seeking', 'emptied', 'loadedmetadata']
-      events.forEach((e) => audio.addEventListener(e, cb))
-      return () => events.forEach((e) => audio.removeEventListener(e, cb))
-    },
-    () => positionOf({ audio, trackStart, waiting, broken }),
-  )
+  const store = useMemo(() => positionStore({ audio, trackStart, waiting, broken }), [audio, trackStart, waiting, broken])
+  const position = useSyncExternalStore(store.subscribe, store.get)
   return { position, duration: current?.duration || audio?.duration || 0 }
 }
 
