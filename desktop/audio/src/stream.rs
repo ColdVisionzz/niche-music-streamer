@@ -25,6 +25,12 @@ pub enum FetchError {
     /// The connection.
     Broken(String),
 }
+impl std::fmt::Display for FetchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (FetchError::Refused(why) | FetchError::Broken(why)) = self;
+        f.write_str(why)
+    }
+}
 
 /// Where the bytes come from. `to` is exclusive; None is up to the end.
 pub trait Fetch: Send + Sync {

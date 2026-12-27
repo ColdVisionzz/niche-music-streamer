@@ -6,9 +6,13 @@
 mod bridge;
 mod downloads;
 mod media;
+#[cfg(target_os = "linux")]
+mod mpris;
 mod pages;
 mod server;
 mod session;
+#[cfg(windows)]
+mod smtc;
 mod tray;
 mod web;
 
@@ -123,6 +127,13 @@ impl Parts {
 
     pub fn toggle(&self) {
         self.act(if self.playing() { "pause" } else { "play" }, None);
+    }
+
+    /// The page's own "play" is a toggle: not while it plays.
+    pub fn play(&self) {
+        if !self.playing() {
+            self.act("play", None);
+        }
     }
 
     /// The song's picture as a file, for the system's controls.

@@ -156,6 +156,11 @@ fn decode(shared: &Shared, media: &Media) {
         // The jump broke off the opening. From the top, then.
         Err(_) if shared.stop.swap(false, Ordering::Relaxed) => return decode(shared, media),
         Err(e) => {
+            // A download that broke off reads as a file that makes no sense. That it did is the better reason.
+            let e = match media {
+                Media::Stream(s) => s.error().map_or(e, |f| f.to_string()),
+                Media::File(_) => e,
+            };
             shared.lock().error = Some(e);
             return;
         }

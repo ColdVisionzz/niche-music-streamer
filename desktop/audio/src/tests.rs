@@ -413,3 +413,11 @@ fn a_song_plays_while_it_comes_in() {
     assert!(matches!(p.events[0], (_, Event::Waiting { .. })), "{:?}", p.events);
     assert!(p.events.iter().any(|(_, e)| matches!(e, Event::Playing { at, .. } if (at - 0.4).abs() < 1e-3)), "{:?}", p.events);
 }
+
+#[test]
+fn a_jump_in_a_song_it_has_left_is_told() {
+    let mut p = Player::new(44100);
+    p.load(&["a.flac", "b.flac"]).frames(HALF + 5000);
+    p.send(Cmd::Seek { deck: 0, key: 1, at: 0.2 }).frames(256);
+    assert!(p.events.iter().any(|(_, e)| *e == Event::Gone { deck: 0, key: 1 }), "{:?}", p.events);
+}
