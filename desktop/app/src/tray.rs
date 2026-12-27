@@ -30,11 +30,15 @@ impl Tray {
                 &item("quit", "quit", true)?,
             ],
         )?;
+        // In a Mac's menu bar an icon is a shape in the bar's own colour, and any click opens its menu.
+        let mac = cfg!(target_os = "macos");
+        let picture: &[u8] = if mac { include_bytes!("../icons/menubar.png") } else { include_bytes!("../icons/tray.png") };
         let icon = TrayIconBuilder::with_id("niche")
-            .icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
+            .icon(tauri::image::Image::from_bytes(picture)?)
+            .icon_as_template(mac)
             .tooltip("niche")
             .menu(&menu)
-            .show_menu_on_left_click(false)
+            .show_menu_on_left_click(mac)
             .on_menu_event(|app, e| {
                 let app = app.state::<App>();
                 match e.id.as_ref() {
@@ -46,8 +50,8 @@ impl Tray {
                     _ => {}
                 }
             })
-            .on_tray_icon_event(|icon, e| {
-                if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+            .on_tray_icon_event(move |icon, e| {
+                if !mac && let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
                     icon.app_handle().state::<App>().show();
                 }
             })

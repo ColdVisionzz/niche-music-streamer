@@ -1,5 +1,5 @@
 //! What the app remembers between starts: the server in a plain file, and the sign-in where the system
-//! keeps secrets (Credential Manager on Windows, the Secret Service on Linux). It is the token the page
+//! keeps secrets (Credential Manager on Windows, the Keychain on a Mac, the Secret Service on Linux). It is the token the page
 //! made (frontend/src/session.ts), not the password, but as good as one for this server.
 use std::fs;
 use std::io::Write;
