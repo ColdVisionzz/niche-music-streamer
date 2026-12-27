@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use reqwest::{Client, header};
 use serde::Deserialize;
 use tauri::AppHandle;
+use tauri::async_runtime::Mutex;
 
 /// Must match BRIDGE in frontend/src/lib/native.ts and DESKTOP in frontend/src/lib/desktop.ts.
 pub const BRIDGE: u32 = 1;
@@ -36,11 +37,13 @@ pub struct WebFiles {
     /// A set from the server is in use; else the app's own.
     dir: Option<PathBuf>,
     built: String,
+    updating: Mutex<()>,
 }
 
 impl WebFiles {
     pub fn new(app: &AppHandle, home: &Path) -> WebFiles {
-        let bundled = app.asset_resolver().get("shell.json".into()).and_then(|a| serde_json::from_slice::<Shell>(&a.bytes).ok()).map_or(String::new(), |s| s.built);
+        let bundled =
+            app.asset_resolver().get("shell.json".into()).and_then(|a| serde_json::from_slice::<Shell>(&a.bytes).ok()).map_or(String::new(), |s| s.built);
         let newer = |d: &Path| read_shell(d).filter(|s| s.usable(&bundled)).map(|s| s.built);
         let (dir, next) = (home.join("web"), home.join("web.next"));
         if newer(&next).is_some() {
@@ -52,7 +55,7 @@ impl WebFiles {
         if updated.is_none() {
             let _ = fs::remove_dir_all(&dir); // the app itself was updated since
         }
-        WebFiles { app: app.clone(), home: home.into(), dir: updated.is_some().then_some(dir), built: updated.unwrap_or(bundled) }
+        WebFiles { app: app.clone(), home: home.into(), dir: updated.is_some().then_some(dir), built: updated.unwrap_or(bundled), updating: Mutex::default() }
     }
 
     /// A file of the frontend by its URL path, "/" being the page.
@@ -64,12 +67,20 @@ impl WebFiles {
         match &self.dir {
             Some(d) => fs::read(d.join(&name[1..])).ok(),
             // The resolver answers with the page for a name it doesn't know.
-            None => self.app.asset_resolver().iter().any(|(n, _)| n.trim_start_matches('/') == &name[1..]).then(|| self.app.asset_resolver().get(name[1..].into()))?.map(|a| a.bytes),
+            None => self
+                .app
+                .asset_resolver()
+                .iter()
+                .any(|(n, _)| n.trim_start_matches('/') == &name[1..])
+                .then(|| self.app.asset_resolver().get(name[1..].into()))?
+                .map(|a| a.bytes),
         }
     }
 
     /// Fetches the server's build if it is newer, for the next start.
     pub async fn update(&self, client: &Client, server: &str) {
+        // Two would write over each other.
+        let Ok(_only) = self.updating.try_lock() else { return };
         if let Err(e) = self.try_update(client, server).await {
             eprintln!("niche: no update of the frontend: {e}");
         }
@@ -121,7 +132,11 @@ async fn get(client: &Client, server: &str, path: &str) -> Result<Vec<u8>, Strin
 
 /// A plain path below the root, on every system.
 fn safe(path: &str) -> bool {
-    path.len() > 1 && path.starts_with('/') && !path.contains("..") && !path.contains("//") && path.bytes().all(|b| b.is_ascii_alphanumeric() || b"._/-".contains(&b))
+    path.len() > 1
+        && path.starts_with('/')
+        && !path.contains("..")
+        && !path.contains("//")
+        && path.bytes().all(|b| b.is_ascii_alphanumeric() || b"._/-".contains(&b))
 }
 
 pub fn type_of(path: &str) -> &'static str {

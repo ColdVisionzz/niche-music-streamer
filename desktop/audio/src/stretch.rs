@@ -74,7 +74,9 @@ impl Stretch {
             }
             dot / power.sqrt()
         };
-        let pick = |range: std::ops::RangeInclusive<usize>, by: usize, step: usize| range.step_by(by).map(|x| (x, score(x, step))).max_by(|a, b| a.1.total_cmp(&b.1)).map_or(at, |x| x.0);
+        let pick = |range: std::ops::RangeInclusive<usize>, by: usize, step: usize| {
+            range.step_by(by).map(|x| (x, score(x, step))).max_by(|a, b| a.1.total_cmp(&b.1)).map_or(at, |x| x.0)
+        };
         // Roughly first, then to the sample.
         let near = pick(at.saturating_sub(self.reach)..=at + self.reach, 4, 4);
         pick(near.saturating_sub(4)..=near + 4, 1, 1)

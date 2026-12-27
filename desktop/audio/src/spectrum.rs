@@ -20,7 +20,12 @@ pub struct Spectrum {
 impl Spectrum {
     pub fn new() -> Spectrum {
         // Blackman.
-        let window = (0..SIZE).map(|i| { let x = std::f32::consts::TAU * i as f32 / SIZE as f32; 0.42 - 0.5 * x.cos() + 0.08 * (2.0 * x).cos() }).collect();
+        let window = (0..SIZE)
+            .map(|i| {
+                let x = std::f32::consts::TAU * i as f32 / SIZE as f32;
+                0.42 - 0.5 * x.cos() + 0.08 * (2.0 * x).cos()
+            })
+            .collect();
         Spectrum { fft: RealFftPlanner::new().plan_fft_forward(SIZE), window, heard: vec![0.0; SIZE], levels: vec![0.0; SIZE / 2], since: 0 }
     }
 

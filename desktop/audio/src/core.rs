@@ -12,42 +12,106 @@ use crate::track::{Media, Next, Track};
 /// What the page asks for. `deck` and `key` are its own numbers, for a deck and for one load of a song.
 pub enum Cmd {
     /// Plays this and nothing else, from `at` seconds into it, once the deck plays.
-    Load { deck: u32, key: u64, media: Media, at: f64 },
+    Load {
+        deck: u32,
+        key: u64,
+        media: Media,
+        at: f64,
+    },
     /// Follows the last track, without a gap.
-    Chain { deck: u32, key: u64, media: Media },
+    Chain {
+        deck: u32,
+        key: u64,
+        media: Media,
+    },
     /// Drops what follows `key`. If that is playing already, the deck is at its end.
-    Unchain { deck: u32, key: u64 },
+    Unchain {
+        deck: u32,
+        key: u64,
+    },
     /// Goes to `at` in this track, one that waits its turn too. `Gone` when the deck has left it.
-    Seek { deck: u32, key: u64, at: f64 },
-    Play { deck: u32 },
-    Pause { deck: u32 },
-    Volume { deck: u32, gain: f32 },
+    Seek {
+        deck: u32,
+        key: u64,
+        at: f64,
+    },
+    Play {
+        deck: u32,
+    },
+    Pause {
+        deck: u32,
+    },
+    Volume {
+        deck: u32,
+        gain: f32,
+    },
     /// `pitch`: keep it as it is.
-    Speed { deck: u32, speed: f64, pitch: bool },
-    Close { deck: u32 },
+    Speed {
+        deck: u32,
+        speed: f64,
+        pitch: bool,
+    },
+    Close {
+        deck: u32,
+    },
     /// The page is gone, and everything it played with it.
     Reset,
-    Eq { preamp: f64, filters: Vec<Filter> },
-    Spectrum { on: bool },
+    Eq {
+        preamp: f64,
+        filters: Vec<Filter>,
+    },
+    Spectrum {
+        on: bool,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     /// Its sound is heard from here on, after a start, a jump or a wait.
-    Playing { deck: u32, key: u64, at: f64 },
+    Playing {
+        deck: u32,
+        key: u64,
+        at: f64,
+    },
     /// It should play and can't: nothing has arrived.
-    Waiting { deck: u32 },
+    Waiting {
+        deck: u32,
+    },
     /// Where it is, a few times a second. Also when the next track has taken over.
-    Time { deck: u32, key: u64, at: f64 },
-    Ended { deck: u32, key: u64 },
+    Time {
+        deck: u32,
+        key: u64,
+        at: f64,
+    },
+    Ended {
+        deck: u32,
+        key: u64,
+    },
     /// Its length, from the file.
-    Length { deck: u32, key: u64, seconds: f64 },
+    Length {
+        deck: u32,
+        key: u64,
+        seconds: f64,
+    },
     /// All of it has arrived.
-    Loaded { deck: u32, key: u64 },
-    Failed { deck: u32, key: u64, why: String },
+    Loaded {
+        deck: u32,
+        key: u64,
+    },
+    Failed {
+        deck: u32,
+        key: u64,
+        why: String,
+    },
     /// A seek asked for a track that isn't in the line any more: it has to be loaded again.
-    Gone { deck: u32, key: u64 },
-    Spectrum { levels: Vec<u8>, rate: u32 },
+    Gone {
+        deck: u32,
+        key: u64,
+    },
+    Spectrum {
+        levels: Vec<u8>,
+        rate: u32,
+    },
 }
 
 /// Seconds between two Time events.
@@ -190,7 +254,9 @@ impl Deck {
                         // Counted back from the end of what went in, less what the stretch holds back.
                         let step = self.speed / out_rate as f64;
                         let at = match &self.stretch {
-                            Some((_, s)) if self.pitch && self.speed != 1.0 => c.at + ((c.samples.len() / CH) as f64 - s.waiting()) / rate as f64 - made as f64 * step,
+                            Some((_, s)) if self.pitch && self.speed != 1.0 => {
+                                c.at + ((c.samples.len() / CH) as f64 - s.waiting()) / rate as f64 - made as f64 * step
+                            }
                             _ => c.at,
                         };
                         self.spans.push_back(Span { frames: made, key, at: at.max(0.0), step });
@@ -329,7 +395,9 @@ impl Core {
         d.fade(&mut tail);
         d.cut();
         self.tail = tail;
-        self.marks.retain(|(_, e)| !matches!(e, Event::Playing { deck, .. } | Event::Waiting { deck } | Event::Time { deck, .. } | Event::Ended { deck, .. } if *deck == id));
+        self.marks.retain(
+            |(_, e)| !matches!(e, Event::Playing { deck, .. } | Event::Waiting { deck } | Event::Time { deck, .. } | Event::Ended { deck, .. } if *deck == id),
+        );
     }
 
     pub fn apply(&mut self, cmd: Cmd) {

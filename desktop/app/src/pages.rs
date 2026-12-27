@@ -86,8 +86,27 @@ fn script(app: &App) -> String {
 /// Headers that belong to one connection, or that say more than the server needs to know.
 fn passes(name: &header::HeaderName) -> bool {
     let n = name.as_str();
-    !["host", "origin", "referer", "cookie", "user-agent", "connection", "content-length", "accept-encoding", "transfer-encoding", "content-encoding", "keep-alive", "te", "trailer", "upgrade", "set-cookie", "content-security-policy", "strict-transport-security", "x-frame-options"]
-        .contains(&n)
+    ![
+        "host",
+        "origin",
+        "referer",
+        "cookie",
+        "user-agent",
+        "connection",
+        "content-length",
+        "accept-encoding",
+        "transfer-encoding",
+        "content-encoding",
+        "keep-alive",
+        "te",
+        "trailer",
+        "upgrade",
+        "set-cookie",
+        "content-security-policy",
+        "strict-transport-security",
+        "x-frame-options",
+    ]
+    .contains(&n)
         && !n.starts_with("sec-")
         && !n.starts_with("access-control-")
 }
@@ -116,7 +135,13 @@ async fn pass_on(app: &App, req: Request<Vec<u8>>) -> Answer {
 }
 
 fn picture(bytes: Vec<u8>) -> Answer {
-    let kind = if bytes.starts_with(b"RIFF") { "image/webp" } else if bytes.starts_with(b"\x89PNG") { "image/png" } else { "image/jpeg" };
+    let kind = if bytes.starts_with(b"RIFF") {
+        "image/webp"
+    } else if bytes.starts_with(b"\x89PNG") {
+        "image/png"
+    } else {
+        "image/jpeg"
+    };
     let mut res = answer(StatusCode::OK, kind, bytes);
     // By its address it never changes; and the address has the sign-in in it.
     res.headers_mut().insert(header::CACHE_CONTROL, header::HeaderValue::from_static("private, max-age=31536000, immutable"));
@@ -124,7 +149,8 @@ fn picture(bytes: Vec<u8>) -> Answer {
 }
 
 async fn cover(app: &App, req: Request<Vec<u8>>) -> Answer {
-    let q = |k: &str| url::form_urlencoded::parse(req.uri().query().unwrap_or("").as_bytes()).find(|(n, _)| n == k).map_or(String::new(), |(_, v)| v.into_owned());
+    let q =
+        |k: &str| url::form_urlencoded::parse(req.uri().query().unwrap_or("").as_bytes()).find(|(n, _)| n == k).map_or(String::new(), |(_, v)| v.into_owned());
     let (id, size) = (q("id"), q("size"));
     if req.method() != Method::GET {
         return pass_on(app, req).await;

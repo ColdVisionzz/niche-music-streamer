@@ -29,7 +29,13 @@ pub struct Song {
 pub enum Say {
     Song(Song),
     State(String),
-    Position { duration: f64, position: f64, rate: f64 },
+    Position {
+        duration: f64,
+        position: f64,
+        rate: f64,
+    },
+    /// It should play and waits for the network, or it is heard again. From the engine.
+    Stalled(bool),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -49,18 +55,19 @@ pub struct State {
     pub rate: f64,
     /// Another number for each song.
     pub number: u64,
+    stalled: bool,
     /// Where it was, and when.
     at: (f64, Instant),
 }
 
 impl State {
     fn new() -> State {
-        State { song: Song::default(), picture: None, status: Status::Stopped, duration: 0.0, rate: 1.0, number: 0, at: (0.0, Instant::now()) }
+        State { song: Song::default(), picture: None, status: Status::Stopped, duration: 0.0, rate: 1.0, number: 0, stalled: false, at: (0.0, Instant::now()) }
     }
 
     /// Seconds into the song, now. The page only tells of jumps (lib/native.ts).
     pub fn position(&self) -> f64 {
-        let on = if self.status == Status::Playing { self.at.1.elapsed().as_secs_f64() * self.rate } else { 0.0 };
+        let on = if self.status == Status::Playing && !self.stalled { self.at.1.elapsed().as_secs_f64() * self.rate } else { 0.0 };
         let end = if self.duration > 0.0 { self.duration } else { f64::MAX };
         (self.at.0 + on).clamp(0.0, end)
     }
@@ -83,6 +90,14 @@ impl State {
                     _ => Status::Stopped,
                 };
                 Change::Status
+            }
+            Say::Stalled(on) => {
+                if on == self.stalled {
+                    return Change::Nothing;
+                }
+                self.at = (self.position(), Instant::now());
+                self.stalled = on;
+                Change::Position
             }
             Say::Position { duration, position, rate } => {
                 let length = duration != self.duration;
@@ -160,6 +175,11 @@ mod tests {
         s.hear(Say::State("playing".into()));
         thread::sleep(Duration::from_millis(30));
         assert_eq!(s.position(), 100.0); // not past its end
+        s.hear(Say::Position { duration: 100.0, position: 10.0, rate: 1.0 });
+        s.hear(Say::Stalled(true));
+        let there = s.position();
+        thread::sleep(Duration::from_millis(30));
+        assert_eq!(s.position(), there); // nor while nothing is heard
     }
 
     #[test]
