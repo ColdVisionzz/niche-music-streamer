@@ -137,8 +137,9 @@ impl From<PageFilter> for Filter {
 pub type Warmed = Vec<(String, Arc<Stream>)>;
 const WARM_MAX: usize = 8;
 
-/// The one command of the app: everything the page has to say, in order.
-#[tauri::command]
+/// The one command of the app: everything the page has to say, in order. Not on the window's own
+/// thread (`async`): the keyring may ask for its password first.
+#[tauri::command(async)]
 pub fn hear(app: tauri::State<'_, App>, messages: Vec<Value>) {
     for m in messages {
         // One it doesn't know is from a newer page: the rest still counts.
