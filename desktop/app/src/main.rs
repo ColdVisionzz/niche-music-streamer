@@ -149,21 +149,13 @@ impl Parts {
         } else {
             self.web.open(url.path())?
         };
+        let bytes = drawable(bytes)?;
         let dir = self.cache.join("playing");
         // A new name for each: whoever shows it remembers a picture by its name.
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).ok()?;
         let since = std::time::SystemTime::UNIX_EPOCH.elapsed().ok()?.as_millis();
-        let file = dir.join(format!(
-            "{since}.{}",
-            if bytes.starts_with(b"RIFF") {
-                "webp"
-            } else if bytes.starts_with(b"\x89PNG") {
-                "png"
-            } else {
-                "jpg"
-            }
-        ));
+        let file = dir.join(format!("{since}.{}", if bytes.starts_with(b"\x89PNG") { "png" } else { "jpg" }));
         std::fs::write(&file, bytes).ok()?;
         Some(file)
     }
@@ -210,6 +202,18 @@ fn is_ours(url: &Url) -> bool {
         "about" => true,
         _ => page(url),
     }
+}
+
+/// A picture the system's controls can draw. Navidrome sends WebP, which Windows shows as nothing at all: that becomes a PNG.
+fn drawable(bytes: Vec<u8>) -> Option<Vec<u8>> {
+    if !bytes.starts_with(b"RIFF") {
+        return Some(bytes);
+    }
+    let picture = image::load_from_memory_with_format(&bytes, image::ImageFormat::WebP).ok()?;
+    let mut png = Vec::new();
+    // Without an alpha channel: a cover has none to show.
+    picture.into_rgb8().write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+    Some(png)
 }
 
 /// Another site is for the browser.
@@ -385,6 +389,18 @@ mod tests {
         std::fs::write(dir.join("a.png"), "").unwrap();
         assert_eq!(free_name(&dir, "a.png".as_ref()), dir.join("a (2).png"));
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_webp_cover_becomes_a_png() {
+        let mut webp = Vec::new();
+        let red = image::RgbImage::from_pixel(8, 8, image::Rgb([200, 30, 40]));
+        red.write_to(&mut std::io::Cursor::new(&mut webp), image::ImageFormat::WebP).unwrap();
+        let png = drawable(webp).unwrap();
+        assert!(png.starts_with(b"\x89PNG"));
+        assert_eq!(image::load_from_memory(&png).unwrap().into_rgb8(), red);
+        assert_eq!(drawable(b"\xff\xd8 a jpeg".to_vec()).unwrap(), b"\xff\xd8 a jpeg");
+        assert_eq!(drawable(b"RIFF nothing".to_vec()), None);
     }
 
     #[test]
