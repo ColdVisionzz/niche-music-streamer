@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The page only talks to the app through `hear` (src/bridge.rs); none of Tauri's own commands.",
+  "windows": ["main"],
+  "permissions": []
+}

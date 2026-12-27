@@ -1,4 +1,4 @@
-// The Android app's first page: which server to open. A browser never sees it; its address says so already.
+// The Android and desktop apps' first page: which server to open. A browser never sees it; its address says so already.
 import { useState, type FormEvent } from 'react'
 import { native } from '../lib/native'
 import { Masthead } from './LoginView'

@@ -17,7 +17,7 @@ pub enum Cmd {
     Chain { deck: u32, key: u64, media: Media },
     /// Drops what follows `key`. If that is playing already, the deck is at its end.
     Unchain { deck: u32, key: u64 },
-    /// Goes to `at` in this track, one that waits its turn too.
+    /// Goes to `at` in this track, one that waits its turn too. `Gone` when the deck has left it.
     Seek { deck: u32, key: u64, at: f64 },
     Play { deck: u32 },
     Pause { deck: u32 },
@@ -45,6 +45,8 @@ pub enum Event {
     /// All of it has arrived.
     Loaded { deck: u32, key: u64 },
     Failed { deck: u32, key: u64, why: String },
+    /// A seek asked for a track that isn't in the line any more: it has to be loaded again.
+    Gone { deck: u32, key: u64 },
     Spectrum { levels: Vec<u8>, rate: u32 },
 }
 
@@ -370,6 +372,7 @@ impl Core {
             }
             Cmd::Seek { deck, key, at } => {
                 if !self.deck(deck).tracks.iter().any(|t| t.key == key) {
+                    self.marks.push_front((0, Event::Gone { deck, key }));
                     return;
                 }
                 self.cut(deck);

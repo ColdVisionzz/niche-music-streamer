@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { createClient, makeCredentials, SubsonicError, type Credentials } from '../api/subsonic'
+import { desktopApp, serverHost } from '../lib/desktop'
 import { native } from '../lib/native'
+import { clearCaches, clearSession } from '../session'
 import s from './Login.module.css'
 
 export function Masthead() {
@@ -14,6 +16,15 @@ export function Masthead() {
       <p className={s.tagline}>invite only. you have to know the guy to get a seat.</p>
     </div>
   )
+}
+
+function changeServer() {
+  // In the Android app each server has an address of its own, and what is stored with it. Here they'd share it.
+  if (desktopApp) {
+    clearSession()
+    clearCaches()
+  }
+  native!.changeServer()
 }
 
 export function LoginView({ notice, onSignedIn }: { notice?: string; onSignedIn: (c: Credentials, stay: boolean) => void }) {
@@ -75,8 +86,8 @@ export function LoginView({ notice, onSignedIn }: { notice?: string; onSignedIn:
           </button>
         </form>
         {native && (
-          <button className={s.server} onClick={() => native!.changeServer()}>
-            {location.host} · change server
+          <button className={s.server} onClick={changeServer}>
+            {serverHost()} · change server
           </button>
         )}
       </div>
