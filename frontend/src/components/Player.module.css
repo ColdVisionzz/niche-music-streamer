@@ -17,6 +17,10 @@
   border-top: 1px solid var(--line);
   cursor: pointer;
 }
+/* The Android app's on-screen keyboard is open (lib/native.ts). */
+:global([data-keyboard]) .bar {
+  display: none;
+}
 
 /* The cover-and-title link, then its heart. */
 .left {

@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var local: Local
     private var page: JavaScriptReplyProxy? = null
+    private var keyboard = false
     @Volatile private var origin = SETUP
 
     private var chosen: ValueCallback<Array<Uri>>? = null
@@ -76,6 +77,11 @@ class MainActivity : ComponentActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val i = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
             v.updatePadding(i.left, i.top, i.right, i.bottom)
+            val typing = insets.isVisible(WindowInsetsCompat.Type.ime())
+            if (typing != keyboard) {
+                keyboard = typing
+                tell(JSONObject().put("t", "keyboard").put("open", typing))
+            }
             WindowInsetsCompat.CONSUMED
         }
         if (WebViewCompat.getCurrentWebViewPackage(this) == null || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {

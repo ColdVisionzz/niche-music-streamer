@@ -402,6 +402,10 @@ button.tab {
     background: var(--bg);
     border-top: 1px solid var(--line);
   }
+  /* The Android app's on-screen keyboard is open (lib/native.ts). */
+  :global([data-keyboard]) .tabs {
+    display: none;
+  }
   /* Icon over label, like a native tab bar. Six tabs leave 53 px each at 320 px; "artists" needs 50 at 12 px. */
   .tab {
     display: flex;
