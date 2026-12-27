@@ -10,6 +10,7 @@ class App : Application() {
     val web by lazy { WebFiles(this) }
     val downloads by lazy { Downloads(this) }
     val playback by lazy { Playback(this) }
+    val updates by lazy { Updates() }
 
     private val prefs by lazy { getSharedPreferences("niche", MODE_PRIVATE) }
 

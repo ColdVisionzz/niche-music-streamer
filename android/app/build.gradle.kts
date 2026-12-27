@@ -26,7 +26,13 @@ android {
         }
     }
     buildTypes {
-        release { signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug") }
+        val latest = "https://github.com/ColdVisionzz/niche-music-streamer/releases/latest/download/latest.json"
+        release {
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            buildConfigField("String", "LATEST", "\"$latest\"")
+        }
+        // To try an update: -Platest=http://10.0.2.2:8000/latest.json
+        debug { buildConfigField("String", "LATEST", "\"${providers.gradleProperty("latest").getOrElse(latest)}\"") }
     }
     buildFeatures { buildConfig = true }
     compileOptions {
