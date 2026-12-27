@@ -8,6 +8,7 @@ import { trackKeys } from '../lib/normalise'
 import { useLibrary } from '../lib/library'
 import { usePlayHistory } from '../lib/scrobbles'
 import { useAllSongs } from '../lib/songs'
+import { useCredits } from '../lib/credits'
 import { countsFor, songSeconds, type AlbumIds } from '../lib/playcounts'
 import { isoDate, type Scrobble } from '../lib/stats'
 import { wrapped, type Wrapped } from '../lib/wrapped'
@@ -51,13 +52,14 @@ export function WrappedView({ year: param }: { year?: string }) {
   const year = /^\d{4}$/.test(param ?? '') ? Number(param) : new Date().getFullYear()
   const secondsOf = useMemo(() => songSeconds(songs ?? []), [songs])
   const byId = useMemo(() => new Map((albums ?? []).map((a) => [a.id, a])), [albums])
+  const as = useCredits(history.rows)
   const data = useMemo(() => {
     if (!history.rows) return undefined
     const ids: AlbumIds = albums ? countsFor(history.rows, albums).ids : new Map()
     const albumOf = (r: Scrobble) => (r.album ? ids.get(r.artist)?.get(r.album) : undefined)
     const stylesOf = (id: string) => [...albumGenres(byId.get(id)!), ...(byId.get(id)!.moods ?? [])]
-    return wrapped(history.rows, year, albumOf, secondsOf, stylesOf)
-  }, [history.rows, albums, byId, year, secondsOf])
+    return wrapped(history.rows, year, albumOf, secondsOf, stylesOf, as)
+  }, [history.rows, albums, byId, year, secondsOf, as])
 
   if (!data)
     return (

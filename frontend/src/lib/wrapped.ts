@@ -1,7 +1,7 @@
 // Wrapped: one calendar year of your play log, told as a few facts to step
 // through. Pure: the view passes the lookup from a history row to its library album (for covers)
 // and each play's length. Years and hours are local, like the rest of lib/stats.ts.
-import { between, isoDate, itemName, localDays, streaks, yearBounds, type Scrobble } from './stats'
+import { asIs, between, isoDate, itemName, localDays, streaks, yearBounds, type As, type Scrobble } from './stats'
 
 export interface WrappedSong {
   artist: string
@@ -81,26 +81,34 @@ export function offeredYear(rows: Scrobble[], now: Date): number | undefined {
   return year !== undefined && between(rows, ...yearBounds(year)).length >= 50 ? year : undefined
 }
 
-export function wrapped(all: Scrobble[], year: number, albumOf: (r: Scrobble) => string | undefined, secondsOf: (r: Scrobble) => number, stylesOf: (albumId: string) => string[] = () => []): Wrapped {
+export function wrapped(all: Scrobble[], year: number, albumOf: (r: Scrobble) => string | undefined, secondsOf: (r: Scrobble) => number, stylesOf: (albumId: string) => string[] = () => [], as: As = asIs): Wrapped {
   const [from, to] = yearBounds(year)
   const rows = between(all, from, to)
   const localDate = localDays()
-  const song = (r: Scrobble): WrappedSong => ({ artist: r.artist, track: r.track, albumId: albumOf(r) })
+  // One song or album credited in several ways is one, by the name `as` gives it (lib/credits.ts).
+  const song = (r: Scrobble): WrappedSong => {
+    const { artist, track } = as(r, 'track')
+    return { artist, track, albumId: albumOf(r) }
+  }
+  const songName = (r: Scrobble) => itemName(as(r, 'track'), 'track')
   const top = (t: Tally) => ({ ...song(t.row), plays: t.plays })
 
   const artists = tally(rows, (r) => r.artist)
   const topArtists = artists.slice(0, 5).map((a) => {
     const theirs = rows.filter((r) => r.artist === a.key)
     const album = most(theirs.filter(albumOf), (r) => albumOf(r)!)
-    return { name: a.key, plays: a.plays, top: top(most(theirs, (r) => r.track)!), albumId: album?.key }
+    return { name: a.key, plays: a.plays, top: top(most(theirs, songName)!), albumId: album?.key }
   })
   const topAlbums = tally(
     rows.filter((r) => r.album),
-    (r) => itemName(r, 'album'),
+    (r) => itemName(as(r, 'album'), 'album'),
   )
     .slice(0, 5)
-    .map((t) => ({ artist: t.row.artist, album: t.row.album, plays: t.plays, albumId: albumOf(t.row) }))
-  const songs = rows.map((r) => itemName(r, 'track'))
+    .map((t) => {
+      const { artist, album } = as(t.row, 'album')
+      return { artist, album, plays: t.plays, albumId: albumOf(t.row) }
+    })
+  const songs = rows.map(songName)
   const topSongs = [...count(rows, (_, i) => songs[i]!).values()].sort(before).slice(0, 5).map(top)
 
   const styled = new Map<string, number>()
