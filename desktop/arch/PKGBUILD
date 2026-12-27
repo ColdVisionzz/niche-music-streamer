@@ -1,0 +1,40 @@
+# Builds the checkout this file is in, as it was last committed:
+#   cd desktop/arch && makepkg -si
+pkgname=niche
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Desktop app for a niche music streamer server'
+arch=(x86_64 aarch64)
+url='https://github.com/ColdVisionzz/niche-music-streamer'
+license=(MIT)
+depends=(alsa-lib dbus gtk3 openssl webkit2gtk-4.1)
+makedepends=(cargo cmake git nodejs npm)
+optdepends=('org.freedesktop.secrets: keeps the sign-in in your keyring instead of in a file'
+            'pipewire-alsa: sound through PipeWire'
+            'pulseaudio-alsa: sound through PulseAudio')
+options=(!lto !debug)
+
+prepare() {
+  git -C "$startdir/../.." archive HEAD LICENSE desktop frontend | tar x -C "$srcdir"
+}
+
+build() {
+  cd "$srcdir/frontend"
+  npm ci --no-audit --no-fund
+  npm run build
+  cd ../desktop
+  cargo build --release --locked -p niche --target-dir "$srcdir/target"
+}
+
+check() {
+  cd "$srcdir/desktop"
+  cargo test --release --locked -p niche --target-dir "$srcdir/target"
+}
+
+package() {
+  install -Dm755 "$srcdir/target/release/niche" "$pkgdir/usr/bin/niche"
+  install -Dm644 "$srcdir/desktop/arch/niche.desktop" "$pkgdir/usr/share/applications/niche.desktop"
+  install -Dm644 "$srcdir/frontend/public/icons/512.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/niche.png"
+  install -Dm644 "$srcdir/frontend/public/icons/192.png" "$pkgdir/usr/share/icons/hicolor/192x192/apps/niche.png"
+  install -Dm644 "$srcdir/LICENSE" "$pkgdir/usr/share/licenses/niche/LICENSE"
+}

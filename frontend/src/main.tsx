@@ -5,6 +5,7 @@ import '@fontsource/jetbrains-mono/700.css'
 import './styles/global.css'
 import { App } from './App'
 import { paintIdle } from './lib/theme'
+import { desktopApp } from './lib/desktop'
 import { installNative, isSetup, native } from './lib/native'
 import { migrateLegacyKeys } from './session'
 import { ServerView } from './views/ServerView'
@@ -23,7 +24,7 @@ paintIdle()
 if (native) installNative(native)
 
 // Keeps covers across sign-ins. Only exists in secure contexts (HTTPS or localhost).
-if (!isSetup()) navigator.serviceWorker?.register('/sw.js').catch(() => {})
+if (!isSetup() && !desktopApp) navigator.serviceWorker?.register('/sw.js').catch(() => {})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

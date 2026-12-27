@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { DESKTOP } from './src/lib/desktop'
 import { BRIDGE } from './src/lib/native'
 
 // No @types/node here; this is the one place that reads the environment.
@@ -16,8 +17,8 @@ export default defineConfig({
       name: 'shell-list',
       generateBundle(_, bundle) {
         const files = [...Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.woff')), 'favicon.svg', 'manifest.webmanifest', 'icons/192.png']
-        // The Android app takes over a newer build from its server by this (android/…/WebFiles.kt).
-        this.emitFile({ type: 'asset', fileName: 'shell.json', source: JSON.stringify({ files: files.map((f) => '/' + f), built, bridge: BRIDGE }) })
+        // The apps take over a newer build from their server by this (android/…/WebFiles.kt, desktop/app/src/web.rs).
+        this.emitFile({ type: 'asset', fileName: 'shell.json', source: JSON.stringify({ files: files.map((f) => '/' + f), built, bridge: BRIDGE, desktop: DESKTOP }) })
       },
     },
   ],

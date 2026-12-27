@@ -10,9 +10,11 @@ import { setAudioLoading, useSongCover } from '../lib/library'
 import { connectAudio } from './analyser'
 import { evened, gainDb, useEven } from './loudness'
 import { GaplessFeed, gaplessContainer, type Segment } from './gapless'
+import { makeAudio, NativeFeed, type Feed, type NativeAudio } from './nativeAudio'
+import { desktopApp } from '../lib/desktop'
 import { moveInQueue, queuedByHand } from './queue'
 import { isManual } from '../lib/queueOrigin'
-import { positionOf } from './position'
+import { positionStore } from './position'
 import { nextIndex, prevIndex, shouldPreload } from './schedule'
 import { mediaArtwork } from './artwork'
 import { ScrobbleTracker } from './scrobble'
@@ -88,15 +90,8 @@ export function usePlayer() {
 /** Current position, read straight from the audio element so only subscribers re-render. */
 export function usePlaybackTime(): { position: number; duration: number } {
   const { audio, current, trackStart, waiting, broken } = usePlayer()
-  const position = useSyncExternalStore(
-    (cb) => {
-      if (!audio) return () => {}
-      const events = ['timeupdate', 'seeking', 'emptied', 'loadedmetadata']
-      events.forEach((e) => audio.addEventListener(e, cb))
-      return () => events.forEach((e) => audio.removeEventListener(e, cb))
-    },
-    () => positionOf({ audio, trackStart, waiting, broken }),
-  )
+  const store = useMemo(() => positionStore({ audio, trackStart, waiting, broken }), [audio, trackStart, waiting, broken])
+  const position = useSyncExternalStore(store.subscribe, store.get)
   return { position, duration: current?.duration || audio?.duration || 0 }
 }
 
@@ -130,7 +125,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [volume, setVolumeState] = useState(storedVolume)
   // Gapless: where MSE takes MP3, el0 alone plays every track through `feed`, and the
   // next track is appended to the same timeline instead of preloaded in el1.
-  const [feed, setFeed] = useState<GaplessFeed | null>(null)
+  const [feed, setFeed] = useState<Feed | null>(null)
   /** The current track's segment on the feed's timeline, and its start in seconds (also as state, for renders). */
   const seg = useRef<Segment | null>(null)
   const [trackStart, setTrackStartState] = useState(0)
@@ -146,8 +141,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const onFeed = useRef<(s: Segment, err?: unknown) => void>(() => {})
   /** Songs the feed failed on: they play through the plain element from then on. */
   const plain = useRef(new Set<string>())
-  /** MSE takes MP3 only (FLAC, M4A and others play through the plain element). */
-  const feedable = (song: Song) => (!song.suffix || song.suffix.toLowerCase() === 'mp3') && !plain.current.has(song.id)
+  /** MSE takes MP3 only (FLAC, M4A and others play through the plain element); the desktop app takes them all. */
+  const feedable = (song: Song) => !!desktopApp || ((!song.suffix || song.suffix.toLowerCase() === 'mp3') && !plain.current.has(song.id))
 
   const current = q.queue[q.index]
   // Audio event handlers read the latest state through this ref.
@@ -208,8 +203,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const container = gaplessContainer()
-    if (!el0 || !container) return
-    const f = new GaplessFeed(el0, container, (s, err) => onFeed.current(s, err))
+    if (!el0 || (!container && !desktopApp)) return
+    const changed = (s: Segment, err?: unknown) => onFeed.current(s, err)
+    const f = desktopApp ? new NativeFeed(el0 as unknown as NativeAudio, desktopApp.port, changed) : new GaplessFeed(el0, container!, changed)
     setFeed(f)
     return () => f.stop()
   }, [el0])
@@ -782,7 +778,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setFeedTick((n) => n + 1)
     if (!err) return
     const song = latest.current.current
-    if (song && !plain.current.has(song.id)) {
+    if (song && !desktopApp && !plain.current.has(song.id)) {
       // Maybe the file, maybe MSE: try once more without the feed, from the same place.
       plain.current.add(song.id)
       if (el0) resumeAt.current = position(el0) || null
@@ -870,7 +866,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // The standby element's events (its preload) are ignored; only the active one drives state.
   const active =
     (fn: (el: HTMLAudioElement) => void) =>
-    (e: SyntheticEvent<HTMLAudioElement>) => {
+    (e: Pick<SyntheticEvent<HTMLAudioElement>, 'currentTarget'>) => {
       if (Number(e.currentTarget.dataset.slot) === slot.current) fn(e.currentTarget)
     }
   const events = {
@@ -962,10 +958,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }),
   }
 
+  // In the desktop app there are no elements on the page: these stand in for them, with the same handlers.
+  const heard = useRef(events)
+  heard.current = events
+  useEffect(() => {
+    if (!desktopApp) return
+    const made = [setEl0, setEl1].map((set, i) => {
+      const el = makeAudio()
+      el.dataset.slot = String(i)
+      for (const on of Object.keys(events) as Array<keyof typeof events>) el.addEventListener(on.slice(2).toLowerCase(), () => heard.current[on]({ currentTarget: el }))
+      set(el)
+      return el as unknown as NativeAudio
+    })
+    return () => made.forEach((el) => el.destroy())
+  }, [])
+
   return (
     <PlayerContext.Provider value={value}>
       {children}
-      {[setEl0, setEl1].map((ref, i) => (
+      {!desktopApp && [setEl0, setEl1].map((ref, i) => (
         <audio key={i} data-slot={i} ref={ref} preload="auto" {...events} />
       ))}
     </PlayerContext.Provider>

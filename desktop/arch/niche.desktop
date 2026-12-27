@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=niche
+GenericName=Music player
+Comment=Your own music, from your own server
+Exec=niche
+Icon=niche
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;player;navidrome;subsonic;
+StartupWMClass=niche

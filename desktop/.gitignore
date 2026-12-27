@@ -1,0 +1,6 @@
+target/
+app/gen/
+# makepkg
+arch/src/
+arch/pkg/
+arch/*.pkg.tar.*

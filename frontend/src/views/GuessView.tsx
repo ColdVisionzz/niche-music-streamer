@@ -15,6 +15,7 @@ import { blocks, CLIP, dayOf, marksOf, points, rounds, standings, total, type An
 import { useLibrary } from '../lib/library'
 import { href } from '../lib/router'
 import { useAllSongs } from '../lib/songs'
+import { makeAudio } from '../player/nativeAudio'
 import { usePlayer } from '../player/PlayerContext'
 import s from './Guess.module.css'
 
@@ -243,7 +244,7 @@ function Play({ game, onAnswer, onLeave, onAgain, onShare, table, failed }: { ga
 
   const start = useCallback(() => {
     if (!round) return
-    const el = (audio.current ??= new Audio())
+    const el = (audio.current ??= makeAudio())
     from.current = undefined
     setGone(0)
     setState('loading')
@@ -261,7 +262,7 @@ function Play({ game, onAnswer, onLeave, onAgain, onShare, table, failed }: { ga
     if (el) el.volume = volume
   }, [volume, n])
   useEffect(() => {
-    const el = (audio.current ??= new Audio())
+    const el = (audio.current ??= makeAudio())
     const on = () => {
       from.current ??= el.currentTime
       setState((was) => (was === 'loading' || was === 'blocked' ? 'on' : was))

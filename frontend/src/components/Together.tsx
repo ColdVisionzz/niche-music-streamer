@@ -13,6 +13,7 @@ import { loadSongs } from '../lib/songs'
 import { comingUp, follow, lentRepeat, names, ownRepeat, turnRepeat } from '../lib/together'
 import { isManual, noted, noteOf } from '../lib/queueOrigin'
 import { commands } from '../lib/commands'
+import { webOrigin } from '../lib/desktop'
 import { navigate, useRoute } from '../lib/router'
 import { cx } from '../lib/format'
 import { stopRadio, useRadio } from './Radio'
@@ -109,7 +110,7 @@ export function TogetherKeeper() {
 const REPORT = 3000
 const ASK = 2000
 
-const roomLink = (host: string) => `${location.origin}${location.pathname}#/join/${encodeURIComponent(host)}`
+const roomLink = (host: string) => `${webOrigin()}${location.pathname}#/join/${encodeURIComponent(host)}`
 
 function Host() {
   const { client, niche, notify } = useApp()

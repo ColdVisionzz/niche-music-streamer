@@ -1,6 +1,7 @@
 // The Android app (android/) shows this same frontend in a WebView and hands it `NicheNative`, a
 // message port. Here is everything the page says over it: downloads the app fetches in the
 // background, the lock screen's controls, and what a WebView lacks (sharing, the clipboard).
+// The desktop app (desktop/) speaks it too, and has more to say: lib/desktop.ts.
 // In a browser `native` is undefined, and nothing here runs.
 
 import { contrast, parseHex } from './theme'
@@ -13,6 +14,8 @@ export const SETUP_HOST = 'niche.invalid'
 interface Port {
   postMessage(message: string): void
   addEventListener(type: 'message', cb: (e: { data: string }) => void): void
+  /** Only the desktop app has this: what it tells the page about itself (lib/desktop.ts). */
+  desktop?: { server: string | null }
 }
 
 /** A song for the app to fetch; the page hands over the whole list, in order. */
@@ -26,7 +29,7 @@ export interface NativeDownload {
 
 type FromApp =
   | { t: 'reply'; id: number; value?: unknown; error?: string }
-  | { t: 'action'; action: MediaSessionAction; seekTime?: number }
+  | { t: 'action'; action: MediaSessionAction; seekTime?: number; seekOffset?: number }
   | { t: 'keyboard'; open: boolean }
   | { t: 'progress'; id: string; part: number }
   | { t: 'done'; id: string; bytes: number }
@@ -46,6 +49,7 @@ export function connectNative(port: Port) {
   const outcomes = new Map<string, number | NativeDownloadError>()
   const parts = new Map<string, number>()
   const watchers = new Set<() => void>()
+  const listeners = new Map<string, Set<(m: object) => void>>()
 
   const tell = (t: string, body: object = {}) => port.postMessage(JSON.stringify({ t, ...body }))
   const ask = <T>(t: string, body: object = {}) =>
@@ -62,10 +66,11 @@ export function connectNative(port: Port) {
       waiting.delete(m.id)
       if (m.error !== undefined) w?.reject(new Error(m.error))
       else w?.resolve(m.value)
-    } else if (m.t === 'action') actions.get(m.action)?.({ action: m.action, seekTime: m.seekTime })
+    } else if (m.t === 'action') actions.get(m.action)?.({ action: m.action, seekTime: m.seekTime ?? undefined, seekOffset: m.seekOffset })
     // The page ends at the keyboard's edge; the bars at its foot (Shell, PlayerBar) stay behind the keyboard, as in a browser.
     else if (m.t === 'keyboard') document.documentElement.toggleAttribute('data-keyboard', m.open)
-    else {
+    else if (listeners.has(m.t)) listeners.get(m.t)!.forEach((cb) => cb(m))
+    else if (m.t === 'progress' || m.t === 'done' || m.t === 'failed') {
       if (m.t === 'progress') parts.set(m.id, m.part)
       else outcomes.set(m.id, m.t === 'done' ? m.bytes : new NativeDownloadError(m.why))
       watchers.forEach((cb) => cb())
@@ -74,6 +79,12 @@ export function connectNative(port: Port) {
 
   return {
     tell,
+    /** Hears one kind of message that isn't for this file. The way to stop. */
+    on(t: string, cb: (m: object) => void) {
+      const all = listeners.get(t) ?? new Set()
+      listeners.set(t, all.add(cb))
+      return () => void all.delete(cb)
+    },
     actions,
     /** The songs on this device, by id, with their size in bytes. */
     downloads: () => ask<Record<string, number>>('downloads'),
@@ -118,14 +129,14 @@ export type Native = ReturnType<typeof connectNative>
 
 const port = (globalThis as { NicheNative?: Port }).NicheNative
 export const native: Native | undefined = port && connectNative(port)
-export const isSetup = () => !!native && location.host === SETUP_HOST
+/** The page is to ask which server, not to show one. */
+export const isSetup = () => (port?.desktop ? !port.desktop.server : !!native && location.host === SETUP_HOST)
 
 /** Gives the page the browser features a WebView doesn't have. Before the first render. */
 export function installNative(n: Native) {
   installMediaSession(n)
-  installShare(n)
-  // A WebView refuses the clipboard's own permission, and over http there is none.
-  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => n.tell('copy', { text }) } })
+  // A desktop's webview has a clipboard, and saves a picture as a browser does.
+  if (!port?.desktop) installWebView(n)
   // The status and navigation bars take the page's colour.
   let last = ''
   paint = () => {
@@ -136,6 +147,12 @@ export function installNative(n: Native) {
   }
   new MutationObserver(() => paint()).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
   paint()
+}
+
+function installWebView(n: Native) {
+  installShare(n)
+  // A WebView refuses the clipboard's own permission, and over http there is none.
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => n.tell('copy', { text }) } })
 }
 
 let paint = () => {}

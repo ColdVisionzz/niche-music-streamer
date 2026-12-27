@@ -2,6 +2,7 @@
 // a password: sessionStorage (cleared with the tab) unless the user asked to stay signed in.
 import type { Credentials } from './api/subsonic'
 import { idbClear } from './lib/idb'
+import { desktopApp } from './lib/desktop'
 import { native } from './lib/native'
 
 const KEY = 'niche.session'
@@ -15,17 +16,20 @@ export function loadSession(): Credentials | null {
       /* storage unavailable or corrupt; fall through */
     }
   }
-  return null
+  return desktopApp?.session ?? null
 }
 
 export function saveSession(creds: Credentials, staySignedIn: boolean) {
   clearSession()
+  // The desktop app keeps it where the system keeps its passwords, not in the webview's files.
+  if (desktopApp && staySignedIn) return desktopApp.port.tell('session', { session: (desktopApp.session = creds) })
   ;(staySignedIn ? localStorage : sessionStorage).setItem(KEY, JSON.stringify(creds))
 }
 
 export function clearSession() {
   sessionStorage.removeItem(KEY)
   localStorage.removeItem(KEY)
+  if (desktopApp?.session) desktopApp.port.tell('session', { session: (desktopApp.session = null) })
 }
 
 /** On sign-out only (not on sign-in): covers cached by sw.js are served without auth. */

@@ -1,0 +1,17 @@
+[package]
+name = "niche-audio"
+description = "The sound of the niche desktop app: gapless playback, equalizer, spectrum"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cpal = "0.18"
+realfft = "3.5"
+rtrb = "0.3"
+symphonia = { version = "0.6", default-features = false, features = ["mp3", "flac", "aac", "alac", "isomp4", "ogg", "vorbis", "wav", "aiff", "pcm", "adpcm"] }
+symphonia-adapter-libopus = "0.3"
