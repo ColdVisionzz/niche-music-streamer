@@ -2,6 +2,7 @@
 // a password: sessionStorage (cleared with the tab) unless the user asked to stay signed in.
 import type { Credentials } from './api/subsonic'
 import { idbClear } from './lib/idb'
+import { native } from './lib/native'
 
 const KEY = 'niche.session'
 
@@ -31,6 +32,7 @@ export function clearSession() {
 export function clearCaches() {
   // The app's own files (shell-v1) stay: nothing in them is anyone's.
   for (const name of [COVER_CACHE, 'audio-v1']) void globalThis.caches?.delete(name).catch(() => {})
+  native?.clear()
   void idbClear()
   localStorage.removeItem('niche.warmedCovers')
   // The saved queue (player/persist.ts), recent search picks (SearchOverlay), skipped songs (lib/skips.ts) and the last request news seen (home) and plays not sent yet (player/outbox.ts), for every user that signed in here.

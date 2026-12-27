@@ -6,6 +6,7 @@ import { AppContext, type AppContextValue } from './AppContext'
 import { clearCaches, clearSession, loadSession, saveSession } from './session'
 import { resetLibrary } from './lib/library'
 import { getAlbum, loadSongs, resetSongs } from './lib/songs'
+import { native } from './lib/native'
 import { isKept, OfflineKeeper } from './lib/offline'
 import { resetHearts } from './lib/hearts'
 import { resetNowPlaying } from './lib/nowPlaying'
@@ -95,9 +96,9 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
     () => {
       const server = createClient(creds, (err) => signOut(err.message))
       const sidecar = createNicheClient(creds, (err) => signOut(err.message))
-      // What is kept on this device stands in: an album page without a connection, a song from here (public/sw.js).
+      // What is kept on this device stands in: an album page without a connection, a song from here (public/sw.js, or in the Android app the app itself).
       const client: Client = { ...server, getAlbum: (id) => getAlbum(server, () => loadSongs(client), id) }
-      const niche: NicheClient = { ...sidecar, streamUrl: (id) => sidecar.streamUrl(id) + (isKept(id) ? '&kept=1' : '') }
+      const niche: NicheClient = { ...sidecar, streamUrl: (id) => sidecar.streamUrl(id) + (isKept(id) ? (native ? '&local=1' : '&kept=1') : '') }
       return {
         client,
         niche,
