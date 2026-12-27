@@ -1,16 +1,16 @@
-# niche for Windows and Linux
+# niche for Windows, Linux and macOS
 
 The web app in a window of its own, with a player written in Rust behind it. The screens are the same frontend, from the same source; the app adds what a browser tab can't do:
 
 - **Gapless for every format**, FLAC, Opus and M4A too, not only MP3 as in a browser. The equalizer, the spectrum and `>speed` run in the app as well.
-- **Media keys** and the system's own controls: MPRIS on Linux (`playerctl`, the widgets of KDE and GNOME), the media flyout on Windows.
+- **Media keys** and the system's own controls: MPRIS on Linux (`playerctl`, the widgets of KDE and GNOME), the media flyout on Windows, Now Playing on a Mac.
 - **A tray icon.** Closing the window while music plays leaves it playing; the icon, or starting niche again, brings the window back. When nothing plays, closing quits.
 - **Offline over plain `http://` too**: the ↓ on an album, or beside **liked**, keeps the songs on this computer.
 - It opens at once, with or without a connection, and the sign-in is kept by the system's keyring.
 
 ## Build
 
-On both you need [Rust](https://rustup.rs) (1.92 or newer) and Node 24. On the first start the app asks for your server's address.
+You need [Rust](https://rustup.rs) (1.92 or newer) and Node 24. On the first start the app asks for your server's address.
 
 ### Arch Linux
 
@@ -43,6 +43,19 @@ cargo tauri build
 
 The installer is in `desktop\target\release\bundle\nsis`; it installs for your user only and needs no administrator. It isn't signed, so SmartScreen asks once. Windows 11 has the WebView2 runtime it shows the pages with; on Windows 10 the installer fetches it.
 
+### macOS
+
+A pilot, for macOS 14 or newer: on an older one the music may stop some time after the window is closed. The job [Mac app](../.github/workflows/mac.yml) builds one `.dmg` for Apple Silicon and Intel, installs it and plays an album in it (`check/mac.sh`); the file is on the run's page for two weeks. On a Mac of your own, with Xcode's command line tools and CMake:
+
+```
+cd frontend && npm ci && npm run build
+cd ../desktop/app
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+npx @tauri-apps/cli@2 build --target universal-apple-darwin
+```
+
+It isn't signed by a developer Apple knows, so a downloaded copy is refused the first time: open it, then System Settings → Privacy & Security → Open Anyway. Closing the window leaves niche running, as Mac apps do; ⌘Q quits.
+
 For a new version, raise `version` in `Cargo.toml` and `pkgver` in `arch/PKGBUILD`.
 
 ## When the server gets a new version
@@ -62,12 +75,12 @@ The page is served at an address of the app's own, `niche://localhost` (`http://
 | `app/src/server.rs` | Finds the server behind what was typed. HTTPS is tried first; plain HTTP is a guess only for an address at home. |
 | `app/src/downloads.rs` | The kept songs and covers. What to keep is decided in `frontend/src/lib/offline.ts`. |
 | `app/src/session.rs` | The server's address, and the sign-in in the keyring. |
-| `app/src/media.rs`, `mpris.rs`, `smtc.rs`, `tray.rs` | Media keys, the system's controls and the tray. |
+| `app/src/media.rs`, `mpris.rs`, `flyout.rs`, `tray.rs` | Media keys, the system's controls and the tray. |
 | `audio/` | The sound, as a crate of its own that knows nothing of the rest: a song is fetched, decoded a few seconds ahead, joined to the next one sample for sample, and goes through speed, volume and equalizer to the system's default device. It follows when that changes. |
 
 The page's end is `frontend/src/lib/desktop.ts` and `frontend/src/player/nativeAudio.ts`, which stands in for the `<audio>` element.
 
-Files are in `~/.local/share/io.github.coldvisionzz.niche` and `~/.cache/io.github.coldvisionzz.niche`; on Windows in `%APPDATA%` and `%LOCALAPPDATA%` under the same name. Without a keyring (no Secret Service running) the sign-in is in `session.json` there, which only your user can read. Signing out deletes the songs, the covers and the sign-in.
+Files are in `~/.local/share/io.github.coldvisionzz.niche` and `~/.cache/io.github.coldvisionzz.niche`; on Windows in `%APPDATA%` and `%LOCALAPPDATA%` under the same name, on a Mac in `~/Library/Application Support` and `~/Library/Caches`. Without a keyring (no Secret Service running) the sign-in is in `session.json` there, which only your user can read. Signing out deletes the songs, the covers and the sign-in.
 
 Over plain `http://`, anyone on the same network can read what the app and the server say, sign-in included, as in a browser. Use HTTPS away from home ([remote access](../docs/remote-access.md)).
 
@@ -85,4 +98,4 @@ The tests play files from `audio/fixtures` into memory and compare what comes ou
 
 - A song is held in memory while it plays: about 30 MB for a FLAC of four minutes, up to a few hundred for an hour-long one.
 - An M4A keeps the silence its encoder put at the ends, so between two of them there is a gap of some 50 ms.
-- It has run on Arch Linux. The Windows build compiles and its sound engine passes the same tests under Wine, but nobody has used it on a real Windows machine yet.
+- It has run on Arch Linux, on GitHub's Macs, and as the Windows build under Wine. Nobody has used it on a Windows PC or a Mac of their own yet.
