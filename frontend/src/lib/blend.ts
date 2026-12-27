@@ -56,7 +56,7 @@ export function blend(mine: Digest, theirs: Digest, songs: Song[], me: string, t
   // The root spreads the low end, where most pairs with one library are.
   const match = dot ? Math.min(1, Math.sqrt(dot / (size(a) * size(b)))) : 0
 
-  const count = (d: Digest) => trackCounter(d.map(([artist, , name, playcount]) => ({ artist, name, playcount })))
+  const count = (d: Digest) => trackCounter(d.map(([artist, album, name, playcount]) => ({ artist, album, name, playcount })))
   const nMine = count(mine)
   const nTheirs = count(theirs)
   // From the names in order, so both sides draw the same.

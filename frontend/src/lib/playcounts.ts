@@ -4,8 +4,8 @@
 // can't be loaded, Navidrome's own playCount is used.
 import { useDeferredValue, useMemo } from 'react'
 import type { Album, Song } from '../api/subsonic'
-import { matchLibrary } from './matchLibrary'
-import { creditedArtists, trackKeys } from './normalise'
+import { matchLibrary, withoutEdition } from './matchLibrary'
+import { creditedArtists, normalise, trackKeys } from './normalise'
 import { usePlayHistory } from './scrobbles'
 import type { Scrobble } from './stats'
 
@@ -13,6 +13,8 @@ import type { Scrobble } from './stats'
 export interface CountRow {
   name: string
   artist: string
+  /** A track's album, when its rows are kept apart per album. */
+  album?: string
   mbid?: string
   playcount: number
   /** Earliest play, unix seconds. */
@@ -31,23 +33,30 @@ export interface PlayCounts {
   note?: string
 }
 
-/** Plays added up per artist and album, or per artist and track. Rows without one are skipped. */
-export function aggregate(rows: Scrobble[], field: 'album' | 'track'): CountRow[] {
-  // By artist, then name: no key string per row (tens of thousands of them). `out` keeps first-seen order.
-  const by = new Map<string, Map<string, CountRow>>()
+/**
+ * Plays added up per artist and album, or per artist and track (with `perAlbum`, per album too).
+ * Rows without one are skipped.
+ */
+export function aggregate(rows: Scrobble[], field: 'album' | 'track', perAlbum = false): CountRow[] {
+  // By artist, album, then name: no key string per row (tens of thousands of them). `out` keeps first-seen order.
+  const by = new Map<string, Map<string, Map<string, CountRow>>>()
   const out: CountRow[] = []
   for (const r of rows) {
     const name = r[field]
     if (!name) continue
-    let names = by.get(r.artist)
-    if (!names) by.set(r.artist, (names = new Map()))
+    const album = perAlbum ? r.album : ''
+    let albums = by.get(r.artist)
+    if (!albums) by.set(r.artist, (albums = new Map()))
+    let names = albums.get(album)
+    if (!names) albums.set(album, (names = new Map()))
     const hit = names.get(name)
     if (hit) {
       hit.playcount++
       hit.first = Math.min(hit.first!, r.uts)
       hit.last = Math.max(hit.last!, r.uts)
     } else {
-      const row = { artist: r.artist, name, playcount: 1, first: r.uts, last: r.uts }
+      const row: CountRow = { artist: r.artist, name, playcount: 1, first: r.uts, last: r.uts }
+      if (perAlbum) row.album = album
       names.set(name, row)
       out.push(row)
     }
@@ -112,47 +121,82 @@ export interface TrackStat {
   last?: number
 }
 
+type Asked = Pick<Song, 'artist' | 'title' | 'displayAlbumArtist'> & Partial<Pick<Song, 'album'>>
+
+const push = <T>(m: Map<string, T[]>, k: string, x: T) => {
+  const list = m.get(k)
+  if (list) list.push(x)
+  else m.set(k, [x])
+}
+
+function sum(rows: CountRow[]): TrackStat {
+  let plays = 0
+  let first: number | undefined
+  let last = 0
+  for (const r of rows) {
+    plays += r.playcount
+    if (r.first !== undefined) first = first === undefined ? r.first : Math.min(first, r.first)
+    last = Math.max(last, r.last ?? 0)
+  }
+  return { plays, first, last: last || undefined }
+}
+
+/** The album, the same for every edition of it; the artist is compared on its own. */
+const albumKey = (album: string) => normalise('', withoutEdition(album) || album)
+const artistKeys = (artists: string[]) => new Set(artists.flatMap(creditedArtists).map((a) => normalise(a, '')))
+
 /**
  * Play lookup for songs. Rows are keyed by artist and title (see trackKeys).
  * A song tries its own artist, then its album artist, then each credited artist on either side
  * ("Bladee & Ecco2k" locally, "Bladee" on Last.fm, or the other way round). Rows of one key are added up.
+ *
+ * Players credit one song differently ("A" on the phone, "A & B" on the computer),
+ * so rows of the same title and album that share an artist with the song are added too: an album counts
+ * them all. The album has to agree, or an "Intro" with a guest would count for the one without.
  */
-export function trackStats(rows: CountRow[]): (song: Pick<Song, 'artist' | 'title' | 'displayAlbumArtist'>) => TrackStat | undefined {
-  const exact = new Map<string, TrackStat>()
-  const base = new Map<string, TrackStat>()
-  const credited = new Map<string, TrackStat>()
-  const add = (m: Map<string, TrackStat>, k: string, r: CountRow) => {
-    const hit = m.get(k)
-    const first = hit?.first === undefined ? r.first : r.first === undefined ? hit.first : Math.min(hit.first, r.first)
-    const last = Math.max(hit?.last ?? 0, r.last ?? 0) || undefined
-    m.set(k, { plays: (hit?.plays ?? 0) + r.playcount, first, last })
-  }
+export function trackStats(rows: CountRow[]): (song: Asked) => TrackStat | undefined {
+  const exact = new Map<string, CountRow[]>()
+  const base = new Map<string, CountRow[]>()
+  const credited = new Map<string, CountRow[]>()
+  /** Rows by title alone, with its version ("Scam (Live)"). */
+  const titled = new Map<string, CountRow[]>()
   for (const r of rows) {
     const k = trackKeys(r.artist, r.name)
-    add(exact, k.exact, r)
-    if (k.base !== k.exact) add(base, k.base, r)
-    for (const part of creditedArtists(r.artist).slice(1)) add(credited, trackKeys(part, r.name).base, r)
+    push(exact, k.exact, r)
+    if (k.base !== k.exact) push(base, k.base, r)
+    if (r.album) push(titled, trackKeys('', r.name).exact, r)
+    for (const part of creditedArtists(r.artist).slice(1)) push(credited, trackKeys(part, r.name).base, r)
   }
   const find = (artist: string, title: string, loose: boolean) => {
     const k = trackKeys(artist, title)
     return exact.get(k.exact) ?? exact.get(k.base) ?? base.get(k.base) ?? (loose ? credited.get(k.base) : undefined)
   }
-  return (song) => {
-    const artists = [...new Set([song.artist, song.displayAlbumArtist ?? song.artist])]
+  const own = (song: Asked, artists: string[]) => {
     for (const a of artists) {
-      const n = find(a, song.title, false)
-      if (n !== undefined) return n
+      const hit = find(a, song.title, false)
+      if (hit) return hit
     }
     for (const a of new Set(artists.flatMap(creditedArtists))) {
-      const n = find(a, song.title, true)
-      if (n !== undefined) return n
+      const hit = find(a, song.title, true)
+      if (hit) return hit
     }
     return undefined
+  }
+  return (song) => {
+    const artists = [...new Set([song.artist, song.displayAlbumArtist ?? song.artist])]
+    const mine = own(song, artists)
+    if (!mine) return undefined
+    const same = song.album ? titled.get(trackKeys('', song.title).exact) : undefined
+    const rest = same?.filter((r) => !mine.includes(r))
+    if (!rest?.length) return sum(mine)
+    const album = albumKey(song.album!)
+    const names = artistKeys(artists)
+    return sum([...mine, ...rest.filter((r) => albumKey(r.album!) === album && [...artistKeys([r.artist])].some((a) => names.has(a)))])
   }
 }
 
 /** Play count per song; zero when nothing matches. */
-export function trackCounter(rows: CountRow[]): (song: Pick<Song, 'artist' | 'title' | 'displayAlbumArtist'>) => number {
+export function trackCounter(rows: CountRow[]): (song: Asked) => number {
   const stat = trackStats(rows)
   return (song) => stat(song)?.plays ?? 0
 }
@@ -174,7 +218,7 @@ export function resetPlayCounts() {
   matched = stats = null
 }
 function statsFor(rows: Scrobble[]) {
-  if (stats?.rows !== rows) stats = { rows, stat: trackStats(aggregate(rows, 'track')) }
+  if (stats?.rows !== rows) stats = { rows, stat: trackStats(aggregate(rows, 'track', true)) }
   return stats.stat
 }
 
