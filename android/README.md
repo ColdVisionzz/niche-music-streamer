@@ -37,7 +37,7 @@ keyAlias=niche
 
 Git ignores both. Keep a copy somewhere safe: without them, a new version means uninstalling first, and the downloads go with it. With no `keystore.properties` the release is signed with this machine's debug key, which is fine for trying it out.
 
-For a new version, raise `versionCode` and `versionName` in `app/build.gradle.kts`.
+Releases are built and numbered on GitHub, with this key from the repository's secrets: see [Releases and updates](../desktop/README.md#releases-and-updates).
 
 ## When the server gets a new version
 

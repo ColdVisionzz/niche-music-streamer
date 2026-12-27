@@ -18,7 +18,7 @@ document.addEventListener('visibilitychange', () => report('visibility', { is: d
 try {
   await until('a page', () => find('input[type=password]') || find('main h1, main h2'))
   const asked = !!find('input[type=password]')
-  await report('start', { address: location.href, agent: navigator.userAgent, version: NicheNative.desktop.version, asked })
+  await report('start', { address: location.href, agent: navigator.userAgent, version: NicheNative.desktop.version, built: (await (await fetch('/shell.json')).json()).built, asked })
   if (asked) {
     fill(find('input[autocomplete=username]'), 'owner')
     fill(find('input[type=password]'), 'x')
@@ -40,7 +40,7 @@ try {
     if (document.title === was && i % 10) continue
     was = document.title
     // A newer version is on offer: yes, once this one has played a little.
-    const yes = [...document.querySelectorAll('[role=status] button')].find((b) => /^(restart|reload)$/.test(b.innerText))
+    const yes = [...document.querySelectorAll('[role=status] button')].find((b) => /^(restart|reload|get it)$/.test(b.innerText))
     if (yes && heard.time > 8) {
       await report('updating', { notice: yes.closest('[role=status]').innerText })
       yes.click()
