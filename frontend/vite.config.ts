@@ -1,8 +1,11 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { BRIDGE } from './src/lib/native'
 
 // No @types/node here; this is the one place that reads the environment.
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
+
+const built = new Date().toISOString()
 
 // In dev, proxy the Subsonic API to the running Caddy so the origin matches production.
 export default defineConfig({
@@ -13,13 +16,14 @@ export default defineConfig({
       name: 'shell-list',
       generateBundle(_, bundle) {
         const files = [...Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.woff')), 'favicon.svg', 'manifest.webmanifest', 'icons/192.png']
-        this.emitFile({ type: 'asset', fileName: 'shell.json', source: JSON.stringify({ files: files.map((f) => '/' + f) }) })
+        // The Android app takes over a newer build from its server by this (android/…/WebFiles.kt).
+        this.emitFile({ type: 'asset', fileName: 'shell.json', source: JSON.stringify({ files: files.map((f) => '/' + f), built, bridge: BRIDGE }) })
       },
     },
   ],
   // Shown on the admin tab. GIT_COMMIT comes from the Dockerfile's build arg.
   define: {
-    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+    __BUILD_TIME__: JSON.stringify(built),
     __GIT_COMMIT__: JSON.stringify(env.GIT_COMMIT || 'unknown'),
   },
   // The CSP allows fonts from 'self' only, so small font subsets must not be inlined as data: URLs.

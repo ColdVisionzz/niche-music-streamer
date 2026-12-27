@@ -94,6 +94,18 @@
   height: 48px;
   font-size: var(--fs-md);
 }
+/* The Android app: which server this is, and the way to another. */
+.server {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
 @media (pointer: coarse) {
   .check {
     min-height: 44px;

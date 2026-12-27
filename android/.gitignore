@@ -1,0 +1,7 @@
+.gradle/
+build/
+.kotlin/
+local.properties
+# The release key: whoever has it can sign an update to the app.
+keystore.properties
+*.jks

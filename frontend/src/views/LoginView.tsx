@@ -1,11 +1,26 @@
 import { useState, type FormEvent } from 'react'
 import { createClient, makeCredentials, SubsonicError, type Credentials } from '../api/subsonic'
+import { native } from '../lib/native'
 import s from './Login.module.css'
+
+export function Masthead() {
+  return (
+    <div className={s.masthead}>
+      {/* The sidebar's mark (Shell.tsx): three level bars. */}
+      <svg className={s.mark} viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M7 16v-4M12 16V8M17 16v-6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      </svg>
+      <h1 className={`${s.wordmark} cursor`}>niche music streamer</h1>
+      <p className={s.tagline}>invite only. you have to know the guy to get a seat.</p>
+    </div>
+  )
+}
 
 export function LoginView({ notice, onSignedIn }: { notice?: string; onSignedIn: (c: Credentials, stay: boolean) => void }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [stay, setStay] = useState(false)
+  // An app that forgets who you are when it is swiped away would be odd; a browser may be shared.
+  const [stay, setStay] = useState(!!native)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | undefined>(notice)
 
@@ -36,14 +51,7 @@ export function LoginView({ notice, onSignedIn }: { notice?: string; onSignedIn:
   return (
     <div className={s.page}>
       <div className={s.column}>
-        <div className={s.masthead}>
-          {/* The sidebar's mark (Shell.tsx): three level bars. */}
-          <svg className={s.mark} viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 16v-4M12 16V8M17 16v-6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-          </svg>
-          <h1 className={`${s.wordmark} cursor`}>niche music streamer</h1>
-          <p className={s.tagline}>invite only. you have to know the guy to get a seat.</p>
-        </div>
+        <Masthead />
         <form className={s.form} onSubmit={submit}>
           <label className={s.field}>
             <span className="label">Username</span>
@@ -66,6 +74,11 @@ export function LoginView({ notice, onSignedIn }: { notice?: string; onSignedIn:
             {busy ? 'Checking the list…' : 'Sign in'}
           </button>
         </form>
+        {native && (
+          <button className={s.server} onClick={() => native!.changeServer()}>
+            {location.host} · change server
+          </button>
+        )}
       </div>
     </div>
   )

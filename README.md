@@ -44,6 +44,7 @@ Some things did not fit in Navidrome's API, such as half-star album ratings and 
 - **Blend:** one mix from what two of you play, the same for both and new every day. Only once both say yes.
 - **Send music to someone here:** an album or a song with a few words waits on their home; you hear back when they have played it or answered.
 - **Offline**: keep albums and your liked songs on your phone or laptop. The app itself opens without a connection too, and installs to the home screen.
+- **Android app**: the same screens as an APK. Downloads go on with the app closed, and the lock screen has the controls. [How to build it](android/README.md).
 - **An equalizer** with ten bands, headphone profiles from AutoEq, and even loudness between songs.
 - **Search** that opens when you type, with filters such as `year:90s` and `genre:shoegaze`, and commands after `>`.
 - **Synced lyrics**, a sleep timer, a queue you can reorder, and a mini player.
