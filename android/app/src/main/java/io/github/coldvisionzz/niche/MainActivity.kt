@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
             })
             return
         }
-        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true) // otherwise the default: off, but for a system built for testing
         val network = getSystemService<ConnectivityManager>()!!
         local = Local(app) { network.activeNetwork != null }
         val worker = ServiceWorkerController.getInstance()
