@@ -188,11 +188,14 @@ impl Parts {
     }
 }
 
-/// The page's own address, on this system or as Windows has it.
+/// The page's own address, on this system or as Windows has it, and what the page made itself (a picture to save).
 fn is_ours(url: &Url) -> bool {
-    url.scheme() == SCHEME
-        || (cfg!(windows) && url.scheme() == "http" && url.host_str() == Some("niche.localhost"))
-        || matches!(url.as_str(), "about:blank" | "about:srcdoc")
+    let page = |u: &Url| u.scheme() == SCHEME || (cfg!(windows) && u.scheme() == "http" && u.host_str() == Some("niche.localhost"));
+    match url.scheme() {
+        "blob" => Url::parse(url.path()).is_ok_and(|u| page(&u)),
+        "about" => true,
+        _ => page(url),
+    }
 }
 
 /// Another site is for the browser.
@@ -252,7 +255,9 @@ fn build(handle: &AppHandle) -> Result<App, Box<dyn std::error::Error>> {
 fn open_window(app: &App) -> tauri::Result<()> {
     let handle = &app.handle;
     let address = Url::parse(&format!("{SCHEME}://localhost/")).expect("an address");
-    let downloads = handle.path().download_dir().or_else(|_| handle.path().home_dir())?;
+    // Without xdg-user-dirs nothing says which folder it is.
+    let home = handle.path().home_dir()?;
+    let downloads = handle.path().download_dir().ok().or(Some(home.join("Downloads")).filter(|d| d.is_dir())).unwrap_or(home);
     let w = WebviewWindowBuilder::new(handle, WINDOW, WebviewUrl::CustomProtocol(address))
         .title("niche")
         .inner_size(1280.0, 820.0)
@@ -363,7 +368,8 @@ mod tests {
     #[test]
     fn only_the_page_stays_inside() {
         let ours = |u: &str| is_ours(&Url::parse(u).unwrap());
-        assert!(ours("niche://localhost/#/albums"));
+        assert!(ours("niche://localhost/#/albums") && ours("blob:niche://localhost/0a1b"));
+        assert!(!ours("blob:https://www.last.fm/0a1b") && !ours("data:text/html,x"));
         assert!(!ours("https://www.last.fm/") && !ours("file:///etc/passwd") && !ours("https://niche.localhost.example.com/"));
     }
 }
