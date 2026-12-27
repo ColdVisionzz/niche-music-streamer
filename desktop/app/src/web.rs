@@ -1,9 +1,10 @@
 //! The frontend's own files (as android/…/WebFiles.kt). One build comes with the app. When the server
 //! has a newer one that this app understands, it is fetched in the background and used from the next
-//! start, so a feature added on the server gets here without a new app. Always read from this device:
-//! the app opens at once, and without a connection.
+//! start, or at once if the user says so (updates.rs): a feature added on the server gets here without
+//! a new app. Always read from this device: the app opens at once, and without a connection.
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use reqwest::{Client, header};
 use serde::Deserialize;
@@ -18,6 +19,9 @@ pub const DESKTOP: u32 = 1;
 struct Shell {
     files: Vec<String>,
     built: String,
+    /// The same for two builds of the same source. Not there in an older frontend.
+    #[serde(default)]
+    source: String,
     #[serde(default)]
     bridge: u32,
     /// Not there in a frontend from before this app.
@@ -26,25 +30,42 @@ struct Shell {
 }
 
 impl Shell {
-    fn usable(&self, than: &str) -> bool {
-        self.bridge == BRIDGE && self.desktop == DESKTOP && self.built.as_str() > than
+    /// This app understands it, and it is newer than the other.
+    fn usable(&self, than: &Build) -> bool {
+        self.bridge == BRIDGE && self.desktop == DESKTOP && self.built > than.built
     }
+
+    fn build(&self) -> Build {
+        Build { built: self.built.clone(), source: self.source.clone() }
+    }
+}
+
+#[derive(Clone, Default)]
+struct Build {
+    built: String,
+    source: String,
 }
 
 pub struct WebFiles {
     app: AppHandle,
     home: PathBuf,
+    now: RwLock<Used>,
+    updating: Mutex<()>,
+}
+
+struct Used {
     /// A set from the server is in use; else the app's own.
     dir: Option<PathBuf>,
-    built: String,
-    updating: Mutex<()>,
+    build: Build,
+    /// The set that is here (`web.next`) but not in use yet.
+    next: Option<Build>,
 }
 
 impl WebFiles {
     pub fn new(app: &AppHandle, home: &Path) -> WebFiles {
         let bundled =
-            app.asset_resolver().get("shell.json".into()).and_then(|a| serde_json::from_slice::<Shell>(&a.bytes).ok()).map_or(String::new(), |s| s.built);
-        let newer = |d: &Path| read_shell(d).filter(|s| s.usable(&bundled)).map(|s| s.built);
+            app.asset_resolver().get("shell.json".into()).and_then(|a| serde_json::from_slice::<Shell>(&a.bytes).ok()).map_or(Build::default(), |s| s.build());
+        let newer = |d: &Path| read_shell(d).filter(|s| s.usable(&bundled)).map(|s| s.build());
         let (dir, next) = (home.join("web"), home.join("web.next"));
         if newer(&next).is_some() {
             let _ = fs::remove_dir_all(&dir);
@@ -55,7 +76,39 @@ impl WebFiles {
         if updated.is_none() {
             let _ = fs::remove_dir_all(&dir); // the app itself was updated since
         }
-        WebFiles { app: app.clone(), home: home.into(), dir: updated.is_some().then_some(dir), built: updated.unwrap_or(bundled), updating: Mutex::default() }
+        let now = Used { dir: updated.is_some().then_some(dir), build: updated.unwrap_or(bundled), next: None };
+        WebFiles { app: app.clone(), home: home.into(), now: RwLock::new(now), updating: Mutex::default() }
+    }
+
+    fn now(&self) -> RwLockReadGuard<'_, Used> {
+        self.now.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn change(&self) -> RwLockWriteGuard<'_, Used> {
+        self.now.write().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// A newer set is here, for the next start or for `use_next`.
+    pub fn has_next(&self) -> bool {
+        self.now().next.is_some()
+    }
+
+    /// Goes over to the newer set. The page has to be loaded again then. False if that can't be: it stays for the next start.
+    pub fn use_next(&self) -> bool {
+        let mut now = self.change();
+        let Some(build) = now.next.clone() else { return false };
+        let dir = self.home.join("web");
+        let _ = fs::remove_dir_all(&dir);
+        if let Err(e) = fs::rename(self.home.join("web.next"), &dir) {
+            eprintln!("niche: can't use the newer frontend yet: {e}");
+            // The set that was in use may be gone: the app's own is always there.
+            if !dir.join("index.html").exists() {
+                now.dir = None;
+            }
+            return false;
+        }
+        *now = Used { dir: Some(dir), build, next: None };
+        true
     }
 
     /// A file of the frontend by its URL path, "/" being the page.
@@ -64,7 +117,7 @@ impl WebFiles {
         if !safe(name) {
             return None;
         }
-        match &self.dir {
+        match &self.now().dir {
             Some(d) => fs::read(d.join(&name[1..])).ok(),
             // The resolver answers with the page for a name it doesn't know.
             None => self
@@ -77,20 +130,26 @@ impl WebFiles {
         }
     }
 
-    /// Fetches the server's build if it is newer, for the next start.
-    pub async fn update(&self, client: &Client, server: &str) {
+    /// Fetches the server's build if it is newer. True if it did.
+    pub async fn update(&self, client: &Client, server: &str) -> bool {
         // Two would write over each other.
-        let Ok(_only) = self.updating.try_lock() else { return };
-        if let Err(e) = self.try_update(client, server).await {
+        let Ok(_only) = self.updating.try_lock() else { return false };
+        self.try_update(client, server).await.unwrap_or_else(|e| {
             eprintln!("niche: no update of the frontend: {e}");
-        }
+            false
+        })
     }
 
-    async fn try_update(&self, client: &Client, server: &str) -> Result<(), String> {
+    async fn try_update(&self, client: &Client, server: &str) -> Result<bool, String> {
         let text = get(client, server, "/shell.json").await?;
         let theirs: Shell = serde_json::from_slice(&text).map_err(|e| e.to_string())?;
-        if !theirs.usable(&self.built) {
-            return Ok(());
+        let have = {
+            let now = self.now();
+            now.next.as_ref().unwrap_or(&now.build).clone()
+        };
+        // Built later but from the same source it has nothing new: the server's, after the app came out with the same screens.
+        if !theirs.usable(&have) || (!have.source.is_empty() && theirs.source == have.source) {
+            return Ok(false);
         }
         if !theirs.files.iter().all(|f| safe(f)) {
             return Err("a file with an odd name".into());
@@ -105,12 +164,16 @@ impl WebFiles {
         }
         // Deployed in the middle of this: the files may be of two builds.
         if get(client, server, "/shell.json").await? != text {
-            return Ok(());
+            return Ok(false);
         }
         fs::write(temp.join("shell.json"), text).map_err(say)?;
         let next = self.home.join("web.next");
+        let mut now = self.change();
+        now.next = None;
         let _ = fs::remove_dir_all(&next);
-        fs::rename(temp, next).map_err(say)
+        fs::rename(temp, next).map_err(say)?;
+        now.next = Some(theirs.build());
+        Ok(true)
     }
 }
 
@@ -168,9 +231,10 @@ mod tests {
     #[test]
     fn only_a_newer_build_that_fits() {
         let shell = |text: &str| serde_json::from_str::<Shell>(text).unwrap();
+        let than = |built: &str| Build { built: built.into(), source: String::new() };
         let good = r#"{"files":[],"built":"2027-01-02","bridge":1,"desktop":1}"#;
-        assert!(shell(good).usable("2027-01-01") && !shell(good).usable("2027-01-02"));
-        assert!(!shell(r#"{"files":[],"built":"2027-01-02","bridge":1}"#).usable(""));
-        assert!(!shell(r#"{"files":[],"built":"2027-01-02","bridge":2,"desktop":1}"#).usable(""));
+        assert!(shell(good).usable(&than("2027-01-01")) && !shell(good).usable(&than("2027-01-02")));
+        assert!(!shell(r#"{"files":[],"built":"2027-01-02","bridge":1}"#).usable(&than("")));
+        assert!(!shell(r#"{"files":[],"built":"2027-01-02","bridge":2,"desktop":1}"#).usable(&than("")));
     }
 }

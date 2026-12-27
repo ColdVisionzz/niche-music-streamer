@@ -14,6 +14,7 @@ mod pages;
 mod server;
 mod session;
 mod tray;
+mod updates;
 mod web;
 
 use std::path::PathBuf;
@@ -44,6 +45,7 @@ pub struct Parts {
     pub engine: Engine,
     pub downloads: Arc<downloads::Downloads>,
     pub web: web::WebFiles,
+    pub updates: updates::Updates,
     pub memory: session::Memory,
     pub warmed: Mutex<bridge::Warmed>,
     server: Mutex<Option<String>>,
@@ -87,6 +89,13 @@ impl Parts {
         if let Some(w) = self.handle.get_webview_window(WINDOW) {
             // Without the page that was open: it was the other server's.
             let _ = w.eval("location.replace('/')");
+        }
+    }
+
+    /// The same view once more, with newer files.
+    pub fn reload_here(&self) {
+        if let Some(w) = self.handle.get_webview_window(WINDOW) {
+            let _ = w.eval("location.reload()");
         }
     }
 
@@ -158,6 +167,10 @@ impl Parts {
         let file = dir.join(format!("{since}.{}", if bytes.starts_with(b"\x89PNG") { "png" } else { "jpg" }));
         std::fs::write(&file, bytes).ok()?;
         Some(file)
+    }
+
+    pub fn version(&self) -> String {
+        self.handle.package_info().version.to_string()
     }
 
     // --- the window ---
@@ -259,6 +272,7 @@ fn build(handle: &AppHandle) -> Result<App, Box<dyn std::error::Error>> {
         }),
         downloads: downloads::Downloads::new(&data, &cache, client.clone(), from_downloads),
         web: web::WebFiles::new(handle, &data),
+        updates: updates::Updates::default(),
         warmed: Mutex::default(),
         server: Mutex::new(memory.server()),
         now: Mutex::default(),
@@ -330,19 +344,23 @@ fn open_window(app: &App) -> tauri::Result<()> {
     Ok(())
 }
 
+/// What is remembered of the window. Not that it was closed: a start shows it.
+fn window_state() -> tauri_plugin_window_state::StateFlags {
+    tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::VISIBLE
+}
+
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         // First, so a second start does nothing but this.
         .plugin(tauri_plugin_single_instance::init(|handle, _, _| {
             if let Some(app) = handle.try_state::<App>() {
                 app.show();
             }
         }))
-        .plugin(
-            tauri_plugin_window_state::Builder::default()
-                .with_state_flags(tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::VISIBLE)
-                .build(),
-        )
+        .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(window_state()).build());
+    #[cfg(any(windows, target_os = "macos"))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    builder
         .register_asynchronous_uri_scheme_protocol(SCHEME, |ctx, req, responder| {
             let app = ctx.app_handle().state::<App>().inner().clone();
             tauri::async_runtime::spawn(async move { responder.respond(pages::respond(&app, req).await) });
@@ -357,11 +375,7 @@ fn main() {
                 Err(e) => eprintln!("niche: no tray: {e}"),
             }
             open_window(&app)?;
-            tauri::async_runtime::spawn(async move {
-                if let Some(server) = app.server() {
-                    app.web.update(&app.client, &server).await;
-                }
-            });
+            updates::start(app);
             Ok(())
         })
         .build(tauri::generate_context!())

@@ -1,0 +1,233 @@
+# The apps for Windows, macOS, Arch Linux and Android. A pull request that touches them builds and tries
+# them. On main it also publishes a release, which is what the installed apps look for (desktop/README.md,
+# "Releases and updates"): merging a change to an app is releasing it. The screens don't need that, as the
+# apps get them from the user's server.
+name: Apps
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/apps.yml
+      - .github/release-notes.md
+      - scripts/set-version.mjs
+      - scripts/latest-json.mjs
+      - desktop/**
+      - android/**
+      - '!**.md'
+  push:
+    branches: [main]
+    paths:
+      - desktop/app/**
+      - desktop/audio/**
+      - desktop/arch/**
+      - desktop/Cargo.*
+      - android/**
+      - '!**.md'
+permissions:
+  contents: read
+concurrency:
+  # One release after the other, each with a number of its own.
+  group: apps-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+defaults:
+  run:
+    shell: bash
+env:
+  TAURI: '@tauri-apps/cli@2.13.1'
+  # An older app for check/update.mjs, which looks for the new one on the computer itself.
+  OLDER: '{"version":"0.0.1","plugins":{"updater":{"endpoints":["http://127.0.0.1:5197/updates/latest.json"],"dangerousInsecureTransportProtocol":true}}}'
+
+jobs:
+  version:
+    # Not for a fork: it has no keys to sign with.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: next
+        run: echo "version=$(node scripts/set-version.mjs --next)" | tee -a "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      NICHE_NO_SOUND: 1 # the machine has no sound device
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: rustup toolchain install stable --profile minimal && rustup default stable && cargo --version && cmake --version
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/target
+          key: windows-${{ hashFiles('desktop/Cargo.lock') }}
+      - run: node scripts/set-version.mjs "$VERSION"
+      - name: Frontend
+        run: npm ci && npm run build && cat dist/shell.json
+        working-directory: frontend
+      - name: Tests
+        run: cargo test --release --locked
+        working-directory: desktop
+      - name: Installer
+        run: |
+          npx --yes "$TAURI" build --ci --config '{"bundle":{"createUpdaterArtifacts":true}}' -- --locked
+          mkdir -p ../../out
+          mv ../target/release/bundle/nsis/niche_"$VERSION"_x64-setup.exe ../../out/niche-"$VERSION"-windows-setup.exe
+          mv ../target/release/bundle/nsis/niche_"$VERSION"_x64-setup.exe.sig ../../out/niche-"$VERSION"-windows-setup.exe.sig
+        working-directory: desktop/app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: out, if-no-files-found: error, retention-days: 14 }
+      - name: An older version updates to it
+        run: |
+          (cd desktop/app && npx --yes "$TAURI" build --ci --config "$OLDER" -- --locked)
+          PART=1 node scripts/latest-json.mjs "$VERSION" http://127.0.0.1:5197/updates out
+          node desktop/check/update.mjs desktop/target/release/bundle/nsis/niche_0.0.1_x64-setup.exe out "$RUNNER_TEMP/check"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: check-windows, path: '${{ runner.temp }}/check', retention-days: 14 }
+
+  mac:
+    needs: version
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - name: Rust, for both kinds of Mac
+        run: rustup toolchain install stable --profile minimal -t aarch64-apple-darwin -t x86_64-apple-darwin && rustup default stable && cargo --version && cmake --version
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/target
+          key: mac-${{ hashFiles('desktop/Cargo.lock') }}
+      - run: node scripts/set-version.mjs "$VERSION"
+      - name: Frontend
+        run: npm ci && npm run build && cat dist/shell.json
+        working-directory: frontend
+      - name: Tests
+        run: cargo test --release --locked
+        working-directory: desktop
+      - name: App
+        run: |
+          npx --yes "$TAURI" build --target universal-apple-darwin --ci --config '{"bundle":{"createUpdaterArtifacts":true}}' -- --locked
+          mkdir -p ../../out
+          cd ../target/universal-apple-darwin/release/bundle
+          mv dmg/*.dmg ../../../../../out/niche-"$VERSION"-macos.dmg
+          mv macos/niche.app.tar.gz ../../../../../out/niche-"$VERSION"-macos.app.tar.gz
+          mv macos/niche.app.tar.gz.sig ../../../../../out/niche-"$VERSION"-macos.app.tar.gz.sig
+        working-directory: desktop/app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: out, if-no-files-found: error, retention-days: 14 }
+      - name: Use it
+        run: desktop/check/mac.sh out/*.dmg "$RUNNER_TEMP/check"
+      - name: An older version updates to it
+        run: |
+          (cd desktop/app && npx --yes "$TAURI" build --bundles app --ci --config "$OLDER" -- --locked)
+          PART=1 node scripts/latest-json.mjs "$VERSION" http://127.0.0.1:5197/updates out
+          node desktop/check/update.mjs desktop/target/release/bundle/macos/niche.app out "$RUNNER_TEMP/check/update"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: check-mac, path: '${{ runner.temp }}/check', retention-days: 14 }
+
+  arch:
+    needs: version
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - run: pacman -Syu --noconfirm --needed alsa-lib cmake dbus git gtk3 nodejs npm openssl rust webkit2gtk-4.1
+      - uses: actions/checkout@v4
+      - name: Package
+        run: |
+          useradd -m builder && chown -R builder . && git config --system --add safe.directory '*'
+          su builder -c '
+            set -e
+            node scripts/set-version.mjs "$VERSION"
+            # The package is made from the last commit; this one stays here.
+            git -c user.name=niche -c user.email=niche@localhost commit -qam "$VERSION"
+            cd desktop/arch && makepkg --noconfirm'
+          mkdir out && mv desktop/arch/*.pkg.tar.zst out/
+      - name: It installs
+        run: |
+          pacman -U --noconfirm out/*.pkg.tar.zst && pacman -Ql niche
+          ! ldd /usr/bin/niche | grep 'not found'
+      - uses: actions/upload-artifact@v4
+        with: { name: arch, path: out, if-no-files-found: error, retention-days: 14 }
+
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: node scripts/set-version.mjs "$VERSION"
+      - name: Frontend
+        run: npm ci && npm run build && cat dist/shell.json
+        working-directory: frontend
+      - name: APK
+        run: |
+          trap 'rm -f release.jks keystore.properties' EXIT
+          printf %s "$KEYSTORE" | base64 -d > release.jks
+          printf '%s\n' "$PROPERTIES" > keystore.properties
+          yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0' > /dev/null || true
+          ./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease
+          mkdir ../out && mv app/build/outputs/apk/release/app-release.apk ../out/niche-"$VERSION".apk
+        working-directory: android
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PROPERTIES: ${{ secrets.ANDROID_KEYSTORE_PROPERTIES }}
+      - name: It is signed with the key of the versions before, or Android would refuse it
+        run: |
+          tools=$ANDROID_HOME/build-tools/36.0.0
+          "$tools"/apksigner verify --print-certs out/*.apk | tee certs
+          grep -q 'SHA-256 digest: 86a142eb7f8264c612853b7f969671b5c6139dfacf87c24e697dc5cd61013199' certs
+          "$tools"/aapt2 dump badging out/*.apk | grep "versionName='$VERSION'"
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: out, if-no-files-found: error, retention-days: 14 }
+
+  publish:
+    # All or nothing: a release always has every app.
+    needs: [version, windows, mac, arch, android]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: got }
+      - name: Release
+        run: |
+          mkdir out && mv got/{windows,mac,arch,android}/* out/
+          node scripts/latest-json.mjs "$VERSION" "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION" out
+          rm out/*.sig # they are in latest.json
+          sed "s/VERSION/$VERSION/g" .github/release-notes.md > notes.md
+          ls -la out
+          gh release create "v$VERSION" out/* --target "$GITHUB_SHA" --title "niche $VERSION" --notes-file notes.md --generate-notes --latest

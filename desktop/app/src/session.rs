@@ -1,17 +1,17 @@
 //! What the app remembers between starts: the server in a plain file, and the sign-in where the system
-//! keeps secrets (Credential Manager on Windows, the Keychain on a Mac, the Secret Service on Linux). It is the token the page
-//! made (frontend/src/session.ts), not the password, but as good as one for this server.
+//! keeps secrets (Credential Manager on Windows, the Secret Service on Linux). It is the token the page
+//! made (frontend/src/session.ts), not the password, but as good as one for this server. On a Mac it is
+//! in a file: the Keychain knows an app without Apple's signature only by its exact contents, and would
+//! ask for the Mac's password after every update.
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-const SERVICE: &str = "io.github.coldvisionzz.niche";
-
 pub struct Memory {
     server: PathBuf,
-    /// For a desktop without a Secret Service, which is no rarity on Arch: only this user can read it.
+    /// On a Mac, and for a desktop without a Secret Service, which is no rarity on Arch: only this user can read it.
     sign_in: PathBuf,
 }
 
@@ -35,35 +35,53 @@ impl Memory {
     }
 
     pub fn sign_in(&self) -> Option<Value> {
-        let kept = entry().and_then(|e| e.get_password()).ok();
+        let kept = keyring::get();
         serde_json::from_str(&kept.or_else(|| fs::read_to_string(&self.sign_in).ok())?).ok()
     }
 
     pub fn set_sign_in(&self, session: Option<&Value>) {
         let Some(session) = session else {
-            if let Ok(e) = entry() {
-                let _ = e.delete_credential(); // most often there is none
-            }
+            keyring::forget();
             let _ = fs::remove_file(&self.sign_in);
             return;
         };
         let text = session.to_string();
-        match entry().and_then(|e| e.set_password(&text)) {
-            Ok(()) => {
-                let _ = fs::remove_file(&self.sign_in);
-            }
-            Err(e) => {
-                eprintln!("niche: no keyring ({e}): the sign-in is kept in {}", self.sign_in.display());
-                if let Err(e) = private(&self.sign_in, text.as_bytes()) {
-                    eprintln!("niche: not there either: {e}");
-                }
-            }
+        if keyring::put(&text) {
+            let _ = fs::remove_file(&self.sign_in);
+        } else if let Err(e) = private(&self.sign_in, text.as_bytes()) {
+            eprintln!("niche: can't keep the sign-in: {e}");
         }
     }
 }
 
-fn entry() -> keyring::Result<keyring::Entry> {
-    keyring::Entry::new(SERVICE, "session")
+#[cfg(not(target_os = "macos"))]
+mod keyring {
+    use ::keyring::{Entry, Result};
+
+    fn entry() -> Result<Entry> {
+        Entry::new("io.github.coldvisionzz.niche", "session")
+    }
+    pub fn get() -> Option<String> {
+        entry().and_then(|e| e.get_password()).ok()
+    }
+    pub fn put(text: &str) -> bool {
+        entry().and_then(|e| e.set_password(text)).inspect_err(|e| eprintln!("niche: no keyring ({e}): the sign-in is kept in a file")).is_ok()
+    }
+    pub fn forget() {
+        if let Ok(e) = entry() {
+            let _ = e.delete_credential(); // most often there is none
+        }
+    }
+}
+#[cfg(target_os = "macos")]
+mod keyring {
+    pub fn get() -> Option<String> {
+        None
+    }
+    pub fn put(_: &str) -> bool {
+        false
+    }
+    pub fn forget() {}
 }
 
 /// A file that nobody else could ever read, not even while it is written.

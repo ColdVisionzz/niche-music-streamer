@@ -1,5 +1,6 @@
 // A server for the app to talk to: the fake library of scripts/ui-harness.mjs, over HTTP, with short songs.
 // What page.js reports is printed. usage: node mock.mjs [port]
+// UPDATES=<folder> is served at /updates/, for update.mjs; SCREENS=<folder> as the server's own frontend.
 import fs from 'fs'
 import http from 'http'
 import os from 'os'
@@ -53,6 +54,11 @@ http
       if (p === 'later') return json({ version: 1, albums: lib.LATER })
       if (p === 'handoff') return json({})
       return json(lib.niche(p, u.searchParams))
+    }
+    for (const [at, dir] of [['/updates/', process.env.UPDATES], ['/', process.env.SCREENS]]) {
+      if (!dir || !u.pathname.startsWith(at)) continue
+      const file = path.join(dir, u.pathname.slice(at.length) || 'index.html')
+      if (fs.existsSync(file)) return res.writeHead(200, { 'content-type': 'application/octet-stream' }), res.end(fs.readFileSync(file))
     }
     res.writeHead(404).end()
   })

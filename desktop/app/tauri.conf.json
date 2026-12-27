@@ -4,6 +4,14 @@
   "identifier": "io.github.coldvisionzz.niche",
   "build": { "frontendDist": "../../frontend/dist" },
   "app": { "windows": [], "security": { "csp": null } },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/ColdVisionzz/niche-music-streamer/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdDRTA3QTc3MEEwQTBCRDUKUldUVkN3b0tkM3JnZkZDZkNhaEdtbkF0ME55MU01TEtLKzlhSTB4MG83Z05hQlYyNThXQ3lQcXUK",
+      "requireSignedVersion": true,
+      "windows": { "installMode": "passive" }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis"],

@@ -4,6 +4,7 @@ description = "niche music streamer for the desktop"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 
 [lints]
@@ -16,7 +17,6 @@ tauri-build = "2"
 base64 = "0.22"
 image = { version = "0.25", default-features = false, features = ["png", "webp"] }
 niche-audio = { path = "../audio" }
-keyring = "4"
 opener = "0.9"
 percent-encoding = "2"
 # The system's own TLS, so certificates its owner installed count here too.
@@ -26,6 +26,7 @@ serde_json = "1"
 tauri = { version = "2", features = ["tray-icon", "image-png", "linux-ksni", "custom-protocol"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2"
+tokio = { version = "1", features = ["time"] }
 url = "2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -33,3 +34,8 @@ zbus = "5"
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 souvlaki = { version = "0.9", default-features = false }
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls", "system-proxy"] }
+
+# Not on a Mac: see session.rs.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+keyring = "4"
