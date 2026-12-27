@@ -1,4 +1,4 @@
-//! Windows' media keys and the song in its volume flyout.
+//! The media keys and the song in the system's own controls: the volume flyout of Windows, Now Playing on a Mac.
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -13,8 +13,8 @@ pub struct Controls {
 }
 
 impl Controls {
-    /// Windows shows the last position it was told: every few seconds, as its documentation asks.
-    pub const REMIND: Duration = Duration::from_secs(4);
+    /// Windows shows the last position it was told: every few seconds, as its documentation asks. A Mac counts on by itself.
+    pub const REMIND: Duration = if cfg!(windows) { Duration::from_secs(4) } else { Duration::MAX };
 
     pub fn new(app: App, state: Arc<Mutex<State>>, hwnd: Option<isize>) -> Result<Controls, String> {
         let config = PlatformConfig { display_name: "niche", dbus_name: "niche", hwnd: hwnd.map(|h| h as *mut _) };

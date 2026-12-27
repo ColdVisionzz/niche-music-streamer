@@ -5,14 +5,14 @@
 
 mod bridge;
 mod downloads;
+#[cfg(any(windows, target_os = "macos"))]
+mod flyout;
 mod media;
 #[cfg(target_os = "linux")]
 mod mpris;
 mod pages;
 mod server;
 mod session;
-#[cfg(windows)]
-mod smtc;
 mod tray;
 mod web;
 
@@ -23,6 +23,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use niche_audio::{Cmd, Engine, Event};
 use reqwest::Client;
 use serde_json::{Value, json};
+use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::webview::{DownloadEvent, NewWindowResponse, WebviewWindowBuilder};
 use tauri::{AppHandle, Manager, Theme, WebviewUrl, WindowEvent};
 use url::Url;
@@ -162,10 +163,23 @@ impl Parts {
     // --- the window ---
 
     pub fn show(&self) {
+        #[cfg(target_os = "macos")]
+        let _ = self.handle.show();
         if let Some(w) = self.handle.get_webview_window(WINDOW) {
             let _ = w.unminimize();
             let _ = w.show();
             let _ = w.set_focus();
+        }
+    }
+
+    /// Puts the window away; the app goes on.
+    fn hide(&self) {
+        // The whole app, as ⌘H does: the Dock and ⌘Tab bring it back, and a full screen leaves no empty one behind.
+        #[cfg(target_os = "macos")]
+        let _ = self.handle.hide();
+        #[cfg(not(target_os = "macos"))]
+        if let Some(w) = self.handle.get_webview_window(WINDOW) {
+            let _ = w.hide();
         }
     }
 
@@ -272,8 +286,9 @@ fn open_window(app: &App) -> tauri::Result<()> {
         // The page drags songs about itself.
         .disable_drag_drop_handler()
         .zoom_hotkeys_enabled(true)
-        // Windows only. The first is what is passed anyway; the rest keep the page's clocks going while
-        // the window is hidden or covered, since the page says what plays next.
+        // The page says what plays next, so its clocks must go on while the window is hidden or covered.
+        // On a Mac (14 or newer) this does it; on Windows the arguments below, the first of which is passed anyway.
+        .background_throttling(BackgroundThrottlingPolicy::Disabled)
         .additional_browser_args(
             "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding",
         )
@@ -305,11 +320,10 @@ fn open_window(app: &App) -> tauri::Result<()> {
     w.on_window_event(move |e| {
         if let WindowEvent::CloseRequested { api, .. } = e {
             // ✕ closes the window, not the music: it is in the tray then, and a second start brings it back.
-            if own.playing() {
+            // On a Mac an app without a window goes on in any case, until ⌘Q.
+            if own.playing() || cfg!(target_os = "macos") {
                 api.prevent_close();
-                if let Some(w) = own.handle.get_webview_window(WINDOW) {
-                    let _ = w.hide();
-                }
+                own.hide();
             }
         }
     });
@@ -352,7 +366,15 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .expect("the app")
-        .run(|_, _| {});
+        .run(|_handle, _event| {
+            // A click in the Dock, or niche opened again.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event
+                && let Some(app) = _handle.try_state::<App>()
+            {
+                app.show();
+            }
+        });
 }
 
 #[cfg(test)]
