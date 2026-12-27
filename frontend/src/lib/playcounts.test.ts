@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Album } from '../api/subsonic'
-import { aggregate, countsFromRows, listenedSeconds, trackStats } from './playcounts'
+import { aggregate, countsFromRows, listenedSeconds, trackCounter, trackStats } from './playcounts'
 
 const al = (id: string, artist: string, name: string, extra: Partial<Album> = {}): Album => ({ id, artist, name, songCount: 1, duration: 1, ...extra })
 
@@ -67,6 +67,35 @@ describe('trackStats', () => {
 
   it('nothing when nothing matches', () => {
     expect(stat({ artist: 'Bladee', title: 'Not a song' })).toBeUndefined()
+  })
+
+  it('one song credited in several ways counts every play, as its album does', () => {
+    let uts = 0
+    const plays = (n: number, artist: string, album: string, track: string) => Array.from({ length: n }, () => ({ uts: ++uts, artist, album, track }))
+    const history = [
+      ...plays(8, 'Ann', 'Heat', 'heat'),
+      ...plays(5, 'ANN & BOB', 'HEAT', 'HEAT'),
+      ...plays(2, 'Ann & Bob', 'HEAT', 'Heat'),
+      ...plays(7, 'Cat', 'Heat', 'Heat'),
+    ]
+    const album = countsFromRows(aggregate(history, 'album'), [al('heat', 'Ann & Bob', 'HEAT')])
+    const songs = trackStats(aggregate(history, 'track', true))
+    for (const artist of ['Ann & Bob', 'Ann', 'Bob']) expect(songs({ artist, title: 'HEAT', album: 'HEAT', displayAlbumArtist: 'Ann & Bob' })).toEqual({ plays: 15, first: 1, last: 15 })
+    expect(album.counts.get('heat')).toBe(15)
+  })
+
+  it('adds other credits only for the same album and version', () => {
+    const count = trackCounter([
+      { artist: 'A', album: 'One', name: 'Intro', playcount: 10 },
+      { artist: 'A & B', album: 'Two', name: 'Intro', playcount: 4 },
+      { artist: 'A & B', album: 'One (Deluxe)', name: 'Intro', playcount: 2 },
+      { artist: 'A & B', album: 'One', name: 'Intro (Live)', playcount: 1 },
+      { artist: 'A & B', album: '', name: 'Intro', playcount: 3 },
+      { artist: 'A & D', album: '', name: 'Intro', playcount: 20 },
+      { artist: 'C', album: 'One', name: 'Intro', playcount: 50 },
+    ])
+    expect(count({ artist: 'A', title: 'Intro', album: 'One' })).toBe(15)
+    expect(count({ artist: 'A & B', title: 'Intro (Live)', album: 'One' })).toBe(1)
   })
 
   it('keeps the earliest first play of the rows it adds up', () => {

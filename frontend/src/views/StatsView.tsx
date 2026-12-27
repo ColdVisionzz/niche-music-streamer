@@ -5,6 +5,7 @@ import { useLibrary } from '../lib/library'
 import { usePlayHistory } from '../lib/scrobbles'
 import { useAllSongs } from '../lib/songs'
 import { songSeconds } from '../lib/playcounts'
+import { combineCredits } from '../lib/credits'
 import { albumFinder, artistFinder } from '../lib/normalise'
 import { href, navigate } from '../lib/router'
 import { cx } from '../lib/format'
@@ -138,7 +139,8 @@ export function StatsView() {
 export function Stats({ rows, period }: { rows: Scrobble[]; period?: Period }) {
   const own = usePeriod()
   const [days, pick] = period ?? own
-  const stats = useMemo(() => periodStats(rows, days, Date.now() / 1000), [rows, days])
+  const as = useMemo(() => combineCredits(rows), [rows])
+  const stats = useMemo(() => periodStats(rows, days, Date.now() / 1000, as), [rows, days, as])
 
   return (
     <div className={s.stack}>
@@ -221,7 +223,7 @@ function TopList({ dim, label, stats, active }: { dim: Dimension; label: string;
   const { albums } = useLibrary()
   const playTrack = usePlayTrack()
   const [more, setMore] = useState(false)
-  const items = useMemo(() => topItems(stats.rows, dim, 50), [stats.rows, dim])
+  const items = useMemo(() => topItems(stats.rows, dim, 50, stats.as), [stats, dim])
   const findAlbum = useMemo(() => albumFinder(albums ?? []), [albums])
   const findArtist = useMemo(() => artistFinder(albums ?? []), [albums])
   const shown = items.slice(0, more ? 50 : 10)
@@ -310,9 +312,9 @@ function OverTime({ rows, stats }: { rows: Scrobble[]; stats: PeriodStats }) {
   const chart = useMemo(() => {
     const source = all ? rows : stats.rows
     const g = granularityFor(all || stats.all ? null : stats.days)
-    const top = topItems(source, dim, n)
+    const top = topItems(source, dim, n, stats.as)
     const keep = top.map((t) => t.name)
-    const { starts, series } = toSeries(buildBuckets(source, dim, g, keep), g, keep, all ? { to: stats.to } : { from: stats.from, to: stats.to })
+    const { starts, series } = toSeries(buildBuckets(source, dim, g, keep, stats.as), g, keep, all ? { to: stats.to } : { from: stats.from, to: stats.to })
     return { g, starts, series: series.map((x, i) => ({ ...x, label: top[i]!.title })) }
   }, [rows, stats, dim, n, all])
   const noun = DIMS.find(([d]) => d === dim)![1]

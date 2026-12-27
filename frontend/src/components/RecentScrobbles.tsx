@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../AppContext'
 import { useLibrary } from '../lib/library'
-import { albumFinder, trackKeys } from '../lib/normalise'
+import { albumFinder, creditedArtists, trackKeys } from '../lib/normalise'
 import { cx, timeAgo } from '../lib/format'
 import type { Scrobble } from '../lib/stats'
 import { Cover } from './Cover'
@@ -9,18 +9,25 @@ import { playOne } from './Radio'
 import s from './Library.module.css'
 import lf from './Lastfm.module.css'
 
-/** Plays a track named by the history: a search3 lookup, matched by the normalised artist and title. */
+/** Plays a track named by the history: a search3 lookup, matched by the normalised artist and title, then by any artist credited. */
 export function usePlayTrack() {
   const { client, notify } = useApp()
   return async (artist: string, title: string) => {
     const want = trackKeys(artist, title)
+    const credits = creditedArtists(artist)
+    const any = new Set(credits.map((a) => trackKeys(a, title).base))
     try {
-      const { song } = await client.search(`${artist} ${title}`, { artist: 0, album: 0, song: 20 })
-      const hit =
-        song.find((x) => trackKeys(x.artist, x.title).exact === want.exact) ??
-        song.find((x) => [x.artist, x.displayAlbumArtist ?? x.artist].some((a) => trackKeys(a, x.title).base === want.base))
-      if (hit) playOne(hit)
-      else notify(`“${title}” isn’t in the library`, 'error')
+      // The library may credit fewer artists than the history, and search wants every word: the whole credit first.
+      for (const a of credits) {
+        const { song } = await client.search(`${a} ${title}`, { artist: 0, album: 0, song: 20 })
+        const by = (x: (typeof song)[number]) => [x.artist, x.displayAlbumArtist ?? x.artist]
+        const hit =
+          song.find((x) => trackKeys(x.artist, x.title).exact === want.exact) ??
+          song.find((x) => by(x).some((b) => trackKeys(b, x.title).base === want.base)) ??
+          song.find((x) => by(x).flatMap(creditedArtists).some((b) => any.has(trackKeys(b, x.title).base)))
+        if (hit) return playOne(hit)
+      }
+      notify(`“${title}” isn’t in the library`, 'error')
     } catch (err) {
       notify(err instanceof Error ? err.message : 'search failed', 'error')
     }

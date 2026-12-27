@@ -52,6 +52,10 @@ export function itemName(s: Scrobble, dim: Dimension): string {
   return `${s.artist} - ${dim === 'album' ? s.album || '(no album)' : s.track}`
 }
 
+/** The row a play counts as in a list, so one song credited in two ways is one entry (lib/credits.ts). */
+export type As = (s: Scrobble, dim: Dimension) => Scrobble
+const asIs: As = (s) => s
+
 export interface TopItem {
   name: string
   total: number
@@ -63,9 +67,10 @@ export interface TopItem {
 }
 
 /** Most played first; equal totals sorted by name so the result is stable. */
-export function topItems(rows: Scrobble[], dim: Dimension, n: number): TopItem[] {
+export function topItems(rows: Scrobble[], dim: Dimension, n: number, as = asIs): TopItem[] {
   const totals = new Map<string, TopItem>()
-  for (const s of rows) {
+  for (const r of rows) {
+    const s = as(r, dim)
     const name = itemName(s, dim)
     const hit = totals.get(name)
     if (hit) hit.total++
@@ -75,11 +80,11 @@ export function topItems(rows: Scrobble[], dim: Dimension, n: number): TopItem[]
 }
 
 /** Only buckets that have plays. Items not in `keep` (the top N names) are dropped. */
-export function buildBuckets(rows: Scrobble[], dim: Dimension, g: Granularity, keep: string[]): Bucket[] {
+export function buildBuckets(rows: Scrobble[], dim: Dimension, g: Granularity, keep: string[], as = asIs): Bucket[] {
   const wanted = new Set(keep)
   const counts = new Map<string, Bucket>()
   for (const s of rows) {
-    const key = itemName(s, dim)
+    const key = itemName(as(s, dim), dim)
     if (!wanted.has(key)) continue
     const start = bucketStart(s.uts, g)
     const id = JSON.stringify([start, key])
@@ -163,14 +168,14 @@ export interface Totals {
   perDay: number
 }
 
-export function totals(rows: Scrobble[], days: number): Totals {
+export function totals(rows: Scrobble[], days: number, as = asIs): Totals {
   const artists = new Set<string>()
   const albums = new Set<string>()
   const tracks = new Set<string>()
   for (const s of rows) {
     artists.add(s.artist)
-    if (s.album) albums.add(itemName(s, 'album'))
-    tracks.add(itemName(s, 'track'))
+    if (s.album) albums.add(itemName(as(s, 'album'), 'album'))
+    tracks.add(itemName(as(s, 'track'), 'track'))
   }
   return { scrobbles: rows.length, artists: artists.size, albums: albums.size, tracks: tracks.size, perDay: rows.length / days }
 }
@@ -192,23 +197,25 @@ export interface PeriodStats {
   prev: Totals
   /** Change against the previous window, per total. */
   delta: Record<keyof Totals, number | null>
+  /** How its plays are named in lists. */
+  as: As
 }
 
 /** The last `days` days, or with 0 all of `rows` (newest first). */
-export function periodStats(rows: Scrobble[], days: number, now: number): PeriodStats {
+export function periodStats(rows: Scrobble[], days: number, now: number, as = asIs): PeriodStats {
   if (!days) {
     const from = rows.at(-1)?.uts ?? now
     const span = Math.max(1, Math.ceil((now - from) / 86400))
-    const a = totals(rows, span)
+    const a = totals(rows, span, as)
     const none = Object.fromEntries(Object.keys(a).map((k) => [k, null])) as PeriodStats['delta']
-    return { from, to: now, days: span, all: true, rows, now: a, prev: totals([], span), delta: none }
+    return { from, to: now, days: span, all: true, rows, now: a, prev: totals([], span), delta: none, as }
   }
   const w = windowOf(days, now)
   const cur = between(rows, w.from, w.to + 1)
-  const a = totals(cur, days)
-  const b = totals(between(rows, w.prevFrom, w.from), days)
+  const a = totals(cur, days, as)
+  const b = totals(between(rows, w.prevFrom, w.from), days, as)
   const delta = Object.fromEntries((Object.keys(a) as Array<keyof Totals>).map((k) => [k, change(a[k], b[k])])) as PeriodStats['delta']
-  return { from: w.from, to: w.to, days, all: false, rows: cur, now: a, prev: b, delta }
+  return { from: w.from, to: w.to, days, all: false, rows: cur, now: a, prev: b, delta, as }
 }
 
 /** The chart grouping for a period, in days (null is all time). */

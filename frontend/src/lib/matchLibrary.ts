@@ -39,7 +39,7 @@ const SPLIT = /\s*(?:\/|,|&| x | feat\.? |•)\s*/i
 
 const unique = <T>(xs: T[]) => [...new Set(xs.filter(Boolean))]
 /** The title without a trailing "(...)", "[...]" or " - ..." part, whatever it says. */
-const withoutEdition = (s: string) => s.replace(/\s*(?:[([<][^()[\]<>]*[)\]>]|\s[-–—]\s.*)$/, '').trim()
+export const withoutEdition = (s: string) => s.replace(/\s*(?:[([<][^()[\]<>]*[)\]>]|\s[-–—]\s.*)$/, '').trim()
 const outsideBrackets = (s: string) => s.replace(/\s*\[[^\]]*\]/g, '').trim()
 const insideBrackets = (s: string) => [...s.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1]!.trim())
 
