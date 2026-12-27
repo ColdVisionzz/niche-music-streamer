@@ -27,6 +27,7 @@ export interface NativeDownload {
 type FromApp =
   | { t: 'reply'; id: number; value?: unknown; error?: string }
   | { t: 'action'; action: MediaSessionAction; seekTime?: number }
+  | { t: 'keyboard'; open: boolean }
   | { t: 'progress'; id: string; part: number }
   | { t: 'done'; id: string; bytes: number }
   | { t: 'failed'; id: string; why: 'refused' | 'network' | 'full' }
@@ -62,6 +63,8 @@ export function connectNative(port: Port) {
       if (m.error !== undefined) w?.reject(new Error(m.error))
       else w?.resolve(m.value)
     } else if (m.t === 'action') actions.get(m.action)?.({ action: m.action, seekTime: m.seekTime })
+    // The page ends at the keyboard's edge; the bars at its foot (Shell, PlayerBar) stay behind the keyboard, as in a browser.
+    else if (m.t === 'keyboard') document.documentElement.toggleAttribute('data-keyboard', m.open)
     else {
       if (m.t === 'progress') parts.set(m.id, m.part)
       else outcomes.set(m.id, m.t === 'done' ? m.bytes : new NativeDownloadError(m.why))
