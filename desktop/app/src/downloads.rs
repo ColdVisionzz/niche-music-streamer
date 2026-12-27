@@ -177,10 +177,9 @@ impl Downloads {
     pub fn cover(&self, id: &str, size: &str, any: bool) -> Option<Vec<u8>> {
         let name = cover_name(id, size);
         let own = cover_name(id, "");
-        [&self.covers, &self.seen]
-            .into_iter()
-            .find_map(|d| fs::read(d.join(&name)).ok())
-            .or_else(|| any.then(|| [&self.covers, &self.seen].into_iter().flat_map(|d| files(d)).find(|(n, _)| n.starts_with(&own)))?.and_then(|(_, p)| fs::read(p).ok()))
+        [&self.covers, &self.seen].into_iter().find_map(|d| fs::read(d.join(&name)).ok()).or_else(|| {
+            any.then(|| [&self.covers, &self.seen].into_iter().flat_map(|d| files(d)).find(|(n, _)| n.starts_with(&own)))?.and_then(|(_, p)| fs::read(p).ok())
+        })
     }
 
     /// Keeps a cover for the next time, when its id ends in a hash of the picture (see public/sw.js): only those never change.
@@ -193,7 +192,8 @@ impl Downloads {
 
     /// Keeps the folder of covers seen to a size, the oldest going first.
     fn tidy(&self) {
-        let mut all: Vec<(SystemTime, u64, PathBuf)> = files(&self.seen).filter_map(|(_, p)| fs::metadata(&p).ok().and_then(|m| Some((m.modified().ok()?, m.len(), p)))).collect();
+        let mut all: Vec<(SystemTime, u64, PathBuf)> =
+            files(&self.seen).filter_map(|(_, p)| fs::metadata(&p).ok().and_then(|m| Some((m.modified().ok()?, m.len(), p)))).collect();
         let mut size: u64 = all.iter().map(|x| x.1).sum();
         if size <= SEEN_MAX {
             return;

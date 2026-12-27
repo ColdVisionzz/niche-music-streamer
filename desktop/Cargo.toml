@@ -17,3 +17,7 @@ strip = true
 opt-level = 2
 [profile.dev.package.niche-audio]
 opt-level = 2
+
+[workspace.lints.clippy]
+# chunks_exact(CH) says what it does.
+chunks_exact_to_as_chunks = "allow"

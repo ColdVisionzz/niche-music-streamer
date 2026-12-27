@@ -63,7 +63,13 @@ impl Eq {
             }
         } else {
             // Other filters: they start flat.
-            self.bands = want.into_iter().map(|to| { let now = Filter { gain: 0.0, ..to }; Band { now, to, c: coefficients(&now, self.rate), z: [[0.0; 2]; CH] } }).collect();
+            self.bands = want
+                .into_iter()
+                .map(|to| {
+                    let now = Filter { gain: 0.0, ..to };
+                    Band { now, to, c: coefficients(&now, self.rate), z: [[0.0; 2]; CH] }
+                })
+                .collect();
         }
         self.preamp_to = preamp;
         self.settled = false;

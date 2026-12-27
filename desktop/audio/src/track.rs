@@ -79,7 +79,8 @@ pub struct Track {
 
 impl Track {
     pub fn new(key: u64, media: Media, at: f64) -> Track {
-        let shared = Arc::new(Shared { state: Mutex::new(State { seek: (at > 0.0).then_some(at), ..State::default() }), changed: Condvar::new(), stop: Arc::default() });
+        let shared =
+            Arc::new(Shared { state: Mutex::new(State { seek: (at > 0.0).then_some(at), ..State::default() }), changed: Condvar::new(), stop: Arc::default() });
         let (s, m) = (shared.clone(), media.clone());
         thread::Builder::new().name("niche-decode".into()).spawn(move || decode(&s, &m)).expect("a thread");
         Track { key, media, shared, fresh: Some(at), told_loaded: false, told_error: false }

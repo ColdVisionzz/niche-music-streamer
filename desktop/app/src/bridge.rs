@@ -18,33 +18,93 @@ use crate::server::{self, Song};
 #[serde(tag = "t", rename_all = "camelCase")]
 pub enum FromPage {
     // --- as on Android ---
-    Downloads { id: u64 },
-    Fetch { songs: Vec<Wanted> },
-    Drop { id: u64, ids: Vec<String> },
-    Prune { songs: HashSet<String>, covers: HashSet<String> },
+    Downloads {
+        id: u64,
+    },
+    Fetch {
+        songs: Vec<Wanted>,
+    },
+    Drop {
+        id: u64,
+        ids: Vec<String>,
+    },
+    Prune {
+        songs: HashSet<String>,
+        covers: HashSet<String>,
+    },
     Clear,
-    Connect { id: u64, address: String },
+    Connect {
+        id: u64,
+        address: String,
+    },
     ChangeServer,
     Metadata(Playing),
-    Playback { state: String },
-    Position { duration: f64, position: f64, rate: f64 },
-    Bars { light: bool },
+    Playback {
+        state: String,
+    },
+    Position {
+        duration: f64,
+        position: f64,
+        rate: f64,
+    },
+    Bars {
+        light: bool,
+    },
     // --- only here ---
     /// Who is signed in, to keep; null for nobody.
-    Session { session: Option<Value> },
-    Load { deck: u32, key: u64, url: String, #[serde(default)] at: f64 },
-    Chain { deck: u32, key: u64, url: String },
-    Unchain { deck: u32, key: u64 },
-    Seek { deck: u32, key: u64, at: f64 },
-    Play { deck: u32 },
-    Pause { deck: u32 },
-    Volume { deck: u32, gain: f32 },
-    Speed { deck: u32, speed: f64, pitch: bool },
-    Close { deck: u32 },
+    Session {
+        session: Option<Value>,
+    },
+    Load {
+        deck: u32,
+        key: u64,
+        url: String,
+        #[serde(default)]
+        at: f64,
+    },
+    Chain {
+        deck: u32,
+        key: u64,
+        url: String,
+    },
+    Unchain {
+        deck: u32,
+        key: u64,
+    },
+    Seek {
+        deck: u32,
+        key: u64,
+        at: f64,
+    },
+    Play {
+        deck: u32,
+    },
+    Pause {
+        deck: u32,
+    },
+    Volume {
+        deck: u32,
+        gain: f32,
+    },
+    Speed {
+        deck: u32,
+        speed: f64,
+        pitch: bool,
+    },
+    Close {
+        deck: u32,
+    },
     /// The first bytes of a song that may be next.
-    Warm { url: String },
-    Eq { preamp: f64, filters: Vec<PageFilter> },
-    Spectrum { on: bool },
+    Warm {
+        url: String,
+    },
+    Eq {
+        preamp: f64,
+        filters: Vec<PageFilter>,
+    },
+    Spectrum {
+        on: bool,
+    },
 }
 
 #[derive(Deserialize)]
@@ -113,8 +173,9 @@ fn obey(app: &App, m: FromPage) {
             tauri::async_runtime::spawn(async move {
                 match server::find(&app.client, &address).await {
                     Ok(origin) => {
-                        app.set_server(Some(origin));
+                        app.set_server(Some(origin.clone()));
                         app.reload();
+                        app.web.update(&app.client, &origin).await;
                     }
                     Err(why) => app.reply(id, Err(why)),
                 }
@@ -221,8 +282,12 @@ mod tests {
         assert!(matches!(read(json!({ "t": "changeServer" })), Ok(FromPage::ChangeServer)));
         assert!(matches!(read(json!({ "t": "metadata" })), Ok(FromPage::Metadata(p)) if p == Playing::default()));
         assert!(matches!(read(json!({ "t": "bars", "color": "#000", "light": false })), Ok(FromPage::Bars { light: false })));
-        assert!(matches!(read(json!({ "t": "fetch", "songs": [{ "id": "a", "title": "A", "url": "/niche/stream?id=a", "covers": [] }] })), Ok(FromPage::Fetch { songs }) if songs[0].id == "a"));
-        assert!(matches!(read(json!({ "t": "eq", "preamp": -3, "filters": [{ "type": "lowshelf", "freq": 100, "gain": 3, "q": 0.7 }] })), Ok(FromPage::Eq { filters, .. }) if matches!(filters[0].kind, Kind::Lowshelf)));
+        assert!(
+            matches!(read(json!({ "t": "fetch", "songs": [{ "id": "a", "title": "A", "url": "/niche/stream?id=a", "covers": [] }] })), Ok(FromPage::Fetch { songs }) if songs[0].id == "a")
+        );
+        assert!(
+            matches!(read(json!({ "t": "eq", "preamp": -3, "filters": [{ "type": "lowshelf", "freq": 100, "gain": 3, "q": 0.7 }] })), Ok(FromPage::Eq { filters, .. }) if matches!(filters[0].kind, Kind::Lowshelf))
+        );
         assert!(read(json!({ "t": "somethingNew" })).is_err());
     }
 

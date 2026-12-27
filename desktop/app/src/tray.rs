@@ -17,7 +17,19 @@ impl Tray {
         let song = item("song", "nothing playing", false)?;
         let toggle = item("toggle", "play", true)?;
         let line = || PredefinedMenuItem::separator(app);
-        let menu = Menu::with_items(app, &[&song, &line()?, &toggle, &item("next", "next", true)?, &item("previous", "previous", true)?, &line()?, &item("show", "show niche", true)?, &item("quit", "quit", true)?])?;
+        let menu = Menu::with_items(
+            app,
+            &[
+                &song,
+                &line()?,
+                &toggle,
+                &item("next", "next", true)?,
+                &item("previous", "previous", true)?,
+                &line()?,
+                &item("show", "show niche", true)?,
+                &item("quit", "quit", true)?,
+            ],
+        )?;
         let icon = TrayIconBuilder::with_id("niche")
             .icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
             .tooltip("niche")

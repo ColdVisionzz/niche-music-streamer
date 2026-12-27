@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use niche_audio::{Cmd, Engine};
+use niche_audio::{Cmd, Engine, Event};
 use reqwest::Client;
 use serde_json::{Value, json};
 use tauri::webview::{DownloadEvent, NewWindowResponse, WebviewWindowBuilder};
@@ -153,7 +153,16 @@ impl Parts {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).ok()?;
         let since = std::time::SystemTime::UNIX_EPOCH.elapsed().ok()?.as_millis();
-        let file = dir.join(format!("{since}.{}", if bytes.starts_with(b"RIFF") { "webp" } else if bytes.starts_with(b"\x89PNG") { "png" } else { "jpg" }));
+        let file = dir.join(format!(
+            "{since}.{}",
+            if bytes.starts_with(b"RIFF") {
+                "webp"
+            } else if bytes.starts_with(b"\x89PNG") {
+                "png"
+            } else {
+                "jpg"
+            }
+        ));
         std::fs::write(&file, bytes).ok()?;
         Some(file)
     }
@@ -181,7 +190,9 @@ impl Parts {
 
 /// The page's own address, on this system or as Windows has it.
 fn is_ours(url: &Url) -> bool {
-    url.scheme() == SCHEME || (cfg!(windows) && url.scheme() == "http" && url.host_str() == Some("niche.localhost")) || matches!(url.as_str(), "about:blank" | "about:srcdoc")
+    url.scheme() == SCHEME
+        || (cfg!(windows) && url.scheme() == "http" && url.host_str() == Some("niche.localhost"))
+        || matches!(url.as_str(), "about:blank" | "about:srcdoc")
 }
 
 /// Another site is for the browser.
@@ -214,9 +225,17 @@ fn build(handle: &AppHandle) -> Result<App, Box<dyn std::error::Error>> {
         }
     };
     let (from_engine, from_downloads) = (to_page(handle), to_page(handle));
+    let to_media = handle.clone();
     Ok(Arc::new(Parts {
         handle: handle.clone(),
-        engine: Engine::start(move |e| from_engine(bridge::event(e))),
+        engine: Engine::start(move |e| {
+            if let Event::Playing { .. } | Event::Waiting { .. } = e
+                && let Some(app) = to_media.try_state::<App>()
+            {
+                app.say(media::Say::Stalled(matches!(e, Event::Waiting { .. })));
+            }
+            from_engine(bridge::event(e));
+        }),
         downloads: downloads::Downloads::new(&data, &cache, client.clone(), from_downloads),
         web: web::WebFiles::new(handle, &data),
         warmed: Mutex::default(),
@@ -296,7 +315,11 @@ fn main() {
                 app.show();
             }
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::VISIBLE).build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::VISIBLE)
+                .build(),
+        )
         .register_asynchronous_uri_scheme_protocol(SCHEME, |ctx, req, responder| {
             let app = ctx.app_handle().state::<App>().inner().clone();
             tauri::async_runtime::spawn(async move { responder.respond(pages::respond(&app, req).await) });

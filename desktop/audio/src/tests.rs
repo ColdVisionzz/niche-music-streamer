@@ -134,7 +134,14 @@ fn files_of_two_kinds_follow_each_other() {
     let n = p.load(&["a.flac", "mono48.flac", "a.opus", "a.m4a", "vbr.mp3"]).finish();
     // The AAC in an m4a has its encoder's padding still on it: up to three frames of 1024.
     assert!((5 * HALF - 200..5 * HALF + 3200).contains(&n), "{n} frames, not {}", 5 * HALF);
-    let keys: Vec<u64> = p.events.iter().filter_map(|(_, e)| match e { Event::Playing { key, .. } | Event::Time { key, .. } => Some(*key), _ => None }).collect();
+    let keys: Vec<u64> = p
+        .events
+        .iter()
+        .filter_map(|(_, e)| match e {
+            Event::Playing { key, .. } | Event::Time { key, .. } => Some(*key),
+            _ => None,
+        })
+        .collect();
     assert!(keys.is_sorted() && (1..=5).all(|k| keys.contains(&k)), "{keys:?}");
     assert!(!p.events.iter().any(|(_, e)| matches!(e, Event::Waiting { .. })), "it waited: {:?}", p.events);
 }
@@ -252,7 +259,15 @@ fn speed_keeps_the_pitch_or_takes_it_along() {
         let (worst, size, _) = against(x, freq, 44100.0);
         assert!((size - 0.5).abs() < 0.03 && worst < 0.1, "{speed} {pitch}: {size} loud, off by {worst}");
         // The clock is the song's.
-        let last = p.events.iter().rev().find_map(|(_, e)| match e { Event::Time { at, .. } => Some(*at), _ => None }).unwrap();
+        let last = p
+            .events
+            .iter()
+            .rev()
+            .find_map(|(_, e)| match e {
+                Event::Time { at, .. } => Some(*at),
+                _ => None,
+            })
+            .unwrap();
         assert!((0.7..1.03).contains(&last), "{speed}: last told {last}");
     }
 }
@@ -274,7 +289,14 @@ fn the_equalizer_does_what_its_curve_says() {
 fn the_spectrum_peaks_at_the_tone() {
     let mut p = Player::new(44100);
     p.send(Cmd::Spectrum { on: true }).load(&["a.flac"]).finish();
-    let all: Vec<&Vec<u8>> = p.events.iter().filter_map(|(_, e)| match e { Event::Spectrum { levels, .. } => Some(levels), _ => None }).collect();
+    let all: Vec<&Vec<u8>> = p
+        .events
+        .iter()
+        .filter_map(|(_, e)| match e {
+            Event::Spectrum { levels, .. } => Some(levels),
+            _ => None,
+        })
+        .collect();
     assert!((28..=32).contains(&all.len()), "{} in a second", all.len());
     // 441 Hz is bin 20.5; around it the scale is at its top.
     assert!(all[20][20] == 255 && all[20][21] == 255 && all[20][40] < 60 && all[20][800] < 10, "{:?}", all[20]);
@@ -327,7 +349,13 @@ impl Fetch for Server {
     }
 }
 fn server(size: usize, cut: usize, pause: u64) -> Arc<Server> {
-    Arc::new(Server { data: (0..size).map(|i| (i * 7 + i / 251) as u8).collect(), asked: Mutex::default(), cut, pause: Duration::from_micros(pause), fail: AtomicUsize::new(0) })
+    Arc::new(Server {
+        data: (0..size).map(|i| (i * 7 + i / 251) as u8).collect(),
+        asked: Mutex::default(),
+        cut,
+        pause: Duration::from_micros(pause),
+        fail: AtomicUsize::new(0),
+    })
 }
 fn until(what: &str, f: impl Fn() -> bool) {
     let start = Instant::now();
