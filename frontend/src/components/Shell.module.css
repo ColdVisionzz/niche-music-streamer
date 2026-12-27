@@ -367,6 +367,14 @@ button.tab {
   pointer-events: auto;
   transition: background-color var(--t);
 }
+.toastActions {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+}
+.toastLater {
+  color: var(--muted);
+}
 .toastAction:hover {
   background: var(--hover);
 }
