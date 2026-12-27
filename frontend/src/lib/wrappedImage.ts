@@ -1,5 +1,6 @@
 // Wrapped as an image: a poster of the year, 1080×1920 (a phone's story), drawn with Canvas 2D in the
 // page font and the last card's own colours, to save or send.
+import { native } from './native'
 
 export interface WrappedImage {
   year: number
@@ -162,7 +163,7 @@ export async function wrappedImage(data: WrappedImage, card: Element): Promise<B
 /** Shares the PNG on phones that can share files; elsewhere (or when the share is refused) downloads it. */
 export async function saveImage(blob: Blob, name: string) {
   const file = new File([blob], name, { type: 'image/png' })
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+  if ((native || matchMedia('(pointer: coarse)').matches) && navigator.canShare?.({ files: [file] })) {
     try {
       return await navigator.share({ files: [file] })
     } catch (err) {

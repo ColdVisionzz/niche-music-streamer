@@ -12,6 +12,7 @@ import { countsFor, songSeconds, type AlbumIds } from '../lib/playcounts'
 import { isoDate, type Scrobble } from '../lib/stats'
 import { wrapped, type Wrapped } from '../lib/wrapped'
 import { themeFromCover, themeVars } from '../lib/theme'
+import { paintBars } from '../lib/native'
 import { saveImage, wrappedImage, type WrappedImage } from '../lib/wrappedImage'
 import { navigate } from '../lib/router'
 import { cx, plural } from '../lib/format'
@@ -176,6 +177,12 @@ function Story({ data, byId, songs }: { data: Wrapped; byId: Map<string, Album>;
     cards.map((c) => c.albumId),
     byId,
   )
+  // In the Android app, the system's bars above and below are the card's colour (as .story in the CSS picks it).
+  const ground = card.albumId ? themes[card.albumId]?.[{ loud: '--accent', paper: '--text', dark: '--bg' }[card.tone]] : undefined
+  useEffect(() => {
+    paintBars(ground)
+    return () => paintBars()
+  }, [ground])
   const step = (by: number) => setKey(cards[Math.min(cards.length - 1, Math.max(0, at + by))]!.key)
   const root = useRef<HTMLElement>(null)
 

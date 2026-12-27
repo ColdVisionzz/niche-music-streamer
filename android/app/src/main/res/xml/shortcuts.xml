@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same two as in frontend/public/manifest.webmanifest. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="offline" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/offline">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.coldvisionzz.niche" android:targetClass="io.github.coldvisionzz.niche.MainActivity">
+            <extra android:name="route" android:value="#/offline" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="liked" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/liked">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="io.github.coldvisionzz.niche" android:targetClass="io.github.coldvisionzz.niche.MainActivity">
+            <extra android:name="route" android:value="#/songs?liked=1" />
+        </intent>
+    </shortcut>
+</shortcuts>

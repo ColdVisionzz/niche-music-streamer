@@ -2,6 +2,8 @@
 // songs go into the Cache API one at a time, `public/sw.js` plays them from there, and the app's own
 // files go in beside them, so it opens without a connection. What is chosen and what has arrived is
 // one IndexedDB value per user. Needs a service worker, so HTTPS (or localhost). Sign-out clears it all.
+// In the Android app (lib/native.ts) the app fetches and holds the songs instead, so they come in with
+// the app closed and over plain http too; what is chosen still lives here.
 import { useEffect, useSyncExternalStore } from 'react'
 import type { NicheClient } from '../api/niche'
 import { SubsonicError, type Album, type Client, type Song } from '../api/subsonic'
@@ -9,7 +11,8 @@ import { useApp, type AppContextValue } from '../AppContext'
 import { coverPx, GRID_COVER, largePx } from '../components/Cover'
 import { useHearts } from './hearts'
 import { idbGet, idbSet } from './idb'
-import { songQuiet } from './library'
+import { loadedAlbums, songQuiet } from './library'
+import { native, NativeDownloadError, type NativeDownload } from './native'
 import { loadSongs } from './songs'
 
 /** Must match public/sw.js. */
@@ -124,7 +127,7 @@ async function saveFresh() {
   fresh = Object.fromEntries(Object.entries(fresh).filter(([id]) => !(id in songs)))
 }
 
-export const canKeep = () => typeof caches !== 'undefined' && typeof navigator !== 'undefined' && 'serviceWorker' in navigator
+export const canKeep = () => !!native || (typeof caches !== 'undefined' && typeof navigator !== 'undefined' && 'serviceWorker' in navigator)
 export const useKept = () => useSyncExternalStore(subscribe, () => state)
 /** Only the songs: this one doesn't change with every bit of a download. */
 export const useKeptSongs = () => useSyncExternalStore(subscribe, () => state.songs)
@@ -164,6 +167,8 @@ let again = false
 const refused = new Set<string>()
 const broken = new Map<string, number>()
 let stop = new AbortController()
+/** Aborted when the pins change, to stop waiting for a song the app may no longer fetch. */
+let turn = new AbortController()
 /** A failed download is tried again after this long: the connection can be down with the browser none the wiser. */
 const RETRY = 45_000
 let retry: ReturnType<typeof setTimeout> | undefined
@@ -171,6 +176,7 @@ let retry: ReturnType<typeof setTimeout> | undefined
 /** Brings the device in line with the pins. One at a time, here and across tabs. */
 function sync(): Promise<void> {
   again = true
+  turn.abort()
   clearTimeout(retry)
   return (running ??= (async () => {
     while (again && app && loaded) {
@@ -194,18 +200,19 @@ function sync(): Promise<void> {
 
 /** False: something is left to try again. */
 async function pass(run: App): Promise<boolean | void> {
+  turn = new AbortController()
   const live = () => app === run && !again
   const { client, niche } = run
-  const cache = await caches.open(AUDIO_CACHE)
+  const store = native ?? (await browserStore())
   // Another tab may have held the lock until now, and its news not be in yet.
   const saved = await idbGet<Kept>(keyFor(client))
   if (!live()) return
   if (!writing && saved?.pins && saved.songs) set({ pins: saved.pins, songs: saved.songs })
   // Files no list knows: a tab closed between the two.
-  if (!swept) {
+  if (!swept && !native) {
     swept = true
-    const known = new Set([...Object.keys(state.songs), ...Object.keys(saved?.songs ?? {})].map(audioKey))
-    for (const r of await cache.keys()) if (!known.has(new URL(r.url).pathname)) await cache.delete(r)
+    const known = new Set([...Object.keys(state.songs), ...Object.keys(saved?.songs ?? {})])
+    await store.drop(Object.keys(await store.downloads()).filter((id) => !known.has(id)))
   }
   let songs: Song[] = []
   /** Something couldn't be asked or fetched: try again later. */
@@ -224,9 +231,17 @@ async function pass(run: App): Promise<boolean | void> {
         }
   }
   if (!live()) return
+  if (native) {
+    // What the app fetched while this page was closed.
+    const here = await native.downloads()
+    if (!live()) return
+    const found = Object.fromEntries(plan(state, songs, likes).get.flatMap((song) => (song.id in here ? [[song.id, { song, bytes: here[song.id]! }]] : [])))
+    if (Object.keys(found).length) await change((k) => ({ ...k, songs: { ...k.songs, ...found } }))
+    if (!live()) return
+  }
   const { get, drop, total } = plan(state, songs, likes)
   if (drop.length) {
-    for (const id of drop) await cache.delete(audioKey(id))
+    await store.drop(drop)
     if (app !== run) return
     const gone = new Set(drop)
     await change((k) => ({ ...k, songs: Object.fromEntries(Object.entries(k.songs).filter(([id]) => !gone.has(id))) }))
@@ -234,16 +249,31 @@ async function pass(run: App): Promise<boolean | void> {
   // One that broke off before goes last, so it doesn't hold up the rest.
   const todo = get.filter((s) => !refused.has(s.id)).sort((a, b) => (broken.get(a.id) ?? 0) - (broken.get(b.id) ?? 0))
   let failed: string[] = []
-  if (todo.length) await keepShell()
+  if (native) {
+    const albums = loadedAlbums() ?? (await idbGet<Album[]>('albums:' + client.credentials.username))
+    if (!live()) return
+    // The cover the app shows for a song is its album's.
+    const covers = new Map(albums?.map((a) => [a.id, a.coverArt]))
+    const coverOf = (s: Song) => covers.get(s.albumId) ?? s.coverArt
+    // Only when every choice could be asked after: a list with holes would delete what is wanted.
+    if (!left && albums && (!state.pins.liked || likes)) {
+      const keep = [...Object.values(state.songs).map((x) => x.song), ...get]
+      native.prune(keep.map((s) => s.id), [...new Set(keep.map(coverOf))].filter((id) => id !== undefined))
+    }
+    if (todo.length) await songQuiet()
+    if (!live()) return
+    native.fetch(todo.map((s) => forNative(run, s, coverOf(s))))
+  } else if (todo.length) await keepShell()
   const covered = new Set<string>()
   for (const [i, song] of todo.entries()) {
     if (!live()) return
     if (!navigator.onLine) return false
     const busy = { done: total - get.length + i, total, song }
     set({ busy: { ...busy, part: 0 } })
-    await songQuiet()
+    if (!native) await songQuiet()
     try {
-      const bytes = await download(niche, song, cache, (part) => app === run && set({ busy: { ...busy, part } }))
+      const onPart = (part: number) => app === run && set({ busy: { ...busy, part } })
+      const bytes = native ? await native.arrived(song.id, onPart, turn.signal) : await download(niche, song, await caches.open(AUDIO_CACHE), onPart)
       if (app !== run) return
       fresh[song.id] = { song, bytes }
       set({ songs: { ...state.songs, [song.id]: { song, bytes } } })
@@ -254,19 +284,19 @@ async function pass(run: App): Promise<boolean | void> {
       }
       failed = []
       if (Date.now() - freshAt > WRITE_EVERY) await saveFresh()
-      if (!covered.has(song.albumId)) {
+      if (!native && !covered.has(song.albumId)) {
         covered.add(song.albumId)
         // Through the service worker, which keeps them.
         for (const size of [coverPx(GRID_COVER), largePx()]) await fetch(client.coverArtUrl(song.coverArt, size) ?? '').then((r) => r.blob(), () => {})
       }
     } catch (err) {
       if (app !== run || (err as Error).name === 'AbortError') return
-      if ((err as Error).name === 'QuotaExceededError') {
+      if ((err as Error).name === 'QuotaExceededError' || (err instanceof NativeDownloadError && err.why === 'full')) {
         const problem = 'this device has no room left for more music'
         set({ problem })
         return run.notify(problem, 'error')
       }
-      if (err instanceof SubsonicError) refused.add(song.id)
+      if (err instanceof SubsonicError || (err instanceof NativeDownloadError && err.why === 'refused')) refused.add(song.id)
       else {
         left = true
         failed.push(song.id)
@@ -278,6 +308,26 @@ async function pass(run: App): Promise<boolean | void> {
 }
 
 let swept = false
+
+/** The Cache API behind the calls `pass` shares with the app. */
+async function browserStore() {
+  const cache = await caches.open(AUDIO_CACHE)
+  return {
+    downloads: async (): Promise<Record<string, unknown>> => Object.fromEntries((await cache.keys()).map((r) => [decodeURIComponent(new URL(r.url).pathname.slice('/audio/'.length)), r])),
+    drop: async (ids: string[]) => {
+      for (const id of ids) await cache.delete(audioKey(id))
+    },
+  }
+}
+
+function forNative({ client, niche }: App, song: Song, cover?: string): NativeDownload {
+  return {
+    id: song.id,
+    title: song.title,
+    url: niche.streamUrl(song.id),
+    covers: [coverPx(GRID_COVER), largePx()].flatMap((size) => client.coverArtUrl(cover, size) ?? []),
+  }
+}
 
 async function download(niche: NicheClient, song: Song, cache: Cache, onPart: (part: number) => void): Promise<number> {
   const res = await fetch(niche.streamUrl(song.id), { signal: stop.signal, priority: 'low' } as RequestInit)
@@ -301,6 +351,7 @@ async function download(niche: NicheClient, song: Song, cache: Cache, onPart: (p
 
 /** The app's own files, as of the build online now. index.html last: it never names a file that isn't there. */
 async function keepShell() {
+  if (native) return // the app has them
   try {
     const { files } = (await (await fetch('/shell.json', { cache: 'no-cache' })).json()) as { files: string[] }
     const cache = await caches.open(SHELL_CACHE)
@@ -331,9 +382,9 @@ export function OfflineKeeper() {
       if (app !== context) return
       if (saved?.pins && saved.songs) {
         // The browser may have cleared the songs and left this.
-        const here = new Set((await (await caches.open(AUDIO_CACHE)).keys()).map((r) => new URL(r.url).pathname))
+        const here = await (native ?? (await browserStore())).downloads()
         if (app !== context) return
-        const still = (songs: Kept['songs']) => Object.fromEntries(Object.entries(songs).filter(([id]) => here.has(audioKey(id))))
+        const still = (songs: Kept['songs']) => Object.fromEntries(Object.entries(songs).filter(([id]) => id in here))
         set({ pins: saved.pins, songs: still(saved.songs) })
         if (Object.keys(saved.songs).length !== Object.keys(state.songs).length) await change((k) => ({ ...k, songs: still(k.songs) }))
         if (app !== context) return
@@ -362,6 +413,7 @@ export function OfflineKeeper() {
       clearTimeout(retry)
       retry = undefined
       stop.abort()
+      turn.abort()
       fresh = {}
       swept = false
       app = null
