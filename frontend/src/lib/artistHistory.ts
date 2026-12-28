@@ -3,6 +3,7 @@
 import { albumGenres } from './facets'
 import type { LibraryArtist } from './library'
 import { artistKey } from './radio'
+import { isWide } from './taste'
 
 export interface MonthlyPlays {
   /** Oldest first, one per local calendar month, the last one `now`'s month. Level 0 is an empty month, 1–8 a bar's eighths (square-root scaled to the peak). */
@@ -33,12 +34,12 @@ export function playsPerMonth(uts: number[], now: number, months = 24): MonthlyP
 }
 
 /**
- * Up to `count` artists close to `self`: the ones you play in the same sessions (`affinity`,
- * radio's coPlayAffinity keyed by artistKey) first, then the most genres shared. Unrelated artists
+ * Up to `count` artists close to `self`: by songs together, your sessions and scenes (`affinity`,
+ * taste's `near`) first, then the most genres shared, wide ones ("rock") not counted. Unrelated artists
  * are left out; ties keep the index order (by name).
  */
 export function closeArtists(self: LibraryArtist, artists: Iterable<LibraryArtist>, affinity: (a: string, b: string) => number, count = 8): LibraryArtist[] {
-  const genres = (a: LibraryArtist) => new Set(a.albums.flatMap(albumGenres).map((g) => g.toLowerCase()))
+  const genres = (a: LibraryArtist) => new Set(a.albums.flatMap(albumGenres).filter((g) => !isWide(g)).map((g) => g.toLowerCase()))
   const me = artistKey(self.name)
   const mine = genres(self)
   return [...artists]

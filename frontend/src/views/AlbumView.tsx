@@ -18,7 +18,8 @@ import { Missing } from '../components/Status'
 import { startRadio } from '../components/Radio'
 import { LaterButton } from '../components/Later'
 import { KeepButton } from '../components/Keep'
-import { affinityOf, similarAlbums } from '../lib/radio'
+import { similarAlbums } from '../lib/radio'
+import { useTaste } from '../lib/useTaste'
 import { usePlayHistory } from '../lib/scrobbles'
 import { AlbumStrip } from '../components/AlbumStrip'
 import strip from '../components/AlbumStrip.module.css'
@@ -192,6 +193,7 @@ function Next({ album, plays }: { album: Album; plays?: (id: string) => number }
   const history = usePlayHistory()
   const shown = useDeferredValue(true, false)
   const rows = useDeferredValue(history.rows)
+  const taste = useTaste(rows, undefined, shown && !!(rows || history.error))
   const next = useMemo(() => {
     if (!shown || !albums) return { more: [], like: [] }
     const year = (a: Album) => ({ album: a, note: a.year ? String(a.year) : '' })
@@ -199,9 +201,9 @@ function Next({ album, plays }: { album: Album; plays?: (id: string) => number }
     const by = new Set(peopleOf(albums).ofAlbum(album).flatMap((p) => index?.get(p.id)?.albums ?? []))
     const more = [...by].filter((a) => a.id !== album.id).sort(newestFirst)
     // Until the history answers (usually at once, from IndexedDB), no suggestions rather than ones that jump.
-    const like = rows || history.error ? similarAlbums(album, albums, affinityOf(rows ?? []), { playsOf: plays, ratingOf: (id) => ratings.albums?.[id]?.rating ?? 0 }) : []
+    const like = taste ? similarAlbums(album, albums, taste.near, { playsOf: plays, ratingOf: (id) => ratings.albums?.[id]?.rating ?? 0 }) : []
     return { more: more.map(year), like: like.map(year) }
-  }, [shown, album, albums, index, rows, history.error, plays, ratings.albums])
+  }, [shown, album, albums, index, taste, plays, ratings.albums])
   if (next.more.length + next.like.length === 0) return null
   return (
     <div className={strip.after}>

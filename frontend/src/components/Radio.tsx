@@ -9,8 +9,11 @@ import { useAllSongs } from '../lib/songs'
 import { usePlayHistory } from '../lib/scrobbles'
 import { useTrackPlays } from '../lib/playcounts'
 import { ratingsStore } from '../lib/ratings'
-import { pickRadio, TUNES, type RadioSeed, type Tune } from '../lib/radio'
+import { artistKey, pickRadio, TUNES, type RadioSeed, type Tune } from '../lib/radio'
+import { fuzzy } from '../lib/fuzzy'
+import { SCENES } from '../lib/scenes'
 import { getSkips, onSkip } from '../lib/skips'
+import { tasteFor } from '../lib/taste'
 import { isManual, noted } from '../lib/queueOrigin'
 import { cx } from '../lib/format'
 import { commands } from '../lib/commands'
@@ -41,6 +44,8 @@ export const isRadioSong = (song: Song) => mine.has(song)
 
 /** Starts a station from a song, an album or an artist: the seed's songs play first. */
 export const startRadio = (seed: RadioSeed) => void (seed.songs.length && set({ seed, n: ++started }))
+/** A scene's own station (lib/scenes.ts), from what the library has of it. */
+export const startScene = (scene: string) => set({ seed: { name: scene, songs: [], scene }, n: ++started })
 /** A song on its own, from search or a list of plays: the radio follows it, or it would play over and over. */
 export const playOne = (song: Song) => startRadio({ name: song.title, songs: [song] })
 export const stopRadio = () => set(null)
@@ -50,6 +55,21 @@ commands.push(
     title: 'radio',
     keywords: ['station', 'more like this'],
     run: ({ player: p }) => (p.current ? startRadio({ name: p.current.title, songs: [p.current] }) : 'nothing is playing'),
+  },
+  {
+    id: 'radio-scene',
+    title: 'radio scene',
+    args: '<hyperpop|hexd|indie rap|…>',
+    keywords: ['station', 'genre', 'style', 'preset'],
+    run: (_, arg) => {
+      const q = artistKey(arg)
+      const best = SCENES.flatMap(({ name }) => {
+        const m = fuzzy(q, name)
+        return m ? [{ name, score: m.score + (name === q ? 100 : 0) }] : []
+      }).sort((a, b) => b.score - a.score)[0]
+      if (!best) return `no scene like “${arg.trim()}”: try ${SCENES.slice(0, 5).map((x) => x.name).join(', ')}`
+      startScene(best.name)
+    },
   },
   { id: 'radio-stop', title: 'radio stop', keywords: ['station'], run: () => stopRadio() },
 )
@@ -91,10 +111,10 @@ export function RadioKeeper() {
 }
 
 function Station({ seed }: { seed: RadioSeed }) {
-  const { client } = useApp()
+  const { client, notify } = useApp()
   const p = usePlayer()
   const tuned = useTune()
-  const { songs } = useAllSongs()
+  const { songs, error: failed } = useAllSongs()
   const { albums } = useLibrary()
   const { rows, error } = usePlayHistory()
   const playsOf = useTrackPlays()
@@ -114,20 +134,37 @@ function Station({ seed }: { seed: RadioSeed }) {
     if (!ready) return []
     const why = new Map<string, string>()
     const skips = getSkips(client.credentials.username)
-    return pickRadio({ seed, songs, albums: meta, rows: rows ?? [], playsOf, ratingOf: (id) => ratings?.[id]?.rating ?? 0, queue, similar, count, tune, skips, why, now: Date.now() / 1000, rng: Math.random }).map((s) => own(s, why.get(s.id)))
+    return pickRadio({ seed, songs, albums: meta, rows: rows ?? [], taste: tasteFor(albums, songs, rows), playsOf, ratingOf: (id) => ratings?.[id]?.rating ?? 0, queue, similar, count, tune, skips, why, now: Date.now() / 1000, rng: Math.random }).map((s) => own(s, why.get(s.id)))
   }
 
   // Navidrome's similar songs feed the top-ups; the start never waits on them (Last.fm can be slow).
   useEffect(() => {
-    const id = seed.songs[0]!.artistId
+    const id = seed.songs[0]?.artistId
     if (id) void client.getSimilarSongs2(id).then(setSimilar)
   }, [client, seed])
+
+  const begun = useRef(false)
+  // A scene opens with a pick, so it waits for the library.
+  useEffect(() => {
+    if (seed.songs.length || begun.current) return
+    if (!ready) {
+      if (failed && !songs) notify(`couldn't load the songs: ${failed.message}`, 'error'), stopRadio()
+      return
+    }
+    begun.current = true
+    const picks = pick([], FIRST)
+    if (!picks.length) return notify(`nothing of ${seed.name} in the library`, 'error'), stopRadio()
+    filled.current = true
+    head.current = picks[0]
+    p.playSongs(picks, 0)
+  }, [ready, failed])
 
   // Start. While the library or the history is still loading, the seed plays alone and the
   // first top-up brings the picks.
   // with shuffle on, playSongs reshuffles the picks and so loosens the artist cap; top-ups stay in order.
   // A station from the song playing lets it play on: the tracks after it make way for the station.
   useEffect(() => {
+    if (!seed.songs.length) return
     // One that has played out starts again.
     const keep = p.current?.id === seed.songs[0]!.id && !p.audio?.ended ? p.current : undefined
     const first = keep ? [keep, ...seed.songs.slice(1).map((s) => own(s))] : seed.songs.map((s) => own(s))

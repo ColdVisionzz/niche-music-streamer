@@ -1,5 +1,5 @@
 // A journey: from one song to another artist through your own library, each step a small one. The
-// artists are a graph, two of them as far apart as their sessions, styles and years say, and the
+// artists are a graph, two of them as far apart as their songs together, your sessions, styles and years say, and the
 // way through is the one with no big leaps. Pure, so the keeper (components/Journey.tsx) and the
 // tests share it.
 import type { Album, Song } from '../api/subsonic'
@@ -12,8 +12,10 @@ export interface JourneyInput {
   to: { artist: string; song?: Song }
   songs: Song[]
   albums: Map<string, Album>
-  /** Takes artistKeys, 0 to 1 (radio's coPlayAffinity). */
+  /** How close two artists are, by artistKey, 0 to 1 (taste's `near`). */
   affinity: (a: string, b: string) => number
+  /** What of: songs together or being played together. */
+  bond?: (a: string, b: string) => { songs: number; plays: number }
   playsOf: (song: Song) => number
   /** What to take off a song's score (lib/skips.ts); 0 for most. */
   penalty?: (id: string, artist: string) => number
@@ -62,7 +64,8 @@ function nodesOf({ songs, albums }: JourneyInput): Map<string, Node> {
     if (y) years.set(key, [...(years.get(key) ?? []), y])
   }
   for (const n of out.values()) {
-    n.norm = Math.hypot(...n.styles.values())
+    // Two who are both only "rock" are not alike: a wide style (rarityOf) stays the little it is.
+    n.norm = Math.max(0.3, Math.hypot(...n.styles.values()))
     const y = years.get(n.key)?.sort((a, b) => a - b)
     n.year = y?.[Math.floor(y.length / 2)]
   }
@@ -71,7 +74,6 @@ function nodesOf({ songs, albums }: JourneyInput): Map<string, Node> {
 
 /** The style two artists share most of, and how alike they are in all of them (cosine, 0 to 1). */
 function styles(a: Node, b: Node): { alike: number; shared?: string } {
-  if (!a.norm || !b.norm) return { alike: 0 }
   let dot = 0
   let best = 0
   let shared: string | undefined
@@ -172,7 +174,8 @@ export function journey(input: JourneyInput): Step[] | null {
     titles.add(trackKeys(pick.artist, pick.title).base)
     const { alike, shared } = styles(prev, n)
     const together = affinity(prev.key, n.key)
-    const why = 1.5 * together >= 0.8 * alike && together > 0 ? `you play them with ${prev.name}` : shared && alike > 0.15 ? `${shared}, like ${prev.name}` : prev.year && n.year && Math.abs(prev.year - n.year) <= 5 ? `the same years as ${prev.name}` : ''
+    const tie = input.bond?.(prev.key, n.key)
+    const why = 1.5 * together >= 0.8 * alike && together > 0 && (!tie || tie.songs || tie.plays) ? (tie && tie.songs > tie.plays ? `makes songs with ${prev.name}` : `you play them with ${prev.name}`) : shared && alike > 0.15 ? `${shared}, like ${prev.name}` : prev.year && n.year && Math.abs(prev.year - n.year) <= 5 ? `the same years as ${prev.name}` : ''
     return { song: pick, why }
   })
 }

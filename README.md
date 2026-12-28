@@ -8,7 +8,7 @@ A self-hosted music player for your own collection. It is a custom web app and a
 |---|---|
 | ![Home](docs/screenshots/home.png) | ![Albums](docs/screenshots/albums.png) |
 | ![Artists: who you played lately, then the index](docs/screenshots/artists.png) | ![The equalizer over the live spectrum](docs/screenshots/equalizer.png) |
-| ![The map: the library's artists by how they sound, the heard ones lit](docs/screenshots/map.png) | ![Back then: a month of your history, and what was on](docs/screenshots/back-then.png) |
+| ![The map: the library's artists as a graph, linked by songs together and by how you play them](docs/screenshots/map.png) | ![Back then: a month of your history, and what was on](docs/screenshots/back-then.png) |
 | ![Listening stats](docs/screenshots/stats.png) | ![Guess: fifteen seconds of a song, four names](docs/screenshots/guess.png) |
 
 <p align="center"><img src="docs/screenshots/phone-home.png" width="24%" alt="Home on a phone"> <img src="docs/screenshots/phone-now-playing.png" width="24%" alt="Now playing on a phone"></p>
@@ -28,7 +28,7 @@ Some things did not fit in Navidrome's API, such as half-star album ratings and 
 - **Gapless playback** for MP3s in Chrome, Edge and Firefox, and for every format in the desktop app.
 - **A theme from the album cover.** The whole app takes its colours from the playing cover, with contrast checks so text stays readable.
 - **Listening history and stats**, stored on your server: top lists, a listening clock, charts and a yearly summary.
-- **Radio** from what you play together and **mixes** from the genres and moods you play, with no outside service. A dial goes from familiar to new, every pick says why it is there, and skips teach it.
+- **Radio** from who makes songs together and what you play together, not from tags as wide as "hip hop", with no outside service. **By scene:** hyperpop, hexd, underground rap, indie rap, shoegaze and some fifty more, each its own station when your library has enough of it; your **mixes** are built the same way. A dial goes from familiar to new, every pick says why it is there, and skips teach it.
 - **Journeys** from the song playing to another artist, in small steps.
 - **Listen together:** open a room, and friends hear what you play, in time with you, and can add to the queue.
 - **A first listen:** a new account picks a few artists on home and a mix of them starts.
@@ -36,7 +36,7 @@ Some things did not fit in Navidrome's API, such as half-star album ratings and 
 - **Library check:** albums with tracks missing, albums split in two, artists and genres spelled two ways, no year, low quality: a list to take to a tag editor.
 - **Guess:** fifteen seconds of a song, four names. Ten a day, the same for everyone on the server, with a table of scores; or as many as you like from what you've played.
 - **For later:** put an album on your shelf with the hourglass; it waits on home and leaves by itself once you have heard most of it.
-- **Map:** your artists laid out by how they sound, with styles for places. What you have heard is lit, what you haven't is there to find: *somewhere new* takes you to an unheard artist close to what you play most.
+- **Map:** your artists as a graph: linked by songs together and by how often you play them together, with scenes for places. Pull at one and its neighbours follow. What you have heard is lit, what you haven't is there to find: *somewhere new* takes you to an unheard artist close to what you play most.
 - **Back then:** go to any day, month, summer or year of your history, see what you played, who was new to you and what you left behind there, and play it again. `>back to summer 2016`
 - **Pick up on another device:** leave the desk and the phone offers to go on from the same second; the desk falls silent.
 - **Notes in the margin:** pin a few words to a moment of a song. Everyone here sees them on the seek bar, and as the song gets there.

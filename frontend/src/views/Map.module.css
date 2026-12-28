@@ -108,6 +108,9 @@
   color: var(--muted);
   font-size: var(--fs-sm);
 }
+.around span {
+  white-space: nowrap;
+}
 .around button {
   color: var(--text);
   text-transform: none;
@@ -123,30 +126,47 @@
 }
 .legend {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s2);
+  gap: var(--s1) var(--s4);
   margin: var(--s2) 0 0;
   color: var(--muted);
   font-size: var(--fs-xs);
 }
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+/* The three kinds of link, as drawn. */
+.legend b {
+  width: 18px;
+  height: 0;
+  border-top: 2px solid var(--accent);
+}
+.legend b[data-tie='plays'] {
+  border-top: 1px solid var(--muted);
+}
+.legend b[data-tie='style'] {
+  border-top: 1px solid var(--faint);
+}
 .legend i {
-  width: 4px;
-  height: 4px;
-  margin-left: var(--s3);
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: var(--faint);
 }
 .legend i[data-heard] {
   width: 9px;
   height: 9px;
-  margin-left: 0;
   background: var(--accent);
 }
 @media (max-width: 860px) {
   .box {
     height: clamp(320px, calc(100dvh - 330px), 900px);
   }
-  .around {
+  /* The strongest tie only: the card is over the map. */
+  .around ~ .around {
     display: none;
   }
 }

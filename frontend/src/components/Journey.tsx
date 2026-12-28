@@ -9,7 +9,8 @@ import { loadedAlbums, useLibrary } from '../lib/library'
 import { useAllSongs } from '../lib/songs'
 import { usePlayHistory } from '../lib/scrobbles'
 import { useTrackPlays } from '../lib/playcounts'
-import { affinityOf, artistKey } from '../lib/radio'
+import { artistKey } from '../lib/radio'
+import { tasteFor } from '../lib/taste'
 import { getSkips, skipPenalty } from '../lib/skips'
 import { journey } from '../lib/journey'
 import { noted } from '../lib/queueOrigin'
@@ -72,12 +73,14 @@ function Way({ to, done }: { to: Destination; done: () => void }) {
     if (!ready) return notify(`couldn't load the songs: ${error!.message}`, 'error')
     if (!p.current) return
     const now = Date.now() / 1000
+    const taste = tasteFor(albums, songs, history.rows)
     const steps = journey({
       from: p.current,
       to,
       songs,
       albums: meta,
-      affinity: affinityOf(history.rows ?? []),
+      affinity: taste.near,
+      bond: taste.bond,
       playsOf: playsOf ?? (() => 0),
       penalty: skipPenalty(getSkips(client.credentials.username), now),
       rng: Math.random,

@@ -297,7 +297,7 @@ const playPage = BIG?.page ?? { user: 'owner', artists: artists.map((a) => a.nam
 
 // BIG=1: a large library. 180 artists (a few with many albums), 500 albums, several thousand songs,
 // tens of thousands of plays over three years in sessions: albums played through or left partway, shuffles
-// over favourite artists, and ~8 % of plays of albums the library doesn't have (old imports).
+// over a favourite artist and those of the same genre, and ~8 % of plays of albums the library doesn't have (old imports).
 // Seeded, so every run is the same library; under a second to build.
 function big() {
   let seed = 72
@@ -311,7 +311,7 @@ function big() {
   const W1 = ['Blue', 'Night', 'Glass', 'Static', 'Ocean', 'Velvet', 'Iron', 'Paper', 'Silent', 'Golden', 'Hollow', 'Electric', 'Cold', 'Summer', 'Neon', 'Black', 'Crystal', 'Desert', 'Lunar', 'Broken', 'Wild', 'Quiet', 'Red', 'Northern', 'Distant', 'Sugar', 'Copper', 'Polar', 'Secret', 'Burning', 'Pale', 'Hidden', 'Stereo', 'Magnetic', 'Tender', 'Fading', 'Sonic', 'Salt', 'Amber', 'Echo']
   const W2 = ['Band', 'Collective', 'Orchestra', 'Trio', 'Machine', 'Club', 'Society', 'Choir', 'Ghosts', 'Horses', 'Kids', 'Waves', 'Lights', 'Rooms', 'Hearts', 'Wolves']
   const T = ['Arcade', 'Lowlight', 'Morning', 'Hum', 'Weather', 'Kite', 'Undertow', 'Fever', 'Open', 'Moon', 'Signs', 'Hour', 'River', 'Glow', 'Drift', 'Static', 'Heat', 'Snow', 'Window', 'Garden', 'Motel', 'Signal', 'Tide', 'Wire', 'Halo', 'Ritual', 'Dust', 'Mirror', 'Engine', 'Shadow']
-  const GENRES = ['Shoegaze', 'Dream Pop', 'Post-Punk', 'Indie Rock', 'Electronic', 'Ambient', 'IDM', 'Techno', 'House', 'Hip-Hop', 'Jazz', 'Soul', 'Funk', 'Folk', 'Krautrock', 'Trip-Hop', 'Dub', 'Noise', 'Post-Rock', 'Synth-Pop', 'Rock', 'Psychedelic Rock', 'Downtempo', 'R&B', 'Experimental', 'Drum and Bass', 'Garage Rock', 'Lo-Fi', 'Classical', 'Bossa Nova']
+  const GENRES = ['Shoegaze', 'Hyperpop', 'Cloud Rap', 'Hip-Hop', 'Trip-Hop', 'Electropop', 'IDM', 'Dream Pop', 'Breakcore', 'Electronic', 'Ambient', 'Post-Rock', 'Rock', 'Vaporwave', 'Jazz', 'Techno', 'Krautrock', 'Dub', 'R&B', 'City Pop', 'Folk', 'Bossa Nova']
   const artists = [], names = new Set()
   while (artists.length < 180) {
     const i = artists.length
@@ -323,6 +323,8 @@ function big() {
     names.add(name)
     artists.push({ id: 'ar' + i, name, albumCount: 0, genre: GENRES[Math.floor(rnd() ** 1.5 * GENRES.length)] })
   }
+  // Who guests on whose songs, and who is played after whom: mostly those of one's own genre.
+  const circle = (ar) => (rnd() < 0.85 ? pick(artists.filter((x) => x.genre === ar.genre)) : pick(artists))
   const now = Math.floor(Date.now() / 1000), DAY = 86400
   const albums = [], songs = new Map(), byArtist = artists.map(() => [])
   for (let i = 0; i < 500; i++) {
@@ -338,7 +340,7 @@ function big() {
     const created = new Date((now - (i % 25 === 0 ? Math.floor(rnd() * 90) : 90 + Math.floor(rnd() * 1000)) * DAY) * 1000).toISOString()
     const al = { id: 'al' + i, name: `${pick(W1)} ${pick(T)}${i % 11 === 0 ? ' (Deluxe Edition)' : i % 13 === 0 ? ' and the Very Long Album Title That Wraps' : ''}`, artist: ar.name, artistId: ar.id, coverArt: 'al' + i, songCount: n, duration: 0, year, ...genre, created, playCount: 0 }
     const list = Array.from({ length: n }, (_, t) => {
-      const extra = t === 2 && i % 5 === 0 ? ` (feat. ${pick(artists).name})` : t === n - 1 && i % 7 === 0 ? ' - Remastered 2011' : t === 4 && i % 9 === 0 ? ' (Live)' : ''
+      const extra = t === 2 && i % 5 === 0 ? ` (feat. ${circle(ar).name})` : t === n - 1 && i % 7 === 0 ? ' - Remastered 2011' : t === 4 && i % 9 === 0 ? ' (Live)' : ''
       return { id: `${al.id}-s${t}`, title: `${pick(T)} ${pick(T)}${extra}`, album: al.name, albumId: al.id, artist: ar.name, artistId: ar.id, track: t + 1, discNumber: 1, year, duration: 120 + Math.floor(rnd() * 300), coverArt: al.coverArt, suffix: 'flac', bitRate: 1411, replayGain: { trackGain: -4 - (t % 6), trackPeak: 0.98, albumGain: -7.4, albumPeak: 1 } }
     })
     al.duration = list.reduce((s, x) => s + x.duration, 0)
@@ -364,16 +366,19 @@ function big() {
       const kind = rnd()
       if (kind < 0.55) {
         // One to three albums in a row, most played through.
+        let ar = favourite()
         for (let a = 1 + Math.floor(rnd() * 3); a > 0; a--) {
-          const al = albumOf(favourite())
+          const al = albumOf(ar)
+          ar = circle(ar)
           const list = songs.get(al.id)
           const stop = rnd() < 0.7 ? list.length : 2 + Math.floor(rnd() * (list.length - 2))
           for (const s of list.slice(0, stop)) play(t, s.artist, s.album, s.title), (t += s.duration + 2)
         }
       } else if (kind < 0.92) {
-        // A shuffle over favourites.
+        // A shuffle over a favourite and its circle.
+        const from = favourite()
         for (let n = 15 + Math.floor(rnd() * 25); n > 0; n--) {
-          const s = pick(songs.get(albumOf(favourite()).id))
+          const s = pick(songs.get(albumOf(circle(from)).id))
           play(t, s.artist, s.album, s.title)
           t += s.duration + 2
         }

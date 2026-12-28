@@ -10,18 +10,20 @@ const album = (id: string, artist: string, genre?: string, extra: Partial<Album>
 const listens = (ids: string[], n = 10, from = 1): AlbumPlay[] => Array.from({ length: n }, (_, d) => ids.map((albumId, i) => ({ uts: NOW - (from + d) * DAY - i * 240, albumId, track: 't' + d }))).flat()
 /** Three artists, two albums each, of one style. */
 const style = (genre: string, artists: string[], year = 1990) => artists.flatMap((a, i) => [0, 1].map((k) => album(`${a}${k}`, a, genre, { year: year + i + k })))
-const none = () => 0
+/** No scenes known; how close two artists are. */
+const taste = (near: (a: string, b: string) => number = () => 0) => ({ near, scenesOf: () => [], fitOf: () => 0 })
+const none = taste()
 const DATE = 20261211
 
 describe('mixes', () => {
-  const lib = [...style('Shoegaze', ['A', 'B', 'C']), ...style('Hip-Hop', ['D', 'E', 'F'], 2005), ...style('Jazz', ['G', 'H', 'I'], 1960)]
+  const lib = [...style('Shoegaze', ['A', 'B', 'C']), ...style('Boom-Bap', ['D', 'E', 'F'], 2005), ...style('Hard Bop', ['G', 'H', 'I'], 1960)]
   const plays = listens(['A0', 'B0', 'D0', 'E0', 'G0'])
   const run = (p = plays, albums = lib, day = DATE) => mixes(p, albums, none, NOW, day)
   const genresOf = (m: { albumIds: string[] }, albums = lib) => new Set(m.albumIds.map((id) => albums.find((a) => a.id === id)!.genre))
 
   it('makes one mix per style you play, each of that style only, the played and the unplayed', () => {
     const out = run()
-    expect(out.map((m) => m.name).sort()).toEqual(['hip-hop mix', 'jazz mix', 'shoegaze mix'])
+    expect(out.map((m) => m.name).sort()).toEqual(['boom-bap mix', 'hard bop mix', 'shoegaze mix'])
     for (const m of out) expect(genresOf(m).size).toBe(1)
     const shoegaze = out.find((m) => m.name === 'shoegaze mix')!
     expect([...shoegaze.albumIds].sort()).toEqual(['A0', 'A1', 'B0', 'B1', 'C0', 'C1'])
@@ -31,7 +33,7 @@ describe('mixes', () => {
   })
 
   it('leads with the style played most, a rare one over a broad one at the same plays', () => {
-    expect(run([...listens(['D0'], 20), ...listens(['A0', 'G0'], 6)].sort((a, b) => b.uts - a.uts))[0]!.name).toBe('hip-hop mix')
+    expect(run([...listens(['D0'], 20), ...listens(['A0', 'G0'], 6)].sort((a, b) => b.uts - a.uts))[0]!.name).toBe('boom-bap mix')
     const broad = Array.from({ length: 30 }, (_, i) => album('r' + i, 'R' + i, 'Rock'))
     expect(run(listens(['A0', 'r0'], 20), [...lib, ...broad])[0]!.name).toBe('shoegaze mix')
   })
@@ -54,10 +56,19 @@ describe('mixes', () => {
   it('goes by moods too, reads spellings of a style as one, and gives an untagged album its artist\'s style', () => {
     const moody = ['A', 'B', 'C'].map((a) => album(a, a, undefined, { moods: ['Melancholic'] }))
     expect(run(listens(['A'], 40), moody)[0]!.name).toBe('melancholic mix')
-    const spelt = [album('1', 'A', 'Hip-Hop'), album('2', 'B', 'hip hop'), album('3', 'C', 'Hip-Hop'), album('4', 'C')]
+    const spelt = [album('1', 'A', 'Boom-Bap'), album('2', 'B', 'boom bap'), album('3', 'C', 'Boom-Bap'), album('4', 'C')]
     const m = run(listens(['1'], 40), spelt)[0]!
-    expect(m.name).toBe('hip-hop mix')
+    expect(m.name).toBe('boom-bap mix')
     expect([...m.albumIds].sort()).toEqual(['1', '2', '3', '4'])
+  })
+
+  it('makes none of a tag as wide as "hip hop", and one of a scene the tags know nothing of', () => {
+    const wide = [...style('Hip-Hop', ['A', 'B', 'C']), ...style('Rock', ['D', 'E', 'F'])]
+    const heard = listens(['A0', 'B0', 'D0'], 12)
+    expect(run(heard, wide).map((m) => m.why)).not.toContain('hip-hop')
+    const scene = { near: () => 0, scenesOf: (a: string): Array<[string, number]> => ('ABC'.includes(a) ? [['cloud rap', 0.8]] : []), fitOf: (a: Album) => ('ABC'.includes(a.artist) ? 0.8 : 0) }
+    const [first] = mixes(heard, wide, scene, NOW, DATE)
+    expect([first!.name, [...first!.artists].sort()]).toEqual(['cloud rap mix', ['A', 'B', 'C']])
   })
 
   it('is the same all day and needs 30 plays in the last 90 days', () => {
@@ -71,7 +82,7 @@ describe('mixes', () => {
   it('without tags, groups the artists played in the same sessions, or one on repeat', () => {
     const bare = ['A', 'B', 'C', 'D', 'E', 'Z'].map((a) => album(a, a))
     const together = (x: string, y: string) => ('ABC'.includes(x.toUpperCase()) && 'ABC'.includes(y.toUpperCase()) ? 0.5 : 0)
-    const out = mixes(listens(['A', 'B', 'C', 'D']), bare, together, NOW, DATE)
+    const out = mixes(listens(['A', 'B', 'C', 'D']), bare, taste(together), NOW, DATE)
     expect(out.map((m) => [[...m.artists].sort(), m.why])).toEqual([[['A', 'B', 'C'], 'often played together']])
     expect(mixes(listens(['Z'], 40), bare, none, NOW, DATE).map((m) => [m.artists, m.why])).toEqual([[['Z'], 'on repeat lately']])
   })

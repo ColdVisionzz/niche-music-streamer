@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Album, Song } from '../api/subsonic'
-import { artistKey, coPlayAffinity, pickRadio, seededRng, similarAlbums, type RadioInput } from './radio'
+import { trackKeys } from './normalise'
+import { artistKey, pickRadio, playedBeside, seededRng, similarAlbums, type RadioInput } from './radio'
 import type { Scrobble } from './stats'
+import { tasteOf } from './taste'
 
 const NOW = 1_800_000_000
 const song = (artist: string, album: number, n: number, extra: Partial<Song> = {}): Song => ({
@@ -31,24 +33,25 @@ function input(over: Partial<RadioInput> = {}): RadioInput {
     count: 20,
     now: NOW,
     rng: seededRng(1),
+    taste: tasteOf([...(over.albums ?? new Map()).values()] as Album[], over.songs, over.rows),
     ...over,
   }
 }
 
-describe('coPlayAffinity', () => {
-  it('counts artists played within 30 minutes of each other as one session', () => {
-    // Newest first: A and B together, then C alone two hours earlier.
-    const rows = [play(NOW, 'A'), play(NOW - 600, 'b'), play(NOW - 8000, 'C')]
-    const aff = coPlayAffinity(rows)
-    expect(aff('a', 'b')).toBe(1)
-    expect(aff('a', 'c')).toBe(0)
+describe('playedBeside', () => {
+  const at = (n: number, artist: string, track: string) => play(NOW - n * 240, artist, track)
+  const key = (artist: string, title: string) => trackKeys(artist, title).base
+  it('finds the songs played around a song more than once, and not what is always on', () => {
+    const rows = [0, 40, 80].flatMap((n) => [at(n, 'A', 'one'), at(n + 1, 'B', 'two'), at(n + 2, 'C', 'pop')])
+    rows.push(...Array.from({ length: 30 }, (_, i) => at(200 + i * 20, 'C', 'pop')), at(1000, 'A', 'one'), at(1001, 'D', 'chance'))
+    const near = playedBeside(rows, [key('A', 'one')])
+    expect(near.get(key('B', 'two'))!.near).toBeGreaterThan(2 * near.get(key('C', 'pop'))!.near)
+    expect(near.has(key('D', 'chance'))).toBe(false)
+    expect(near.has(key('A', 'one'))).toBe(false)
   })
-
-  it('reads one artist under any spelling of the name, and never pairs an artist with itself', () => {
-    const aff = coPlayAffinity([play(NOW, 'A'), play(NOW - 60, 'a '), play(NOW - 120, 'B'), play(NOW - 9000, 'A'), play(NOW - 9060, 'C')])
-    expect(aff('a', 'b')).toBeCloseTo(1 / Math.sqrt(2))
-    expect(aff('a', 'a')).toBe(0)
-    expect(aff('a', 'zz')).toBe(0)
+  it('stops where the listening did', () => {
+    const rows = [0, 1000, 2000].flatMap((n) => [at(n, 'A', 'one'), at(n + 10, 'B', 'two')])
+    expect(playedBeside(rows, [key('A', 'one')]).size).toBe(0)
   })
 })
 
@@ -166,6 +169,41 @@ describe('pickRadio: tuning, styles, skips and reasons', () => {
   })
 })
 
+describe('pickRadio: people and scenes', () => {
+  // Three known hyperpop artists and three of indie folk, all tagged the same, and Newcomer on songs with one of the first.
+  const names = ['100 gecs', 'SOPHIE', 'Dorian Electra', 'Bon Iver', 'Big Thief', 'Fleet Foxes', 'Newcomer']
+  const albums = names.flatMap((artist) => [0, 1].map((n) => ({ id: `${artist}-${n}`, name: `${artist} ${n}`, artist, artistId: artist, songCount: 5, duration: 1000, genre: 'Pop' }) as Album))
+  const songs = names.flatMap((a) => [0, 1].flatMap((al) => [0, 1, 2, 3, 4].map((n) => song(a, al, n, { artistId: a, ...(a === 'Newcomer' && n < 3 && { title: `Newcomer ${al}.${n} (feat. SOPHIE)` }) }))))
+  const taste = tasteOf(albums, songs)
+  const base = { songs, albums: new Map(albums.map((a) => [a.id, a])), taste }
+  const hyper = new Set(['100 gecs', 'SOPHIE', 'Dorian Electra', 'Newcomer'])
+
+  it('plays a scene from the first song on, newcomers by their company, and goes on when it is out', () => {
+    const why = new Map<string, string>()
+    const picks = pickRadio(input({ ...base, seed: { name: 'hyperpop', songs: [], scene: 'hyperpop' }, queue: [], count: 50, why }))
+    expect(picks).toHaveLength(50)
+    expect(picks.slice(0, 40).every((s) => hyper.has(s.artist))).toBe(true)
+    expect(picks.slice(0, 40).some((s) => s.artist === 'Newcomer')).toBe(true)
+    expect([...why.values()].some((w) => w.startsWith('hyperpop'))).toBe(true)
+    expect(pickRadio(input({ ...base, seed: { name: 'jazz', songs: [], scene: 'jazz' }, queue: [] }))).toEqual([])
+  })
+
+  it('keeps to the scene and the company of a song when its tag says nothing', () => {
+    const seed = songs.find((s) => s.artist === 'SOPHIE')!
+    const why = new Map<string, string>()
+    const picks = pickRadio(input({ ...base, seed: { name: 'x', songs: [seed] }, queue: [seed], count: 7, why }))
+    expect(picks.filter((s) => hyper.has(s.artist)).length).toBeGreaterThanOrEqual(6)
+    expect(picks.filter((s) => s.artist === 'Newcomer').map((s) => why.get(s.id))).toContain('with SOPHIE · new to you')
+  })
+
+  it('picks the very song you play next to this one', () => {
+    const [seed, next] = [songs.find((s) => s.artist === 'Bon Iver')!, songs.find((s) => s.artist === 'Fleet Foxes' && s.id.endsWith('1-3'))!]
+    const rows = Array.from({ length: 8 }, (_, i) => [play(NOW - 9 * 86400 - i * 9000, seed.artist, seed.title), play(NOW - 9 * 86400 - i * 9000 - 300, next.artist, next.title)]).flat()
+    const picks = pickRadio(input({ ...base, rows, taste: tasteOf(albums, songs, rows), seed: { name: 'x', songs: [seed] }, queue: [seed], count: 1, rng: () => 0.5 }))
+    expect(picks[0]!.id).toBe(next.id)
+  })
+})
+
 describe('similarAlbums', () => {
   const album = (id: string, artist: string, genre?: string, year?: number): Album => ({ id, name: id, artist, artistId: `ar-${artist}`, songCount: 10, duration: 2400, genre, year })
   const seed = album('seed', 'A', 'Rock', 1990)
@@ -176,10 +214,13 @@ describe('similarAlbums', () => {
     const albums = [seed, album('a2', 'A', 'Rock', 1990), album('jazz', 'B', 'Jazz', 1990), album('rock', 'C', 'rock / Pop', 1970)]
     expect(ids(similarAlbums(seed, albums, none))).toEqual(['rock'])
     expect(similarAlbums(album('x', 'Z'), albums, none)).toEqual([])
+    // A tag half the library has comes after one that says something.
+    const gaze = { ...seed, genres: [{ name: 'Rock' }, { name: 'Shoegaze' }] }
+    expect(ids(similarAlbums(gaze, [album('rock', 'B', 'Rock', 1990), album('gaze', 'C', 'Shoegaze', 1980)], none))).toEqual(['gaze', 'rock'])
   })
 
   it('ranks shared sessions over genre, genre over year, and nudges played and rated albums', () => {
-    const aff = coPlayAffinity([play(NOW, 'A'), play(NOW - 300, 'D')])
+    const aff = (a: string, b: string) => ([a, b].sort().join() === 'a,d' ? 0.6 : 0)
     const albums = [album('far', 'B', 'Rock', 1960), album('near', 'C', 'Rock', 1991), album('cosession', 'D', 'Jazz'), album('liked', 'E', 'Rock', 1960)]
     expect(ids(similarAlbums(seed, albums, aff, { ratingOf: (id) => (id === 'liked' ? 5 : 0) }))).toEqual(['cosession', 'near', 'liked', 'far'])
   })
