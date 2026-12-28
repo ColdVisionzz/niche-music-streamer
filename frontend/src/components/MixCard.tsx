@@ -65,7 +65,7 @@ export function MixStrip({ mixes, unheard, day }: { mixes: Mix[]; unheard: Album
         ids={ids}
         heading={
           <h2 id="home-mixes" className="section-title">
-            your mixes <span className={strip.how}>from the styles you've played lately</span>
+            your mixes <span className={strip.how}>from the scenes you've played lately</span>
           </h2>
         }
         onPointerEnter={warm}

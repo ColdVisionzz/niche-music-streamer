@@ -10,7 +10,8 @@ import { useAllSongs } from '../lib/songs'
 import { countsFor, useAlbumPlays, useTrackPlays } from '../lib/playcounts'
 import { usePlayHistory } from '../lib/scrobbles'
 import { resolvePlays } from '../lib/home'
-import { affinityOf, artistKey } from '../lib/radio'
+import { artistKey } from '../lib/radio'
+import { useTaste } from '../lib/useTaste'
 import { closeArtists, playsPerMonth } from '../lib/artistHistory'
 import { href } from '../lib/router'
 import { isoDate } from '../lib/stats'
@@ -262,17 +263,16 @@ function AppearsOn({ songs }: { songs: Song[] }) {
   )
 }
 
-/** The artists you play in the same sessions, below the albums; drawn in a background render after them. */
+/** The artists they make songs with and the ones you play in the same sessions, below the albums; drawn in a background render after them. */
 function Close({ artist, name }: { artist: LibraryArtist; name: string }) {
   const { index } = useArtistIndex()
   const history = usePlayHistory()
   const shown = useDeferredValue(true, false)
   const rows = useDeferredValue(history.rows)
   // Until the history answers (usually at once, from IndexedDB), no list rather than one that jumps.
-  const close = useMemo(
-    () => (shown && index && (rows || history.error) ? closeArtists(artist, index.values(), affinityOf(rows ?? [])) : []),
-    [shown, artist, index, rows, history.error],
-  )
+  const { songs } = useAllSongs()
+  const taste = useTaste(rows, useDeferredValue(songs), shown && !!(rows || history.error))
+  const close = useMemo(() => (index && taste ? closeArtists(artist, index.values(), taste.near) : []), [artist, index, taste])
   if (!close.length) return null
   return (
     <>

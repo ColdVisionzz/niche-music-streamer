@@ -239,8 +239,8 @@ const SEED_DAYS = 90
 /**
  * Albums you have no plays of (in the log or Navidrome's count), closest first to the albums you
  * played most in the last 90 days (all time when those are empty): radio's albumScore summed
- * over those five, an album by one of their artists counted as full affinity. Only albums
- * related to one of them (sessions or genre), full albums and no singles or EPs; two per artist. `day` (mixes' dayNumber) seeds a
+ * over those five (`affinity`: taste's `near`), an album by one of their artists counted as full affinity. Only albums
+ * related to one of them (close artists or a genre), full albums and no singles or EPs; two per artist. `day` (mixes' dayNumber) seeds a
  * small jitter, so near-ties change by the day and not by the visit.
  */
 export function unheard(plays: AlbumPlay[], albums: Album[], affinity: (a: string, b: string) => number, now: number, day: number): HomeItem[] {

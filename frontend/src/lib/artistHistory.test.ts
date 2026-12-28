@@ -34,16 +34,16 @@ describe('close artists', () => {
     letter: name[0]!,
     albums: genres.map((genre, i) => ({ id: `${id}-${i}`, name: 'x', artist: name, songCount: 1, duration: 1, genre }) as Album),
   })
-  const me = artist('a', 'Me', 'Rock; Shoegaze')
-  const all = [me, artist('b', 'Genre Two', 'Shoegaze', 'rock'), artist('c', 'Genre One', 'Rock'), artist('d', 'Co Play', 'Jazz'), artist('e', 'Nothing', 'Folk'), artist('f', 'me ', 'Rock')]
+  const me = artist('a', 'Me', 'Slowcore; Shoegaze; Rock')
+  const all = [me, artist('b', 'Genre Two', 'Shoegaze', 'slowcore'), artist('c', 'Genre One', 'Slowcore'), artist('g', 'Only Rock', 'Rock'), artist('d', 'Co Play', 'Jazz'), artist('e', 'Nothing', 'Folk'), artist('f', 'me ', 'Rock')]
   const affinity = (x: string, y: string) => (x === 'me' && y === 'co play' ? 0.5 : 0)
 
-  it('ranks shared sessions, then shared genres; drops self and the unrelated', () => {
+  it('ranks shared sessions, then shared narrow genres; drops self and the unrelated', () => {
     expect(closeArtists(me, all, affinity).map((a) => a.id)).toEqual(['d', 'b', 'c'])
   })
 
   it('caps the list', () => {
-    const many = Array.from({ length: 12 }, (_, i) => artist(`x${i}`, `X${i}`, 'Rock'))
+    const many = Array.from({ length: 12 }, (_, i) => artist(`x${i}`, `X${i}`, 'Shoegaze'))
     expect(closeArtists(me, [me, ...many], () => 0)).toHaveLength(8)
   })
 })

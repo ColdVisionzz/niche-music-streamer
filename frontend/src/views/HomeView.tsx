@@ -8,6 +8,7 @@ import { cx, formatListenedShort, formatTime, plural } from '../lib/format'
 import { useLibrary } from '../lib/library'
 import { usePlayHistory } from '../lib/scrobbles'
 import type { Scrobble } from '../lib/stats'
+import type { Taste } from '../lib/taste'
 import { countsFor } from '../lib/playcounts'
 import { ratingsStore } from '../lib/ratings'
 import { picksStore } from '../lib/picks'
@@ -19,9 +20,10 @@ import { matchLibrary } from '../lib/matchLibrary'
 import { useOffer } from '../lib/handoff'
 import { useNowPlaying } from '../lib/nowPlaying'
 import { offeredYear } from '../lib/wrapped'
-import { affinityOf } from '../lib/radio'
+import { useTaste } from '../lib/useTaste'
 import { dayNumber, mixes } from '../lib/mixes'
 import { MixStrip } from '../components/MixCard'
+import { Stations } from '../components/Stations'
 import { AlbumStrip } from '../components/AlbumStrip'
 import { Cover } from '../components/Cover'
 import * as I from '../components/Icons'
@@ -291,20 +293,22 @@ const TileText = ({ name, sub }: { name: string; sub: string }) => (
 )
 
 /** Home's mixes. Its own component, so the background render can yield before and after it. */
-function Mixes({ rows, plays, unheard, now, day }: { rows?: Scrobble[]; plays: AlbumPlay[]; unheard: Album[]; now: number; day: number }) {
+function Mixes({ taste, plays, unheard, now, day }: { taste?: Taste; plays: AlbumPlay[]; unheard: Album[]; now: number; day: number }) {
   const { albums } = useLibrary()
-  const mixRow = useMemo(() => (rows && albums ? mixes(plays, albums, affinityOf(rows), now, day) : []), [rows, plays, albums, now, day])
+  const mixRow = useMemo(() => (taste && albums ? mixes(plays, albums, taste, now, day) : []), [taste, plays, albums, now, day])
   return (mixRow.length > 0 || unheard.length > 0) && <MixStrip mixes={mixRow} unheard={unheard} day={day} />
 }
 
-/** unplayed albums near what you play, worked out once for the mixes' discovery card and the row after them. */
+/** unplayed albums near what you play, worked out once for the mixes' discovery card and the row after them; the scenes' stations in between. */
 function Unheard({ rows, plays, now, day }: { rows?: Scrobble[]; plays: AlbumPlay[]; now: number; day: number }) {
   const { albums } = useLibrary()
-  const items = useMemo(() => (rows && albums ? unheard(plays, albums, affinityOf(rows), now, day) : []), [plays, rows, albums, now, day])
+  const taste = useTaste(rows, undefined, !!rows)
+  const items = useMemo(() => (taste && albums ? unheard(plays, albums, taste.near, now, day) : []), [plays, taste, albums, now, day])
   const fresh = useMemo(() => items.map((i) => i.album), [items])
   return (
     <>
-      <Mixes rows={rows} plays={plays} unheard={fresh} now={now} day={day} />
+      <Mixes taste={taste} plays={plays} unheard={fresh} now={now} day={day} />
+      {taste && <Stations taste={taste} />}
       {items.length > 0 && <AlbumStrip id="home-unheard" label="you haven't heard" items={items} />}
     </>
   )

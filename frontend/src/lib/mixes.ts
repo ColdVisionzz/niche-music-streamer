@@ -1,12 +1,14 @@
-// Mixes on home: the genres and moods you have played most in the last 90 days, each a station
-// kept to the albums of your library that carry them, closest in style and era first. Where the
-// library has no tags to go by, artists you play in the same sessions make up the rest.
+// Mixes on home: the scenes (lib/taste.ts), narrow genres and moods you have played most in the last
+// 90 days, each a station kept to the albums of your library that are of them, closest in style and
+// era first. A tag as wide as "hip hop" makes none. Where the library has nothing to go by, artists
+// you play in the same sessions make up the rest.
 // Pure, so the home row and the tests share it; `day` (dayNumber) makes it stable through a day.
 import type { Album, Song } from '../api/subsonic'
 import { albumGenres } from './facets'
 import type { AlbumPlay } from './home'
 import { artistKey, seededRng } from './radio'
 import { trackKeys } from './normalise'
+import { isSceneTag, isWide, tagKey, type Taste } from './taste'
 
 export interface Mix {
   name: string
@@ -34,13 +36,13 @@ const MIN_ARTISTS = 3
 const RELATED = 0.3
 /** From here two styles are one under two names: "shoegaze" and "shoegazing". */
 const SAME = 0.75
-/** Tags that name no style. */
-const NOISE = new Set(['', 'other', 'unknown', 'misc', 'miscellaneous', 'various', 'genre', 'music', 'none'])
+/** From this much of a scene an album is in its mix. */
+const OF_SCENE = 0.4
 
 // Co-play mixes.
 const TOP = 20
 const NEIGHBOURS = 5
-/** Least co-play affinity (coPlayAffinity, 0 to 1) to pull an artist into a mix. */
+/** Least closeness (taste's `near`, 0 to 1) to pull an artist into a mix. */
 const NEAR = 0.1
 /** An artist nobody shares sessions with makes a mix of its own only with this share of the window, and this many plays. */
 const SOLO_SHARE = 0.25
@@ -48,22 +50,25 @@ const SOLO_SHARE = 0.25
 /** The local date as one number (20261211), the seed that changes the mixes once a day. */
 export const dayNumber = (d: Date) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()
 
-/** "Hip-Hop", "hip hop" and "HipHop" are one style. */
-const styleKey = (tag: string) => tag.toLowerCase().replace(/[^\p{L}\p{N}&]/gu, '')
-
 /** The library by style: what each album carries, who plays it, and how close two styles are. */
-function stylesOf(albums: Album[]) {
+function stylesOf(albums: Album[], taste: MixTaste) {
   const label = new Map<string, Map<string, number>>()
   const own = new Map<string, Set<string>>() // album id -> styles
   const byArtist = new Map<string, Map<string, number>>()
   for (const a of albums) {
     const keys = new Set<string>()
+    const scenes = taste.scenesOf(a.artist).flatMap(([name]) => (taste.fitOf(a, name) >= OF_SCENE ? [name] : []))
     for (const tag of [...albumGenres(a), ...(a.moods ?? [])]) {
-      const k = styleKey(tag)
-      if (NOISE.has(k)) continue
+      const k = tagKey(tag)
+      // In a scene the scene says it, and better than a tag that means about the same.
+      if (!k || isWide(tag) || (scenes.length && isSceneTag(tag))) continue
       keys.add(k)
       const names = label.get(k) ?? new Map<string, number>()
       label.set(k, names.set(tag.toLowerCase(), (names.get(tag.toLowerCase()) ?? 0) + 1))
+    }
+    for (const scene of scenes) {
+      keys.add(tagKey(scene))
+      label.set(tagKey(scene), new Map([[scene, Infinity]]))
     }
     own.set(a.id, keys)
     const artist = artistKey(a.artist)
@@ -112,17 +117,18 @@ function recentPlays(plays: AlbumPlay[], now: number) {
   return { n, total }
 }
 
+type MixTaste = Pick<Taste, 'near' | 'scenesOf' | 'fitOf'>
 /**
- * Up to four mixes, each around one style (a genre or mood tag). The style you have played most
+ * Up to four mixes, each around one style (a scene, a narrow genre or a mood). The style you have played most
  * lately, counted so a rare one outweighs a broad one, leads; its mix takes the albums that carry
  * it, then those of the styles nearest to it when there are few, the ones from the years you play
  * it from first. What that mix covers is set aside and the next style chosen, so the mixes differ.
- * `affinity` takes artistKeys, for the co-play mixes that fill in where tags run out.
+ * Artists close to each other (`taste.near`) make the mixes that fill in where styles run out.
  */
-export function mixes(plays: AlbumPlay[], albums: Album[], affinity: (a: string, b: string) => number, now: number, day: number): Mix[] {
+export function mixes(plays: AlbumPlay[], albums: Album[], taste: MixTaste, now: number, day: number): Mix[] {
   const { n, total } = recentPlays(plays, now)
   if (total < MIN_PLAYS) return []
-  const styles = stylesOf(albums)
+  const styles = stylesOf(albums, taste)
   const rng = seededRng(day)
   // The day nudges the order, so the row shifts from day to day without losing the point.
   const jitter = new Map(styles.all.sort().map((k) => [k, 0.85 + rng() * 0.3]))
@@ -146,7 +152,7 @@ export function mixes(plays: AlbumPlay[], albums: Album[], affinity: (a: string,
     for (const id of mix.albumIds) used.add(id)
     out.push(mix)
   }
-  if (out.length < 2) out.push(...togetherMixes(albums.filter((a) => !used.has(a.id)), n, total, affinity, rng).slice(0, MAX - out.length))
+  if (out.length < 2) out.push(...togetherMixes(albums.filter((a) => !used.has(a.id)), n, total, taste.near, rng).slice(0, MAX - out.length))
   return out
 }
 

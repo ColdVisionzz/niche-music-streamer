@@ -186,6 +186,19 @@ export class People {
     return unique([...this.credit(s).flatMap((p) => (p.id ? [{ id: p.id, name: p.text }] : [])), ...named.map((name) => ({ id: this.idOf(name), name }))])
   }
 
+  private heard = new Map<string, string[]>()
+  /** Everyone a play names, by name (keyOf): its artists, and the guests in its title. */
+  named(artist: string, title = ''): string[] {
+    const guests = TITLE_GUESTS.exec(title)?.[1]?.split(' - ')[0]!.trim() ?? ''
+    const k = `${artist}\0${guests}`
+    let out = this.heard.get(k)
+    if (!out) {
+      const names = [...this.split({ name: artist }).map((p) => p.name), ...(guests ? soft(guests, this.known, true).filter((_, i) => i % 2 === 0) : [])]
+      this.heard.set(k, (out = [...new Set(names.map(keyOf).filter(Boolean))]))
+    }
+    return out
+  }
+
   /** The people a server search result or a link names, under the ids their pages have here. */
   ofArtist(ref: Ref): Person[] {
     return this.split(ref).map((p) => ({ ...p, id: this.idOf(p.name, p.id) }))
