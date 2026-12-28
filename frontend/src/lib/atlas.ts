@@ -88,6 +88,8 @@ function linksOf(list: Array<{ key: string; albums: number }>, taste: Pick<Taste
 const LENGTH = 2.6
 const PUSH = 9
 const STEPS = 260
+/** A map of thousands is seen from far off: it does with half the steps, and is there in half the time. */
+const stepsFor = (n: number) => (n > 1000 ? STEPS / 2 : STEPS)
 
 /** A square of the plane with those in it as one body, split in four: far ones push as one (Barnes and Hut). */
 interface Cell {
@@ -139,8 +141,9 @@ function settle(n: number, links: Link[], group: Array<string | undefined>): Poi
   const v = at.map((): Point => ({ x: 0, y: 0 }))
   const degree = new Array<number>(n).fill(0)
   for (const l of links) degree[l.a]!++, degree[l.b]!++
-  for (let step = 0; step < STEPS; step++) {
-    const heat = 0.001 ** (step / STEPS)
+  const steps = stepsFor(n)
+  for (let step = 0; step < steps; step++) {
+    const heat = 0.001 ** (step / steps)
     for (const l of links) {
       const [p, q] = [at[l.a]!, at[l.b]!]
       const [dx, dy] = [q.x - p.x, q.y - p.y]

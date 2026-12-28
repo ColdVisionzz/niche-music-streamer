@@ -67,8 +67,9 @@ describe('atlas', () => {
     const u = performance.now()
     atlas(big, taste)
     console.info(`3000 artists: taste ${Math.round(u - t)} ms, map ${Math.round(performance.now() - u)} ms`)
-    expect(performance.now() - t).toBeLessThan(8000)
-  })
+    // About a second alone; the image build runs this beside others on a small machine, and it stops a deploy.
+    expect(performance.now() - t).toBeLessThan(20_000)
+  }, 30_000)
 })
 
 describe('sway', () => {
