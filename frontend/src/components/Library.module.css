@@ -591,7 +591,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.trackMeta[href]:hover {
+.trackMeta[href]:hover,
+.trackMeta a:hover {
   color: var(--text);
   text-decoration: underline;
 }

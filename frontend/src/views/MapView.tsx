@@ -1,4 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react'
+import type { Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { Cover } from '../components/Cover'
 import * as I from '../components/Icons'
@@ -11,7 +12,7 @@ import { atlas, closest, somewhereNew, towards, upright, type MapArtist } from '
 import { formatPlays } from '../lib/format'
 import { fuzzy } from '../lib/fuzzy'
 import { resolvePlays } from '../lib/home'
-import { useArtistIndex, useLibrary } from '../lib/library'
+import { useArtistIndex, useLibrary, usePeople } from '../lib/library'
 import { useNowPlaying } from '../lib/nowPlaying'
 import { countsFor } from '../lib/playcounts'
 import { affinityOf, artistKey } from '../lib/radio'
@@ -82,7 +83,18 @@ function Chart({ map, plays }: { map: ReturnType<typeof atlas>; plays: Map<strin
   const byId = useMemo(() => new Map(map.artists.map((a) => [a.id, a])), [map])
   const byName = useMemo(() => new Map(map.artists.map((a) => [artistKey(a.name), a])), [map])
   const chosen = chosenId ? byId.get(chosenId) : undefined
-  const playing = current ? ((current.artistId && byId.get(current.artistId)) || byName.get(artistKey(current.displayAlbumArtist ?? current.artist)) || byName.get(artistKey(current.artist))) : undefined
+  const people = usePeople()
+  /** Where a song is: with its album's artist, else with the first of its own who is here. */
+  const placeOf = useCallback(
+    (song: Song) =>
+      byName.get(artistKey(song.displayAlbumArtist ?? song.artist)) ??
+      people
+        .ofSong(song)
+        .map((p) => byId.get(p.id))
+        .find(Boolean),
+    [byId, byName, people],
+  )
+  const playing = current ? ((current.artistId && byId.get(current.artistId)) || placeOf(current)) : undefined
   const [hover, setHover] = useState<MapArtist>()
   const [find, setFind] = useState('')
   const [busy, setBusy] = useState(false)
@@ -93,11 +105,11 @@ function Chart({ map, plays }: { map: ReturnType<typeof atlas>; plays: Map<strin
   const guests = useMemo(() => {
     const out = new Map<string, string[]>()
     for (const o of others) {
-      const a = byName.get(artistKey(o.displayAlbumArtist ?? o.artist)) ?? byName.get(artistKey(o.artist))
+      const a = placeOf(o)
       if (a) out.set(a.id, [...(out.get(a.id) ?? []), o.username])
     }
     return out
-  }, [others, byName])
+  }, [others, placeOf])
 
   const cam = useRef<Camera>(undefined)
   const flight = useRef<number>(undefined)

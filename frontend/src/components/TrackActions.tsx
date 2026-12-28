@@ -4,6 +4,7 @@ import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { webOrigin } from '../lib/desktop'
 import { cx, plural } from '../lib/format'
+import { usePeople } from '../lib/library'
 import { enqueueFrom, playNextFrom } from '../lib/queueOrigin'
 import { href, useBackCloses } from '../lib/router'
 import { shuffled } from '../lib/sort'
@@ -13,6 +14,7 @@ import { useHearts } from '../lib/hearts'
 import { artistKey } from '../lib/radio'
 import { cancelSleep, parseSleep, startSleep, useSleep } from '../lib/sleep'
 import { canKeep, useKept } from '../lib/offline'
+import { CreditLine } from './Credit'
 import { Cover } from './Cover'
 import { useKeep } from './Keep'
 import { useLater } from './Later'
@@ -38,12 +40,12 @@ const LinkIcon = () => (
 )
 
 /** A row of the menu: an icon, a label and the letter that picks it. A link when it goes somewhere. */
-function Item({ icon, k, href: to, onClick, disabled, children }: { icon: ReactNode; k: string; href?: string; onClick: (e: { preventDefault(): void }) => void; disabled?: boolean; children: ReactNode }) {
+function Item({ icon, k, href: to, onClick, disabled, children }: { icon: ReactNode; k?: string; href?: string; onClick: (e: { preventDefault(): void }) => void; disabled?: boolean; children: ReactNode }) {
   const body = (
     <>
       {icon}
       <span>{children}</span>
-      <kbd aria-hidden="true">{k}</kbd>
+      {k && <kbd aria-hidden="true">{k}</kbd>}
     </>
   )
   return to ? (
@@ -137,7 +139,8 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
 
   const song = !album && songs?.length === 1 ? songs[0] : undefined
   const albumId = album?.id ?? song?.albumId
-  const artistId = album ? album.artistId : song?.artistId
+  const people = usePeople()
+  const artists = album ? people.ofAlbum(album) : song ? people.ofSong(song) : []
   // A link in the sheet replaces its history entry, so Back returns to this page.
   const go = (path: string) => (e: { preventDefault(): void }) => {
     e.preventDefault()
@@ -202,7 +205,7 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
             {title}
           </h2>
           {song && <p className={s.menuAlbum}>{song.album}</p>}
-          <p className={s.menuSub}>{album ? album.artist : song ? song.artist : what}</p>
+          <p className={s.menuSub}>{album || song ? <CreditLine of={(album ?? song)!} /> : what}</p>
           {album && <p className={s.menuSub}>{[album.year, plural(album.songCount, 'track')].filter(Boolean).join(' · ')}</p>}
         </div>
       </div>
@@ -252,11 +255,12 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
               go to album
             </Item>
           )}
-          {(song || album) && artistId && (
-            <Item k="a" icon={<I.Artists />} href={href('artist', artistId)} onClick={go(`/artist/${artistId}`)}>
-              go to artist
+          {/* The letter goes to the first; the others are an arrow away. */}
+          {artists.map((a, i) => (
+            <Item key={a.id} k={i ? undefined : 'a'} icon={<I.Artists />} href={href('artist', a.id)} onClick={go(href('artist', a.id).slice(1))}>
+              go to {artists.length > 1 ? a.name : 'artist'}
             </Item>
-          )}
+          ))}
           {album && canKeep() && (
             <Item k="o" icon={<I.Keep filled={keptHere} />} onClick={() => (keep(album, !keptHere), close())}>
               {keptHere ? 'remove from this device' : 'keep offline'}

@@ -1,6 +1,7 @@
 // Instant, typo-tolerant search over the cached library index, shown before the server's
 // search3 answers. search3 stays the main source and ranking.
-import type { Album, SearchResult, Song } from '../api/subsonic'
+import type { Album, Artist, SearchResult, Song } from '../api/subsonic'
+import { peopleOf, type People } from './people'
 
 export interface Match {
   score: number
@@ -83,10 +84,25 @@ export type Hit =
   | { kind: 'album'; id: string; title: string; sub: string; album: Album }
   | { kind: 'song'; id: string; title: string; sub: string; song: Song }
 
+/** The artists of some albums, by id. `people` knows the whole library, where these may be a part of it. */
+export function artistsOf(albums: Album[], people: People): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const a of albums) for (const p of people.ofAlbum(a)) if (!out.has(p.id)) out.set(p.id, p.name)
+  return out
+}
+
+/** The server's artists as the pages have them: "A & B" gives those of the two the query names, or both. */
+export function splitArtists(artists: Artist[], query: string, people: People): Artist[] {
+  return artists.flatMap((a) => {
+    const all = people.ofArtist(a)
+    const named = all.filter((p) => fuzzy(query, p.name))
+    return (named.length ? named : all).map((p) => ({ ...a, ...p }))
+  })
+}
+
 /** Albums and artists from the library index that match, best first. */
-export function searchLocal(albums: Album[], query: string, counts = { artist: 5, album: 8 }): Hit[] {
-  const artists = new Map<string, string>()
-  for (const a of albums) if (a.artistId && !artists.has(a.artistId)) artists.set(a.artistId, a.artist)
+export function searchLocal(albums: Album[], query: string, counts = { artist: 5, album: 8 }, people = peopleOf(albums)): Hit[] {
+  const artists = artistsOf(albums, people)
   const rank = <T>(items: T[], text: (t: T) => string, n: number) =>
     items
       .map((item) => ({ item, m: fuzzy(query, text(item)) }))

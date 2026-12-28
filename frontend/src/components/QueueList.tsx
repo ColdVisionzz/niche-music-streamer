@@ -6,10 +6,12 @@ import { moveInQueue, queueWindow, undoAt } from '../player/queue'
 import { latestPlayer } from '../player/persist'
 import { cx, formatPlays, formatTime } from '../lib/format'
 import { href } from '../lib/router'
+import { usePeople } from '../lib/library'
 import { useSwipe } from '../lib/useSwipe'
 import { useTrackPlays } from '../lib/playcounts'
 import { isManual, noteOf, playNextFrom, queueSections } from '../lib/queueOrigin'
 import { isRadioSong, useRadio } from './Radio'
+import { CreditLine } from './Credit'
 import { Cover } from './Cover'
 import { Bars } from './TrackList'
 import * as I from './Icons'
@@ -344,6 +346,7 @@ function QueueMenu({ song, i, say, remove, onClose }: { song: Song; i: number; s
   }, [])
   // Also clears the parent's state directly: a removal can unmount this before the dialog's close event fires.
   const close = () => (ref.current?.close(), onClose())
+  const artists = usePeople().ofSong(song)
   const moveTo = (to: number, message: string) => () => {
     p.move(i, to)
     say(message)
@@ -360,7 +363,7 @@ function QueueMenu({ song, i, say, remove, onClose }: { song: Song; i: number; s
             {song.title}
           </h2>
           <p className={l.menuSub}>
-            {song.artist} · {current ? 'now playing' : `${i + 1} of ${n}`}
+            <CreditLine of={song} /> · {current ? 'now playing' : `${i + 1} of ${n}`}
           </p>
         </div>
       </div>
@@ -391,12 +394,12 @@ function QueueMenu({ song, i, say, remove, onClose }: { song: Song; i: number; s
           <I.Albums />
           <span>go to album</span>
         </a>
-        {song.artistId && (
-          <a className={l.menuItem} href={href('artist', song.artistId)} onClick={close}>
+        {artists.map((a, _, all) => (
+          <a key={a.id} className={l.menuItem} href={href('artist', a.id)} onClick={close}>
             <I.Artists />
-            <span>go to artist</span>
+            <span>go to {all.length > 1 ? a.name : 'artist'}</span>
           </a>
-        )}
+        ))}
       </div>
       {!current && (
         <div className={l.menuGroup}>
@@ -464,7 +467,9 @@ const QueueItem = memo(function QueueItem({ song, i, pos, rowKey, label, labelSh
           <Cover id={song.coverArt} albumId={song.albumId} size={40} className={s.queueArt} />
           <span className={s.queueText}>
             <span>{song.title}</span>
-            <span className={s.faint}>{song.artist}</span>
+            <span className={s.faint}>
+              <CreditLine of={song} />
+            </span>
             {why && <span className={s.queueWhy}>{why}</span>}
           </span>
           <span className={s.queuePlays}>{formatPlays(plays)}</span>

@@ -5,6 +5,7 @@ import { COVER_REV, type Album, type Client } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { coverPx, GRID_COVER } from '../components/Cover'
 import { idbGet, idbSet } from './idb'
+import { peopleOf } from './people'
 import { mark, measure } from './perf'
 import { releaseKey } from './sort'
 
@@ -196,17 +197,17 @@ export const newestFirst = (x: Album, y: Album) => (releaseKey(y) || '0').locale
 
 /**
  * Every album artist in the library, by id, in index order (ignoring case, accents and a leading
- * "The", like the album sort). An album counts for each artist it credits (OpenSubsonic `artists`),
- * else for its `artistId`. `letter` is A–Z, or # for anything else.
+ * "The", like the album sort). An album counts for each artist it credits, both of
+ * "A & B" (lib/people.ts). `letter` is A–Z, or # for anything else.
  * only album artists get a row (getArtists listed the same), and albums with no artist
  * id are left out. Only "The" is ignored, where Navidrome also drops "A", "El", "La"…; add them
  * to sortName if an index letter ever looks wrong.
  */
 export function artistIndex(albums: Album[]): Map<string, LibraryArtist> {
   const byId = new Map<string, LibraryArtist>()
+  const people = peopleOf(albums)
   for (const al of albums) {
-    const credits = al.artists?.length ? al.artists : al.artistId ? [{ id: al.artistId, name: al.artist }] : []
-    for (const { id, name } of credits) {
+    for (const { id, name } of people.ofAlbum(al)) {
       const hit = byId.get(id)
       if (hit) hit.albums.push(al)
       else {
@@ -227,6 +228,11 @@ export function useArtistIndex() {
   const { albums, error, retry } = useLibrary()
   if (albums && indexed?.albums !== albums) indexed = { albums, index: artistIndex(albums) }
   return { index: albums ? indexed!.index : undefined, error, retry }
+}
+
+/** Whom each credit names (lib/people.ts), by the library as loaded so far. */
+export function usePeople() {
+  return peopleOf(useLibrary().albums)
 }
 
 /** Forget the in-memory index, for sign-out. (session.ts clears the IndexedDB copy.) */

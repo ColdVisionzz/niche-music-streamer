@@ -7,6 +7,7 @@ import type { HomeItem } from '../lib/home'
 import { themeFromCover } from '../lib/theme'
 import { useLongPress } from '../lib/useLongPress'
 import { useRovingGrid } from '../lib/useRovingGrid'
+import { CreditLine } from './Credit'
 import { Cover, coverPx, GRID_COVER } from './Cover'
 import * as I from './Icons'
 import { attachGridLight } from './gridLight'
@@ -137,7 +138,7 @@ function AlbumCard({ item: { album, note, start = 0 }, eager }: { item: HomeItem
   const text = (title: ReactNode) => (
     <>
       {title}
-      <span className={lib.cardSub}>{album.artist}</span>
+      <span className={lib.cardSub}><CreditLine of={album} /></span>
       {note && <span className={lib.cardStats}>{note}</span>}
     </>
   )
