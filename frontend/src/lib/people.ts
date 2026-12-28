@@ -4,7 +4,8 @@
 //
 // The rules follow the streaming services' (Apple's style guide, 2.3 and 2.4): artists who made a
 // record together are separate, a band with "&" in its name (Simon & Garfunkel) is one. Tags
-// don't say which it is, so a name is only split when the library has one of its halves as an artist.
+// don't say which it is, so a name is only split when the library has one of its halves as an artist,
+// by an album of their own or by another one already split.
 import type { Album, Song } from '../api/subsonic'
 
 export interface Person {
@@ -20,7 +21,7 @@ export interface Part {
 type Ref = { id?: string; name: string }
 type Credited = Pick<Song, 'artist' | 'artistId'> & Partial<Pick<Song, 'artists' | 'albumArtists'>>
 
-/** Marks the id of someone the server has no artist for: "~ecco2k" (Navidrome's own have no "~"). */
+/** Marks the id of someone with no album of their own in the server's list: "~ecco2k" (Navidrome's own have no "~"). */
 const LOCAL = '~'
 export const isLocalId = (id: string) => id.startsWith(LOCAL)
 export const keyOf = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
@@ -32,10 +33,17 @@ const BANDS = new Set(['belle & sebastian', 'angus & julia stone', 'simon & garf
 // "Nick Cave & The Bad Seeds", "Mumford & Sons", "Tyler, The Creator": goes with the name before it.
 const TAIL = /^((the|his|her|their)\s|(sons|co\.?|friends|company)$)/i
 // Always between two artists: Navidrome joins several artist tags with "•".
-const HARD = /(\s*[•;]\s*|\s+\/\s+|\s+[([]?(?:feat\.?|ft\.?|featuring)\s+)/i
+const HARD = /(\s+•\s+|\s*;\s*|\s+\/\s+|\s+[([]?(?:feat\.?|ft\.?|featuring)\s+)/i
 const GUEST = /feat|ft/i
 const SOFT = /(\s*,\s+|\s+&\s+)/
 const AND = /(\s*,\s+|\s+and\s+)/i
+const GUESTS = /(\s*,\s+|\s+(?:&|and)\s+)/i
+/** Weaker signs of two artists, each with how many of the names the library must have. */
+const LOOSE: Array<[RegExp, 'some' | 'every']> = [
+  [/(\s*,\s+|\s+x\s+)/, 'some'],
+  [AND, 'every'],
+  [/(\s*\/\s*)/, 'every'],
+]
 // "6 ft Under" has no guests: outside brackets the short forms need their dot.
 const TITLE_GUESTS = /(?:[([]\s*(?:feat\.?|ft\.?|featuring)|\s(?:feat\.|ft\.|featuring))\s+([^()[\]]+)/i
 
@@ -48,7 +56,11 @@ function pieces(text: string, known: (key: string) => boolean): string[] {
   for (let i = 0; i < chunks.length; i += 2) {
     const guests = i > 0 && GUEST.test(chunks[i - 1]!)
     if (i) out.push(chunks[i - 1]!)
-    out.push(...soft(chunks[i]!, known, guests))
+    // "A (feat. B)": the bracket isn't B's.
+    const close = i && /[([]/.test(chunks[i - 1]!) ? (/\s*[)\]]$/.exec(chunks[i]!)?.[0] ?? '') : ''
+    out.push(...soft(close ? chunks[i]!.slice(0, -close.length) : chunks[i]!, known, guests))
+    if (close && i + 1 < chunks.length) chunks[i + 1] = close + chunks[i + 1]!
+    else if (close) out.push(close)
   }
   return out
 }
@@ -58,13 +70,16 @@ function soft(chunk: string, known: (key: string) => boolean, guests: boolean): 
   const amp = / & /.test(chunk)
   if (BANDS.has(keyOf(chunk))) return [chunk]
   if (!amp && !guests) {
-    // "Bladee and Ecco2k": a word many bands have in their name, so only between two artists the library has.
-    if (!/ and /i.test(chunk)) return [chunk]
-    const words = joined(chunk.split(AND), known)
-    return words.length > 1 && words.every((w, i) => i % 2 || known(keyOf(w))) ? words : [chunk]
+    // The library may have the whole line as one artist's name: its parts say more.
+    const part = (k: string) => k !== keyOf(chunk) && known(k)
+    for (const [sep, need] of LOOSE) {
+      const names = joined(chunk.split(sep), part)
+      if (names.length > 1 && names.filter((_, i) => i % 2 === 0)[need]((n) => part(keyOf(n)))) return names
+    }
+    return [chunk]
   }
   if (known(keyOf(chunk))) return [chunk]
-  const names = joined(chunk.split(SOFT), known)
+  const names = joined(chunk.split(guests ? GUESTS : SOFT), known)
   return guests || names.some((n, i) => i % 2 === 0 && known(keyOf(n))) ? names : [chunk]
 }
 
@@ -106,7 +121,9 @@ export class People {
   /** What the server calls each id, joint ones too. */
   private called = new Map<string, string>()
   private memo = new Map<string, Person[]>()
-  private known = (key: string) => this.ids.has(key)
+  /** Everyone the library has as an artist, by name. */
+  private solo = new Set<string>()
+  private known = (key: string) => this.solo.has(key)
 
   constructor(albums: Album[]) {
     for (const a of albums)
@@ -115,18 +132,29 @@ export class People {
         this.called.set(id, name)
         if (!isJoint(name) && !this.ids.has(keyOf(name))) this.ids.set(keyOf(name), id)
       }
+    for (const k of this.ids.keys()) this.solo.add(k)
+    // "Yung Lean & Bladee" tells who Bladee is, which splits "Bladee & Mechatok", and so on.
+    for (let had = -1; had !== this.solo.size; ) {
+      had = this.solo.size
+      for (const name of new Set(this.called.values())) {
+        const names = pieces(name, this.known).filter((_, i) => i % 2 === 0)
+        if (names.length > 1) for (const n of names) this.solo.add(keyOf(n))
+      }
+    }
     for (const a of albums) for (const p of this.ofAlbum(a)) if (!this.owners.has(p.id)) this.owners.set(p.id, p.name)
   }
 
   /** An album artist's name as the server has it: "A & B" for the id the two share. */
   nameOf = (id: string) => this.called.get(id)
 
-  /** The id whose page shows someone: their own, the one the library's albums have, else a made-up one. */
+  /**
+   * The id whose page shows someone: theirs when they have an album here, else a made-up one, even
+   * where the server has one: a guest is in one song's tags and only in the title of the next.
+   */
   private idOf(name: string, own?: string): string {
     if (own && this.owners.has(own)) return own
     const key = keyOf(name)
-    const local = LOCAL + key
-    return this.ids.get(key) ?? (this.owners.has(local) || !own ? local : own)
+    return this.ids.get(key) ?? LOCAL + key
   }
 
   /** One credited artist as the people it names; more than one for "A & B". */
@@ -170,12 +198,13 @@ export class People {
     const own = new Map<string, string>()
     for (const r of [...(x.albumArtists ?? []), ...refs]) if (r.id && !isJoint(r.name)) own.set(keyOf(r.name), r.id)
     const id = (name: string) => this.idOf(name, own.get(keyOf(name)))
-    const parts = pieces(x.artist, (k) => own.has(k) || this.ids.has(k))
+    const parts = pieces(x.artist, (k) => own.has(k) || this.known(k))
     const names = parts.filter((_, i) => i % 2 === 0)
     const listed = unique(refs.flatMap((r) => this.split(r)))
     // Everyone listed is in the text: show it as tagged, with "&" for the separators only tags use.
     const said = new Set(names.map(keyOf))
-    if (listed.length < 2 || listed.every((p) => said.has(keyOf(p.name)))) {
+    const inText = (name: string) => said.has(keyOf(name)) || name.split(/\s*[/,&]\s*/).every((n) => said.has(keyOf(n)))
+    if (listed.length < 2 || listed.every((p) => inText(p.name))) {
       // One name: the server's id for it, whatever it is called there.
       if (names.length === 1) return x.artistId || refs[0]?.id ? [{ text: x.artist, id: this.idOf(x.artist, x.artistId ?? refs[0]!.id) }] : [{ text: x.artist }]
       return parts.map((text, i) => {

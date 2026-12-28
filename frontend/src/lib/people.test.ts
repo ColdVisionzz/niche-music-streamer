@@ -68,6 +68,28 @@ describe('credits', () => {
     expect(shown('Bladee', { artists })).toBe('[Bladee] & [Ecco2k]')
     expect(shown('Nobody', { artistId: undefined })).toBe('Nobody')
   })
+  it('knows an artist from another joint album', () => {
+    expect(names('Mechatok & Someone')).toEqual(['Mechatok', 'Someone'])
+    expect(names('Someone & Another')).toEqual(['Someone & Another'])
+  })
+  it('splits at a comma, an x or a slash between artists the library has', () => {
+    expect(names('Bladee, Someone')).toEqual(['Bladee', 'Someone'])
+    expect(names('Bladee x Someone')).toEqual(['Bladee', 'Someone'])
+    expect(names('Bladee/Ecco2k')).toEqual(['Bladee', 'Ecco2k'])
+    for (const whole of ['Black Country, New Road', 'heavensouls x stickerbush', 'Bladee/Someone']) expect(names(whole)).toEqual([whole])
+    const junk = al('smns', 'Someone, Another, Bladee')
+    expect(peopleOf([...albums, junk]).ofAlbum(junk).map((p) => p.name)).toEqual(['Someone', 'Another', 'Bladee'])
+  })
+  it("leaves out a guest's bracket, and a dot inside a name", () => {
+    expect(shown('Bladee (feat. Someone)')).toBe('[Bladee] (feat. [Someone])')
+    expect(names('ab•cd')).toEqual(['ab•cd'])
+  })
+  it('splits guests the server lists as one', () => {
+    const artists = [{ id: 'id-Bladee', name: 'Bladee' }, { id: 'z', name: 'Some & Other' }]
+    expect(shown('Bladee feat. Some & Other', { artists })).toBe('[Bladee] feat. [Some] & [Other]')
+    expect(names('Bladee', { title: 'Song (feat. Some, Other and Third)' })).toEqual(['Bladee', 'Some', 'Other', 'Third'])
+    expect(names('Bladee', { title: 'Song (feat. Christine and the Queens)' })).toEqual(['Bladee', 'Christine and the Queens'])
+  })
   it('finds guests in the title', () => {
     expect(names('Bladee', { title: 'Obedient (feat. Ecco2k & Yung Lean)' })).toEqual(['Bladee', 'Ecco2k', 'Yung Lean'])
     expect(names('Bladee', { title: '6 ft Under' })).toEqual(['Bladee'])
@@ -82,6 +104,14 @@ describe('appearsOn', () => {
     song('new', 'cold', 'Bladee', { title: 'New (ft. Ecco2k)', year: 2023 }),
     song('none', 'gluee', 'Bladee'),
   ]
+  it('is one page for a guest in the tags of one song and the title of another', () => {
+    const guest = [
+      song('tagged', 'gluee', 'Bladee', { artists: [{ id: 'id-Bladee', name: 'Bladee' }, { id: 'g1', name: 'Guest' }] }),
+      song('titled', 'gluee', 'Bladee', { title: 'Titled (feat. Guest)' }),
+    ]
+    expect(appearsOn('~guest', guest, new Set(), people).map((s) => s.id)).toEqual(['tagged', 'titled'])
+    expect(serverIdOf('~guest', guest)).toBe('g1')
+  })
   it("has the songs on others' albums, newest first, and nothing from their own", () => {
     expect(appearsOn('id-Ecco2k', songs, new Set(['e', 'crest']), people).map((s) => s.id)).toEqual(['new', 'old'])
     expect(appearsOn('id-Bladee', songs, new Set(['crest', 'gluee', 'cold']), people)).toEqual([])
