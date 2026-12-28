@@ -1,8 +1,9 @@
-//! Newer versions, looked for when the app starts and every few hours after: of the app itself, on
-//! GitHub, and of the screens, on the user's server (web.rs). Both are fetched in the background. The
-//! page then shows a notice (frontend/src/lib/update.ts), and nothing changes until its button is
-//! pressed. On Windows and a Mac the app replaces itself; on Linux that is the package manager's
-//! work, so there it only opens the page to download from.
+//! Newer versions: of the app itself, on GitHub, and of the screens, on the user's server (web.rs).
+//! Both are looked for when the app starts and every few hours after, the screens also whenever the
+//! page is loaded or the window comes back, and fetched in the background. The page then shows a
+//! notice (frontend/src/lib/update.ts), and nothing changes until its button is pressed. On Windows
+//! and a Mac the app replaces itself; on Linux that is the package manager's work, so there it only
+//! opens the page to download from.
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -58,6 +59,12 @@ pub async fn screens(app: &App) {
     {
         offer(app);
     }
+}
+
+/// The same without waiting for it: someone who reloads or opens the window wants what is on the server now.
+pub fn look_for_screens(app: &App) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move { screens(&app).await });
 }
 
 /// Tells the page what waits, if anything does. The app goes first: it brings its own screens.

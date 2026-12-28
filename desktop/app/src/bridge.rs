@@ -203,7 +203,10 @@ fn obey(app: &App, m: FromPage) {
         }
         FromPage::Position { duration, position, rate } => app.say(Say::Position { duration, position, rate }),
         FromPage::Bars { light } => app.paint(light),
-        FromPage::Updates => updates::offer(app),
+        FromPage::Updates => {
+            updates::offer(app);
+            updates::look_for_screens(app);
+        }
         FromPage::Update => updates::take(app),
         FromPage::Session { session } => app.memory.set_sign_in(session.as_ref()),
         FromPage::Load { deck, key, url, at } => {
