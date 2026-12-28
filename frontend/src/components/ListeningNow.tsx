@@ -1,6 +1,7 @@
 import type { NowPlayingEntry } from '../api/subsonic'
 import { href } from '../lib/router'
 import { useNowPlaying } from '../lib/nowPlaying'
+import { Credit } from './Credit'
 import { Cover } from './Cover'
 import { startRadio } from './Radio'
 import { joinRoom, useRooms, useTogether } from './Together'
@@ -55,7 +56,7 @@ export function ListeningNow({ variant }: { variant: 'home' | 'sidebar' }) {
                 {e.title}
               </a>
               <span className={s.sep}> · </span>
-              {e.artistId ? <a href={href('artist', e.artistId)}>{e.artist}</a> : e.artist}
+              <Credit of={e} />
             </span>
             <span className={s.ago}>{e.minutesAgo > 0 ? `${e.minutesAgo} min ago` : 'now'}</span>
             <Along entry={e} />

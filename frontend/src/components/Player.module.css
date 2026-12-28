@@ -340,11 +340,14 @@
   font-weight: 400;
   color: var(--faint);
 }
+/* Two lines: each of several artists is a link, so the last one shouldn't be cut off. */
 .npBy {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   margin: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-size: var(--fs-md);
   color: var(--muted);
 }

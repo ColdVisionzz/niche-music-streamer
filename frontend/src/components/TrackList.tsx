@@ -9,6 +9,7 @@ import { useHearts } from '../lib/hearts'
 import { useKeptSongs } from '../lib/offline'
 import { useOnline } from '../lib/online'
 import { useLongPress } from '../lib/useLongPress'
+import { Credit, CreditLine } from './Credit'
 import { Cover } from './Cover'
 import * as I from './Icons'
 import s from './Library.module.css'
@@ -84,7 +85,12 @@ export function TrackList({ songs, queue = songs, numbered, stats, noArtist, tag
                   <span className={s.trackText}>
                     <span className={s.trackTitle}>{song.title}</span>
                     {/* Phones only, where the linked meta column is hidden; the sheet links instead. */}
-                    <span className={s.trackSub}>{noArtist ? song.album : `${song.artist} · ${song.album}`}</span>
+                    <span className={s.trackSub}>{!noArtist && (
+                        <>
+                          <CreditLine of={song} /> ·{' '}
+                        </>
+                      )}
+                      {song.album}</span>
                   </span>
                 )}
               </button>
@@ -92,9 +98,9 @@ export function TrackList({ songs, queue = songs, numbered, stats, noArtist, tag
               {!numbered && (
                 <>
                   {!noArtist && (
-                    <a className={s.trackMeta} href={song.artistId ? href('artist', song.artistId) : undefined}>
-                      {song.artist}
-                    </a>
+                    <span className={s.trackMeta}>
+                      <Credit of={song} />
+                    </span>
                   )}
                   <a className={s.trackMeta} href={href('album', song.albumId)}>
                     {song.album}
