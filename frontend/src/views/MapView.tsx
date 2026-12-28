@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react'
+import { Fragment, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react'
 import { useApp } from '../AppContext'
 import { Cover } from '../components/Cover'
 import * as I from '../components/Icons'
@@ -7,7 +7,7 @@ import { startRadio, startScene } from '../components/Radio'
 import { Status } from '../components/Status'
 import lib from '../components/Library.module.css'
 import { artistPlays } from '../lib/artists'
-import { atlas, closest, neighbours, somewhereNew, sway, towards, upright, type Atlas, type Link, type MapArtist, type Tie } from '../lib/atlas'
+import { atlas, closest, neighbours, somewhereNew, sway, towards, upright, type Atlas, type Link, type MapArtist, type Place, type Tie } from '../lib/atlas'
 import { formatPlays } from '../lib/format'
 import { fuzzy } from '../lib/fuzzy'
 import { resolvePlays } from '../lib/home'
@@ -33,8 +33,8 @@ interface Camera {
   z: number
 }
 const FLY = 450
-/** Pixels between neighbours when somebody is flown to: enough for the names around. */
-const CLOSE = 46
+/** Pixels per unit when somebody is flown to: enough for the names, and those linked to them still in sight. */
+const CLOSE = 36
 const MAX_Z = 160
 
 const TALL = '(max-width: 860px) and (orientation: portrait)'
@@ -221,14 +221,18 @@ function Chart({ map, taste, plays }: { map: Atlas; taste: Taste; plays: Map<str
     // The places, the big ones first.
     g.textBaseline = 'middle'
     g.textAlign = 'center'
-    const close = c.z > 34
+    const close = c.z > 40
+    /** The top of a scene on the screen: its highest artist, strays left out. */
+    const topOf = (p: Place) => map.artists.reduce((top, a, i) => (a.scenes[0] === p.name && Math.hypot(a.x - p.x, a.y - p.y) < 2 + 1.4 * Math.sqrt(p.size) ? Math.min(top, spots[i]![1]) : top), Y(p.y))
     for (const p of [...map.places].sort((a, b) => b.size - a.size)) {
-      const size = Math.min(close ? 26 : 22, 12 + Math.sqrt(p.size) * 1.6)
-      const [x, y] = [X(p.x), Y(p.y)]
-      if (x < -200 || y < -40 || x > w + 200 || y > h + 40) continue
+      const size = Math.min(close ? 26 : 22, 12 + Math.sqrt(p.size) * 1.6) * (w < 600 ? 0.75 : 1)
       g.font = `700 ${size}px ${font}`
       const label = `# ${p.name}`
       const tw = g.measureText(label).width
+      if (X(p.x) < -200 || Y(p.y) < -40 || X(p.x) > w + 200 || Y(p.y) > h + 40) continue
+      // Over its artists rather than on them, and not cut off at the side while it is in sight; close by, among them.
+      const y = close ? Y(p.y) : Math.max(size, topOf(p) - size)
+      const x = close || X(p.x) < 0 || X(p.x) > w ? X(p.x) : Math.min(w - tw / 2 - (y < 150 ? 56 : 8), Math.max(tw / 2 + 8, X(p.x))) // clear of the zoom buttons
       if (!free(x - tw / 2 - 6, y - size / 2 - 4, tw + 12, size + 8)) continue
       boxes.push([x - tw / 2 - 6, y - size / 2 - 4, tw + 12, size + 8])
       const write = () => {
@@ -269,7 +273,7 @@ function Chart({ map, taste, plays }: { map: Atlas; taste: Taste; plays: Map<str
       const [x, y] = spots[i]!
       if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue
       const n = plays.get(a.id) ?? 0
-      const r = Math.min(c.z * 0.42, n ? 2 + 6 * Math.log2(1 + n) / Math.log2(1 + most) : 2)
+      const r = Math.min(c.z * 0.7, n ? 2.5 + 7 * Math.sqrt(n / most) : 2)
       // Its own ground first, or the links would show through it.
       g.globalAlpha = 1
       g.fillStyle = bg
@@ -290,7 +294,7 @@ function Chart({ map, taste, plays }: { map: Atlas; taste: Taste; plays: Map<str
 
     // The names, as many as fit; whoever is chosen, pointed at or playing always.
     const name = (a: MapArtist, always: boolean) => {
-      const [x, y] = spot(a)
+      let [x, y] = spot(a)
       g.globalAlpha = lit?.has(placeIn.get(a)!) || a === playing ? 1 : back
       if (x < -100 || y < -10 || x > w + 10 || y > h + 10) return
       const strong = a === chosen || a === hover || a === playing
@@ -303,7 +307,13 @@ function Chart({ map, taste, plays }: { map: Atlas; taste: Taste; plays: Map<str
       const sides = [x + gap, x - gap - tw]
       if (sides[0]! + tw + 2 > w) sides.reverse()
       const open = sides.filter((l) => l > 0 && free(l - 3, y - 8, tw + 6, 16))
-      const left = open.find((l) => dots.length > 600 || !covers(l, y, tw)) ?? open[0] ?? (always ? sides[0]! : undefined)
+      let left = open.find((l) => dots.length > 600 || !covers(l, y, tw)) ?? open[0]
+      if (left === undefined && always) {
+        // It has to go somewhere: a line up or down from a scene's name, if there is room.
+        const off = [18, -18].find((dy) => free(sides[0]! - 3, y + dy - 8, tw + 6, 16)) ?? 0
+        y += off
+        left = sides[0]!
+      }
       if (left === undefined) return
       boxes.push([left - 3, y - 8, tw + 6, 16])
       g.textAlign = 'left'
@@ -321,7 +331,7 @@ function Chart({ map, taste, plays }: { map: Atlas; taste: Taste; plays: Map<str
       g.strokeStyle = accent
       g.lineWidth = 1.5
       g.beginPath()
-      g.arc(...spot(chosen), Math.min(12, Math.max(7, c.z * 0.42 + 3)), 0, 2 * Math.PI)
+      g.arc(...spot(chosen), Math.min(14, Math.max(7, c.z * 0.7 + 3)), 0, 2 * Math.PI)
       g.stroke()
     }
   }, [map, plays, most, order, chosen, hover, focus, lit, near, playing, guests, byId, placeIn, pull, least])
@@ -401,7 +411,12 @@ function Chart({ map, taste, plays }: { map: Atlas; taste: Taste; plays: Map<str
     },
     [],
   )
-  const goTo = useCallback((a: MapArtist) => fly({ x: a.x, y: a.y, z: Math.max(CLOSE, cam.current?.z ?? 0) }), [fly])
+  const goTo = useCallback((a: MapArtist) => {
+    const el = canvas.current!
+    const z = Math.max(Math.min(CLOSE, el.clientWidth / 13), cam.current?.z ?? 0)
+    // On a narrow map the card takes the lower half: they go above it.
+    fly({ x: a.x, y: a.y + (el.clientWidth < 600 ? (el.clientHeight * 0.27) / z : 0), z })
+  }, [fly])
   /** To someone; the page's address keeps who. */
   const choose = (a: MapArtist | undefined) => {
     // Chosen already, and perhaps out of sight.
@@ -514,7 +529,7 @@ function Chart({ map, taste, plays }: { map: Atlas; taste: Taste; plays: Map<str
     if (!q) return
     // A scene by its name, else whoever comes closest.
     const place = map.places.find((p) => p.name === artistKey(q)) ?? map.places.find((p) => q.length > 3 && p.name.startsWith(artistKey(q)) && !byName.has(artistKey(q)))
-    if (place) return choose(undefined), fly({ x: place.x, y: place.y, z: Math.max(CLOSE * 0.6, least()) })
+    if (place) return choose(undefined), fly({ x: place.x, y: place.y, z: Math.max(CLOSE * 0.7, least()) })
     let best: { a: MapArtist; score: number } | undefined
     for (const a of order) {
       const m = fuzzy(q, a.name)
@@ -575,7 +590,7 @@ function Chart({ map, taste, plays }: { map: Atlas; taste: Taste; plays: Map<str
           }}
         >
           <I.Search />
-          <input type="search" aria-label="Find an artist on the map" placeholder="find an artist" value={find} onChange={(e) => setFind(e.target.value)} autoComplete="off" spellCheck={false} />
+          <input type="search" aria-label="Find an artist or a scene on the map" placeholder="find an artist or a scene" value={find} onChange={(e) => setFind(e.target.value)} autoComplete="off" spellCheck={false} />
         </form>
         {anyNew && (
           <button className="btn" onClick={() => choose(somewhereNew(map.artists.filter((a) => a !== chosen), (id) => plays.get(id) ?? 0))}>
@@ -676,14 +691,16 @@ function Names({ label, all, more = 0, go }: { label: string; all: MapArtist[]; 
     <p className={s.around}>
       {label}{' '}
       {all.map((a, i) => (
-        <span key={a.id}>
-          {i > 0 && ', '}
-          <button className="link-button" onClick={() => go(a)}>
-            {a.name}
-          </button>
-        </span>
+        <Fragment key={a.id}>
+          <span>
+            <button className="link-button" onClick={() => go(a)}>
+              {a.name}
+            </button>
+            {i < all.length - 1 && ','}
+          </span>{' '}
+        </Fragment>
       ))}
-      {more > 0 && ` and ${more} more`}
+      {more > 0 && `and ${more} more`}
     </p>
   )
 }

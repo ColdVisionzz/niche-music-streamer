@@ -8,8 +8,8 @@ import * as I from './Icons'
 import strip from './AlbumStrip.module.css'
 import s from './Stations.module.css'
 
-/** Shown before "all": two or three lines of them. */
-const FIRST = 14
+/** Shown before "all": two or three lines of them, on a phone a few more. */
+const first = () => (matchMedia('(max-width: 600px)').matches ? 8 : 14)
 
 const who = ({ artists, songs }: SceneHere) => `${artists.slice(0, 4).map((a) => a.name).join(', ')}${artists.length > 4 ? ` and ${artists.length - 4} more` : ''} · ${plural(songs, 'song')}`
 
@@ -18,8 +18,9 @@ export function Stations({ taste }: { taste: Taste }) {
   const { client } = useApp()
   const on = useRadio()?.seed.scene
   const [all, setAll] = useState(false)
+  const [few] = useState(first)
   if (!taste.scenes.length) return null
-  const shown = all ? taste.scenes : taste.scenes.slice(0, FIRST)
+  const shown = all ? taste.scenes : taste.scenes.slice(0, few)
   // Every song is a big download: only once somebody is about to play one.
   const warm = () => void loadSongs(client).catch(() => {}) // the station says what went wrong
   return (
@@ -35,7 +36,7 @@ export function Stations({ taste }: { taste: Taste }) {
             </button>
           </li>
         ))}
-        {taste.scenes.length > FIRST && (
+        {taste.scenes.length > few && (
           <li>
             <button className="link-button" aria-expanded={all} onClick={() => setAll(!all)}>
               {all ? 'fewer' : `all ${taste.scenes.length}`}

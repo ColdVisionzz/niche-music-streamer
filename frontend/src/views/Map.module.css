@@ -108,6 +108,9 @@
   color: var(--muted);
   font-size: var(--fs-sm);
 }
+.around span {
+  white-space: nowrap;
+}
 .around button {
   color: var(--text);
   text-transform: none;
