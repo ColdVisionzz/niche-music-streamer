@@ -1,7 +1,7 @@
 // Every song, for the songs page's sorting. Loaded once, cached in IndexedDB and
 // refreshed in the background, like the album list (library.ts).
 import { useEffect, useSyncExternalStore } from 'react'
-import { SubsonicError, type Album, type Client, type Song } from '../api/subsonic'
+import { albumOrder, SubsonicError, type Album, type Client, type Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { idbGet, idbSet } from './idb'
 import { savedAlbum } from './library'
@@ -89,7 +89,7 @@ export async function getAlbum(client: Pick<Client, 'getAlbum' | 'credentials'>,
     const album = await savedAlbum(client.credentials.username, id)
     const song = album && (await all().catch(() => undefined))?.filter((s) => s.albumId === id)
     if (!album || !song?.length) throw err
-    return { ...album, song: song.sort((a, b) => (a.discNumber ?? 1) - (b.discNumber ?? 1) || (a.track ?? 0) - (b.track ?? 0)) }
+    return { ...album, song: song.sort(albumOrder) }
   }
 }
 

@@ -131,3 +131,18 @@ describe('getAlbumInfo2', () => {
     expect(await client.getAlbumInfo2('al1')).toEqual({})
   })
 })
+
+describe('getAlbum', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const order = async (song: Array<{ id: string; track?: number; discNumber?: number }>) => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ 'subsonic-response': { status: 'ok', album: { id: 'a', song } } })))
+    return (await createClient({ username: 'u', salt: 's', token: 't' }).getAlbum('a')).song.map((x) => x.id)
+  }
+  it('puts songs without a disc number among those of disc 1', async () => {
+    expect(await order([{ id: '2', track: 2 }, { id: '3', track: 3 }, { id: '1', track: 1, discNumber: 1 }, { id: '4', track: 4, discNumber: 1 }])).toEqual(['1', '2', '3', '4'])
+  })
+  it('keeps discs apart, and the order of songs without numbers', async () => {
+    expect(await order([{ id: 'b1', track: 1, discNumber: 2 }, { id: 'a2', track: 2, discNumber: 1 }, { id: 'a1', track: 1, discNumber: 1 }])).toEqual(['a1', 'a2', 'b1'])
+    expect(await order([{ id: 'x' }, { id: 'y' }, { id: 'z' }])).toEqual(['x', 'y', 'z'])
+  })
+})
