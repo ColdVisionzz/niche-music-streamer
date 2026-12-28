@@ -538,6 +538,7 @@
 }
 .mosaic :global(.cover),
 .noArt {
+  --cover-r: 0px;
   display: grid;
   place-items: center;
   width: 100%;
