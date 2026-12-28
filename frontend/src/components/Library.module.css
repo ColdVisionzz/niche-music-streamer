@@ -261,6 +261,7 @@
   gap: var(--s6);
 }
 .heroArt {
+  --cover-r: var(--r-md);
   border-radius: var(--r-md);
 }
 .heroText {
@@ -1967,6 +1968,7 @@ button.recentRow:hover {
   font-weight: 700;
 }
 .overlay_album :global(.cover) {
+  --cover-r: var(--r-md);
   border-radius: var(--r-md);
 }
 /* Songs, recent searches and commands: rows. */

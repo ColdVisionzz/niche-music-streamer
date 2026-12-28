@@ -116,7 +116,8 @@ export const Cover = memo(function Cover({ id: ownId, albumId, size, className, 
       decoding="async"
       data-loaded={loadedId === id || undefined}
       data-placeholder={waiting || undefined}
-      style={placeholder ? { backgroundImage: `url("${placeholder}")` } : undefined}
+      // Three times: the layers of the loaded cover's background (global.css).
+      style={placeholder ? { backgroundImage: Array(3).fill(`url("${placeholder}")`).join() } : undefined}
       onLoad={() => setLoadedId(id)}
       onError={() => setFailedSrc(shown)}
     />

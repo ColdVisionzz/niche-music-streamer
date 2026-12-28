@@ -182,6 +182,12 @@ export function buildUrl(creds: Credentials, endpoint: string, params: Params = 
   return `/rest/${endpoint}?${q.toString()}`
 }
 
+/**
+ * Songs in an album's order. One without a disc number is on the first disc: Navidrome puts it
+ * before disc 1, so an album where only some songs have one started with those that don't.
+ */
+export const albumOrder = (a: Pick<Song, 'discNumber' | 'track'>, b: Pick<Song, 'discNumber' | 'track'>) => (a.discNumber || 1) - (b.discNumber || 1) || (a.track ?? 0) - (b.track ?? 0)
+
 export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicError) => void) {
   const coverUrls = new Map<string, string>()
   async function call<T>(endpoint: string, params: Params = {}): Promise<T> {
@@ -238,7 +244,7 @@ export function createClient(creds: Credentials, onAuthFailure?: (err: SubsonicE
 
     getAlbum: async (id: string) => {
       const { album } = await call<{ album: AlbumWithSongs }>('getAlbum', { id })
-      return { ...album, song: album.song ?? [] }
+      return { ...album, song: [...(album.song ?? [])].sort(albumOrder) }
     },
 
     getAlbumInfo2: async (id: string) => (await call<{ albumInfo?: AlbumInfo }>('getAlbumInfo2', { id })).albumInfo ?? {},

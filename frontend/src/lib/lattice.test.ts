@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blend4, cellAt, cellRect, cellsNear, falloff, forEachDot, gapStops, latticeOf, makeGeometry, mixOklab, plateau, sheenColor, textRect } from './lattice'
+import { cellAt, cellRect, cellsNear, crossRows, falloff, forEachDot, gapStops, latticeOf, makeGeometry, mixOklab, plateau, sheenColor, textRect } from './lattice'
 import { hex, lchOf } from './theme'
 
 // Four columns of 200px cards (a square cover, then text), gaps as in Library.module.css.
@@ -86,11 +86,16 @@ describe('lattice', () => {
 
   it('a gap crossing is the four corner colours, blended to match the gaps along its edges', () => {
     const t = (rgb: [number, number, number]) => ({ rgb, a: 1 })
-    const px = blend4([t([255, 0, 0]), t([0, 0, 255]), t([0, 255, 0]), null])
-    const at = (x: number, y: number) => [...px.slice((y * 5 + x) * 4, (y * 5 + x) * 4 + 4)]
-    expect(at(0, 0)).toEqual([255, 0, 0, 255])
-    expect(at(4, 0)).toEqual([0, 0, 255, 255])
-    expect(at(4, 4)[3]).toBe(0) // nothing there: only fades
-    expect(at(2, 0).slice(0, 3)).toEqual(gapStops(t([255, 0, 0]), t([0, 0, 255]))[2]![1])
+    const [a, b, c] = [t([255, 0, 0]), t([0, 0, 255]), t([0, 255, 0])]
+    const rows = crossRows([a, b, c, null], 400)
+    const near = (got: Array<[number, number[], number]>, want: Array<[number, number[], number]>) =>
+      got.forEach(([at, rgb, alpha], i) => {
+        expect(at).toBe(want[i]![0])
+        rgb.forEach((v, k) => expect(Math.abs(v - want[i]![1][k]!)).toBeLessThanOrEqual(2))
+        expect(alpha).toBeCloseTo(want[i]![2], 1)
+      })
+    near(rows[0]!, gapStops(a, b)) // the top edge is the gap above's blend
+    near(rows[399]!, gapStops(c, null)) // the bottom edge the one below's, fading to nothing
+    expect(rows[200]![0]![1]).toEqual(gapStops(a, c)[2]![1]) // halfway down, the left edge is the left gap's
   })
 })

@@ -13,6 +13,10 @@
 //   BASE            dev server to drive (default http://localhost:5173)
 //   PLAYWRIGHT_DIR  node_modules dir to load playwright from when it isn't resolvable from here
 //   CHROME          browser executable (default: playwright's own chromium)
+//   WEBKIT=1        Safari's engine, as in the Mac app (DESKTOP only: `playwright install webkit`)
+//   ALPHA=1         covers that aren't known to be opaque, so what is behind them is painted too: Safari on a
+//                   Mac treats every cover that isn't a JPEG so, and no other browser here does
+//   PLACEHOLDERS=1  every cover has a placeholder, magenta, so any of it that shows is easy to see
 //   DESKTOP=1       mouse, no touch, 2x scale; otherwise an iPhone 13 (touch, CDP gestures)
 //   W, H            viewport (default 390x844)
 //   START           route loaded before the steps (default albums)
@@ -78,7 +82,7 @@ try {
     process.exit(1)
   }
 }
-const { chromium, devices } = pw.chromium ? pw : pw.default
+const { chromium, webkit, devices } = pw.chromium ? pw : pw.default
 
 const BASE = process.env.BASE ?? 'http://localhost:5173'
 const out = process.argv[2] ?? 'out'
@@ -99,6 +103,7 @@ const albums = BIG?.albums ?? Array.from({ length: 48 }, (_, i) => {
 // An artist with a single album.
 if (!BIG) artists.push({ id: 'ar12', name: 'Lone Drone', albumCount: 1 })
 if (!BIG) albums.push({ id: 'al48', name: 'Only One', artist: 'Lone Drone', artistId: 'ar12', coverArt: 'al48', songCount: 10, duration: 2400, genre: 'Noise', created: '2025-01-01T00:00:00Z', playCount: 0 })
+const PINK = 'data:image/gif;base64,R0lGODlhAQABAPAAAP8A/wAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=='
 // Two artists' album under one joint name, one by someone with no other record, and guests (lib/people.ts).
 const joint = (id, name, artist, year) => ({ id, name, artist, artistId: 'j-' + id, artists: [{ id: 'j-' + id, name: artist }], coverArt: id, songCount: 12, duration: 2400, year, genre: 'Electronic', created: '2025-01-01T00:00:00Z', playCount: 0 })
 if (!BIG) albums.push(joint('al49', 'Crossing', 'Blue Band & Night Collective', 2022), joint('al50', 'Good Weather', 'Blue Band & Mira', 2020))
@@ -136,7 +141,17 @@ function png(id) {
   }
   const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(zlib.crc32(td) >>> 0); return Buffer.concat([l, td, c]) }
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(w, 4); ihdr[8] = 8; ihdr[9] = 2
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
+  // One pixel in the middle a hair short of opaque: enough for the browser to paint what is behind.
+  let data = raw
+  if (process.env.ALPHA) {
+    ihdr[9] = 6
+    data = Buffer.alloc((w * 4 + 1) * w)
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+      raw.copy(data, y * (w * 4 + 1) + 1 + x * 4, y * (w * 3 + 1) + 1 + x * 3, y * (w * 3 + 1) + 4 + x * 3)
+      data[y * (w * 4 + 1) + 4 + x * 4] = x === w / 2 && y === w / 2 ? 254 : 255
+    }
+  }
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(data)), chunk('IEND', Buffer.alloc(0))])
 }
 // Four minutes of silence, 8 kHz mono. TONE=1: a minute of three tones gliding between 50 Hz and 6 kHz
 // over a little noise, pulsing twice a second, at 16 kHz, so the visualizer has something to draw.
@@ -421,7 +436,7 @@ function niche(path, q = new URLSearchParams()) {
   if (path === 'listened' || path === 'picks' || path === 'ratings') return { version: 1, albums: path === 'ratings' ? { al1: { rating: 4.5, artist: 'x', name: 'y', at: '2025-01-01' }, al20: { rating: 5, artist: 'x', name: 'y', at: '2025-01-01' } } : path === 'picks' && !process.env.EMPTY ? { al3: { at: daysAgo(40), artist: 'x', name: 'y' }, al22: { at: daysAgo(10), artist: 'x', name: 'y' }, al27: { at: daysAgo(70), artist: 'x', name: 'y' } } : {} }
   // Only the rows from `since` on, as the sidecar answers (dictionaries whole: the client re-indexes them).
   if (path.startsWith('plays') || path.startsWith('admin/plays')) return { ...playPage, rows: playPage.rows.filter(([uts]) => uts >= +(q.get('since') ?? 0)) }
-  if (path === 'placeholders') return { covers: {} }
+  if (path === 'placeholders') return { covers: process.env.PLACEHOLDERS ? Object.fromEntries(albums.map((a) => [a.id, PINK])) : {} }
   // Every wishlist call, reads and writes, answers with the whole list.
   if (path.startsWith('wishlist') || path.startsWith('admin/wishlist')) return { wishes: WISHES }
   if (path === 'health') return { status: 'ok' }
@@ -434,7 +449,7 @@ function niche(path, q = new URLSearchParams()) {
 // --- browser
 const W = +(process.env.W ?? 390), H = +(process.env.H ?? 844)
 const reduced = process.env.REDUCED ? { reducedMotion: 'reduce' } : {}
-const browser = await chromium.launch({ headless: !process.env.HEADED, executablePath: process.env.CHROME || undefined, args: ['--autoplay-policy=no-user-gesture-required'] })
+const browser = process.env.WEBKIT ? await webkit.launch({ headless: !process.env.HEADED }) : await chromium.launch({ headless: !process.env.HEADED, executablePath: process.env.CHROME || undefined, args: ['--autoplay-policy=no-user-gesture-required'] })
 const ctx = await browser.newContext(process.env.DESKTOP
   ? { viewport: { width: W, height: H }, deviceScaleFactor: 2, serviceWorkers: 'block', ...reduced }
   : { ...devices['iPhone 13'], viewport: { width: W, height: H }, serviceWorkers: 'block', defaultBrowserType: undefined, ...reduced })
@@ -613,6 +628,7 @@ async function runStep(step, measured) {
     await page.waitForTimeout(500); return
   }
   if (step.startsWith('@hover:')) { await page.locator(arg).first().hover({ timeout: 5000 }).catch(fail('hover')); await page.waitForTimeout(400); return }
+  if (step.startsWith('@move:')) { const [x, y] = arg.split(',').map(Number); await page.mouse.move(x, y, { steps: 4 }); await page.waitForTimeout(400); return }
   if (step.startsWith('@tap:')) { await page.locator(arg).first().tap({ timeout: 5000 }).catch(fail('tap')); await page.waitForTimeout(600); return }
   if (step.startsWith('@tapxy:')) { const [x, y] = arg.split(',').map(Number); await page.touchscreen.tap(x, y); await page.waitForTimeout(KEYWAIT); return }
   if (step.startsWith('@type:')) { await page.keyboard.type(arg); await page.waitForTimeout(800); return }

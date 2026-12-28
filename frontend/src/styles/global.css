@@ -407,8 +407,22 @@ img.cover {
   background-size: cover;
   background-position: center;
 }
+/* A non-square cover has transparent bars, and the background shows in them. It keeps clear of the
+   rounded corners (--cover-r): there it would mix into the curve's soft edge as a fringe, in Safari
+   on a Mac behind every cover (it takes any image but a JPEG for see-through). So it is a cross of
+   two layers, one short of the sides, one of the top and bottom, and a third in from every edge
+   that fills the cross's corners to just inside the curve. */
 img.cover[data-loaded] {
   opacity: 1;
+  --r: var(--cover-r, var(--r-sm));
+  --fill: linear-gradient(var(--surface-2), var(--surface-2));
+  background-color: transparent;
+  background-image: var(--fill), var(--fill), var(--fill);
+  background-size:
+    calc(100% - 2 * var(--r)) 100%,
+    100% calc(100% - 2 * var(--r)),
+    calc(100% - 0.9 * var(--r)) calc(100% - 0.9 * var(--r));
+  background-repeat: no-repeat;
 }
 /* The placeholder is the background; the image itself is drawn off its box until it has loaded. */
 img.cover[data-placeholder] {
