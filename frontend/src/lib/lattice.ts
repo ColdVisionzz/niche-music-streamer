@@ -208,15 +208,22 @@ export function gapStops(p: Tone, q: Tone, n = 4): Array<[number, RGB, number]> 
   })
 }
 
-/** A gap crossing as an `n`×`n` RGBA grid of blendTone, its edges matching gapStops with n - 1 steps. */
-export function blend4(tones: [Tone, Tone, Tone, Tone], n = 5) {
-  const out = new Uint8ClampedArray(n * n * 4)
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) {
-      const { rgb, a } = blendTone(tones, x / (n - 1), y / (n - 1))
-      out.set([...rgb, Math.round(255 * a)], (y * n + x) * 4)
-    }
-  return out
+/**
+ * A gap crossing as `rows` strips from top to bottom, each the stops of a gradient across it. Down
+ * the crossing the colours run straight between `n` + 1 samples, as a gradient's do between its
+ * stops, so all four edges match the gaps' gapStops.
+ */
+export function crossRows(tones: readonly [Tone, Tone, Tone, Tone], rows: number, n = 4): Array<Array<[number, RGB, number]>> {
+  const at = Array.from({ length: n + 1 }, (_, y) => Array.from({ length: n + 1 }, (_, x) => blendTone(tones, x / n, y / n)))
+  return Array.from({ length: rows }, (_, i) => {
+    const v = ((i + 0.5) / rows) * n
+    const k = Math.min(Math.floor(v), n - 1)
+    const mix = (p: number, q: number) => p + (q - p) * (v - k)
+    return at[k]!.map((p, x) => {
+      const q = at[k + 1]![x]!
+      return [x / n, [0, 1, 2].map((c) => Math.round(mix(p.rgb[c]!, q.rgb[c]!))) as RGB, mix(p.a, q.a)]
+    })
+  })
 }
 
 export const rgba = ([r, g, b]: RGB, a: number) => `rgba(${r},${g},${b},${a})`

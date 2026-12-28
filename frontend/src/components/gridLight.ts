@@ -24,7 +24,7 @@ const FADE_MS = 150 // a card's colour fades in once its theme resolves
 const STRETCH = 0.25
 const STRETCH_V = 18 // px per 60 Hz frame at which the stretch is three quarters of the way there
 const FEATHER_MOVING = 0.4 // and its edge softens with speed, as a moving light would, sharpening as it stops
-const CROSS = 5 // samples a side for a gap crossing's blend (gapStops' 4 steps, plus one)
+const STRIP = 2 // a gap crossing is drawn in strips this tall, device px
 
 type RGB = [number, number, number]
 interface Ink {
@@ -54,11 +54,7 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
   if (!matchMedia('(hover: hover)').matches) return
   const bctx = behind.getContext('2d')
   const octx = over.getContext('2d')
-  // A gap crossing's few blended pixels, stretched over the square by bilinear smoothing.
-  const tiny = document.createElement('canvas')
-  tiny.width = tiny.height = CROSS
-  const tctx = tiny.getContext('2d')
-  if (!bctx || !octx || !tctx) return
+  if (!bctx || !octx) return
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
   let geom: L.Geometry | null = null
@@ -182,7 +178,6 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
     return blends.get(key) as T
   }
   const keyOf = (tones: L.Tone[]) => tones.map((t) => (t ? `${t.rgb}/${t.a.toFixed(2)}` : '-')).join()
-  const crossOf = (tones: [L.Tone, L.Tone, L.Tone, L.Tone]) => memo(`x${keyOf(tones)}`, () => new Uint8ClampedArray(L.blend4(tones, CROSS)))
 
   const textOf = (li: Element) => li.querySelector<HTMLElement>('[data-lit-text]')
 
@@ -397,12 +392,18 @@ export function attachGridLight(wrap: HTMLElement, grid: HTMLElement, behind: HT
         if (!tones.some(Boolean)) return
         const [x0, x1] = spanX(c)
         const [y0, y1] = spanY(r)
-        tctx!.putImageData(new ImageData(crossOf(tones), CROSS), 0, 0)
-        // From the first pixel's centre to the last's: bilinear between the samples, edges exact.
-        ctx.drawImage(tiny, 0.5, 0.5, CROSS - 1, CROSS - 1, x0, y0, x1 - x0, y1 - y0)
+        if (x1 <= 0 || y1 <= 0 || x0 >= W || y0 >= W || x1 <= x0 || y1 <= y0) return
+        // Gradients, like the gaps it joins, so every engine blends the two alike: a few blended
+        // pixels stretched over it by drawImage left its edges showing in WebKit, the Mac app's.
+        const n = Math.ceil((y1 - y0) / STRIP)
+        memo(`x${n}${keyOf(tones)}`, () => L.crossRows(tones, n)).forEach((stops, k) => {
+          const grad = ctx.createLinearGradient(x0, 0, x1, 0)
+          for (const [t, rgb, a] of stops) grad.addColorStop(t, L.rgba(rgb, a))
+          ctx.fillStyle = grad
+          const y = y0 + k * STRIP
+          ctx.fillRect(x0, y, x1 - x0, Math.min(STRIP, y1 - y))
+        })
       }
-      ctx.imageSmoothingEnabled = true
-      ctx.imageSmoothingQuality = 'low' // plain bilinear: higher qualities may filter differently
       for (const i of field) {
         const c = i % g.cols
         const r = Math.floor(i / g.cols)
