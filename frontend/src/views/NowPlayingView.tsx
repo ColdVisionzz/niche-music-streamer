@@ -6,6 +6,7 @@ import { useLongPress } from '../lib/useLongPress'
 import { useSwipe } from '../lib/useSwipe'
 import { cx } from '../lib/format'
 import { useTrackStats } from '../lib/playcounts'
+import { Credit } from '../components/Credit'
 import { Cover } from '../components/Cover'
 import { Progress, Transport, skipSwipe } from '../components/PlayerBar'
 import { Facts, NowPanel } from '../components/NowPanel'
@@ -83,7 +84,7 @@ export function NowPlayingView() {
               <a href={href('album', song.albumId)}>{song.album}</a>
               {song.year ? <span className={s.npYear}>{song.year}</span> : null}
             </p>
-            <p className={s.npBy}>{song.artistId ? <a href={href('artist', song.artistId)}>{song.artist}</a> : song.artist}</p>
+            <p className={s.npBy}><Credit of={song} /></p>
           </div>
           <HeartButton song={song} />
           <button className={cx('icon-button', s.npMore)} aria-label={`More actions for ${song.title}`} aria-haspopup="dialog" onClick={() => openActions([song], song.title)}>

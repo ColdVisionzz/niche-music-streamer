@@ -29,7 +29,7 @@ export interface SavedQueue {
 }
 
 // Songs arrive as raw API objects with paths, sizes, bit rates; keep what the app reads.
-export const FIELDS = ['id', 'title', 'album', 'albumId', 'artist', 'artistId', 'track', 'discNumber', 'year', 'duration', 'coverArt', 'suffix', 'bitRate', 'replayGain', 'displayAlbumArtist'] as const
+export const FIELDS = ['id', 'title', 'album', 'albumId', 'artist', 'artistId', 'track', 'discNumber', 'year', 'duration', 'coverArt', 'suffix', 'bitRate', 'replayGain', 'displayAlbumArtist', 'artists', 'albumArtists'] as const
 
 export function snapshot(user: string, queue: Song[], index: number, position: number, shuffle: boolean, repeat: Repeat, at: number): SavedQueue {
   // A window of MAX_SONGS around the current track.

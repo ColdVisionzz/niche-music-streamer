@@ -4,8 +4,9 @@
 // Also the recent picks an empty search lists.
 import type { Album, Song } from '../api/subsonic'
 import { albumGenres } from './facets'
-import { fuzzy, searchLocal, type Hit } from './fuzzy'
+import { artistsOf, fuzzy, searchLocal, type Hit } from './fuzzy'
 import { clean } from './normalise'
+import { peopleOf } from './people'
 import { releaseKey } from './sort'
 
 export const FILTER_KEYS = ['year', 'genre', 'artist'] as const
@@ -96,9 +97,9 @@ export function albumMatches(filters: Filter[], a: Album): boolean {
 export function searchFiltered(albums: Album[], { text, filters }: { text: string; filters: Filter[] }): Hit[] {
   if (!filters.length) return text ? searchLocal(albums, text) : []
   const ok = albums.filter((a) => albumMatches(filters, a))
-  if (text) return searchLocal(ok, text)
-  const artists = new Map<string, string>()
-  for (const a of ok) if (a.artistId && !artists.has(a.artistId)) artists.set(a.artistId, a.artist)
+  const people = peopleOf(albums)
+  if (text) return searchLocal(ok, text, undefined, people)
+  const artists = artistsOf(ok, people)
   // capped, the row scrolls sideways; narrow with text for the rest.
   return [
     ...[...artists].slice(0, 12).map(([id, name]): Hit => ({ kind: 'artist', id, title: name })),
@@ -114,7 +115,7 @@ export function filterHits(hits: Hit[], filters: Filter[], albums: Album[]): Hit
   if (!filters.length) return hits
   const ok = albums.filter((a) => albumMatches(filters, a))
   const ids = new Set(ok.map((a) => a.id))
-  const artists = new Set(ok.map((a) => a.artistId))
+  const artists = artistsOf(ok, peopleOf(albums))
   return hits.filter((h) => (h.kind === 'album' ? albumMatches(filters, h.album) : h.kind === 'song' ? ids.has(h.song.albumId) : artists.has(h.id)))
 }
 

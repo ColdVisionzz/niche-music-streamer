@@ -9,6 +9,7 @@ import { cancelSleep, useSleep, useSleepTimer } from '../lib/sleep'
 import { useLongPress } from '../lib/useLongPress'
 import { useSwipe, type Dir } from '../lib/useSwipe'
 import { useApp } from '../AppContext'
+import { CreditLine } from './Credit'
 import { Cover } from './Cover'
 import { toggleQueue, usePanelOpen, useWide } from './SidePanel'
 import { HeartButton } from './TrackList'
@@ -70,7 +71,9 @@ export function PlayerBar() {
               <span className={s.barTitle}>{song.title}</span>
               <span className={s.barBy}>
                 <span className={s.barAlbum}>{song.album}</span>
-                <span className={s.barArtist}>{song.artist}</span>
+                <span className={s.barArtist}>
+                  <CreditLine of={song} />
+                </span>
               </span>
             </span>
           </span>

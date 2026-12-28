@@ -5,7 +5,7 @@ import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
 import { formatPlays } from '../lib/format'
 import { isRatable, ratingsStore } from '../lib/ratings'
-import { useLibrary, warmFirst } from '../lib/library'
+import { useLibrary, usePeople, warmFirst } from '../lib/library'
 import { useAlbumPlays } from '../lib/playcounts'
 import { themeFromCover } from '../lib/theme'
 import { useLongPress } from '../lib/useLongPress'
@@ -36,6 +36,7 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
   const { playSongs } = usePlayer()
   const ratings = ratingsStore.use()
   const plays = useAlbumPlays(useLibrary().albums)
+  const people = usePeople()
   const wrap = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLUListElement>(null)
   const behind = useRef<HTMLCanvasElement>(null)
@@ -58,7 +59,7 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
 
   const sub = (a: Album) => (
     <span className={s.cardSub}>
-      {showArtist ? a.artist : a.year}
+      {showArtist ? people.line(a) : a.year}
       {showArtist && a.year ? <span className={s.faint}> · {a.year}</span> : null}
     </span>
   )

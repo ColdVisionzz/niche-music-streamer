@@ -4,7 +4,8 @@ import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { FIELDS } from '../player/persist'
 import { useLibrary } from '../lib/library'
-import { fuzzy, mergeHits, searchMove, topResult, type Hit } from '../lib/fuzzy'
+import { peopleOf } from '../lib/people'
+import { fuzzy, mergeHits, splitArtists, searchMove, topResult, type Hit } from '../lib/fuzzy'
 import { filterHits, parseQuery, partialKeys, pushRecent, readRecent, removeFilter, searchFiltered, wishFromSearch, withKey, type Filter, type Recent } from '../lib/query'
 import { matchCommands, type CommandMatch } from '../lib/commands'
 import { useBackCloses } from '../lib/router'
@@ -120,7 +121,8 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
 
   const hits = useMemo(() => {
     const local = albums ? searchFiltered(albums, parsed) : []
-    return filterHits(mergeHits(local, text && server?.q === text ? server.r : null), parsed.filters, albums ?? [])
+    const found = text && server?.q === text ? { ...server.r, artist: splitArtists(server.r.artist, text, peopleOf(albums)) } : null
+    return filterHits(mergeHits(local, found), parsed.filters, albums ?? [])
   }, [albums, parsed, text, server])
   /** The best match by name across kinds, first and on Enter; the sections keep it too. */
   const top = useMemo(() => topResult(hits, text), [hits, text])
@@ -297,7 +299,8 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   // Navidrome artist images are often empty, so an artist shows its first album's cover.
   const artistCover = useMemo(() => {
     const m = new Map<string, string | undefined>()
-    for (const a of albums ?? []) if (a.artistId && !m.has(a.artistId)) m.set(a.artistId, a.coverArt)
+    const people = peopleOf(albums)
+    for (const a of albums ?? []) for (const p of people.ofAlbum(a)) if (!m.has(p.id)) m.set(p.id, a.coverArt)
     return m
   }, [albums])
 

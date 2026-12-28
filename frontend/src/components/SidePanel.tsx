@@ -3,6 +3,7 @@ import { usePlayer } from '../player/PlayerContext'
 import { href, toggleNowPlaying, useRoute } from '../lib/router'
 import { commands } from '../lib/commands'
 import { useTrackStats } from '../lib/playcounts'
+import { Credit } from './Credit'
 import { Cover } from './Cover'
 import { Facts, NowPanel } from './NowPanel'
 import { HeartButton } from './TrackList'
@@ -68,7 +69,7 @@ export function SidePanel() {
           <p className={s.sideAlbum}>
             <a href={href('album', song.albumId)}>{song.album}</a>
           </p>
-          <p className={s.sideBy}>{song.artistId ? <a href={href('artist', song.artistId)}>{song.artist}</a> : song.artist}</p>
+          <p className={s.sideBy}><Credit of={song} /></p>
         </div>
         <HeartButton song={song} />
       </div>

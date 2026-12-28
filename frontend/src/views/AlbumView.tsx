@@ -3,10 +3,11 @@ import type { Album, AlbumInfo, Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useAsync } from '../lib/useAsync'
-import { href } from '../lib/router'
 import { cleanLink, cx, formatDuration, formatListened, formatPlays, formatRating, plainBiography, plural } from '../lib/format'
-import { useArtistIndex, useLibrary } from '../lib/library'
+import { peopleOf } from '../lib/people'
+import { newestFirst, useArtistIndex, useLibrary } from '../lib/library'
 import { listenedSeconds, useAlbumPlays, useTrackPlays } from '../lib/playcounts'
+import { Credit } from '../components/Credit'
 import { Cover } from '../components/Cover'
 import { TrackList } from '../components/TrackList'
 import { isRatable, useRatings } from '../lib/ratings'
@@ -83,7 +84,7 @@ export function AlbumView({ id }: { id: string }) {
           <p className="label">album{picks.isPicked(album.id) ? ' · staff pick' : ''}</p>
           <h1 className={cx(s.heroTitle, album.name.length > 28 && s.heroTitleLong)}>{album.name}</h1>
           <p className={cx('dots', s.heroMeta)}>
-            <span className={s.heroBy}>{album.artistId ? <a href={href('artist', album.artistId)}>{album.artist}</a> : album.artist}</span>
+            <span className={s.heroBy}><Credit of={album} /></span>
             {album.year ? <span>{album.year}</span> : null}
             {album.genre ? <span>{album.genre.toLowerCase()}</span> : null}
             <span>{plural(album.songCount, 'track')}</span>
@@ -194,7 +195,9 @@ function Next({ album, plays }: { album: Album; plays?: (id: string) => number }
   const next = useMemo(() => {
     if (!shown || !albums) return { more: [], like: [] }
     const year = (a: Album) => ({ album: a, note: a.year ? String(a.year) : '' })
-    const more = album.artistId ? (index?.get(album.artistId)?.albums ?? []).filter((a) => a.id !== album.id) : []
+    // By any of them, for an album several made.
+    const by = new Set(peopleOf(albums).ofAlbum(album).flatMap((p) => index?.get(p.id)?.albums ?? []))
+    const more = [...by].filter((a) => a.id !== album.id).sort(newestFirst)
     // Until the history answers (usually at once, from IndexedDB), no suggestions rather than ones that jump.
     const like = rows || history.error ? similarAlbums(album, albums, affinityOf(rows ?? []), { playsOf: plays, ratingOf: (id) => ratings.albums?.[id]?.rating ?? 0 }) : []
     return { more: more.map(year), like: like.map(year) }
@@ -202,7 +205,7 @@ function Next({ album, plays }: { album: Album; plays?: (id: string) => number }
   if (next.more.length + next.like.length === 0) return null
   return (
     <div className={strip.after}>
-      {next.more.length > 0 && <AlbumStrip id="album-more" label={`more by ${album.artist}`} items={next.more} />}
+      {next.more.length > 0 && <AlbumStrip id="album-more" label={`more by ${peopleOf(albums).line(album)}`} items={next.more} />}
       {next.like.length > 0 && <AlbumStrip id="album-like" label="if you like this" items={next.like} />}
     </div>
   )

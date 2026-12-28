@@ -36,6 +36,9 @@ export interface Song {
   replayGain?: { trackGain?: number; albumGain?: number; trackPeak?: number; albumPeak?: number }
   /** OpenSubsonic: the album artist as tagged. */
   displayAlbumArtist?: string
+  /** OpenSubsonic: every credited artist, of the song and of its album. "A & B" in one tag is one of them (lib/people.ts). */
+  artists?: Array<{ id: string; name: string }>
+  albumArtists?: Array<{ id: string; name: string }>
 }
 
 /** A row of getNowPlaying: what one player of one user is playing. */
