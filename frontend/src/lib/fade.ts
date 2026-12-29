@@ -1,7 +1,8 @@
 // The clock of a theme change, and what makes a frame of it cheap. One requestAnimationFrame loop moves
 // the tokens on the body, and everything else (the canvases, the system's bars, the mini player) follows
-// those in the same frame. Not a CSS transition: `prefers-reduced-motion` turns those off, and Android's
-// battery saver sets it, so the whole app changed colour at once; and older engines can't animate a token.
+// those in the same frame. Not a CSS transition: the reset for `prefers-reduced-motion` turns those off, so
+// with a phone's animations off the whole app changed colour at once (a fade isn't motion); in Safari the
+// elements' own transitions held it up until it jumped; and older engines can't animate a token at all.
 
 export const FADE_MS = 500
 /** A frame that took longer moves the fade by this much only: after a hitch it goes on, and doesn't jump. */
