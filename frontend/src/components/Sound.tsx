@@ -9,6 +9,7 @@ import { gainDb, setEven, useEven } from '../player/loudness'
 import { BANDS, curve, filtersOf, headroom, parseProfile, PRESETS, presetOf, RANGE, setEq, useEq } from '../lib/eq'
 import { commands } from '../lib/commands'
 import { useBackCloses } from '../lib/router'
+import { showModal } from '../lib/modal'
 import { levels } from '../lib/spectrum'
 import { cx, plural } from '../lib/format'
 import { fit } from './Visualizer'
@@ -82,7 +83,7 @@ function Sheet() {
   const { toggle } = usePlayer()
   useBackCloses(() => ref.current?.close())
   useEffect(() => {
-    ref.current?.showModal()
+    showModal(ref.current)
     // The dialog itself, not its first button, so Space plays and pauses.
     ref.current?.focus()
   }, [])

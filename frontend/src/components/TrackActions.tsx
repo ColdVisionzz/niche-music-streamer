@@ -7,6 +7,7 @@ import { cx, plural } from '../lib/format'
 import { usePeople } from '../lib/library'
 import { enqueueFrom, playNextFrom } from '../lib/queueOrigin'
 import { href, useBackCloses } from '../lib/router'
+import { showModal } from '../lib/modal'
 import { shuffled } from '../lib/sort'
 import { playOne, startRadio } from './Radio'
 import { startJourney } from './Journey'
@@ -116,7 +117,7 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
   useLayoutEffect(() => {
     const d = ref.current
     if (!d) return
-    d.showModal()
+    showModal(d)
     // Opened by a click or right-click a moment ago, on a screen wide enough for a menu: there, kept
     // inside the window. From the keyboard (Shift F10, the menu key) it stays centred.
     const p = pointer

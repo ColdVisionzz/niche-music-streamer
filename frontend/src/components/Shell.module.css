@@ -165,6 +165,8 @@ button.navLink:hover {
 .main {
   margin-left: var(--sidebar);
   padding: 48px var(--gutter) calc(var(--bar) + 80px);
+  /* The album grid's hover light reaches past the last column: it must not make the page scroll sideways. */
+  overflow-x: clip;
   animation: fade-up 220ms ease both;
 }
 /* Focused by the skip link, or after a page change with no heading: a ring round the page says nothing. */

@@ -2,6 +2,7 @@ import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href, restoreScroll, useBackCloses, useRoute } from '../lib/router'
+import { showModal } from '../lib/modal'
 import { cx } from '../lib/format'
 import { lazy } from '../lib/lazy'
 import { PlayerBar } from './PlayerBar'
@@ -204,7 +205,7 @@ function MoreSheet({ section, onClose }: { section: string; onClose: () => void 
   const ref = useRef<HTMLDialogElement>(null)
   const leave = useBackCloses(() => ref.current?.close())
   useEffect(() => {
-    ref.current?.showModal()
+    showModal(ref.current)
   }, [])
   return (
     <dialog ref={ref} className={lib.sheet} aria-label="More" onClose={onClose} onClick={(e) => e.target === ref.current && ref.current.close()}>
