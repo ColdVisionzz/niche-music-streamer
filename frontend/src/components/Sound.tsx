@@ -347,7 +347,8 @@ function Headphones() {
   )
 }
 
-function Loudness() {
+/** Even loudness, on or off: here and on the settings page. */
+export function Loudness() {
   const on = useEven()
   const { current, queue, index } = usePlayer()
   const { notify } = useApp()

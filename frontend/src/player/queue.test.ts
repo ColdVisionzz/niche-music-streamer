@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { moveInQueue, queuedByHand, queueWindow, restoreAt, undoAt } from './queue'
+import { moveInQueue, nthOf, queuedByHand, queueWindow, restoreAt, undoAt } from './queue'
 
 const q = (index: number, original: string[] | null = null) => ({ queue: ['a', 'b', 'c', 'd', 'e'], index, original, loadId: 7 })
 const at = (s: { queue: string[]; index: number }) => s.queue[s.index]
@@ -120,5 +120,18 @@ describe('queuedByHand', () => {
   it('takes the rest as next when nothing else is left, and nothing from an empty queue', () => {
     expect(queuedByHand(['a', 'B', 'C'], 0, up)).toEqual({ next: ['B', 'C'], later: [] })
     expect(queuedByHand([], 0, up)).toEqual({ next: [], later: [] })
+  })
+})
+
+describe('nthOf', () => {
+  const queue = ['a', 'b', 'a', 'c#1', 'a'].map((id) => ({ id }))
+  it('finds the row a key names, among several of one song', () => {
+    expect(nthOf(queue, 'a#1')).toBe(0)
+    expect(nthOf(queue, 'a#3')).toBe(4)
+    expect(nthOf(queue, 'c#1#1')).toBe(3)
+  })
+  it('is -1 once the row is gone', () => {
+    expect(nthOf(queue, 'a#4')).toBe(-1)
+    expect(nthOf([], 'a#1')).toBe(-1)
   })
 })

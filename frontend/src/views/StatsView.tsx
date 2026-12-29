@@ -31,7 +31,8 @@ import {
   type Totals,
 } from '../lib/stats'
 import { Cover } from '../components/Cover'
-import { RecentScrobbles, usePlayTrack } from '../components/RecentScrobbles'
+import { RecentScrobbles, useFindTrack, usePlayTrack } from '../components/RecentScrobbles'
+import { rowOf, useMenu } from '../lib/useMenu'
 import { StackedChart } from '../components/StackedChart'
 import * as I from '../components/Icons'
 import lib from '../components/Library.module.css'
@@ -201,7 +202,7 @@ function Summary({ stats }: { stats: PeriodStats }) {
 function TopLists({ stats }: { stats: PeriodStats }) {
   const [tab, setTab] = useState<Dimension>('artist')
   return (
-    <section aria-labelledby="top-head">
+    <section className={s.tops} aria-labelledby="top-head">
       <h2 className="section-title" id="top-head">
         top · {span(stats)}
       </h2>
@@ -222,12 +223,19 @@ function TopList({ dim, label, stats, active }: { dim: Dimension; label: string;
   const { playSongs } = usePlayer()
   const { albums } = useLibrary()
   const playTrack = usePlayTrack()
+  const findTrack = useFindTrack()
   const [more, setMore] = useState(false)
   const items = useMemo(() => topItems(stats.rows, dim, 50, stats.as), [stats, dim])
   const findAlbum = useMemo(() => albumFinder(albums ?? []), [albums])
   const findArtist = useMemo(() => artistFinder(albums ?? []), [albums])
   const shown = items.slice(0, more ? 50 : 10)
   const top = items[0]?.total ?? 0
+  const menu = useMenu((el) => {
+    const item = dim === 'artist' ? undefined : shown[rowOf(el)]
+    const album = item && findAlbum(item.artist, dim === 'album' ? item.title : item.album)
+    if (!item || !album) return
+    return dim === 'album' ? { album } : { find: () => findTrack(item.artist, item.title) }
+  })
 
   async function playAlbum(id: string) {
     try {
@@ -259,7 +267,7 @@ function TopList({ dim, label, stats, active }: { dim: Dimension; label: string;
       </>
     )
     return (
-      <li key={item.name} className={cx(s.item, !known && s.missing)}>
+      <li key={item.name} data-i={rank - 1} className={cx(s.item, !known && s.missing)}>
         {!known ? (
           <>
             <div className={s.itemMain} title="Not in the library">
@@ -294,7 +302,7 @@ function TopList({ dim, label, stats, active }: { dim: Dimension; label: string;
     <div className={cx(s.column, active && s.activeColumn)}>
       <h3 className={s.columnHead}>{label}</h3>
       {!items.length && <p className={s.faint}>no plays in this period.</p>}
-      <ol className={s.list}>{shown.map((item, i) => row(item, i + 1))}</ol>
+      <ol className={s.list} {...menu}>{shown.map((item, i) => row(item, i + 1))}</ol>
       {items.length > 10 && (
         <button className={cx('btn', s.more)} aria-expanded={more} onClick={() => setMore((m) => !m)}>
           {more ? 'show less' : 'show more'}

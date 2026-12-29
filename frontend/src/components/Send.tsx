@@ -13,6 +13,7 @@ import { href, useBackCloses } from '../lib/router'
 import { arrived, forHome, getSends, heardBy, setSends, updateSends, useSends } from '../lib/sends'
 import { cx } from '../lib/format'
 import { Cover } from './Cover'
+import { useMenu } from '../lib/useMenu'
 import { playOne } from './Radio'
 import * as I from './Icons'
 import lib from './Library.module.css'
@@ -239,11 +240,23 @@ function Row({ of: x }: { of: Send }) {
   const [answering, setAnswering] = useState(false)
   const [text, setText] = useState('')
   const me = client.credentials.username.toLowerCase()
-  const cover = albums && loadedAlbum(x.albumId)?.coverArt
+  const album = albums ? loadedAlbum(x.albumId) : undefined
+  const cover = album?.coverArt
+  const findSong = (albumId: string, id: string) =>
+    client.getAlbum(albumId).then(
+      (a) => a.song.find((y) => y.id === id) ?? void notify('no longer in the library', 'error'),
+      (err) => void notify(said(err), 'error'),
+    )
+  const menu = useMenu((el) => {
+    if (!album || el.closest('input')) return
+    if (!x.song) return { album }
+    const { id } = x.song
+    return { find: () => findSong(x.albumId, id) }
+  })
   const run = (call: Parameters<typeof updateSends>[0]) => updateSends(call).catch((err) => notify(said(err), 'error'))
   const reply = (words: string) => (setAnswering(false), void run((n) => n.answerSend(x.id, { reply: words })))
   return (
-    <li className={s.row} data-mine={x.mine || undefined} data-new={(!x.mine && !x.heard) || undefined}>
+    <li {...menu} className={s.row} data-mine={x.mine || undefined} data-new={(!x.mine && !x.heard) || undefined}>
       <a className={s.art} href={href('album', x.albumId)} tabIndex={-1} aria-hidden="true">
         <Cover id={cover} albumId={x.albumId} size={64} />
       </a>

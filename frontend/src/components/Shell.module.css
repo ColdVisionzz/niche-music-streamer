@@ -65,7 +65,7 @@
   margin: 0 calc(-1 * var(--s3));
   padding: 0 var(--s3);
   overflow-y: auto;
-  scrollbar-width: thin;
+  overscroll-behavior: contain;
 }
 
 .nav {
@@ -300,13 +300,6 @@ button.tab {
   height: 48px;
   font-size: var(--fs-lg);
 }
-.moreAccount {
-  display: flex;
-  align-items: center;
-  gap: var(--s4);
-  padding-top: var(--s4);
-  border-top: 1px solid var(--line);
-}
 
 /* A rounded card over the player bar; errors carry a red dot. */
 .toasts {
@@ -384,7 +377,7 @@ button.tab {
   }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   :root {
     --bar: 64px;
     --tabs: calc(56px + env(safe-area-inset-bottom));
@@ -409,6 +402,9 @@ button.tab {
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     background: var(--bg);
     border-top: 1px solid var(--line);
+  }
+  .tab:active {
+    color: var(--text);
   }
   /* The Android app's on-screen keyboard is open (lib/native.ts). */
   :global([data-keyboard]) .tabs {
@@ -450,5 +446,12 @@ button.tab {
   }
   .toast {
     max-width: none;
+  }
+}
+/* A phone on its side: a line across the whole width hides half the page. */
+@media (max-height: 500px) {
+  .toasts {
+    left: auto;
+    max-width: min(420px, calc(100vw - 32px));
   }
 }

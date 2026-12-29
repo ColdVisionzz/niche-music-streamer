@@ -18,7 +18,7 @@ export function Masthead() {
   )
 }
 
-function changeServer() {
+export function changeServer() {
   // In the Android app each server has an address of its own, and what is stored with it. Here they'd share it.
   if (desktopApp) {
     clearSession()

@@ -517,7 +517,7 @@
   color: var(--muted);
 }
 /* The station's dial: three stops on one line. */
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   /* The name gets its own line; the dial goes under it. */
   .radio {
     flex-wrap: wrap;
@@ -830,6 +830,9 @@
   color: inherit;
   font: inherit;
   text-align: left;
+  /* Words, to copy as well as to seek by. */
+  -webkit-user-select: text;
+  user-select: text;
 }
 .lyrics button:hover {
   color: var(--accent);
@@ -1033,7 +1036,7 @@
    height the spectrum's minimum leaves, up to just over half the width, and the spectrum the rest;
    beside them the track, then the queue or lyrics to the bottom. The player bar already has the
    transport and the scrubber, and the sidebar closes the view, so the hero's own go. */
-@media (min-width: 1000px) {
+@media (min-width: 1000px) and (min-aspect-ratio: 1 / 1) {
   .np {
     --np-h: max(440px, calc(100svh - var(--bar) - 2 * var(--s6)));
     --cover: min(calc(var(--np-h) - 72px - var(--s4)), calc((100vw - var(--sidebar) - 2 * var(--gutter)) * 0.58), 1100px);
@@ -1148,7 +1151,7 @@
   }
 }
 /* The panel is narrow: the row's hidden buttons hold no room, and take the length's place when shown. */
-@media (min-width: 1000px) and (hover: hover) {
+@media (min-width: 1000px) and (min-aspect-ratio: 1 / 1) and (hover: hover) {
   .npPanel .queueItem {
     position: relative;
   }
@@ -1196,12 +1199,51 @@
   }
 }
 /* Too narrow for both: the panel goes under the hero and the spectrum. */
-@media (max-width: 999px) {
+@media (max-width: 999px), (max-aspect-ratio: 9999 / 10000) {
   .np {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (min-width: 861px) and (max-width: 999px) {
+/* A monitor on its side: a cover as wide as the panel, the bar's controls not said twice, and the
+   queue or lyrics to the bottom of the window. */
+@media (min-width: 1000px) and (max-aspect-ratio: 9999 / 10000) {
+  .np {
+    --hero: min(720px, calc(100svh - var(--bar) - 560px));
+    grid-template-rows: auto auto minmax(0, 1fr);
+    min-height: calc(100svh - var(--bar) - 48px - var(--s6));
+    margin-bottom: calc(var(--s6) - 80px);
+  }
+  .npTop,
+  .npProgress,
+  .npHero .transport {
+    display: none;
+  }
+  .npMore {
+    display: inline-grid;
+  }
+  .viz {
+    height: 120px;
+  }
+  .npPanel {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    height: 0;
+    min-height: 100%;
+  }
+  .npPanel .lyrics,
+  .npPanel .queueBox:not([hidden]),
+  .npPanel .queueList {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+  .npPanel .queueBox:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+  }
+}
+@media (min-width: 861px) and (max-width: 999px), (min-width: 1000px) and (max-aspect-ratio: 9999 / 10000) {
   .npPanel {
     width: min(100%, 720px);
     justify-self: center;
@@ -1211,7 +1253,7 @@
   }
 }
 
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   /* The mini bar: a rounded card floating just above the tab bar, inside the room --bar keeps for it. */
   .bar {
     inset: auto max(var(--s2), env(safe-area-inset-right)) calc(var(--tabs) + var(--s1)) max(var(--s2), env(safe-area-inset-left));
@@ -1300,6 +1342,9 @@
     width: min(100%, calc(100svh - var(--bar) - var(--tabs) - 424px));
     min-width: min(100%, 200px);
   }
+  .npHero .transport {
+    gap: 0;
+  }
   .npTitle {
     font-size: var(--fs-2xl);
   }
@@ -1356,11 +1401,19 @@
 }
 
 /* A phone on its side: cover beside the text, sized by the height left over. */
-@media (max-width: 860px) and (orientation: landscape) {
+@media (max-width: 860px) and (orientation: landscape), (max-width: 960px) and (max-height: 500px) {
   .npHero {
     grid-template-columns: auto minmax(0, 1fr);
-    column-gap: var(--s5);
+    gap: var(--s2) var(--s5);
     align-content: start;
+  }
+  /* The transport clears the tab bar. */
+  .npHead {
+    margin-top: 0;
+  }
+  .npHero .play {
+    width: 52px;
+    height: 52px;
   }
   .npHero > * {
     grid-column: 2;

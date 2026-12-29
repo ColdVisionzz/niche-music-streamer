@@ -115,13 +115,16 @@ export function toggleNowPlaying(onNow: boolean) {
 }
 
 let nextOverlay = 1
+/** The overlays open now, the topmost last: a menu can sit over the search. */
+const overlays: number[] = []
 
 /**
  * Back closes an open overlay instead of leaving the page under it. While it is
  * open, an entry with the same URL sits on top of history; Back pops it and calls `close`.
  * Closing it any other way goes back over that entry. No hash changes, so the router above
  * never sees it. Returns `leave`, for a link inside the overlay: it replaces the overlay's
- * entry, so Back from the new page returns to the page the overlay was opened over.
+ * entry, so Back from the new page returns to the page the overlay was opened over. Over another
+ * overlay it first goes back to that one's entry and replaces it, and both close.
  */
 export function useBackCloses(close: () => void) {
   const id = useRef(0)
@@ -133,11 +136,23 @@ export function useBackCloses(close: () => void) {
     // StrictMode mounts twice: the second mount finds its entry already there.
     if (!id.current) id.current = nextOverlay++
     if ((history.state as { overlay?: number } | null)?.overlay !== id.current) history.pushState({ ...history.state, overlay: id.current }, '')
-    const onPop = () => (history.state as { overlay?: number } | null)?.overlay !== id.current && onClose.current()
+    const mine = id.current
+    overlays.push(mine)
+    // Open under another overlay whose entry is on top, it stays.
+    const onPop = () => {
+      const top = (history.state as { overlay?: number } | null)?.overlay
+      if (top !== mine && !(top && overlays.indexOf(top) > overlays.indexOf(mine))) onClose.current()
+    }
+    // A link in an overlay above this one left for another page; a filter only changes the query.
+    const opened = pathOf(location.hash).join('/')
+    const onLeave = () => pathOf(location.hash).join('/') !== opened && onClose.current()
     addEventListener('popstate', onPop)
+    addEventListener('hashchange', onLeave)
     return () => {
       live.current = false
       removeEventListener('popstate', onPop)
+      removeEventListener('hashchange', onLeave)
+      overlays.splice(overlays.indexOf(mine), 1)
       // Deferred, so a StrictMode remount can claim the entry first.
       setTimeout(() => !live.current && (history.state as { overlay?: number } | null)?.overlay === id.current && history.back())
     }
@@ -145,7 +160,22 @@ export function useBackCloses(close: () => void) {
   // Not location.replace: WebKit (Safari, the app on Linux and Mac) does that later and with the
   // overlay's state still on the entry, so the clean-up above would go back from the new page.
   return (path: string) => {
-    history.replaceState(null, '', '#' + path)
-    dispatchEvent(new HashChangeEvent('hashchange'))
+    // Already on that page: back over every overlay's entry closes them all.
+    if (location.hash === '#' + path) {
+      const over = overlays.indexOf(id.current) + 1
+      id.current = -1
+      if (over) history.go(-over)
+      return
+    }
+    const go = () => {
+      history.replaceState(null, '', '#' + path)
+      dispatchEvent(new HashChangeEvent('hashchange'))
+    }
+    const under = overlays.indexOf(id.current)
+    if (under < 1) return go()
+    // This one's entry goes here, not in the clean-up above.
+    id.current = -1
+    addEventListener('popstate', go, { once: true })
+    history.go(-under)
   }
 }

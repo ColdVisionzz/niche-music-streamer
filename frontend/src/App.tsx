@@ -27,6 +27,7 @@ import { PlayerProvider } from './player/PlayerContext'
 import { PersistQueue } from './player/persist'
 import { LoginView } from './views/LoginView'
 import { Shell } from './components/Shell'
+import { Tooltip } from './components/Tooltip'
 import { Toasts, type Toast } from './components/Toasts'
 import { TrackActions, type ActionsFor } from './components/TrackActions'
 import { RadioKeeper } from './components/Radio'
@@ -110,7 +111,7 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
         niche,
         signOut,
         notify,
-        openActions: (songs, title) => setActions({ songs, title }),
+        openActions: (songs, title, queue) => setActions({ songs, title, queue }),
         openAlbum: (album) => setActions({ album }),
       }
     },
@@ -135,6 +136,7 @@ function SignedIn({ creds, signOut }: { creds: Credentials; signOut: (why?: stri
       </PlayerProvider>
       {/* Beside the shell, which Wrapped makes inert: the track that starts is still announced. */}
       <Announcer />
+      <Tooltip />
       <Toasts toasts={toasts} dismiss={dismiss} />
     </AppContext.Provider>
   )

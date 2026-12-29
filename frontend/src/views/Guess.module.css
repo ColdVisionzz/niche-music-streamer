@@ -224,7 +224,7 @@
 .points {
   font-variant-numeric: tabular-nums;
 }
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   .reveal {
     align-items: stretch;
     flex-direction: column;

@@ -32,6 +32,11 @@
 }
 
 
+/* The story covers the whole window: no room kept for the page's scrollbar beside it. */
+:global(html):has(.story) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
 .story {
   --ground: var(--bg);
   --ink: var(--text);

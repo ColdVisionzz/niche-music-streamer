@@ -414,7 +414,7 @@
   text-decoration: underline;
 }
 /* Phones (Spotify's app): the art centred, the text under it, play at the row's right end. */
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   .hero {
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
@@ -438,6 +438,26 @@
   /* The icons line up with the text's left edge; their round hover sits in the gutter. */
   .actionRow > :global(.play-button) + :global(.icon-button) {
     margin-left: calc(-1 * var(--s3));
+  }
+}
+/* The smallest phones: five icons and the play button share 288 px. */
+@media (max-width: 359px) {
+  .actionRow {
+    gap: 0;
+  }
+  .actionRow :global(.icon-button) {
+    width: 44px;
+  }
+}
+/* A phone on its side: the art beside the text, or it is all there is on the screen. */
+@media (max-width: 960px) and (max-height: 500px) and (orientation: landscape) {
+  .hero {
+    grid-template-columns: min(44svh, 200px) minmax(0, 1fr);
+    align-items: end;
+  }
+  .heroArt,
+  .artistImage {
+    width: 100%;
   }
 }
 
@@ -702,7 +722,7 @@
   gap: var(--s2);
 }
 /* Phones: one line that slides, so the list starts higher. */
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   .toolbar {
     margin-bottom: var(--s5);
   }
@@ -798,7 +818,7 @@
   }
 }
 /* Phones: sort, genre and decade fit one line at 390 px. */
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   .select select {
     padding: 0 28px 0 12px;
   }
@@ -901,7 +921,7 @@
 }
 /* Phones: a column down the right edge, as in a phone's contacts, which a finger slides along
    (ArtistsView). Wrapped across, 44 px letters took a fifth of the screen. */
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   .letters {
     position: fixed;
     top: calc(env(safe-area-inset-top) + var(--s7));
@@ -1128,7 +1148,7 @@
   }
 }
 /* Phones: the row slides. */
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   .front {
     margin-bottom: var(--s5);
   }
@@ -1307,6 +1327,7 @@ button.recentRow:hover {
   border-radius: var(--r-lg);
   background: var(--surface);
   color: var(--text);
+  overscroll-behavior: contain;
 }
 .sheet[open] {
   animation: fade-up 200ms ease both;
@@ -1504,7 +1525,7 @@ button.recentRow:hover {
   top: var(--s4);
   right: var(--s4);
 }
-/* Wide screens: two columns, so the palette picker isn't below the fold. */
+/* Wide screens: two columns, so the last keys aren't below the fold. */
 @media (min-width: 1100px) {
   .keysSheet {
     width: min(1040px, calc(100vw - 32px));
@@ -1541,7 +1562,7 @@ button.recentRow:hover {
   background-repeat: no-repeat;
 }
 .followCover {
-  margin-top: 4px;
+  margin-top: var(--s2);
 }
 /* Where the "Most played" counts come from */
 .playsNote {
@@ -1940,7 +1961,7 @@ button.recentRow:hover {
   list-style: none;
   margin: 0;
   padding: 0 0 var(--s1);
-  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
 }
 .overlay_artist .overlayItem,
 .overlay_album .overlayItem {
@@ -2131,7 +2152,7 @@ button.recentRow:hover {
     min-height: 44px;
   }
 }
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   .overlay {
     width: 100%;
     max-width: none;
@@ -2202,7 +2223,7 @@ button.recentRow:hover {
     height: 104px;
   }
 }
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   .grid {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: var(--s5) var(--s4);

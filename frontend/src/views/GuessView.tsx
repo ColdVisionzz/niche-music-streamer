@@ -15,6 +15,7 @@ import { blocks, CLIP, dayOf, marksOf, points, rounds, standings, total, type An
 import { useLibrary } from '../lib/library'
 import { href } from '../lib/router'
 import { useAllSongs } from '../lib/songs'
+import { useMenu } from '../lib/useMenu'
 import { makeAudio } from '../player/nativeAudio'
 import { usePlayer } from '../player/PlayerContext'
 import s from './Guess.module.css'
@@ -429,17 +430,7 @@ function Play({ game, onAnswer, onLeave, onAgain, onShare, table, failed }: { ga
       <div className={s.reveal}>
         {answer && (
           <>
-            <a href={href('album', round.song.albumId)} className={s.known}>
-              <Cover id={round.song.coverArt} albumId={round.song.albumId} size={96} />
-              <span>
-                <strong>{round.song.title}</strong>
-                <small>
-                  {round.song.artist}
-                  <br />
-                  {[round.song.album, round.song.year].filter(Boolean).join(' · ')}
-                </small>
-              </span>
-            </a>
+            <Known song={round.song} />
             <button ref={nextButton} className="btn btn-primary" onClick={() => setN(n + 1)}>
               {n + 1 < game.rounds.length ? 'next song' : 'the result'} <I.Forward />
             </button>
@@ -447,5 +438,23 @@ function Play({ game, onAnswer, onLeave, onAgain, onShare, table, failed }: { ga
         )}
       </div>
     </section>
+  )
+}
+
+/** The song it was, once guessed. */
+function Known({ song }: { song: Song }) {
+  const menu = useMenu(() => ({ song }))
+  return (
+    <a href={href('album', song.albumId)} className={s.known} {...menu}>
+      <Cover id={song.coverArt} albumId={song.albumId} size={96} />
+      <span>
+        <strong>{song.title}</strong>
+        <small>
+          {song.artist}
+          <br />
+          {[song.album, song.year].filter(Boolean).join(' · ')}
+        </small>
+      </span>
+    </a>
   )
 }

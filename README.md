@@ -10,10 +10,9 @@ A self-hosted music player for your own collection. It is a custom web app and a
 | ![Artists: who you played lately, then the index](docs/screenshots/artists.png) | ![The equalizer over the live spectrum](docs/screenshots/equalizer.png) |
 | ![The map: the library's artists as a graph, linked by songs together and by how you play them](docs/screenshots/map.png) | ![Back then: a month of your history, and what was on](docs/screenshots/back-then.png) |
 | ![Listening stats](docs/screenshots/stats.png) | ![Guess: fifteen seconds of a song, four names](docs/screenshots/guess.png) |
+| ![Settings: the theme, sound, shortcuts and account, with offline, history and admin as tabs](docs/screenshots/settings.png) | ![Wrapped: the year as a full-screen story in the covers' colours](docs/screenshots/wrapped.png) |
 
 <p align="center"><img src="docs/screenshots/phone-home.png" width="24%" alt="Home on a phone"> <img src="docs/screenshots/phone-now-playing.png" width="24%" alt="Now playing on a phone"></p>
-
-![Wrapped: the year as a full-screen story in the covers' colours](docs/screenshots/wrapped.png)
 
 The screenshots show made-up demo data from `scripts/ui-harness.mjs`.
 
@@ -50,8 +49,9 @@ Some things did not fit in Navidrome's API, such as half-star album ratings and 
 - **Search** that opens when you type, with filters such as `year:90s` and `genre:shoegaze`, and commands after `>`.
 - **Synced lyrics**, a sleep timer, a queue you can reorder, and a mini player.
 - **For friends:** separate accounts, "listening now", and album requests with votes.
-- **An admin page** for accounts, server health and library scans.
-- **Phones and keyboards** both work fully. See [Using the player](docs/usage.md).
+- **One settings page** for the theme, sound, shortcuts and account, with offline music and your history as tabs. Admins also get accounts, server health, library scans and the library check there.
+- **Right-click or hold** a song or album almost anywhere, the queue included, for everything you can do with it.
+- **Every screen:** phones either way up, laptops, wide and standing monitors. Phones and keyboards both work fully. See [Using the player](docs/usage.md).
 
 ## Architecture
 
@@ -90,7 +90,7 @@ Then create your account. The command asks for a password:
 docker compose exec navidrome /app/navidrome user create -u yourname --admin
 ```
 
-Open <http://localhost:8080> and sign in. Add other people on the **admin** page.
+Open <http://localhost:8080> and sign in. Add other people in **settings**, under **admin**.
 
 Always start the stack with `up.sh` or `up.cmd` and your music folder. A plain `docker compose up` stops with an error, because it doesn't know where the music is.
 

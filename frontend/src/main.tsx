@@ -4,6 +4,7 @@ import '@fontsource/jetbrains-mono/400.css'
 import '@fontsource/jetbrains-mono/700.css'
 import './styles/global.css'
 import { App } from './App'
+import { installFeel } from './lib/feel'
 import { paintIdle } from './lib/theme'
 import { desktopApp } from './lib/desktop'
 import { installNative, isSetup, native } from './lib/native'
@@ -22,6 +23,7 @@ for (const store of [localStorage, sessionStorage]) {
 paintIdle()
 
 if (native) installNative(native)
+installFeel()
 
 // Keeps covers across sign-ins. Only exists in secure contexts (HTTPS or localhost).
 if (!isSetup() && !desktopApp) navigator.serviceWorker?.register('/sw.js').catch(() => {})

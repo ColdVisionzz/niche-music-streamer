@@ -12,6 +12,7 @@ import { ago } from '../lib/home'
 import { addNote, dropNote, loadNotes, loadRecentNotes, parseNote, passing, setNotes, useNotes, useRecentNotes } from '../lib/notes'
 import { cx, formatTime } from '../lib/format'
 import { loadedAlbum, useLibrary } from '../lib/library'
+import { rowOf, useMenu } from '../lib/useMenu'
 import { Cover } from './Cover'
 import { startRadio } from './Radio'
 import * as I from './Icons'
@@ -177,7 +178,21 @@ export function NotedLately() {
   const notes = useRecentNotes()
   const id = useId()
   useEffect(() => void loadRecentNotes(), [])
+  const menu = useMenu((el) => {
+    const n = notes[rowOf(el)]
+    return n && { find: () => find(n) }
+  })
   if (!notes.length) return null
+  /** A note's song; says why when there is none. */
+  async function find(n: Note) {
+    try {
+      const song = (await client.getAlbum(n.albumId)).song.find((x) => x.id === n.song.id)
+      if (!song) notify(`“${n.song.title}” is no longer in the library`, 'error')
+      return song
+    } catch (err) {
+      notify(said(err), 'error')
+    }
+  }
   async function play(n: Note) {
     const at = Math.max(0, n.at - LEAD)
     if (player.current?.id === n.song.id && !player.audio?.ended) {
@@ -185,22 +200,17 @@ export function NotedLately() {
       if (!player.playing) player.toggle()
       return
     }
-    try {
-      const song = (await client.getAlbum(n.albumId)).song.find((x) => x.id === n.song.id)
-      if (song) startRadio({ name: song.title, songs: [song], at })
-      else notify(`“${n.song.title}” is no longer in the library`, 'error')
-    } catch (err) {
-      notify(said(err), 'error')
-    }
+    const song = await find(n)
+    if (song) startRadio({ name: song.title, songs: [song], at })
   }
   return (
     <section className={s.lately} aria-labelledby={id}>
       <h2 id={id} className="section-title">
         in the margins
       </h2>
-      <ul>
-        {notes.map((n) => (
-          <li key={n.id}>
+      <ul {...menu}>
+        {notes.map((n, i) => (
+          <li key={n.id} data-i={i}>
             <button className={s.moment} aria-label={`${n.who} on ${n.song.title} by ${n.artist}, at ${formatTime(n.at)}: ${n.text}. Play it from there`} onClick={() => void play(n)}>
               <Cover id={albums && loadedAlbum(n.albumId)?.coverArt} albumId={n.albumId} size={64} className={s.art} />
               <span className={s.momentText}>

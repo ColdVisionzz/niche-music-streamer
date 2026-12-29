@@ -16,7 +16,7 @@ export function decide(ms: number, dx: number, dy: number): 'wait' | 'fire' | 'c
  * on the window, whatever its target. Android and iOS often send none, so the next touch, or
  * half a second, lets go of it rather than eat a real tap.
  */
-function swallowClick() {
+export function swallowClick() {
   const click = (e: Event) => (e.preventDefault(), e.stopPropagation(), off())
   const off = () => {
     clearTimeout(timer)
@@ -26,6 +26,18 @@ function swallowClick() {
   const timer = setTimeout(off, 500)
   addEventListener('click', click, true)
   addEventListener('pointerdown', off, true)
+}
+
+let held = false
+/** A long press fired and its finger is still down: a drag from here is not a swipe (useSwipe). */
+export const isHeld = () => held
+function hold() {
+  held = true
+  const off = () => {
+    held = false
+    for (const e of ['pointerdown', 'pointerup', 'pointercancel']) removeEventListener(e, off)
+  }
+  for (const e of ['pointerdown', 'pointerup', 'pointercancel']) addEventListener(e, off)
 }
 
 /**
@@ -56,6 +68,7 @@ export function useLongPress(open: (target: Element) => boolean) {
     cancel()
     if (el && run(el)) {
       fired.current = true
+      hold()
       navigator.vibrate?.(10)
     }
   }
@@ -65,6 +78,8 @@ export function useLongPress(open: (target: Element) => boolean) {
     fired.current = false
   }
   return {
+    // No text selection or link callout on the way, on touch (global.css).
+    'data-hold': '',
     onPointerDown(e: PointerEvent) {
       fired.current = false
       cancel()
@@ -89,6 +104,7 @@ export function useLongPress(open: (target: Element) => boolean) {
       if (!run(e.target as Element)) return
       e.preventDefault()
       fired.current = touch
+      if (touch) hold()
     },
   }
 }

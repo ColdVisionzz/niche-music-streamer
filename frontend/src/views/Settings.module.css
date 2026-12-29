@@ -1,0 +1,86 @@
+/* The settings' pages, a chip each, over the page's title. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-bottom: var(--s6);
+}
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+  .tabs {
+    position: relative; /* its chips' offsetLeft */
+    flex-wrap: nowrap;
+    margin: 0 calc(-1 * var(--s4)) var(--s5);
+    padding: 3px var(--s4);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .tabs > * {
+    flex: none;
+  }
+}
+
+/* Two columns of sections where there is room; each keeps its height. */
+.page {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  align-items: start;
+  gap: var(--s6) var(--s5);
+  max-width: 1120px;
+}
+.section {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+.card {
+  display: grid;
+  gap: var(--s5);
+  padding: var(--s5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.row h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+}
+.card :global(.label) {
+  margin-bottom: var(--s3);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3) var(--s4);
+}
+.row > :first-child {
+  min-width: 0;
+}
+.row p {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+/* A phone has no keys. */
+@media (hover: none) {
+  .keys {
+    display: none;
+  }
+}
+.build {
+  margin: var(--s6) 0 0;
+  font-size: var(--fs-xs);
+}
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
+  .card {
+    padding: var(--s4);
+  }
+}

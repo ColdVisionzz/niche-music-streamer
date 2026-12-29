@@ -126,13 +126,12 @@ function Sheet() {
         {list('in search', SEARCH)}
         {list('elsewhere', ELSEWHERE)}
         <p className={s.hint}>Keys are ignored while you type in a field.</p>
-        <PalettePicker />
       </div>
     </dialog>
   )
 }
 
-/** The idle palette and whether the playing cover replaces it; also `>theme`. */
+/** The idle palette and whether the playing cover replaces it, on the settings page; also `>theme`. */
 export function PalettePicker() {
   const { palette, followCover } = useSyncExternalStore(subscribePalette, paletteState)
   return (

@@ -12,6 +12,7 @@ import { useBackCloses } from '../lib/router'
 import { cx, formatTime } from '../lib/format'
 import { enqueueFrom, playNextFrom } from '../lib/queueOrigin'
 import { Cover } from './Cover'
+import { useMenu } from '../lib/useMenu'
 import { playOne } from './Radio'
 import { Key, MOD, openShortcuts } from './Shortcuts'
 import * as I from './Icons'
@@ -304,6 +305,14 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
     return m
   }, [albums])
 
+  // Right-click or a held touch on a song or an album: its menu, over the search.
+  const menu = useMenu((el) => {
+    const h = [...(top ? [top] : []), ...(showRecent ? recent : hits)].find((x) => `${x.kind}:${x.id}` === el.closest<HTMLElement>('[data-hit]')?.dataset.hit)
+    if (h?.kind === 'song') return { song: h.song }
+    const album = h?.kind === 'album' && albums?.find((a) => a.id === h.id)
+    return album ? { album } : undefined
+  })
+
   const options = command ? commands : showRecent ? recent : rows
   const count = options.length + (wish ? 1 : 0)
   const sections = (['artist', 'album', 'song'] as const)
@@ -313,6 +322,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
   const option = (h: Hit | Recent, i: number) => ({
     id: `${listId}-${i}`,
     role: 'option',
+    'data-hit': `${h.kind}:${h.id}`,
     'aria-selected': i === active,
     onPointerMove: () => setActive(i),
     onClick: (e: Mods) => choose(h, placeOf(e)),
@@ -423,7 +433,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
         {problem ?? (added ?? (q ? `${hits.length} results` : command ? `${commands.length} commands` : ''))}
       </p>
       {problem && <p className={s.overlayProblem}>{problem}</p>}
-      <div className={s.overlayBody}>
+      <div className={s.overlayBody} {...menu}>
         {showRecent && !recent.length && (
           <div className={s.overlayHello}>
             <I.Search />

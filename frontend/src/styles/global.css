@@ -82,10 +82,57 @@
 *::after {
   box-sizing: border-box;
 }
+/* The grey flash on a tap; pressing has its own feedback below. */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
 
 html {
   background: var(--bg);
+  accent-color: var(--accent);
+  /* The page stops at its ends: no bounce showing what is behind it, no pull to reload. Sideways stays the
+     browser's, where a swipe goes back. */
+  overscroll-behavior-y: none;
+  /* The scrollbar's room is always kept, so a page doesn't step aside as it grows long enough for one. */
+  scrollbar-gutter: stable;
   -webkit-text-size-adjust: 100%;
+}
+
+/* Under an open menu, sheet or search the page holds still. */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
+/* Scrollbars in the theme's colours: a thin rounded thumb and no track. Firefox has only the second way.
+   Touch screens keep their own, which take no room and fade away. */
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 4px solid transparent;
+    border-radius: var(--r-pill);
+    background: var(--line-strong) content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    border-width: 3px;
+    background-color: var(--muted);
+  }
+  ::-webkit-scrollbar-thumb:active {
+    border-width: 3px;
+    background-color: var(--accent);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-color: var(--line-strong) transparent;
+      scrollbar-width: thin;
+    }
+  }
 }
 
 /* The background lives on html only, so fixed washes (Now Playing) can sit behind body. */
@@ -103,6 +150,50 @@ input {
   caret-shape: block;
 }
 
+/* A field the browser filled in keeps the theme: its own pale blue can only be painted over. */
+:is(input, textarea, select):autofill {
+  -webkit-text-fill-color: var(--text);
+  box-shadow: inset 0 0 0 100px var(--surface-2);
+  caret-color: var(--accent);
+}
+::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+/* Controls and pictures are pressed, not picked up: no text selection, link preview or ghost of the
+   URL when one is held (lib/feel.ts does the rest). */
+a[href^='#'],
+button,
+summary,
+label,
+nav,
+img {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+button,
+summary,
+nav,
+img,
+.chip,
+.btn {
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (pointer: coarse) {
+  a[href^='#'],
+  [data-hold] {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  [data-hold] :is(input, textarea) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
 a {
   color: inherit;
   text-decoration: none;
@@ -113,7 +204,6 @@ button {
   font: inherit;
   color: inherit;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 
 button:disabled {
@@ -288,7 +378,8 @@ kbd {
   background: var(--hover);
 }
 .chip[aria-pressed='true'],
-.chip[aria-selected='true'] {
+.chip[aria-selected='true'],
+.chip[aria-current='page'] {
   background: var(--text);
   color: var(--bg);
 }
@@ -320,6 +411,10 @@ kbd {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+/* The announcer comes after the app: left where it falls, it would make a page that fits the window scroll. */
+#root > .sr-only {
+  top: 0;
 }
 
 .link-button {
