@@ -242,11 +242,16 @@ function Row({ of: x }: { of: Send }) {
   const me = client.credentials.username.toLowerCase()
   const album = albums ? loadedAlbum(x.albumId) : undefined
   const cover = album?.coverArt
+  const findSong = (albumId: string, id: string) =>
+    client.getAlbum(albumId).then(
+      (a) => a.song.find((y) => y.id === id) ?? void notify('no longer in the library', 'error'),
+      (err) => void notify(said(err), 'error'),
+    )
   const menu = useMenu((el) => {
     if (!album || el.closest('input')) return
     if (!x.song) return { album }
     const { id } = x.song
-    return { find: () => client.getAlbum(x.albumId).then((a) => a.song.find((y) => y.id === id), () => undefined) }
+    return { find: () => findSong(x.albumId, id) }
   })
   const run = (call: Parameters<typeof updateSends>[0]) => updateSends(call).catch((err) => notify(said(err), 'error'))
   const reply = (words: string) => (setAnswering(false), void run((n) => n.answerSend(x.id, { reply: words })))

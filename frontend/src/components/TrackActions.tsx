@@ -150,7 +150,8 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
   const albumId = album?.id ?? song?.albumId
   const row = 'queue' in of ? of.queue : undefined
   const at = row ? row.at(player.queue) : -1
-  // The playing row has the menu of any song.
+  // The playing row has the menu of any song, but playing it again would start a radio over the queue.
+  const playingRow = !!row && at >= 0 && at === player.index
   const queued = row && at >= 0 && at !== player.index ? row : undefined
   const gone = !!row && at < 0
   useEffect(() => {
@@ -197,6 +198,8 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
    * the history entry is gone (useBackCloses), or going back would close the new one.
    */
   function onContextMenu(e: MouseEvent) {
+    // Held on an action, that action is pressed (lib/feel.ts).
+    if (e.target !== ref.current && (e.nativeEvent as PointerEvent).pointerType === 'touch') return
     e.preventDefault()
     if (e.target !== ref.current) return
     const { clientX, clientY } = e
@@ -228,8 +231,8 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
         </div>
       </div>
       <div className={s.menuGroup}>
-        <Item k="p" icon={<I.Play />} disabled={busy} onClick={() => (queued ? player.playAt(at) : song ? playOne(song) : playSongs(songs!), close())}>
-          {queued ? 'play now' : 'play'}
+        <Item k="p" icon={playingRow && player.playing ? <I.Pause /> : <I.Play />} disabled={busy} onClick={() => (playingRow ? player.toggle() : queued ? player.playAt(at) : song ? playOne(song) : playSongs(songs!), close())}>
+          {playingRow ? (player.playing ? 'pause' : 'play') : queued ? 'play now' : 'play'}
         </Item>
         {album && (
           <Item k="s" icon={<I.Shuffle />} disabled={busy} onClick={() => (playSongs(shuffled(songs!)), close())}>

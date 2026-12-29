@@ -25,12 +25,14 @@ const ADMIN_TABS = [
   { key: 'import', label: 'import ratings' },
 ]
 
+const ALL_TABS = [...TABS, ...ADMIN_TABS]
+
 /** The pages that make up settings. Each keeps the address it had when it stood in the menu by itself. */
-export const isSettings = (section: string) => [...TABS, ...ADMIN_TABS].some((t) => t.key === section)
+export const isSettings = (section: string) => ALL_TABS.some((t) => t.key === section)
 
 /** The way between the settings' pages, over each of them. */
 export function SettingsTabs({ section }: { section: string }) {
-  const tabs = useIsAdmin() ? [...TABS, ...ADMIN_TABS] : TABS
+  const tabs = useIsAdmin() ? ALL_TABS : TABS
   const nav = useRef<HTMLElement>(null)
   // On a phone the row slides: the page you are on is in view.
   useEffect(() => {

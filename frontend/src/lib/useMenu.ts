@@ -16,7 +16,11 @@ export function useMenu(of: (el: Element) => MenuFor | undefined) {
     if (!what) return false
     if ('album' in what) openAlbum(what.album)
     else if ('song' in what) openActions([what.song], what.song.title)
-    else void what.find().then((song) => song && openActions([song], song.title))
+    else {
+      // Looked up first: not over another page, if that took a while.
+      const page = location.hash
+      void what.find().then((song) => song && location.hash === page && openActions([song], song.title))
+    }
     return true
   })
 }

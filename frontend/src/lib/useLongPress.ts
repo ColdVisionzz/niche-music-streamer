@@ -28,6 +28,18 @@ export function swallowClick() {
   addEventListener('pointerdown', off, true)
 }
 
+let held = false
+/** A long press fired and its finger is still down: a drag from here is not a swipe (useSwipe). */
+export const isHeld = () => held
+function hold() {
+  held = true
+  const off = () => {
+    held = false
+    for (const e of ['pointerdown', 'pointerup', 'pointercancel']) removeEventListener(e, off)
+  }
+  for (const e of ['pointerdown', 'pointerup', 'pointercancel']) addEventListener(e, off)
+}
+
 /**
  * Right-click and long press, as handlers to spread on an element or on a list
  * of them. `open(target)` gets the element pressed and returns whether it opened anything
@@ -56,6 +68,7 @@ export function useLongPress(open: (target: Element) => boolean) {
     cancel()
     if (el && run(el)) {
       fired.current = true
+      hold()
       navigator.vibrate?.(10)
     }
   }
@@ -65,6 +78,8 @@ export function useLongPress(open: (target: Element) => boolean) {
     fired.current = false
   }
   return {
+    // No text selection or link callout on the way, on touch (global.css).
+    'data-hold': '',
     onPointerDown(e: PointerEvent) {
       fired.current = false
       cancel()
@@ -89,6 +104,7 @@ export function useLongPress(open: (target: Element) => boolean) {
       if (!run(e.target as Element)) return
       e.preventDefault()
       fired.current = touch
+      if (touch) hold()
     },
   }
 }

@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useApp } from '../AppContext'
 import type { Wish } from '../api/niche'
 import { useIsAdmin } from '../lib/admin'
-import { useLibrary } from '../lib/library'
+import { loadedAlbum, useLibrary } from '../lib/library'
 import { matchLibrary } from '../lib/matchLibrary'
+import { useMenu } from '../lib/useMenu'
 import { href, setQuery, useQuery } from '../lib/router'
 import { cx, plural } from '../lib/format'
 import { Status } from '../components/Status'
@@ -174,6 +175,10 @@ function Post({ wish: w, posts, albumId, isAdmin, onVote, onWithdraw, onResolve 
 }) {
   const title = `${w.artist} — ${w.name}${w.year ? ` (${w.year})` : ''}`
   const locked = !!w.resolved
+  const menu = useMenu(() => {
+    const album = albumId && loadedAlbum(albumId)
+    return album ? { album } : undefined
+  })
   const tally = `Score ${score(w)}: ${w.up} up, ${w.down} down`
   return (
     <article className={cx(s.post, locked && s.locked)} aria-label={title}>
@@ -218,7 +223,7 @@ function Post({ wish: w, posts, albumId, isAdmin, onVote, onWithdraw, onResolve 
         </h3>
         {w.note && <p className={s.message}>{w.note}</p>}
         {albumId && (
-          <a className={s.inLibrary} href={href('album', albumId)}>
+          <a className={s.inLibrary} href={href('album', albumId)} {...menu}>
             in the library »
           </a>
         )}

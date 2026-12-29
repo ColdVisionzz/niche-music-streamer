@@ -160,6 +160,13 @@ export function useBackCloses(close: () => void) {
   // Not location.replace: WebKit (Safari, the app on Linux and Mac) does that later and with the
   // overlay's state still on the entry, so the clean-up above would go back from the new page.
   return (path: string) => {
+    // Already on that page: back over every overlay's entry closes them all.
+    if (location.hash === '#' + path) {
+      const over = overlays.indexOf(id.current) + 1
+      id.current = -1
+      if (over) history.go(-over)
+      return
+    }
     const go = () => {
       history.replaceState(null, '', '#' + path)
       dispatchEvent(new HashChangeEvent('hashchange'))

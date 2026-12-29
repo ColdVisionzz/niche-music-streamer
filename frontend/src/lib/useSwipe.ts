@@ -1,4 +1,5 @@
 import { useCallback, useRef } from 'react'
+import { isHeld } from './useLongPress'
 import { settled, spring, step, type Spring } from './spring'
 
 /** A swipe's direction along its axis: -1 left (or up), 1 right (or down). */
@@ -124,6 +125,8 @@ export function useSwipe(opts: SwipeOptions) {
     }
     const move = (e: PointerEvent) => {
       if (!g || e.pointerId !== g.id) return
+      // Its menu opened under the finger: sliding off it is not a swipe.
+      if (g.axis === null && isHeld()) return void (g = null)
       const dx = e.clientX - g.x0
       const dy = e.clientY - g.y0
       g.far = Math.max(g.far, Math.abs(dx), Math.abs(dy))

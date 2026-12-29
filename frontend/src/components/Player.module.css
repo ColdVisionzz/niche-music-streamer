@@ -830,6 +830,9 @@
   color: inherit;
   font: inherit;
   text-align: left;
+  /* Words, to copy as well as to seek by. */
+  -webkit-user-select: text;
+  user-select: text;
 }
 .lyrics button:hover {
   color: var(--accent);

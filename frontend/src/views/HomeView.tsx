@@ -4,7 +4,7 @@ import type { NicheClient, Wish } from '../api/niche'
 import type { Album, Client, Song } from '../api/subsonic'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
-import { useMenu } from '../lib/useMenu'
+import { rowOf, useMenu } from '../lib/useMenu'
 import { cx, formatListenedShort, formatTime, plural } from '../lib/format'
 import { useLibrary } from '../lib/library'
 import { usePlayHistory } from '../lib/scrobbles'
@@ -399,6 +399,10 @@ function useRequestNews(now: number) {
 }
 
 function RequestNews({ news, albumOf, dismiss }: ReturnType<typeof useRequestNews>) {
+  const menu = useMenu((el) => {
+    const album = albumOf.get(news[rowOf(el)]?.id ?? '')
+    return album && { album }
+  })
   if (!news.length) return null
   return (
     <section className={s.news} aria-labelledby="home-news">
@@ -411,11 +415,11 @@ function RequestNews({ news, albumOf, dismiss }: ReturnType<typeof useRequestNew
         </button>
       </div>
       {/* The shortcuts' tiles: the album when the library has it, else the wishlist. */}
-      <ul className={s.shortcuts}>
-        {news.map((w) => {
+      <ul className={s.shortcuts} {...menu}>
+        {news.map((w, i) => {
           const album = albumOf.get(w.id)
           return (
-            <li key={w.id} className={s.tile}>
+            <li key={w.id} data-i={i} className={s.tile}>
               <a className={s.tileLink} href={album ? href('album', album.id) : href('wishlist')}>
                 <Cover id={album?.coverArt} albumId={album?.id} size={64} className={s.tileArt} />
                 <TileText name={w.name} sub={w.artist} />
