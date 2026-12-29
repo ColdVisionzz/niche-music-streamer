@@ -4,6 +4,7 @@ import { usePlayer } from '../player/PlayerContext'
 import { commands } from '../lib/commands'
 import type { Lyrics as LyricsData } from '../lib/lrc'
 import { useBackCloses } from '../lib/router'
+import { showModal } from '../lib/modal'
 import { Cover } from './Cover'
 import * as I from './Icons'
 import { LineButton, useActiveLine, useLyrics } from './Lyrics'
@@ -46,7 +47,7 @@ function Overlay() {
   useBackCloses(() => ref.current?.close())
   useEffect(() => {
     const d = ref.current!
-    d.showModal()
+    showModal(d)
     // The dialog itself, not the close button, so Space stays play/pause.
     d.focus()
   }, [])

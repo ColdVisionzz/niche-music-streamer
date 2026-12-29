@@ -9,6 +9,7 @@ import { fuzzy, mergeHits, splitArtists, searchMove, topResult, type Hit } from 
 import { filterHits, parseQuery, partialKeys, pushRecent, readRecent, removeFilter, searchFiltered, wishFromSearch, withKey, type Filter, type Recent } from '../lib/query'
 import { matchCommands, type CommandMatch } from '../lib/commands'
 import { useBackCloses } from '../lib/router'
+import { showModal } from '../lib/modal'
 import { cx, formatTime } from '../lib/format'
 import { enqueueFrom, playNextFrom } from '../lib/queueOrigin'
 import { Cover } from './Cover'
@@ -86,7 +87,7 @@ export function SearchOverlay({ initial, onClose }: { initial: string; onClose: 
 
   useEffect(() => {
     opener.current = document.activeElement as HTMLElement | null
-    ref.current?.showModal()
+    showModal(ref.current)
     // After the letter that opened it. WebKit puts the caret before it, and the next ones too.
     input.current?.setSelectionRange(initial.length, initial.length)
     return () => opener.current?.focus?.({ preventScroll: true })

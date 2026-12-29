@@ -207,8 +207,17 @@
 .sleep:hover {
   background: var(--hover);
 }
+/* The × takes the icon's place: beside it, the pill would grow under the pointer. */
+.sleep:hover svg {
+  visibility: hidden;
+}
 .sleep:hover::after {
   content: '×';
+  content: '×' / '';
+  position: absolute;
+  left: var(--s3);
+  width: 16px;
+  text-align: center;
   color: var(--muted);
 }
 /* The stretch that repeats, behind the notes' ticks; open to the right until it has an end. */
@@ -460,6 +469,7 @@
   align-items: center;
   gap: var(--s2);
   margin-bottom: var(--s3);
+  container-type: inline-size;
 }
 .queueTitle {
   flex: 1;
@@ -482,6 +492,20 @@
 .tabs svg {
   width: 16px;
   height: 16px;
+}
+/* Three tabs and the full screen button in a narrow panel: the words stay, the icons go, then some of the room. */
+@container (max-width: 379px) {
+  .tabs svg {
+    display: none;
+  }
+}
+@container (max-width: 309px) {
+  .tabs {
+    gap: var(--s1);
+  }
+  .tabs > button {
+    padding: 0 10px;
+  }
 }
 .queueMeta {
   width: 100%;
@@ -882,6 +906,10 @@
   flex-direction: column;
   animation: fade-up 250ms ease both;
 }
+/* No scrollbar of the page's beside it. */
+:global(html):has(.full[open]) {
+  overflow: hidden;
+}
 .full::backdrop {
   background: var(--bg);
 }
@@ -1193,9 +1221,53 @@
   }
 }
 
-@media (max-width: 1100px) {
+/* The bar's right cluster stays inside its third: past it, it covers the track's length. */
+@media (max-width: 1439px) {
+  .volume input {
+    width: 64px;
+  }
+}
+@media (max-width: 1279px) {
   .volume input {
     display: none;
+  }
+}
+@media (max-width: 999px) {
+  .bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* No room for the countdown's pill either: it goes under the moon, in the room of the button it replaces. */
+@media (min-width: 861px) and (max-width: 1699px) {
+  .right .sleep {
+    flex: none;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: var(--r-md);
+    background: none;
+    font-size: 11px;
+    line-height: 1;
+  }
+  .right .sleep:hover {
+    background: var(--hover);
+  }
+  .right .sleep:hover::after {
+    top: 4px;
+    left: calc(50% - 8px);
+    line-height: 16px;
+  }
+  /* "end of album" doesn't fit: a dot, as under shuffle and repeat; the title says which end. */
+  .right .sleepEnd {
+    width: 4px;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--accent);
+    color: transparent;
   }
 }
 /* Too narrow for both: the panel goes under the hero and the spectrum. */

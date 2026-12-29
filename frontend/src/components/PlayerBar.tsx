@@ -151,9 +151,9 @@ function SleepTimer() {
     )
   const what = 'at' in timer ? formatTime(left) : `end of ${timer.end}`
   return (
-    <button className={s.sleep} aria-label={`Sleep timer, ${'at' in timer ? `${what} left` : what}: cancel`} onClick={cancelSleep}>
+    <button className={s.sleep} title={'at' in timer ? 'sleep timer: cancel' : `sleep at the ${what}: cancel`} aria-label={`Sleep timer, ${'at' in timer ? `${what} left` : what}: cancel`} onClick={cancelSleep}>
       <I.Moon />
-      {what}
+      <span className={'at' in timer ? undefined : s.sleepEnd}>{what}</span>
     </button>
   )
 }

@@ -141,14 +141,18 @@ html {
   /* The page stops at its ends: no bounce showing what is behind it, no pull to reload. Sideways stays the
      browser's, where a swipe goes back. */
   overscroll-behavior-y: none;
-  /* The scrollbar's room is always kept, so a page doesn't step aside as it grows long enough for one. */
-  scrollbar-gutter: stable;
+  /* The scrollbar's column is always there, so nothing steps aside as a page grows long enough for one or a
+     menu opens. Not scrollbar-gutter: WebKit drops it where the overflow is hidden, or on a short page. */
+  overflow-y: scroll;
   -webkit-text-size-adjust: 100%;
 }
 
-/* Under an open menu, sheet or search the page holds still. */
-html:has(dialog:modal) {
-  overflow: hidden;
+/* Under an open menu, sheet or search the page holds still: here where a scrollbar takes no room, and in
+   lib/modal.ts where it does. */
+@media not ((hover: hover) and (pointer: fine)) {
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
 }
 
 /* Scrollbars in the theme's colours: a thin rounded thumb and no track. Firefox has only the second way.
@@ -161,6 +165,10 @@ html:has(dialog:modal) {
   ::-webkit-scrollbar-track,
   ::-webkit-scrollbar-corner {
     background: transparent;
+  }
+  /* The page's own, taken from the body: WebKit paints grey behind a clear one, a strip down the window. */
+  body::-webkit-scrollbar-track {
+    background: var(--bg);
   }
   ::-webkit-scrollbar-thumb {
     border: 4px solid transparent;

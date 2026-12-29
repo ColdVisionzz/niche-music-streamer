@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useBackCloses } from '../lib/router'
+import { showModal } from '../lib/modal'
 import { usePlayer } from '../player/PlayerContext'
 import { cx } from '../lib/format'
 import { PALETTES, paletteState, setPalette, subscribePalette, type PaletteName } from '../lib/theme'
@@ -85,7 +86,7 @@ function Sheet() {
   const { toggle } = usePlayer()
   useBackCloses(() => ref.current?.close())
   useEffect(() => {
-    ref.current?.showModal()
+    showModal(ref.current)
     // The dialog itself, not the close button, so Space plays and pauses.
     ref.current?.focus()
   }, [])

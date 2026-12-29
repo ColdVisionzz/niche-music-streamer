@@ -10,6 +10,7 @@ import { commands } from '../lib/commands'
 import { ago } from '../lib/home'
 import { loadedAlbum, useLibrary } from '../lib/library'
 import { href, useBackCloses } from '../lib/router'
+import { showModal } from '../lib/modal'
 import { arrived, forHome, getSends, heardBy, setSends, updateSends, useSends } from '../lib/sends'
 import { cx } from '../lib/format'
 import { Cover } from './Cover'
@@ -137,7 +138,7 @@ function Sheet({ what }: { what: Sendable }) {
   const close = () => ref.current?.close()
   useBackCloses(close)
   useEffect(() => {
-    ref.current?.showModal()
+    showModal(ref.current)
     ref.current?.focus()
     // Someone may have joined since the last look.
     updateSends((n) => n.sends()).catch((err) => setError(said(err)))
