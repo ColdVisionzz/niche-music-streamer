@@ -13,6 +13,7 @@
   list-style: none;
 }
 .card {
+  --art: 112px;
   position: relative;
   display: flex;
   flex: 1 0 min(300px, 86%);
@@ -44,12 +45,16 @@
 }
 .art {
   flex: none;
-  width: 112px;
-  height: 112px;
+  align-self: flex-start;
+  width: var(--art);
+  height: var(--art);
   border-radius: var(--r-sm);
 }
 .text {
   display: grid;
+  flex: 1;
+  /* As wide as the card leaves, not as its longest line. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s1);
   min-width: 0;
 }
@@ -84,13 +89,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* On the cover's corner, as on an album's card, so the text has the rest. */
 .play {
+  position: absolute;
+  top: calc(var(--s3) + var(--art) - 40px - var(--s1));
+  left: calc(var(--s3) + var(--art) - 40px - var(--s1));
   display: grid;
   place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  margin-right: var(--s4);
+  width: 40px;
+  height: 40px;
+  box-shadow: 0 0 0 1px var(--bg);
   border-radius: 50%;
   padding: 0;
   border: 0;
@@ -105,14 +113,10 @@
   .picks {
     margin-top: var(--s6);
   }
-  .art {
-    width: 88px;
-    height: 88px;
+  .card {
+    --art: 96px;
   }
   .link {
     gap: var(--s3);
-  }
-  .play {
-    margin-right: var(--s3);
   }
 }

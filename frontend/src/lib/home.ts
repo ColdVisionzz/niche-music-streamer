@@ -216,7 +216,7 @@ export function staffPicks(picks: Record<string, { at: string }>, plays: AlbumPl
       const at = Date.parse(pick.at) / 1000
       if (!album || Number.isNaN(at)) return []
       const played = last.get(id)
-      return [{ album, at, heard: played !== undefined && played >= at, note: `${played === undefined ? 'new to you · ' : ''}${ago(at, now)}` }]
+      return [{ album, at, heard: played !== undefined && played >= at, note: played === undefined ? 'new to you' : `picked ${ago(at, now)}` }]
     })
     .sort((a, b) => Number(a.heard) - Number(b.heard) || b.at - a.at)
     .map(({ album, note }) => ({ album, note }))

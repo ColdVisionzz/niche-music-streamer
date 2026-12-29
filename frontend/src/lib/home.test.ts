@@ -81,9 +81,9 @@ describe('home rows', () => {
     const day = (n: number) => ({ at: new Date((NOW - n * 86400) * 1000).toISOString() })
     const plays = [play('a', NOW - 60), play('b', NOW - 9 * 86400)]
     expect(staffPicks({ a: day(1), b: day(5), c: day(3), gone: day(2) }, plays, byId, NOW).map((i) => [i.album.id, i.note])).toEqual([
-      ['c', 'new to you · 3 days ago'],
-      ['b', '5 days ago'],
-      ['a', 'yesterday'],
+      ['c', 'new to you'],
+      ['b', 'picked 5 days ago'],
+      ['a', 'picked yesterday'],
     ])
   })
 
