@@ -56,7 +56,7 @@
   font: inherit;
   /* 16 px: iOS zooms the page into a smaller field, and stays zoomed. */
   font-size: var(--fs-lg);
-  transition: border-color var(--t), box-shadow var(--t);
+  transition: border-color var(--t-color), box-shadow var(--t-color);
 }
 .field input:focus {
   outline: none;

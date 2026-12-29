@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { seriesColors } from '../lib/theme'
+import { mixHex, onFade, onTheme, seriesColors, themeTarget } from '../lib/theme'
 import { cx } from '../lib/format'
 import type { Granularity } from '../lib/stats'
 import s from './Lastfm.module.css'
@@ -15,29 +15,23 @@ const H = 240
 const PAD = { top: 12, bottom: 24, left: 36 }
 const GUTTER = 150 // right-edge labels, on wide charts only
 
-/** The cover theme's accent and background as hex, following theme changes. */
-export function useThemeColors(): { accent: string; bg: string } {
-  const read = () => {
-    const root = document.documentElement
-    const get = (name: string) => toHex(root.style.getPropertyValue(name) || getComputedStyle(root).getPropertyValue(name))
-    return { accent: get('--accent'), bg: get('--bg') }
-  }
-  const [colors, setColors] = useState(read)
+/** Colours for `n` series, worked out once per theme and faded with the page from the last ones. */
+function useSeriesColors(n: number): string[] {
+  const goal = useRef<{ from: string[]; to: string[] }>(undefined)
+  const [colors, setColors] = useState(() => seriesColors(themeTarget().accent, themeTarget().bg, n))
+  const now = useRef(colors)
+  now.current = colors
   useEffect(() => {
-    // applyTheme writes the tokens as inline styles on <html>.
-    const obs = new MutationObserver(() => setColors((c) => ((n) => (n.accent === c.accent && n.bg === c.bg ? c : n))(read())))
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
-    return () => obs.disconnect()
-  }, [])
+    const of = () => seriesColors(themeTarget().accent, themeTarget().bg, n)
+    setColors((c) => (c.length === n ? c : of()))
+    const offTheme = onTheme(() => void (goal.current = { from: now.current, to: of() }))
+    const offFade = onFade((at) => {
+      const g = goal.current
+      if (g) setColors(g.to.map((c, i) => mixHex(g.from[i] ?? c, c, at)))
+    })
+    return () => (offTheme(), offFade())
+  }, [n])
   return colors
-}
-
-/** "#abc123" stays; "rgb(1, 2, 3)" (a registered colour property, computed) becomes hex. */
-function toHex(v: string): string {
-  const t = v.trim()
-  if (/^#[0-9a-f]{6}$/i.test(t)) return t.toLowerCase()
-  const n = t.match(/[\d.]+/g)?.slice(0, 3).map((x) => Math.round(Number(x)))
-  return n?.length === 3 ? '#' + n.map((x) => x.toString(16).padStart(2, '0')).join('') : '#000000'
 }
 
 const periodLabel = (uts: number, g: Granularity) =>
@@ -58,8 +52,7 @@ export function StackedChart({ starts, series, granularity, title }: { starts: n
   const [keyed, setKeyed] = useState(false)
   const [only, setOnly] = useState<string>()
   const [drag, setDrag] = useState<[number, number]>()
-  const theme = useThemeColors()
-  const colors = useMemo(() => seriesColors(theme.accent, theme.bg, Math.max(1, series.length)), [theme.accent, theme.bg, series.length])
+  const colors = useSeriesColors(Math.max(1, series.length))
 
   useEffect(() => {
     const el = box.current
@@ -203,7 +196,7 @@ export function StackedChart({ starts, series, granularity, title }: { starts: n
           </text>
         ))}
         {visible.map((v, j) => (
-          <path key={v.name} d={area(j)} fill={v.color} stroke={theme.bg} strokeWidth={0.75} />
+          <path key={v.name} d={area(j)} fill={v.color} stroke="var(--bg)" strokeWidth={0.75} />
         ))}
         {edge.map((e) => (
           <text key={e.name} x={PAD.left + plotW + 8} y={e.y + 4} className={s.edgeLabel}>

@@ -4,6 +4,8 @@
 // WCAG contrast rule. When a background leaves too little room for three text tiers, they
 // collapse into one and the hierarchy is carried by weight and size.
 
+import { fade, skipUnseen } from './fade'
+
 export interface Theme {
   bg: string
   surface: string
@@ -386,7 +388,7 @@ const VARS: Record<keyof Theme, string> = {
   danger: '--danger',
 }
 
-/** A theme as custom properties, `{'--bg': '#…', …}`: for :root, or inline on one element. */
+/** A theme as custom properties, `{'--bg': '#…', …}`: inline on the body, or on one element. */
 export function themeVars(theme: Theme): Record<string, string> {
   return Object.fromEntries((Object.keys(VARS) as Array<keyof Theme>).map((key) => [VARS[key], theme[key]]))
 }
@@ -460,19 +462,63 @@ export function applyTheme(theme: Theme | null) {
   render()
 }
 
-/** The first paint: the stored palette, without a crossfade from the stylesheet's default. */
-export function paintIdle() {
-  const html = document.documentElement
-  html.style.transition = 'none'
-  render()
-  void getComputedStyle(html).getPropertyValue('--bg') // commit the colours before the transition returns
-  html.style.removeProperty('transition')
+/** The colours between two themes, `at` 0 to 1 of the way, in OKLab: even steps to the eye. */
+export function blend(from: Theme, to: Theme, at: number): Theme {
+  return Object.fromEntries((Object.keys(VARS) as Array<keyof Theme>).map((key) => [key, mixHex(from[key], to[key], at)])) as unknown as Theme
+}
+export function mixHex(from: string, to: string, at: number): string {
+  if (at <= 0 || from === to) return from
+  if (at >= 1) return to
+  const [p, q] = [rgbToLab(parseHex(from)), rgbToLab(parseHex(to))]
+  return hex(labToLinear(p.map((x, i) => x + (q[i]! - x) * at) as Lab).map((x) => Math.round(toGamma(Math.min(1, Math.max(0, x))) * 255)) as RGB)
 }
 
+/** The first paint: the stored palette at once, not from the stylesheet's default. */
+export function paintIdle() {
+  target = PALETTES[idle.palette]
+  paint(target)
+}
+
+/** What the page is on its way to, and the colours it has right now. */
+let target: Theme = PALETTES.phosphor
+let shown: Theme = target
+const targets = new Set<(theme: Theme) => void>()
+/** The theme the page has, or fades to. */
+export const themeTarget = () => target
+/** Called with every new theme as its fade begins: for colours worked out from it, not taken as they are. */
+export const onTheme = (cb: (theme: Theme) => void) => (targets.add(cb), () => void targets.delete(cb))
+const steps = new Set<(at: number) => void>()
+/** Called in every frame of a fade, with how far along it is. */
+export const onFade = (cb: (at: number) => void) => (steps.add(cb), () => void steps.delete(cb))
+
 function render() {
-  const theme = (idle.followCover && cover) || PALETTES[idle.palette]
+  const next = (idle.followCover && cover) || PALETTES[idle.palette]
+  if (next === target) return
+  target = next
+  const from = shown
+  if (!document.hidden) {
+    skipUnseen(new Map((['bg', 'onAccent', 'danger', 'accent', 'faint', 'muted', 'text'] as const).map((key) => [`rgb(${parseHex(from[key]).join(', ')})`, VARS[key].slice(2)])))
+    const root = document.documentElement.style
+    for (const [name, value] of Object.entries(themeVars(next))) root.setProperty('--next' + name.slice(1), value)
+  }
+  targets.forEach((cb) => cb(next))
+  fade((at) => {
+    paint(blend(from, next, at))
+    steps.forEach((cb) => cb(at))
+  })
+}
+
+/** Firefox takes the page's scrollbar from the root; the others from the body (global.css). */
+const ownScrollbar = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches && !CSS.supports('selector(::-webkit-scrollbar)')
+
+function paint(theme: Theme) {
+  shown = theme
   const root = document.documentElement.style
-  for (const [name, value] of Object.entries(themeVars(theme))) root.setProperty(name, value)
+  // On the body, not the root: Chromium restyles every element when a variable of the root's changes, whatever
+  // stands between (skipUnseen). The root itself needs only its background.
+  for (const [name, value] of Object.entries(themeVars(theme))) document.body.style.setProperty(name, value)
+  root.backgroundColor = theme.bg
+  if (ownScrollbar) root.scrollbarColor = `${theme.lineStrong} transparent`
   // Collapsed tiers: muted and faint are the text colour, so CSS carries the hierarchy by size.
   if (theme.muted === theme.text) document.documentElement.dataset.tiers = 'collapsed'
   else delete document.documentElement.dataset.tiers

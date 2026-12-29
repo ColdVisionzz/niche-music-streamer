@@ -7,7 +7,7 @@ import { App } from './App'
 import { installFeel } from './lib/feel'
 import { paintIdle } from './lib/theme'
 import { desktopApp } from './lib/desktop'
-import { installNative, isSetup, native } from './lib/native'
+import { installBars, installNative, isSetup, native } from './lib/native'
 import { migrateLegacyKeys } from './session'
 import { ServerView } from './views/ServerView'
 
@@ -23,6 +23,7 @@ for (const store of [localStorage, sessionStorage]) {
 paintIdle()
 
 if (native) installNative(native)
+installBars(native)
 installFeel()
 
 // Keeps covers across sign-ins. Only exists in secure contexts (HTTPS or localhost).

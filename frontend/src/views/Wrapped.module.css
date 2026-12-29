@@ -59,6 +59,10 @@
   transition-property: --bg, --surface, --surface-2, --text, --muted, --faint, --line-strong, --accent, --accent-line, --accent-surface, --on-accent;
   transition-duration: 400ms;
 }
+/* A card in the page's own colours goes with the page's fade. */
+:global(:root[data-fading]) .story {
+  transition-duration: 0s;
+}
 .story[data-tone='loud'] {
   --ground: var(--accent);
   --ink: var(--on-accent);

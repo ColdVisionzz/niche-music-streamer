@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backgroundFit, checkTheme, contrast, lchOf, palette, PALETTES, parseHex, seriesColors, themeFromPixels, themeVars, type Theme } from './theme'
+import { backgroundFit, blend, checkTheme, contrast, lchOf, palette, PALETTES, parseHex, seriesColors, themeFromPixels, themeVars, type Theme } from './theme'
 
 type RGB = [number, number, number]
 const SIZE = 32 * 32
@@ -237,5 +237,22 @@ describe('terminal palettes', () => {
   it('amber and ice keep their hue in the accent', () => {
     expect(hueNear(lchOf(PALETTES.amber.accent).h, lchOf('#ffb000').h, 10)).toBe(true)
     expect(hueNear(lchOf(PALETTES.ice.accent).h, lchOf('#7fd4ff').h, 10)).toBe(true)
+  })
+})
+
+describe('blend', () => {
+  const { phosphor, paper } = PALETTES
+  it('starts and ends on the themes themselves', () => {
+    expect(blend(phosphor, paper, 0)).toEqual(phosphor)
+    expect(blend(phosphor, paper, 1)).toEqual(paper)
+  })
+  it('moves every colour in even steps of lightness, none ahead of the others', () => {
+    for (const at of [0.25, 0.5, 0.75]) {
+      const mid = blend(phosphor, paper, at)
+      for (const key of Object.keys(mid) as Array<keyof Theme>) {
+        const [a, b] = [lchOf(phosphor[key]).L, lchOf(paper[key]).L]
+        expect(lchOf(mid[key]).L).toBeCloseTo(a + (b - a) * at, 1)
+      }
+    }
   })
 })

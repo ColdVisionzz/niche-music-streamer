@@ -29,16 +29,18 @@ export async function toggleMini() {
   if (win) return win.close()
   const pip = await window.documentPictureInPicture!.requestWindow({ width: 320, height: 320 })
   for (const node of document.head.querySelectorAll('style, link[rel="stylesheet"]')) pip.document.head.append(node.cloneNode(true))
-  // The theme lives on <html> (lib/theme.ts): custom properties and color-scheme in its style,
-  // data-tiers. Mirrored now and on every change, so the window crossfades with the page.
+  // The theme lives on <html> and <body> (lib/theme.ts): custom properties and color-scheme in their
+  // style, data-tiers. Mirrored now and on every change, which is every frame of a fade, so the window fades with the page.
   const root = document.documentElement
   const mirror = () => {
     for (const { name, value } of root.attributes) if (name === 'style' || name.startsWith('data-')) pip.document.documentElement.setAttribute(name, value)
+    pip.document.body.setAttribute('style', document.body.getAttribute('style') ?? '')
     for (const { name } of [...pip.document.documentElement.attributes]) if (!root.hasAttribute(name)) pip.document.documentElement.removeAttribute(name)
   }
   mirror()
   const observer = new MutationObserver(mirror)
   observer.observe(root, { attributes: true })
+  observer.observe(document.body, { attributes: true, attributeFilter: ['style'] })
   pip.addEventListener('pagehide', () => {
     observer.disconnect()
     win = null

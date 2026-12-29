@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { usePlayer } from '../player/PlayerContext'
 import { getAnalyser } from '../player/analyser'
 import { levels } from '../lib/spectrum'
+import { onFade } from '../lib/theme'
 import s from './Player.module.css'
 
 const CELL = { w: 9, h: 12, gap: 2 } // a character cell, like ▁▂▃▄▅▆▇█ on a grid
@@ -37,9 +38,13 @@ export function Visualizer() {
     const canvas = ref.current
     const g = canvas?.getContext('2d')
     if (!canvas || !g || playing) return
-    const { w, h } = fit(canvas, g)
-    g.clearRect(0, 0, w, h)
-    floor(g, w, h, getComputedStyle(canvas).color)
+    const rest = () => {
+      const { w, h } = fit(canvas, g)
+      g.clearRect(0, 0, w, h)
+      floor(g, w, h, getComputedStyle(canvas).color)
+    }
+    rest()
+    return onFade(rest)
   }, [analyser, playing])
 
   useEffect(() => {
@@ -49,8 +54,6 @@ export function Visualizer() {
     const bins = new Uint8Array(analyser.frequencyBinCount)
     let raf = 0
     let last = -Infinity
-    let frame = 0
-    let color = ''
 
     const draw = (t: number) => {
       raf = requestAnimationFrame(draw)
@@ -58,7 +61,7 @@ export function Visualizer() {
       if (t - last < (reduced ? 500 : 33)) return
       last = t
       const { w, h } = fit(canvas, g)
-      if (frame++ % 30 === 0) color = getComputedStyle(canvas).color // follows the cover theme
+      const color = getComputedStyle(canvas).color // follows the cover theme, every step of a fade
       g.clearRect(0, 0, w, h)
       floor(g, w, h, color)
       g.fillStyle = color
@@ -85,7 +88,9 @@ export function Visualizer() {
       for (let y = 1; y < rows; y++) g.clearRect(0, base - y * CELL.h, w, CELL.gap)
     }
     raf = requestAnimationFrame(draw)
-    return () => cancelAnimationFrame(raf)
+    // Its few drawings a second are too few for a fade.
+    const off = reduced ? onFade(() => (last = -Infinity)) : undefined
+    return () => (cancelAnimationFrame(raf), off?.())
   }, [analyser, playing, onScreen, visible, reduced])
 
   if (!analyser) return null
