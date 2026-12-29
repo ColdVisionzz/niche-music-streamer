@@ -129,6 +129,7 @@ export const commands: Command[] = [
   go('stats'),
   go('wishlist'),
   go('now'),
+  { id: 'settings', title: 'settings', keywords: ['preferences', 'options', 'theme', 'account', 'sign out'], run: (c) => c.go('/settings') },
   { id: 'guess', title: 'guess', keywords: ['quiz', 'game', 'name that tune', 'play', 'song'], run: (c) => c.go('/guess') },
   { id: 'tidy', title: 'library check', keywords: ['tidy', 'tags', 'missing', 'duplicates', 'health', 'admin'], run: (c) => c.go('/tidy') },
   { id: 'map', title: 'map', keywords: ['atlas', 'explore', 'discover', 'artists', 'styles'], run: (c) => c.go('/map') },

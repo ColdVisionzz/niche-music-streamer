@@ -16,7 +16,7 @@ export function decide(ms: number, dx: number, dy: number): 'wait' | 'fire' | 'c
  * on the window, whatever its target. Android and iOS often send none, so the next touch, or
  * half a second, lets go of it rather than eat a real tap.
  */
-function swallowClick() {
+export function swallowClick() {
   const click = (e: Event) => (e.preventDefault(), e.stopPropagation(), off())
   const off = () => {
     clearTimeout(timer)

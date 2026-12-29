@@ -1,5 +1,6 @@
-import type { NowPlayingEntry } from '../api/subsonic'
+import type { NowPlayingEntry, Song } from '../api/subsonic'
 import { href } from '../lib/router'
+import { rowOf, useMenu } from '../lib/useMenu'
 import { useNowPlaying } from '../lib/nowPlaying'
 import { Credit } from './Credit'
 import { Cover } from './Cover'
@@ -17,15 +18,19 @@ const SIDEBAR_MAX = 4
  */
 export function ListeningNow({ variant }: { variant: 'home' | 'sidebar' }) {
   const others = useNowPlaying()
+  const menu = useMenu((el) => {
+    const e = others[rowOf(el)]
+    return e && { song: songOf(e) }
+  })
   if (!others.length) return null
 
   if (variant === 'sidebar')
     return (
       <div className={s.side}>
         <h2 className="label">listening now</h2>
-        <ul className={s.sideList}>
-          {others.slice(0, SIDEBAR_MAX).map((e) => (
-            <li key={e.username} className={s.sideItem}>
+        <ul className={s.sideList} {...menu}>
+          {others.slice(0, SIDEBAR_MAX).map((e, i) => (
+            <li key={e.username} data-i={i} className={s.sideItem}>
               <a className={s.sideLine} href={href('album', e.albumId)} title={`${e.username}: ${e.title} · ${e.artist}`}>
                 <span className={s.sideWho}>
                   <Pulse /> <span className={s.user}>{e.username}</span>
@@ -44,9 +49,9 @@ export function ListeningNow({ variant }: { variant: 'home' | 'sidebar' }) {
       <h2 id="home-listening" className="section-title">
         listening now
       </h2>
-      <ul className={s.list} aria-labelledby="home-listening">
-        {others.map((e) => (
-          <li key={e.username} className={s.line}>
+      <ul className={s.list} aria-labelledby="home-listening" {...menu}>
+        {others.map((e, i) => (
+          <li key={e.username} data-i={i} className={s.line}>
             <a href={href('album', e.albumId)} tabIndex={-1} aria-hidden="true">
               <Cover id={e.coverArt} albumId={e.albumId} size={40} className={s.art} />
             </a>
@@ -67,6 +72,11 @@ export function ListeningNow({ variant }: { variant: 'home' | 'sidebar' }) {
   )
 }
 
+/** The rest is the Song; the player fields would only ride along in the saved queue. */
+function songOf({ username, minutesAgo, playerId, playerName, ...song }: NowPlayingEntry): Song {
+  return song
+}
+
 /** A small live light beside a name. */
 const Pulse = () => <span className={s.pulse} aria-hidden="true" />
 
@@ -82,8 +92,8 @@ function Along({ entry }: { entry: NowPlayingEntry }) {
       </button>
     )
   }
-  // the rest is the Song; the player fields would only ride along in the saved queue.
-  const { username, minutesAgo, playerId, playerName, ...song } = entry
+  const { username } = entry
+  const song = songOf(entry)
   return (
     <button className="icon-button" aria-label={`Listen along with ${username}`} title="listen along" onClick={() => startRadio({ name: `${username}'s ${song.title}`, songs: [song] })}>
       <I.Play />

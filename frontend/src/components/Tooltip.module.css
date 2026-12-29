@@ -1,0 +1,23 @@
+.tip {
+  position: fixed;
+  inset: auto;
+  max-width: min(320px, calc(100vw - 16px));
+  margin: 0;
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.tip:popover-open {
+  animation: tip-in 100ms ease both;
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
+}

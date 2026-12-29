@@ -1,22 +1,21 @@
-import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import type { Song } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
-import { moveInQueue, queueWindow, undoAt } from '../player/queue'
+import { moveInQueue, nthOf, queueWindow, undoAt } from '../player/queue'
 import { latestPlayer } from '../player/persist'
 import { cx, formatPlays, formatTime } from '../lib/format'
-import { href } from '../lib/router'
-import { usePeople } from '../lib/library'
+import { useLongPress } from '../lib/useLongPress'
+import { rowOf } from '../lib/useMenu'
 import { useSwipe } from '../lib/useSwipe'
 import { useTrackPlays } from '../lib/playcounts'
-import { isManual, noteOf, playNextFrom, queueSections } from '../lib/queueOrigin'
+import { isManual, noteOf, queueSections } from '../lib/queueOrigin'
 import { isRadioSong, useRadio } from './Radio'
 import { CreditLine } from './Credit'
 import { Cover } from './Cover'
 import { Bars } from './TrackList'
 import * as I from './Icons'
 import s from './Player.module.css'
-import l from './Library.module.css'
 
 /** A pointer drag: row layout measured at the start, and the dragged row's top in list coordinates. */
 interface Drag {
@@ -50,12 +49,11 @@ function dropIndex(d: Drag): number {
  */
 export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | null> }) {
   const p = usePlayer()
-  const { notify } = useApp()
+  const { notify, openActions } = useApp()
   const plays = useTrackPlays()
   const [drag, setDrag] = useState<Drag>()
   const [lift, setLift] = useState<{ from: number; at: number }>()
   const [said, say] = useState('')
-  const [menu, setMenu] = useState<string>()
   const [ahead, setAhead] = useState(AHEAD)
   const pointerY = useRef(0)
   const radio = useRadio()
@@ -238,7 +236,7 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
     key: onHandleKey,
     blur: (e) => lift && e.relatedTarget && (setLift(undefined), say('Cancelled')),
     play: (i) => (i === p.index && !p.audio?.ended ? p.toggle() : p.playAt(i)),
-    menu: setMenu,
+    menu,
     remove,
   }
   const [act] = useState<Actions>(() => ({
@@ -253,7 +251,26 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
     menu: (key) => live.current.menu(key),
   }))
 
-  const open = menu ? rows.find((r) => r.key === menu) : undefined
+  /** The track's menu, with this row's own actions. The key finds the row again wherever it has moved to. */
+  function menu(key: string) {
+    const row = rows.find((r) => r.key === key)
+    if (!row) return
+    openActions([row.song], row.song.title, {
+      at: (queue) => nthOf(queue, key),
+      // Its row goes: focus moves to the next row's button, or the one before at the end.
+      remove: () => {
+        const i = nthOf((latestPlayer() ?? p).queue, key)
+        if (i >= 0) live.current.remove(i, '[aria-haspopup]')
+      },
+      say,
+    })
+  }
+  // Right-click or a held touch on a row, as in every other list; its handle drags.
+  const press = useLongPress((el) => {
+    const row = el.closest('[data-handle]') ? undefined : p.queue[rowOf(el)] && rows[rowOf(el)]
+    if (row) menu(row.key)
+    return !!row
+  })
 
   // A drag shifts the rows between the old and new place by the dragged row's height.
   const to = drag && Math.max(lowest(drag.from), dropIndex(drag))
@@ -288,7 +305,7 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
           played ({p.index}) <I.Down />
         </button>
       )}
-      <ol className={cx(s.queueList, drag && s.queueDragging)} ref={listRef}>
+      <ol className={cx(s.queueList, drag && s.queueDragging)} ref={listRef} {...press}>
         {unfolded && start > 0 && (
           <li className={s.queueLabel} role="presentation">
             … {start} earlier
@@ -328,89 +345,7 @@ export function QueueList({ listRef }: { listRef: RefObject<HTMLOListElement | n
       <p className="sr-only" aria-live="assertive">
         {said}
       </p>
-      {/* Outside the <ol>: its children are the rows and their labels; measure() and the open-scroll find rows by data-i. */}
-      {open && <QueueMenu song={open.song} i={open.i} say={say} remove={act.remove} onClose={() => setMenu(undefined)} />}
     </>
-  )
-}
-
-/** A queue row's actions, as the same <dialog> sheet as TrackActions. Reads the live index, so it stays right if a track ends while open. */
-function QueueMenu({ song, i, say, remove, onClose }: { song: Song; i: number; say: (s: string) => void; remove: Actions['remove']; onClose: () => void }) {
-  const p = usePlayer()
-  const ref = useRef<HTMLDialogElement>(null)
-  const n = p.queue.length
-  const current = i === p.index
-  const titleId = useId()
-  useEffect(() => {
-    ref.current?.showModal()
-  }, [])
-  // Also clears the parent's state directly: a removal can unmount this before the dialog's close event fires.
-  const close = () => (ref.current?.close(), onClose())
-  const artists = usePeople().ofSong(song)
-  const moveTo = (to: number, message: string) => () => {
-    p.move(i, to)
-    say(message)
-    close()
-  }
-
-  return (
-    // The same rows as the track menu (TrackActions), so both sheets read alike.
-    <dialog ref={ref} className={cx(l.sheet, l.menu)} aria-labelledby={titleId} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
-      <div className={l.menuHead}>
-        <Cover id={song.coverArt} albumId={song.albumId} size={56} />
-        <div className={l.menuHeadText}>
-          <h2 className={l.menuTitle} id={titleId}>
-            {song.title}
-          </h2>
-          <p className={l.menuSub}>
-            <CreditLine of={song} /> · {current ? 'now playing' : `${i + 1} of ${n}`}
-          </p>
-        </div>
-      </div>
-      {!current && (
-        <div className={l.menuGroup}>
-          <button className={l.menuItem} onClick={() => (p.playAt(i), close())}>
-            <I.Play />
-            <span>play now</span>
-          </button>
-          {i !== p.index + 1 && (
-            // Out, and back in as a marked copy (labelled next up); marking the entry itself would
-            // mark the library's song object, next up in every later queue too.
-            <button className={l.menuItem} onClick={() => (p.removeAt(i), playNextFrom(p, [song]), say(`${song.title} plays next`), close())}>
-              <I.Next />
-              <span>play next</span>
-            </button>
-          )}
-          {i !== n - 1 && (
-            <button className={l.menuItem} onClick={moveTo(n - 1, `Moved ${song.title} to the end of the queue`)}>
-              <I.Down />
-              <span>move to end</span>
-            </button>
-          )}
-        </div>
-      )}
-      <div className={l.menuGroup}>
-        <a className={l.menuItem} href={href('album', song.albumId)} onClick={close}>
-          <I.Albums />
-          <span>go to album</span>
-        </a>
-        {artists.map((a, _, all) => (
-          <a key={a.id} className={l.menuItem} href={href('artist', a.id)} onClick={close}>
-            <I.Artists />
-            <span>go to {all.length > 1 ? a.name : 'artist'}</span>
-          </a>
-        ))}
-      </div>
-      {!current && (
-        <div className={l.menuGroup}>
-          {/* Its row is gone: focus goes to the next row's button, or the one before at the end. */}
-          <button className={l.menuItem} onClick={() => (remove(i, '[aria-haspopup]'), close())}>
-            <I.Close />
-            <span>remove from queue</span>
-          </button>
-        </div>
-      )}
-    </dialog>
   )
 }
 

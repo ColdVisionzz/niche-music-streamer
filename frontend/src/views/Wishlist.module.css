@@ -317,7 +317,7 @@
 }
 
 /* Phones: a narrower vote column, and the reply's fields stack. */
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   .post {
     grid-template-columns: 44px 1fr;
   }

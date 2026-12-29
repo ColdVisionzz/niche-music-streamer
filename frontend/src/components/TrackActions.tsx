@@ -60,7 +60,16 @@ function Item({ icon, k, href: to, onClick, disabled, children }: { icon: ReactN
 }
 
 /** What the sheet is for: some songs, or an album whose songs it loads when it opens. */
-export type ActionsFor = { songs: Song[]; title: string } | { album: Album & { song?: Song[] } }
+export type ActionsFor = { songs: Song[]; title: string; queue?: QueueRow } | { album: Album & { song?: Song[] } }
+
+/** A row of the queue: its menu also plays, moves and removes that very row. */
+export interface QueueRow {
+  /** Where the row is now, -1 once it is gone: the queue moves on while the menu is open. */
+  at: (queue: Song[]) => number
+  remove: () => void
+  /** Says what happened to a reader; the row itself shows it. */
+  say: (message: string) => void
+}
 
 /**
  * Copies `text`. The clipboard API needs a secure context; over plain http the old way, from a
@@ -139,6 +148,14 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
 
   const song = !album && songs?.length === 1 ? songs[0] : undefined
   const albumId = album?.id ?? song?.albumId
+  const row = 'queue' in of ? of.queue : undefined
+  const at = row ? row.at(player.queue) : -1
+  // The playing row has the menu of any song.
+  const queued = row && at >= 0 && at !== player.index ? row : undefined
+  const gone = !!row && at < 0
+  useEffect(() => {
+    if (gone) close()
+  }, [gone])
   const people = usePeople()
   const artists = album ? people.ofAlbum(album) : song ? people.ofSong(song) : []
   // A link in the sheet replaces its history entry, so Back returns to this page.
@@ -206,24 +223,47 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
           </h2>
           {song && <p className={s.menuAlbum}>{song.album}</p>}
           <p className={s.menuSub}>{album || song ? <CreditLine of={(album ?? song)!} /> : what}</p>
+          {row && at >= 0 && <p className={s.menuSub}>{at === player.index ? 'now playing' : `${at + 1} of ${player.queue.length} in the queue`}</p>}
           {album && <p className={s.menuSub}>{[album.year, plural(album.songCount, 'track')].filter(Boolean).join(' · ')}</p>}
         </div>
       </div>
       <div className={s.menuGroup}>
-        <Item k="p" icon={<I.Play />} disabled={busy} onClick={() => (song ? playOne(song) : playSongs(songs!), close())}>
-          play
+        <Item k="p" icon={<I.Play />} disabled={busy} onClick={() => (queued ? player.playAt(at) : song ? playOne(song) : playSongs(songs!), close())}>
+          {queued ? 'play now' : 'play'}
         </Item>
         {album && (
           <Item k="s" icon={<I.Shuffle />} disabled={busy} onClick={() => (playSongs(shuffled(songs!)), close())}>
             shuffle
           </Item>
         )}
-        <Item k="n" icon={<I.PlayNext />} disabled={busy} onClick={() => (playNextFrom(player, songs!), done(`${what} plays next`))}>
-          play next
-        </Item>
-        <Item k="q" icon={<I.Queue />} disabled={busy} onClick={() => (enqueueFrom(player, songs!), done(`Added ${what} to the queue`))}>
-          add to queue
-        </Item>
+        {queued ? (
+          <>
+            {at !== player.index + 1 && (
+              // Out, and back in as a marked copy (labelled next up); marking the entry itself would
+              // mark the library's song object, next up in every later queue too.
+              <Item k="n" icon={<I.PlayNext />} onClick={() => (player.removeAt(at), playNextFrom(player, songs!), queued.say(`${title} plays next`), close())}>
+                play next
+              </Item>
+            )}
+            {at !== player.queue.length - 1 && (
+              <Item k="e" icon={<I.Down />} onClick={() => (player.move(at, player.queue.length - 1), queued.say(`Moved ${title} to the end of the queue`), close())}>
+                move to end
+              </Item>
+            )}
+            <Item k="x" icon={<I.Close />} onClick={() => (queued.remove(), close())}>
+              remove from queue
+            </Item>
+          </>
+        ) : (
+          <>
+            <Item k="n" icon={<I.PlayNext />} disabled={busy} onClick={() => (playNextFrom(player, songs!), done(`${what} plays next`))}>
+              play next
+            </Item>
+            <Item k="q" icon={<I.Queue />} disabled={busy} onClick={() => (enqueueFrom(player, songs!), done(`Added ${what} to the queue`))}>
+              add to queue
+            </Item>
+          </>
+        )}
       </div>
       {(song || album) && (
         <div className={s.menuGroup}>

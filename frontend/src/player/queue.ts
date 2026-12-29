@@ -50,3 +50,11 @@ export function queuedByHand<T>(queue: T[], index: number, byHand: (x: T) => boo
   if (n < 0) return { next: ahead, later: [] }
   return { next: ahead.slice(0, n), later: ahead.slice(n).filter(byHand) }
 }
+
+/** The index of the row a key names (`id#2`: the second of that song), -1 when it is gone. */
+export function nthOf(queue: { id: string }[], key: string): number {
+  const cut = key.lastIndexOf('#')
+  const id = key.slice(0, cut)
+  let n = Number(key.slice(cut + 1))
+  return queue.findIndex((x) => x.id === id && --n === 0)
+}

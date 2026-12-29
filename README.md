@@ -90,7 +90,7 @@ Then create your account. The command asks for a password:
 docker compose exec navidrome /app/navidrome user create -u yourname --admin
 ```
 
-Open <http://localhost:8080> and sign in. Add other people on the **admin** page.
+Open <http://localhost:8080> and sign in. Add other people in **settings**, under **admin**.
 
 Always start the stack with `up.sh` or `up.cmd` and your music folder. A plain `docker compose up` stops with an error, because it doesn't know where the music is.
 

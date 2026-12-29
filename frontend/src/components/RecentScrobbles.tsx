@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../AppContext'
 import { useLibrary } from '../lib/library'
 import { albumFinder, creditedArtists, trackKeys } from '../lib/normalise'
+import { rowOf, useMenu } from '../lib/useMenu'
 import { cx, timeAgo } from '../lib/format'
 import type { Scrobble } from '../lib/stats'
 import { Cover } from './Cover'
@@ -9,8 +10,8 @@ import { playOne } from './Radio'
 import s from './Library.module.css'
 import lf from './Lastfm.module.css'
 
-/** Plays a track named by the history: a search3 lookup, matched by the normalised artist and title, then by any artist credited. */
-export function usePlayTrack() {
+/** Finds a track named by the history: a search3 lookup, matched by the normalised artist and title, then by any artist credited. Says so when it isn't there. */
+export function useFindTrack() {
   const { client, notify } = useApp()
   return async (artist: string, title: string) => {
     const want = trackKeys(artist, title)
@@ -25,12 +26,21 @@ export function usePlayTrack() {
           song.find((x) => trackKeys(x.artist, x.title).exact === want.exact) ??
           song.find((x) => by(x).some((b) => trackKeys(b, x.title).base === want.base)) ??
           song.find((x) => by(x).flatMap(creditedArtists).some((b) => any.has(trackKeys(b, x.title).base)))
-        if (hit) return playOne(hit)
+        if (hit) return hit
       }
       notify(`“${title}” isn’t in the library`, 'error')
     } catch (err) {
       notify(err instanceof Error ? err.message : 'search failed', 'error')
     }
+  }
+}
+
+/** Plays a track named by the history. */
+export function usePlayTrack() {
+  const find = useFindTrack()
+  return async (artist: string, title: string) => {
+    const song = await find(artist, title)
+    if (song) playOne(song)
   }
 }
 
@@ -40,6 +50,7 @@ export function usePlayTrack() {
  */
 export function RecentScrobbles({ rows }: { rows: Scrobble[] }) {
   const playTrack = usePlayTrack()
+  const findTrack = useFindTrack()
   const { albums } = useLibrary()
   const [limit, setLimit] = useState(20)
   const [, setTick] = useState(0) // re-renders the relative times
@@ -51,6 +62,10 @@ export function RecentScrobbles({ rows }: { rows: Scrobble[] }) {
 
   const find = useMemo(() => albumFinder(albums ?? []), [albums])
   const shown = rows.slice(0, limit)
+  const menu = useMenu((el) => {
+    const row = shown[rowOf(el)]
+    return row && find(row.artist, row.album) ? { find: () => findTrack(row.artist, row.track) } : undefined
+  })
 
   return (
     <section aria-labelledby="recent-head">
@@ -58,7 +73,7 @@ export function RecentScrobbles({ rows }: { rows: Scrobble[] }) {
         recently played
       </h2>
       {!rows.length && <p className={s.faint}>nothing played yet.</p>}
-      <ol className={s.recent}>
+      <ol className={s.recent} {...menu}>
         {shown.map((row, i) => {
           const album = find(row.artist, row.album)
           const body = (
@@ -75,7 +90,7 @@ export function RecentScrobbles({ rows }: { rows: Scrobble[] }) {
             </>
           )
           return (
-            <li key={`${row.uts}-${i}`} className={cx(!album && s.recentMissing)}>
+            <li key={`${row.uts}-${i}`} data-i={i} className={cx(!album && s.recentMissing)}>
               {album ? (
                 <button className={s.recentRow} onClick={() => playTrack(row.artist, row.track)} aria-label={`Play ${row.track} by ${row.artist}`}>
                   {body}

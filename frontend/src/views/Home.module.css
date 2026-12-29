@@ -211,6 +211,15 @@ button.tilePlay {
     padding-right: var(--s2);
   }
 }
+/* The smallest phones: the name keeps the room of the button; the tile opens the same songs. */
+@media (max-width: 359px) {
+  .tile:not([data-resume]) .tilePlay {
+    display: none;
+  }
+  .tile:has(.tilePlay) .tileLink {
+    padding-right: var(--s2);
+  }
+}
 /* Touch: an album tile opens its page, where ▶ is; the shortcuts' ▶ keeps a 44 px hit area. */
 @media (hover: none) {
   .tile[data-album] .tilePlay {

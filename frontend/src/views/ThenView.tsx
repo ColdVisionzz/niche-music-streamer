@@ -3,7 +3,8 @@ import { useApp } from '../AppContext'
 import { AlbumStrip } from '../components/AlbumStrip'
 import { Cover } from '../components/Cover'
 import * as I from '../components/Icons'
-import { usePlayTrack } from '../components/RecentScrobbles'
+import { useFindTrack, usePlayTrack } from '../components/RecentScrobbles'
+import { rowOf, useMenu } from '../lib/useMenu'
 import lib from '../components/Library.module.css'
 import lf from '../components/Lastfm.module.css'
 import { useCredits } from '../lib/credits'
@@ -326,6 +327,11 @@ const FIRST = 12
 /** The songs played most, or a day's as they came. */
 function Songs({ then, as, findAlbum, isDay }: { then: Scrobble[]; as: As; findAlbum: ReturnType<typeof albumFinder<NonNullable<ReturnType<typeof useLibrary>['albums']>[number]>>; isDay: boolean }) {
   const playTrack = usePlayTrack()
+  const findTrack = useFindTrack()
+  const menu = useMenu((el) => {
+    const t = items[rowOf(el)]
+    return t && findAlbum(t.artist, t.album) ? { find: () => findTrack(t.artist, t.track) } : undefined
+  })
   const [shown, setShown] = useState(FIRST)
   const items = useMemo(
     () =>
@@ -342,7 +348,7 @@ function Songs({ then, as, findAlbum, isDay }: { then: Scrobble[]; as: As; findA
       <h2 className="section-title" id="then-songs">
         {isDay ? 'as it went' : 'played most'}
       </h2>
-      <ol className={lf.list}>
+      <ol className={lf.list} {...menu}>
         {items.slice(0, shown).map((t, i) => {
           const album = findAlbum(t.artist, t.album)
           const body = (
@@ -356,7 +362,7 @@ function Songs({ then, as, findAlbum, isDay }: { then: Scrobble[]; as: As; findA
             </>
           )
           return (
-            <li key={t.key + i} className={cx(lf.item, s.short, !album && lf.missing)}>
+            <li key={t.key + i} data-i={i} className={cx(lf.item, s.short, !album && lf.missing)}>
               {album ? (
                 <button className={lf.itemMain} onClick={() => void playTrack(t.artist, t.track)} aria-label={`Play ${t.track} by ${t.artist}`}>
                   {body}

@@ -4,6 +4,7 @@ import type { NicheClient, Wish } from '../api/niche'
 import type { Album, Client, Song } from '../api/subsonic'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
+import { useMenu } from '../lib/useMenu'
 import { cx, formatListenedShort, formatTime, plural } from '../lib/format'
 import { useLibrary } from '../lib/library'
 import { usePlayHistory } from '../lib/scrobbles'
@@ -211,7 +212,7 @@ function Shortcuts({ recent, wrapYear, phone }: { recent: HomeItem[]; wrapYear?:
   const there = offer?.songs[offer.index]
   if (offer && there)
     tiles.push(
-      <li key="handoff" className={s.tile} data-resume>
+      <li key="handoff" data-key="handoff" className={s.tile} data-resume>
         <button className={s.tileLink} onClick={() => pickUp(player)}>
           <Cover id={there.coverArt} albumId={there.albumId} size={64} className={s.tileArt} />
           <TileText name={there.title} sub={offer.live ? `on ${offer.where}` : `${formatTime(offer.position)} · from ${offer.where}`} />
@@ -223,7 +224,7 @@ function Shortcuts({ recent, wrapYear, phone }: { recent: HomeItem[]; wrapYear?:
     )
   if (player.waiting !== null && song)
     tiles.push(
-      <li key="resume" className={s.tile} data-resume>
+      <li key="resume" data-key="resume" className={s.tile} data-resume>
         <button className={s.tileLink} onClick={player.toggle}>
           <Cover id={song.coverArt} albumId={song.albumId} size={64} className={s.tileArt} />
           <TileText name={song.title} sub={`resume · ${formatTime(player.waiting)}`} />
@@ -267,7 +268,7 @@ function Shortcuts({ recent, wrapYear, phone }: { recent: HomeItem[]; wrapYear?:
   }
   for (const { album } of recent.slice(0, Math.max(0, (phone ? tiles.length + (tiles.length % 2) : 8) - tiles.length)))
     tiles.push(
-      <li key={album.id} className={s.tile} data-album>
+      <li key={album.id} data-key={album.id} className={s.tile} data-album>
         <a className={s.tileLink} href={href('album', album.id)}>
           <Cover id={album.coverArt} albumId={album.id} size={64} eager className={s.tileArt} />
           <TileText name={album.name} sub={album.artist} />
@@ -277,9 +278,16 @@ function Shortcuts({ recent, wrapYear, phone }: { recent: HomeItem[]; wrapYear?:
         </button>
       </li>,
     )
+  const menu = useMenu((el) => {
+    const { key } = el.closest<HTMLElement>('[data-key]')?.dataset ?? {}
+    if (key === 'handoff') return there && { song: there }
+    if (key === 'resume') return song && { song }
+    const item = recent.find((x) => x.album.id === key)
+    return item && { album: item.album }
+  })
   if (!tiles.length) return null
   return (
-    <ul className={s.shortcuts} aria-label="Shortcuts">
+    <ul className={s.shortcuts} aria-label="Shortcuts" {...menu}>
       {tiles}
     </ul>
   )

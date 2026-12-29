@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { usePlayer } from '../player/PlayerContext'
 import { href, toggleNowPlaying, useRoute } from '../lib/router'
 import { commands } from '../lib/commands'
+import { useMenu } from '../lib/useMenu'
 import { useTrackStats } from '../lib/playcounts'
 import { Credit } from './Credit'
 import { Cover } from './Cover'
@@ -54,13 +55,14 @@ export function SidePanel() {
   const { current: song } = usePlayer()
   const stats = useTrackStats()
   const isOpen = usePanelOpen()
+  const menu = useMenu(() => song && { song })
   const wide = useWide()
   // Not over Now Playing, which shows all of it already.
   const onNow = useRoute()[0] === 'now'
   if (!song || !isOpen || !wide || onNow) return null
   return (
     <aside className={s.side} aria-label="Now playing">
-      <div className={s.sideHead}>
+      <div className={s.sideHead} {...menu}>
         <a className={s.sideArt} href={href('now')} aria-label="Open now playing">
           <Cover id={song.coverArt} albumId={song.albumId} size={160} />
         </a>

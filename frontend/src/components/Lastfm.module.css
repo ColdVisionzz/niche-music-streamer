@@ -80,7 +80,7 @@
   color: var(--muted);
 }
 
-/* Top lists: three columns, tabs on phones */
+/* Top lists: three columns, or tabs where they don't fit (.tops) */
 .columns {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -516,7 +516,7 @@
     grid-column: 1 / -1;
   }
 }
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   .summary {
     gap: var(--s2);
   }
@@ -547,18 +547,6 @@
   .stack {
     gap: 40px;
   }
-  .controls.tabs {
-    display: flex;
-  }
-  .columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .column:not(.activeColumn) {
-    display: none;
-  }
-  .columnHead {
-    display: none;
-  }
   .heat td {
     height: 18px;
   }
@@ -573,6 +561,24 @@
   }
   .facts dd {
     font-size: 16px;
+  }
+}
+
+/* By the room the page has, not the window: a monitor on its side, or the side panel, leaves the three
+   columns a few letters of each name. */
+.tops {
+  container-type: inline-size;
+}
+@container (max-width: 860px) {
+  .controls.tabs {
+    display: flex;
+  }
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .column:not(.activeColumn),
+  .columnHead {
+    display: none;
   }
 }
 

@@ -4,7 +4,6 @@ import { usePlayer } from '../player/PlayerContext'
 import { href, restoreScroll, useBackCloses, useRoute } from '../lib/router'
 import { cx } from '../lib/format'
 import { lazy } from '../lib/lazy'
-import { useIsAdmin } from '../lib/admin'
 import { PlayerBar } from './PlayerBar'
 import { SidePanel, toggleQueue } from './SidePanel'
 import { loopKey } from './Loop'
@@ -12,7 +11,7 @@ import { LyricsFull, openLyrics } from './LyricsFull'
 import { openSound, Sound } from './Sound'
 import { getHearts, setHeart } from '../lib/hearts'
 import { SearchOverlay } from './SearchOverlay'
-import { openShortcuts, PalettePicker, Shortcuts, shortcutsOpen } from './Shortcuts'
+import { openShortcuts, Shortcuts, shortcutsOpen } from './Shortcuts'
 import { ListeningNow } from './ListeningNow'
 import { JoinView, leaveRoom, startRoom, useTogether } from './Together'
 import * as I from './Icons'
@@ -23,6 +22,7 @@ import { AlbumView } from '../views/AlbumView'
 import { ArtistsView } from '../views/ArtistsView'
 import { ArtistView } from '../views/ArtistView'
 import { SongsView } from '../views/SongsView'
+import { isSettings, SettingsTabs, SettingsView } from '../views/SettingsView'
 import { NowPlayingView } from '../views/NowPlayingView'
 import s from './Shell.module.css'
 
@@ -52,24 +52,21 @@ const NAV: NavItem[] = [
   { key: 'artists', label: 'artists', icon: I.Artists },
   { key: 'songs', label: 'songs', icon: I.Songs },
 ]
-// The sidebar's second group, and the phone's "more" sheet: the same sections in both.
+// The sidebar's second group, and the phone's "more" sheet. Settings holds the rest: this device, your history, the admin's pages (SettingsView).
 const EXTRA: NavItem[] = [
   { key: 'stats', label: 'stats', icon: I.Stats },
   { key: 'blend', label: 'blend', icon: I.Blend },
   { key: 'guess', label: 'guess', icon: I.Guess },
-  { key: 'offline', label: 'offline', icon: () => <I.Keep /> },
   { key: 'wishlist', label: 'wishlist', icon: I.Wishlist },
+  { key: 'settings', label: 'settings', icon: I.Settings },
 ]
-// Ratings are the owner's; the sidecar refuses writes from other accounts anyway.
-const ADMIN: NavItem[] = [
-  { key: 'admin', label: 'admin', icon: I.Settings },
-  { key: 'import', label: 'import ratings', icon: I.Upload },
-]
+// What is kept on the device is a tab of settings, and a row of its own on a phone: there it is opened most.
+const OFFLINE: NavItem = { key: 'offline', label: 'offline', icon: () => <I.Keep /> }
 
 // The phone tab bar's links; search and "more" follow them. "more" holds the sections below.
 // Home took the first tab and stats moved into "more", so the bar keeps six.
 const TABS = NAV
-const MORE = ['stats', 'blend', 'guess', 'offline', 'wishlist', 'admin', 'import']
+const MORE = EXTRA.map((n) => n.key)
 
 /** The wordmark's mark: three level bars, the app's one logo. */
 const Mark = () => (
@@ -80,16 +77,16 @@ const Mark = () => (
 
 /** The signed-in user as an initial in a circle, then the name. */
 const Who = ({ name }: { name: string }) => (
-  <span className={s.who}>
+  <a className={s.who} href={href('settings')} title="settings">
     <span className={s.avatar} aria-hidden="true">
       {name.slice(0, 1)}
     </span>
     <span className={s.whoName}>{name}</span>
-  </span>
+  </a>
 )
 
 /** Pages reached from another: its place in the menu stays lit. */
-const PARENT: Record<string, string> = { then: 'stats', wrapped: 'stats', bring: 'stats', album: 'albums', artist: 'artists', map: 'artists', tidy: 'admin' }
+const PARENT: Record<string, string> = { then: 'stats', wrapped: 'stats', album: 'albums', artist: 'artists', map: 'artists', tidy: 'settings', admin: 'settings', import: 'settings', offline: 'settings', bring: 'settings' }
 const isUnder = (section: string, key: string) => section === key || PARENT[section] === key
 
 const navLink = (n: NavItem, section: string) => (
@@ -108,9 +105,6 @@ export function Shell() {
   // The search overlay's starting text, or null when it is closed.
   const [search, setSearch] = useState<string | null>(null)
   useKeyboardShortcuts(search === null ? setSearch : undefined)
-  // The admin sections are listed for admins only; the sidecar enforces it anyway.
-  const isAdmin = useIsAdmin()
-  const extra = isAdmin ? [...EXTRA, ...ADMIN] : EXTRA
   // Phones: the tab bar keeps the main sections; the rest of the sidebar sits behind "more".
   const [more, setMore] = useState(false)
   const inMore = MORE.some((k) => isUnder(section, k))
@@ -155,7 +149,7 @@ export function Shell() {
           <nav className={s.nav} aria-label="Library">
             {NAV.map((n) => navLink(n, section))}
             <h2 className={cx('label', s.navGroup)}>more</h2>
-            {extra.map((n) => navLink(n, section))}
+            {EXTRA.map((n) => navLink(n, section))}
           </nav>
           <ListeningNow variant="sidebar" />
         </div>
@@ -171,6 +165,7 @@ export function Shell() {
       <main className={s.main} id="main" tabIndex={-1} ref={main}>
         {!online && <div className={s.offline}>{keptSongs ? (<span>you're offline. <a href={href('offline')}>what you kept</a> plays on.</span>) : "you're offline. browsing and playback resume when the connection returns."}</div>}
         <PageBoundary key={route.join('/')}>
+          {isSettings(section) && <SettingsTabs section={section} />}
           <Suspense fallback={null}>
             <RouteView route={route} />
           </Suspense>
@@ -199,15 +194,14 @@ export function Shell() {
         </button>
       </nav>
       {search !== null && <SearchOverlay initial={search} onClose={() => setSearch(null)} />}
-      {more && <MoreSheet section={section} isAdmin={isAdmin} onClose={() => setMore(false)} />}
+      {more && <MoreSheet section={section} onClose={() => setMore(false)} />}
       <TrackAnnouncer />
     </div>
   )
 }
 
-/** The phone's "more" sheet: the sidebar's other sections and the account. */
-function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: boolean; onClose: () => void }) {
-  const { client, signOut } = useApp()
+/** The phone's "more" sheet: the sidebar's other sections, what is on this device, and the sound. */
+function MoreSheet({ section, onClose }: { section: string; onClose: () => void }) {
   const { current } = usePlayer()
   const together = useTogether()
   const ref = useRef<HTMLDialogElement>(null)
@@ -215,7 +209,9 @@ function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: b
   useEffect(() => {
     ref.current?.showModal()
   }, [])
-  const links = isAdmin ? [...EXTRA, ...ADMIN] : EXTRA
+  const links = [...EXTRA.slice(0, -1), OFFLINE, ...EXTRA.slice(-1)]
+  // Offline has its own row here, so settings isn't lit for it too.
+  const lit = (key: string) => (section === 'offline' ? key === 'offline' : isUnder(section, key))
   return (
     <dialog ref={ref} className={lib.sheet} aria-label="More" onClose={onClose} onClick={(e) => e.target === ref.current && ref.current.close()}>
       <div className={lib.sheetBody}>
@@ -224,7 +220,7 @@ function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: b
             <a
               key={n.key}
               href={href(n.key)}
-              className={cx(s.navLink, isUnder(section, n.key) && s.active)}
+              className={cx(s.navLink, lit(n.key) && s.active)}
               aria-current={section === n.key ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault()
@@ -247,14 +243,6 @@ function MoreSheet({ section, isAdmin, onClose }: { section: string; isAdmin?: b
             {!together ? 'listen together' : together.role === 'host' ? 'close your room' : `leave ${together.host}’s room`}
           </button>
         </nav>
-        <PalettePicker />
-        <div className={s.moreAccount}>
-          <Who name={client.credentials.username} />
-          <button className="btn" onClick={() => signOut()}>
-            <I.SignOut />
-            sign out
-          </button>
-        </div>
       </div>
     </dialog>
   )
@@ -298,6 +286,8 @@ function RouteView({ route }: { route: string[] }) {
       return <SongsView />
     case 'stats':
       return <StatsView />
+    case 'settings':
+      return <SettingsView />
     case 'admin':
       return <AdminView />
     case 'now':

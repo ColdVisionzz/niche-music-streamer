@@ -106,7 +106,7 @@
 }
 
 /* Narrow screens: fixed cards that run off the edge, so the next one peeks in, and a swipe snaps. */
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
   .scroller {
     margin: -4px -16px 0;
     padding: 0 8px 4px;

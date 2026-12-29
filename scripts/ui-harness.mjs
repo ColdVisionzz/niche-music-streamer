@@ -20,6 +20,7 @@
 //   DESKTOP=1       mouse, no touch, 2x scale; otherwise an iPhone 13 (touch, CDP gestures)
 //   W, H            viewport (default 390x844)
 //   START           route loaded before the steps (default albums)
+//   SCROLLBARS=1    show scrollbars, which headless Chromium hides
 //   REDUCED=1       prefers-reduced-motion: reduce
 //   TONE=1          the audio is a minute of moving tones and noise, not silence, so the visualizer draws
 //                   (DESKTOP only, and it hooks up on the first play click)
@@ -244,7 +245,7 @@ function rest(endpoint, q) {
       const s = q.get('query') ?? ''
       if (!s) { const off = +q.get('songOffset'), size = +q.get('songCount'); return ok({ searchResult3: { song: allSongs.slice(off, off + size) } }) }
       const m = (x) => x.toLowerCase().includes(s.toLowerCase())
-      return ok({ searchResult3: { artist: artists.filter((a) => m(a.name)), album: albums.filter((a) => m(a.name)).slice(0, 12), song: allSongs.filter((x) => m(x.title + x.album)).slice(0, 30) } })
+      return ok({ searchResult3: { artist: artists.filter((a) => m(a.name)), album: albums.filter((a) => m(a.name)).slice(0, 12), song: allSongs.filter((x) => s.toLowerCase().split(' ').every((w) => `${x.title} ${x.artist} ${x.album}`.toLowerCase().includes(w))).slice(0, 30) } })
     }
   }
   return ok({})
@@ -454,7 +455,7 @@ function niche(path, q = new URLSearchParams()) {
 // --- browser
 const W = +(process.env.W ?? 390), H = +(process.env.H ?? 844)
 const reduced = process.env.REDUCED ? { reducedMotion: 'reduce' } : {}
-const browser = process.env.WEBKIT ? await webkit.launch({ headless: !process.env.HEADED }) : await chromium.launch({ headless: !process.env.HEADED, executablePath: process.env.CHROME || undefined, args: ['--autoplay-policy=no-user-gesture-required'] })
+const browser = process.env.WEBKIT ? await webkit.launch({ headless: !process.env.HEADED }) : await chromium.launch({ headless: !process.env.HEADED, executablePath: process.env.CHROME || undefined, args: ['--autoplay-policy=no-user-gesture-required'], ignoreDefaultArgs: process.env.SCROLLBARS ? ['--hide-scrollbars'] : [] })
 const ctx = await browser.newContext(process.env.DESKTOP
   ? { viewport: { width: W, height: H }, deviceScaleFactor: 2, serviceWorkers: 'block', ...reduced }
   : { ...devices['iPhone 13'], viewport: { width: W, height: H }, serviceWorkers: 'block', defaultBrowserType: undefined, ...reduced })
