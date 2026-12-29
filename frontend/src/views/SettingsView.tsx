@@ -15,7 +15,6 @@ import s from './Settings.module.css'
 
 const TABS = [
   { key: 'settings', label: 'general' },
-  { key: 'offline', label: 'offline' },
   { key: 'bring', label: 'history' },
 ]
 // The sidecar refuses anyone else anyway.

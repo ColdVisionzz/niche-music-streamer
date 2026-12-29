@@ -1,0 +1,122 @@
+.picks {
+  margin-top: var(--s7);
+}
+/* One card fills the row, two or three share it, more scroll sideways. */
+.cards {
+  display: flex;
+  gap: var(--s3);
+  margin: var(--s4) 0 0;
+  padding: 0;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  list-style: none;
+}
+.card {
+  --art: 112px;
+  position: relative;
+  display: flex;
+  flex: 1 0 min(300px, 86%);
+  align-items: center;
+  min-width: 0;
+  border-radius: var(--r-md);
+  background: var(--accent-surface);
+  scroll-snap-align: start;
+  transition: background-color var(--t);
+}
+.card:only-child {
+  flex-basis: 100%;
+}
+.card:hover {
+  background: var(--hover);
+}
+.link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--s4);
+  min-width: 0;
+  padding: var(--s3);
+  border-radius: inherit;
+}
+/* The scroller cuts what is outside a card. */
+.link:focus-visible {
+  outline-offset: -2px;
+}
+.art {
+  flex: none;
+  align-self: flex-start;
+  width: var(--art);
+  height: var(--art);
+  border-radius: var(--r-sm);
+}
+.text {
+  display: grid;
+  flex: 1;
+  /* As wide as the card leaves, not as its longest line. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s1);
+  min-width: 0;
+}
+.note {
+  display: flex;
+  align-items: center;
+  gap: 0.6ch;
+  font-size: var(--fs-xs);
+  color: var(--accent);
+}
+.note svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.note span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.by {
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* On the cover's corner, as on an album's card, so the text has the rest. */
+.play {
+  position: absolute;
+  top: calc(var(--s3) + var(--art) - 40px - var(--s1));
+  left: calc(var(--s3) + var(--art) - 40px - var(--s1));
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  box-shadow: 0 0 0 1px var(--bg);
+  border-radius: 50%;
+  padding: 0;
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.play svg {
+  width: 20px;
+  height: 20px;
+}
+@media (max-width: 600px) {
+  .picks {
+    margin-top: var(--s6);
+  }
+  .card {
+    --art: 96px;
+  }
+  .link {
+    gap: var(--s3);
+  }
+}

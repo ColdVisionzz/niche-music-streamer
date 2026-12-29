@@ -1,5 +1,5 @@
 // Home's rows: what to put on next, from the play log, the library, ratings and
-// staff picks. Pure; the view passes `now` (unix seconds) and the plays already matched to albums.
+// staff picks, which have a place of their own. Pure; the view passes `now` (unix seconds) and the plays already matched to albums.
 // Rows may share albums: each row answers its own question. Every row holds at most ROW albums and is left out when empty.
 import type { Album, Song } from '../api/subsonic'
 import type { Wish } from '../api/niche'
@@ -206,15 +206,20 @@ export function freshInLibrary(plays: AlbumPlay[], albums: Album[], now: number)
     .map(({ album, at }) => ({ album, note: `added ${ago(at / 1000, now)}` }))
 }
 
-/** Staff picks in the library, latest pick first. */
-export function staffPicks(picks: Record<string, { at: string }>, byId: Map<string, Album>): HomeItem[] {
+/** Staff picks in the library, latest first; those you have put on since they were picked go to the end. */
+export function staffPicks(picks: Record<string, { at: string }>, plays: AlbumPlay[], byId: Map<string, Album>, now: number): HomeItem[] {
+  const last = new Map<string, number>()
+  for (const p of plays) if (picks[p.albumId] && p.uts > (last.get(p.albumId) ?? 0)) last.set(p.albumId, p.uts)
   return Object.entries(picks)
-    .sort(([, a], [, b]) => b.at.localeCompare(a.at))
-    .flatMap(([id]) => {
+    .flatMap(([id, pick]) => {
       const album = byId.get(id)
-      return album ? [{ album, note: album.year ? String(album.year) : '' }] : []
+      const at = Date.parse(pick.at) / 1000
+      if (!album || Number.isNaN(at)) return []
+      const played = last.get(id)
+      return [{ album, at, heard: played !== undefined && played >= at, note: played === undefined ? 'new to you' : `picked ${ago(at, now)}` }]
     })
-    .slice(0, ROW)
+    .sort((a, b) => Number(a.heard) - Number(b.heard) || b.at - a.at)
+    .map(({ album, note }) => ({ album, note }))
 }
 
 /** The last 7 days: plays, distinct albums, and the time, from each album's average track length. */
@@ -301,7 +306,7 @@ export function greeting(hour: number): string {
 }
 
 /** The rows that have albums, in order; with `upTo`, only that many (the rest aren't worked out). */
-export function homeRows(plays: AlbumPlay[], albums: Album[], ratings: Record<string, { rating: number }>, picks: Record<string, { at: string }>, now: number, unfinished: HomeItem[], upTo = Infinity): HomeRow[] {
+export function homeRows(plays: AlbumPlay[], albums: Album[], ratings: Record<string, { rating: number }>, now: number, unfinished: HomeItem[], upTo = Infinity): HomeRow[] {
   const byId = new Map(albums.map((a) => [a.id, a]))
   const rows: Array<[key: string, label: string, items: () => HomeItem[]]> = [
     ['recent', 'jump back in', () => jumpBackIn(plays, byId, now)],
@@ -309,7 +314,6 @@ export function homeRows(plays: AlbumPlay[], albums: Album[], ratings: Record<st
     ['day', 'on this day', () => onThisDay(plays, byId, now)],
     ['fresh', 'new in the library', () => freshInLibrary(plays, albums, now)],
     ['rediscover', 'rediscover', () => rediscover(plays, albums, ratings, now)],
-    ['picks', 'staff picks', () => staffPicks(picks, byId)],
   ]
   const out: HomeRow[] = []
   for (const [key, label, items] of rows) {

@@ -44,10 +44,18 @@ describe('arrangeArtists', () => {
   it('leaves out who was never heard when sorting by last heard', () => {
     expect(arrangeArtists(list, { q: '', genre: '', sort: 'heard' }, new Map([['Coil', plays.get('Coil')!]])).artists.map((a) => a.name)).toEqual(['Coil'])
   })
-  it('filters by name and genre, and counts an artist once per genre', () => {
+  it('turns each order round', () => {
+    expect(names({ reverse: true })).toEqual(['Coil', 'Burial', 'Autechre'])
+    expect(names({ sort: 'heard', reverse: true })).toEqual(['Autechre', 'Coil', 'Burial'])
+    expect(names({ sort: 'added', reverse: true })).toEqual(['Autechre', 'Coil', 'Burial'])
+  })
+  it('filters by name, genre and scene, and counts an artist once per scene', () => {
     expect(names({ q: 'bur' })).toEqual(['Burial'])
     expect(names({ genre: 'ambient' })).toEqual(['Burial', 'Coil'])
-    expect(arrangeArtists(list, { q: '', genre: '', sort: 'name' }).genres.map((g) => [g.key, g.count])).toEqual([['ambient', 2], ['dubstep', 1], ['idm', 1]])
+    const scenes = (name: string) => (name === 'Burial' ? ['trip hop'] : name === 'Coil' ? [] : ['idm', 'trip hop'])
+    const r = arrangeArtists(list, { q: '', genre: '', scene: 'idm', sort: 'name' }, undefined, scenes)
+    expect(r.artists.map((a) => a.name)).toEqual(['Autechre'])
+    expect(r.scenes.map((g) => [g.key, g.count])).toEqual([['trip hop', 2], ['idm', 1]])
   })
   it('reads an unknown saved sort as by name', () => {
     expect(parseArtistSort('nope')).toBe('name')

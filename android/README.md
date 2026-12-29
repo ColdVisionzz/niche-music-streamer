@@ -2,7 +2,7 @@
 
 The web app in an app of its own. The screens are the same frontend, from the same source; the app adds what a browser tab can't do:
 
-- Downloads (the ↓ on an album, or beside **liked**) go on with the app closed, wait for a connection and pick up again by themselves. They work over plain `http://` too, where a browser has no offline mode.
+- Downloads (the ↓ on an album, or for your liked songs on the songs page) go on with the app closed, wait for a connection and pick up again by themselves. They work over plain `http://` too, where a browser has no offline mode.
 - It opens at once, with or without a connection.
 - Playing goes on with the screen off, with controls on the lock screen, in the notification and on a headset.
 

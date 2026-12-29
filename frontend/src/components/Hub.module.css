@@ -1,0 +1,95 @@
+/* Home's three ways to the others (Hub.tsx): side by side, on phones with the icon on top. */
+.hub {
+  margin-top: var(--s7);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3);
+  margin: var(--s4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tile {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  height: 100%;
+  padding: var(--s4);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  transition: background-color var(--t);
+}
+.tile:hover {
+  background: var(--hover);
+}
+.icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-sm);
+  background: var(--accent-surface);
+  color: var(--accent);
+}
+.icon svg {
+  width: 24px;
+  height: 24px;
+}
+/* Something waits there. */
+.tile[data-news] .icon::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-2);
+}
+.text {
+  display: grid;
+  flex: 1;
+  /* As wide as the card leaves, not as its longest line. */
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.text b {
+  font-size: var(--fs-sm);
+}
+.text small {
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .hub {
+    margin-top: var(--s6);
+  }
+  .tiles {
+    gap: var(--s2);
+  }
+  .tile {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--s2);
+    padding: var(--s3);
+  }
+  .icon {
+    width: 36px;
+    height: 36px;
+  }
+  .text small {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    line-height: 1.35;
+    white-space: normal;
+  }
+}

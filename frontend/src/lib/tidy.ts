@@ -118,7 +118,7 @@ export function tidy(albums: Album[], songs: Song[]): Check[] {
     { id: 'split', title: 'the same album twice', why: 'often one album whose songs disagree about the year or the album artist.', found: same.map((g) => ({ of: g.map((a) => ({ kind: 'album' as const, id: a.id, name: a.name })), by: g[0]!.artist, what: g.map((a) => a.songCount).join(' and ') + ' tracks' })) },
     { id: 'twice', title: 'the same track twice', why: 'two files with one number: a copy, or a wrong number.', found: twice },
     { id: 'artists', title: 'artists spelled two ways', why: 'their songs, plays and radio are kept apart.', found: spellings(artists, 'artist', 'songs') },
-    { id: 'genres', title: 'genres spelled two ways', why: 'each is a filter and a mix of its own.', found: spellings(genres, 'genre', 'albums') },
+    { id: 'genres', title: 'genres spelled two ways', why: 'each makes a mix of its own.', found: spellings(genres, 'genre', 'albums') },
     { id: 'genre', title: 'no genre', why: 'radio, mixes and the map know little about these.', found: sorted.filter((a) => !albumGenres(a).length).map((a) => row(a, plural(a.songCount, 'track'))) },
     { id: 'year', title: 'no year', why: 'they sort last, and no decade has them.', found: sorted.filter((a) => !a.year).map((a) => row(a, plural(a.songCount, 'track'))) },
     { id: 'poor', title: 'low quality', why: 'most of the album is under 160 kbps for mp3, 112 for aac or vorbis, 80 for opus.', found: poor },

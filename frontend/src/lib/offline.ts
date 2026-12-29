@@ -4,7 +4,7 @@
 // one IndexedDB value per user. Needs a service worker, so HTTPS (or localhost). Sign-out clears it all.
 // In the Android app (lib/native.ts) the app fetches and holds the songs instead, so they come in with
 // the app closed and over plain http too; what is chosen still lives here.
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { NicheClient } from '../api/niche'
 import { SubsonicError, type Album, type Client, type Song } from '../api/subsonic'
 import { useApp, type AppContextValue } from '../AppContext'
@@ -131,6 +131,28 @@ export const canKeep = () => !!native || (typeof caches !== 'undefined' && typeo
 export const useKept = () => useSyncExternalStore(subscribe, () => state)
 /** Only the songs: this one doesn't change with every bit of a download. */
 export const useKeptSongs = () => useSyncExternalStore(subscribe, () => state.songs)
+
+let counted: { songs: Kept['songs']; here: Map<string, number> } | undefined
+/** Songs here per album. Counted once per change of the songs. */
+function hereByAlbum() {
+  if (counted?.songs === state.songs) return counted.here
+  const here = new Map<string, number>()
+  for (const { song } of Object.values(state.songs)) here.set(song.albumId, (here.get(song.albumId) ?? 0) + 1)
+  counted = { songs: state.songs, here }
+  return here
+}
+/** Text, so that a list of many albums is drawn again only when an album in it changed, not with every song that comes in. */
+const albumsNow = (sizes?: Map<string, number>) => {
+  const here = hereByAlbum()
+  const pinned = new Set(state.pins.albums)
+  return [...new Set([...pinned, ...here.keys()])].map((id) => `${id} ${pinned.has(id) ? 1 : 0} ${here.has(id) ? 1 : 0} ${here.get(id)! >= (sizes?.get(id) ?? Infinity) ? 1 : 0}`).join('\n')
+}
+/** Each album chosen or with something on this device: whether it was chosen, has any song here, and (of `albums`, which say how many they have) all of them. */
+export function useKeptAlbums(albums?: Album[]): Map<string, { chosen: boolean; some: boolean; all: boolean }> {
+  const sizes = useMemo(() => albums && new Map(albums.map((a) => [a.id, a.songCount])), [albums])
+  const text = useSyncExternalStore(subscribe, () => albumsNow(sizes))
+  return useMemo(() => new Map(text ? text.split('\n').map((l) => l.split(' ')).map(([id, chosen, some, all]) => [id!, { chosen: chosen === '1', some: some === '1', all: all === '1' }]) : []), [text])
+}
 export const isKept = (id: string) => id in state.songs
 
 /** Adds or removes an album or the liked songs; the keeper fetches or drops what that changes. */

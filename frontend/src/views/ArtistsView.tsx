@@ -2,7 +2,7 @@ import { useDeferredValue, useMemo, useState } from 'react'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { useArtistIndex, useLibrary, type LibraryArtist } from '../lib/library'
-import { ARTIST_SORTS, arrangeArtists, artistPlays, latelyPlayed, parseArtistSort, type ArtistPlays, type ArtistSort } from '../lib/artists'
+import { arrangeArtists, artistPlays, latelyPlayed, parseArtistSort, type ArtistPlays, type ArtistSort } from '../lib/artists'
 import { countsFor } from '../lib/playcounts'
 import { ago, resolvePlays } from '../lib/home'
 import { usePlayHistory } from '../lib/scrobbles'
@@ -11,15 +11,21 @@ import { formatPlays, plural } from '../lib/format'
 import { shuffled } from '../lib/sort'
 import { Status } from '../components/Status'
 import { Cover, GRID_COVER } from '../components/Cover'
-import { FacetPicker } from '../components/FacetPicker'
+import { ListControls, useOrder, type Order } from '../components/ListControls'
+import { useScenes } from '../lib/useScenes'
 import * as I from '../components/Icons'
-import { SortIcon } from './AlbumsView'
 import s from '../components/Library.module.css'
 
 const LETTERS = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
 const jump = (letter: string, smooth: boolean) => document.getElementById(`ix-${letter}`)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant' })
 
-const LABELS: Record<ArtistSort, string> = { name: 'a–z', played: 'most played', heard: 'last heard', albums: 'most albums', added: 'recently added' }
+const ORDERS: Order<ArtistSort>[] = [
+  { key: 'name', label: 'name', ways: ['a–z', 'z–a'] },
+  { key: 'played', label: 'plays', ways: ['most first', 'fewest first'] },
+  { key: 'heard', label: 'last heard', ways: ['latest first', 'longest ago first'] },
+  { key: 'albums', label: 'albums', ways: ['most first', 'fewest first'] },
+  { key: 'added', label: 'added', ways: ['latest first', 'earliest first'] },
+]
 const FRONT = 8 // portraits in the front row
 const FAN = 4 // covers beside a name
 
@@ -31,17 +37,20 @@ export function ArtistsView() {
   const library = useLibrary().albums
   const history = usePlayHistory()
   const rows = useDeferredValue(history.rows)
-  const [sort, setSort] = useState(() => parseArtistSort(localStorage.getItem('niche.artistSort')))
+  const { sort, reverse, choose } = useOrder('niche.artistSort', parseArtistSort)
   const params = useQuery()
   const query = params.get('q') ?? ''
   const q = useDeferredValue(query)
   const genre = (params.get('genre') ?? '').toLowerCase()
+  const scene = (params.get('scene') ?? '').toLowerCase()
+  const [open, setOpen] = useState(false)
+  const scenes = useScenes(open || !!scene)
   const now = useMemo(() => Date.now() / 1000, [rows])
   const all = useMemo(() => index && [...index.values()], [index])
   const plays = useMemo(() => (all && library && rows ? artistPlays(all, resolvePlays(rows, countsFor(rows, library).ids), now) : undefined), [all, library, rows, now])
-  const list = useMemo(() => all && arrangeArtists(all, { q, genre, sort }, plays), [all, q, genre, sort, plays])
+  const list = useMemo(() => (scene && !scenes ? undefined : all && arrangeArtists(all, { q, genre, scene, sort, reverse }, plays, scenes?.ofArtist)), [all, q, genre, scene, sort, reverse, plays, scenes])
   const front = useMemo(() => (all && plays ? latelyPlayed(all, plays, FRONT) : []), [all, plays])
-  const filtering = !!(q.trim() || genre)
+  const filtering = !!(q.trim() || genre || scene)
   const groups = useMemo(() => {
     const out = new Map<string, LibraryArtist[]>()
     for (const a of (sort === 'name' && list?.artists) || []) {
@@ -72,38 +81,23 @@ export function ArtistsView() {
           <I.Map /> map
         </a>
       </header>
-      <div className={s.toolbar}>
+      <ListControls
+        what="artists"
+        orders={ORDERS}
+        sort={sort}
+        reverse={reverse}
+        onOrder={choose}
+        choices={[{ name: 'scene', facets: list?.scenes ?? [], chosen: scene || undefined, waiting: !scenes && !error, onChoose: (v) => set('scene', v, true) }]}
+        text={genre ? [{ label: genre, onClear: () => set('genre', '', true) }] : []}
+        open={open}
+        onOpen={setOpen}
+        onClear={() => setQuery(new URLSearchParams(), true)}
+      >
         <label className={s.search}>
           <I.Search />
           <input type="search" aria-label="Filter artists" value={query} onChange={(e) => set('q', e.target.value, false)} placeholder="filter by name" autoComplete="off" spellCheck={false} />
         </label>
-        <div className={s.toolbarChips}>
-          <label className={s.select}>
-            <SortIcon />
-            <span className="sr-only">Sort artists</span>
-            <select
-              value={sort}
-              onChange={(e) => {
-                localStorage.setItem('niche.artistSort', e.target.value)
-                setSort(e.target.value as ArtistSort)
-              }}
-            >
-              {ARTIST_SORTS.map((key) => (
-                <option key={key} value={key}>
-                  {LABELS[key]}
-                </option>
-              ))}
-            </select>
-            <I.Down />
-          </label>
-          <FacetPicker name="genre" facets={list?.genres ?? []} chosen={genre || undefined} onChoose={(v) => set('genre', v, true)} />
-          {(query || genre) && (
-            <button className="chip" onClick={() => setQuery(new URLSearchParams(), true)}>
-              <I.Close /> clear
-            </button>
-          )}
-        </div>
-      </div>
+      </ListControls>
       {needsPlays && history.error && <p className={s.playsNote}>your play history can’t be loaded ({history.error.message}): by name for now.</p>}
       {front.length > 2 && !filtering && sort === 'name' && <Front artists={front} plays={plays!} />}
       {sort === 'name' && index && (
@@ -118,7 +112,7 @@ export function ArtistsView() {
             if (l) jump(l, false)
           }}
         >
-          {LETTERS.map((l) =>
+          {(reverse ? [...LETTERS].reverse() : LETTERS).map((l) =>
             groups.has(l) ? (
               <a key={l} href="#/artists" data-letter={l} onClick={(e) => (e.preventDefault(), jump(l, true))}>
                 {l}
@@ -133,7 +127,7 @@ export function ArtistsView() {
       )}
       <Status
         error={index ? undefined : error}
-        loading={(!index && !error) || (!!index && waiting)}
+        loading={(!index && !error) || (!!index && (waiting || !list))}
         onRetry={retry}
         empty={index && !index.size ? 'no artists yet.' : list && !waiting && !list.artists.length ? (filtering ? 'no artists match.' : 'nobody yet: play something and they show here.') : undefined}
       />
@@ -150,7 +144,7 @@ export function ArtistsView() {
       {sort !== 'name' && !waiting && (
         <ol className={s.artistRanks}>
           {list?.artists.map((a, i) => (
-            <Row key={a.id} artist={a} plays={plays?.get(a.id)} rank={sort === 'played' || sort === 'albums' ? i + 1 : undefined} heard={sort === 'heard' ? now : undefined} />
+            <Row key={a.id} artist={a} plays={plays?.get(a.id)} rank={!reverse && (sort === 'played' || sort === 'albums') ? i + 1 : undefined} heard={sort === 'heard' ? now : undefined} />
           ))}
         </ol>
       )}

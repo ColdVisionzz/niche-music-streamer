@@ -373,3 +373,13 @@ export function tasteFor(albums: Album[], songs?: Song[], rows?: Scrobble[]): Ta
   kept = [{ albums, songs, rows, taste }, ...kept.filter((k) => k.albums === albums && !k.songs !== !songs)].slice(0, 2)
   return taste
 }
+
+/** From this much of a scene an album is listed under it: what its station plays, too (lib/radio.ts). */
+const OF_SCENE = 0.3
+const listed = new WeakMap<Taste, Map<string, string[]>>()
+/** The scenes each album is listed under, by album id. */
+export function scenesByAlbum(taste: Taste, albums: Album[]): Map<string, string[]> {
+  let had = listed.get(taste)
+  if (!had) listed.set(taste, (had = new Map(albums.map((a) => [a.id, SCENES.flatMap(({ name }) => (taste.fitOf(a, name) >= OF_SCENE ? [name] : []))]))))
+  return had
+}

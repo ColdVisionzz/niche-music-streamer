@@ -1,7 +1,7 @@
 // The artists page's order and filters, over the cached library and the user's own plays.
 import type { AlbumPlay } from './home'
 import type { LibraryArtist } from './library'
-import { albumGenres, type Facet } from './facets'
+import { albumGenres, bump, mostFirst, type Facet } from './facets'
 import { fuzzy } from './fuzzy'
 
 const DAY = 86_400
@@ -57,33 +57,34 @@ export function latelyPlayed(artists: LibraryArtist[], plays: Map<string, Artist
 const added = (a: LibraryArtist) => a.albums.reduce((t, al) => ((al.created ?? '') > t ? al.created! : t), '')
 
 /**
- * The artists that match, in the chosen order, and the genres to offer (each counted over the
+ * The artists that match, in the chosen order, and the scenes to offer (each counted over the
  * text match). `artists` comes in index order, which is `name` and breaks every tie. "Heard"
- * is most recently heard first and keeps only those you have heard.
+ * is most recently heard first and keeps only those you have heard. `reverse` turns the order
+ * round. `scenesOf` is left out until somebody asks for the scenes.
  */
-export function arrangeArtists(artists: LibraryArtist[], f: { q: string; genre: string; sort: ArtistSort }, plays?: Map<string, ArtistPlays>): { artists: LibraryArtist[]; genres: Facet<string>[] } {
+export function arrangeArtists(artists: LibraryArtist[], f: { q: string; genre: string; scene?: string; sort: ArtistSort; reverse?: boolean }, plays?: Map<string, ArtistPlays>, scenesOf?: (name: string) => string[]): { artists: LibraryArtist[]; scenes: Facet<string>[] } {
   const q = f.q.trim()
-  const genres = new Map<string, Facet<string>>()
+  const scenes = new Map<string, Facet<string>>()
   const out: LibraryArtist[] = []
   for (const a of artists) {
     if (q && !fuzzy(q, a.name)) continue
-    const own = new Map(a.albums.flatMap(albumGenres).map((g) => [g.toLowerCase(), g]))
-    for (const [key, label] of own) {
-      const hit = genres.get(key)
-      if (hit) hit.count++
-      else genres.set(key, { key, label, count: 1 })
-    }
-    if (!f.genre || own.has(f.genre)) out.push(a)
+    if (f.genre && !a.albums.some((al) => albumGenres(al).some((g) => g.toLowerCase() === f.genre))) continue
+    const own = scenesOf?.(a.name) ?? []
+    for (const x of own) bump(scenes, x, x)
+    if (!f.scene || own.includes(f.scene)) out.push(a)
   }
   const of = (a: LibraryArtist) => plays?.get(a.id)
-  if (f.sort === 'played') out.sort((a, b) => (of(b)?.plays ?? 0) - (of(a)?.plays ?? 0))
-  if (f.sort === 'albums') out.sort((a, b) => b.albums.length - a.albums.length)
+  const way = f.reverse ? -1 : 1
+  if (f.sort === 'name' && f.reverse) out.reverse()
+  if (f.sort === 'played') out.sort((a, b) => way * ((of(b)?.plays ?? 0) - (of(a)?.plays ?? 0)))
+  if (f.sort === 'albums') out.sort((a, b) => way * (b.albums.length - a.albums.length))
   if (f.sort === 'added') {
     const at = new Map(out.map((a) => [a, added(a)]))
-    out.sort((a, b) => (at.get(a)! < at.get(b)! ? 1 : at.get(a)! > at.get(b)! ? -1 : 0))
+    // Without a date: last, either way.
+    out.sort((a, b) => Number(!at.get(a)) - Number(!at.get(b)) || way * (at.get(a)! < at.get(b)! ? 1 : at.get(a)! > at.get(b)! ? -1 : 0))
   }
   return {
-    artists: f.sort === 'heard' && plays ? out.filter((a) => of(a)).sort((a, b) => of(b)!.last - of(a)!.last) : out,
-    genres: [...genres.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
+    artists: f.sort === 'heard' && plays ? out.filter((a) => of(a)).sort((a, b) => way * (of(b)!.last - of(a)!.last)) : out,
+    scenes: mostFirst(scenes),
   }
 }

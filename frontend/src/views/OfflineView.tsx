@@ -14,7 +14,7 @@ import { href } from '../lib/router'
 import { shuffled } from '../lib/sort'
 import s from './Offline.module.css'
 
-/** What is kept on this device: how much, what is on its way, and the albums. */
+/** Downloads, at `#/offline`: what is kept on this device: how much, what is on its way, and the albums. */
 export function OfflineView() {
   const kept = useKept()
   const { notify } = useApp()
@@ -38,18 +38,23 @@ export function OfflineView() {
     <section>
       <header className={lib.pageHead}>
         <div>
-          <h1 className={lib.pageTitle}>offline</h1>
+          <h1 className={lib.pageTitle}>downloads</h1>
           <p className={lib.pageSub}>{songs.length ? `${plural(songs.length, 'song')} · ${formatBytes(bytes)} on this device` : 'music that plays without a connection'}</p>
         </div>
         {songs.length > 0 && (
-          <button className="btn btn-primary" onClick={() => playSongs(shuffled(songs.map((x) => x.song)))}>
-            <I.Shuffle /> shuffle all
-          </button>
+          <div className={lib.headActions}>
+            <a className="btn" href={href('songs') + '?downloaded=1'}>
+              <I.Songs /> songs
+            </a>
+            <button className="btn btn-primary" onClick={() => playSongs(shuffled(songs.map((x) => x.song)))}>
+              <I.Shuffle /> shuffle all
+            </button>
+          </div>
         )}
       </header>
 
       {!canKeep() ? (
-        <p>keeping music needs a secure address: open the app over https.</p>
+        <p>downloads need a secure address: open the app over https.</p>
       ) : (
         <>
           {busy && (
@@ -69,7 +74,7 @@ export function OfflineView() {
               </span>
               <span>
                 liked songs
-                <small>{liked.on ? (liked.all ? `${plural(liked.here, 'song')}, and each new one` : `${liked.here} of ${liked.total} here`) : 'keep them here too, and each new one you like'}</small>
+                <small>{liked.on ? (liked.all ? `${plural(liked.here, 'song')}, and each new one` : `${liked.here} of ${liked.total} here`) : 'download them, and each new one you like'}</small>
               </span>
             </a>
             <KeepButton of="liked" />
@@ -82,7 +87,8 @@ export function OfflineView() {
           )}
           {!chosen.length && (
             <p className={s.empty}>
-              no albums here yet. the <I.Keep /> on an album keeps it on this device: for a train, a plane, or a cellar.
+              no albums here yet. the <I.Keep /> on an album downloads it: for a train, a plane, or a cellar.{' '}
+              <a href={href('albums')}>find one</a>
             </p>
           )}
           {any && (
@@ -92,7 +98,7 @@ export function OfflineView() {
                 onClick={() => {
                   const { pins } = kept
                   unpinAll()
-                  notify('nothing is kept offline now', 'info', {
+                  notify('removed all downloads', 'info', {
                     action: {
                       label: 'undo',
                       run: () => {
@@ -103,7 +109,7 @@ export function OfflineView() {
                   })
                 }}
               >
-                remove everything
+                remove all downloads
               </button>
               {!online && missing && <span>what is missing comes when the connection does.</span>}
             </p>

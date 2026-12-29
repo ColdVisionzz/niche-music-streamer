@@ -4,6 +4,7 @@ import type { Wish } from '../api/niche'
 import { useIsAdmin } from '../lib/admin'
 import { loadedAlbum, useLibrary } from '../lib/library'
 import { matchLibrary } from '../lib/matchLibrary'
+import { forgetWishes } from '../lib/wishes'
 import { useMenu } from '../lib/useMenu'
 import { href, setQuery, useQuery } from '../lib/router'
 import { cx, plural } from '../lib/format'
@@ -36,6 +37,7 @@ function savedOrder(): Order {
  * Anyone posts and votes; admins lock a request as added or declined.
  */
 export function WishlistView() {
+  useEffect(() => forgetWishes, [])
   const { client, niche, notify } = useApp()
   const me = client.credentials.username.toLowerCase()
   const isAdmin = useIsAdmin()
