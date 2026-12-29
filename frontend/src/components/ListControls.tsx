@@ -84,6 +84,11 @@ export function ListControls<K extends string>({ what, orders, sort, reverse, on
   const chosen = choices.filter((c) => c.chosen !== undefined)
   const inPanel = toggles.filter((t) => !t.quick)
   const count = chosen.length + text.length + toggles.filter((t) => t.on).length
+  // What is pressed to remove a filter goes with it: the keyboard goes back to the button, not to the top of the page.
+  const away = (clear: () => void) => () => {
+    clear()
+    document.getElementById(id + 'open')?.focus({ preventScroll: true })
+  }
   const labelOf = (c: Choice) => c.facets.find((f) => f.key === c.chosen)?.label ?? String(c.chosen)
   return (
     <div
@@ -100,6 +105,7 @@ export function ListControls<K extends string>({ what, orders, sort, reverse, on
         <div className={lib.toolbarChips}>
           <button id={id + 'open'} className={cx('chip', s.open)} aria-expanded={open} aria-controls={id} onClick={() => onOpen(!open)}>
             <I.Sort /> sort &amp; filter
+            {count > 0 && <span className={s.on} aria-label={`${count} on`}>{count}</span>}
             <span className={s.caret}>
               <I.Down />
             </span>
@@ -119,15 +125,15 @@ export function ListControls<K extends string>({ what, orders, sort, reverse, on
             .map((t) => (
               <ToggleChip key={t.key} of={t} />
             ))}
-          {inPanel.map((t) => t.on && <Chosen key={t.key} label={t.label} onClear={t.onToggle} />)}
+          {inPanel.map((t) => t.on && <Chosen key={t.key} label={t.label} onClear={away(t.onToggle)} />)}
           {chosen.map((c) => (
-            <Chosen key={c.name} label={labelOf(c)} onClear={() => c.onChoose('')} />
+            <Chosen key={c.name} label={labelOf(c)} onClear={away(() => c.onChoose(''))} />
           ))}
           {text.map((t) => (
-            <Chosen key={t.label} {...t} />
+            <Chosen key={t.label} label={t.label} onClear={away(t.onClear)} />
           ))}
           {count > 1 && (
-            <button className="link-button" onClick={onClear}>
+            <button className="link-button" onClick={away(onClear)}>
               clear all
             </button>
           )}

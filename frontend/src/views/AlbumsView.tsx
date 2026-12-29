@@ -10,6 +10,7 @@ import { useApp } from '../AppContext'
 import { ALBUM_SORTS, parseSort, sortAlbums, type AlbumSort } from '../lib/sort'
 import { facetAlbums, parseAlbumFilter } from '../lib/facets'
 import { useKeptAlbums } from '../lib/offline'
+import { useSame } from '../lib/useSame'
 import { useScenes } from '../lib/useScenes'
 import { navigate, setQuery, useQuery } from '../lib/router'
 import { openRandomAlbum } from '../lib/randomAlbum'
@@ -27,7 +28,6 @@ import shell from '../components/Shell.module.css'
 
 const AZ: [string, string] = ['a–z', 'z–a']
 const ORDERS: Record<AlbumSort, Omit<Order<AlbumSort>, 'key'>> = {
-  picks: { label: 'staff picks', ways: ['latest first', 'earliest first'] },
   artist: { label: 'album artist', ways: AZ },
   played: { label: 'plays', ways: ['most first', 'fewest first'] },
   rating: { label: 'rating', ways: ['best first', 'worst first'] },
@@ -81,19 +81,17 @@ export function AlbumsView() {
   // Ratings are a dependency only for the modes that use them, so rating an album elsewhere
   // doesn't reshuffle Random. Rating an album drops it from Unlistened at once.
   const ratingsDep = byRating ? ratings.albums : undefined
-  const picksDep = sort === 'picks' ? picks.albums : undefined
   const sorted = useMemo(() => {
     if (!library.albums) return undefined
-    if (sort === 'played') return plays && sortAlbums(library.albums, sort, plays.counts, undefined, undefined, reverse)
-    if (sort === 'picks') return picksDep && sortAlbums(library.albums, sort, undefined, undefined, new Map(Object.entries(picksDep).map(([id, e]) => [id, e.at])), reverse)
-    if (!byRating) return sortAlbums(library.albums, sort, undefined, undefined, undefined, reverse)
+    if (sort === 'played') return plays && sortAlbums(library.albums, sort, plays.counts, undefined, reverse)
+    if (!byRating) return sortAlbums(library.albums, sort, undefined, undefined, reverse)
     if (!ratingsDep) return undefined
     const stars = new Map(Object.entries(ratingsDep).map(([id, e]) => [id, e.rating]))
-    return sortAlbums(library.albums, sort, undefined, stars, undefined, reverse)
-  }, [library.albums, sort, reverse, byRating, ratingsDep, picksDep, plays])
+    return sortAlbums(library.albums, sort, undefined, stars, reverse)
+  }, [library.albums, sort, reverse, byRating, ratingsDep, plays])
   const later = laterStore.use()
-  const error = library.error ?? (onShelf && !later.albums ? later.error : undefined) ?? (byRating ? ratings.error : sort === 'picks' ? picks.error : undefined)
-  const retry = () => (library.error ? library.retry() : onShelf && !later.albums ? later.retry() : sort === 'picks' ? picks.retry() : ratings.retry())
+  const error = library.error ?? (onShelf && !later.albums ? later.error : undefined) ?? (byRating ? ratings.error : undefined)
+  const retry = () => (library.error ? library.retry() : onShelf && !later.albums ? later.retry() : ratings.retry())
   // The filter lives in the URL, so Back and a shared link keep it.
   const filter = parseAlbumFilter(params)
   const [open, setOpen] = useState(false)
@@ -120,6 +118,7 @@ export function AlbumsView() {
     () => (filter.scene && !scenes ? undefined : among && facetAlbums(among, { q: filter.q, genre: filter.genre, scene: filter.scene, decade: filter.decade }, scenes?.ofAlbum)),
     [among, filter.q, filter.genre, filter.scene, filter.decade, scenes],
   )
+  const drawn = useSame(faceted?.albums)
   const filtering = !!(onShelf || downloaded || filter.q.trim() || filter.genre || filter.scene || filter.decade !== undefined)
   const shown = !!sorted?.length
   useEffect(() => {
@@ -169,7 +168,7 @@ export function AlbumsView() {
         ]}
         choices={[
           { name: 'decade', facets: faceted?.decades ?? [], chosen: filter.decade, onChoose: (v) => set('decade', v) },
-          { name: 'scene', facets: faceted?.scenes ?? [], chosen: filter.scene || undefined, waiting: !scenes, onChoose: (v) => set('scene', v) },
+          { name: 'scene', facets: faceted?.scenes ?? [], chosen: filter.scene || undefined, waiting: !scenes && !library.error, onChoose: (v) => set('scene', v) },
         ]}
         text={[...(filter.q.trim() ? [{ label: `“${filter.q.trim()}”`, onClear: () => set('q', '') }] : []), ...(filter.genre ? [{ label: filter.genre, onClear: () => set('genre', '') }] : [])]}
         open={open}
@@ -185,7 +184,7 @@ export function AlbumsView() {
         </p>
       )}
       {/* Keyed: a new sort draws its grid afresh, in chunks; a new filter keeps it. */}
-      {faceted && faceted.albums.length > 0 && <AlbumGrid key={sort + reverse} albums={faceted.albums} />}
+      {!!drawn?.length && <AlbumGrid key={sort + reverse} albums={drawn} />}
       {faceted && !faceted.albums.length && sorted?.length && filtering ? (
         <div className={s.status}>
           <p>
@@ -201,7 +200,7 @@ export function AlbumsView() {
         error={faceted ? undefined : error}
         onRetry={retry}
         loading={!faceted && !error}
-        empty={sorted && !sorted.length ? (sort === 'unlistened' ? 'nothing left: every album with 2 or more tracks has a rating.' : sort === 'picks' ? 'no staff picks yet. an admin can add one from any album page.' : 'no albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.') : undefined}
+        empty={sorted && !sorted.length ? (sort === 'unlistened' ? 'nothing left: every album with 2 or more tracks has a rating.' : 'no albums yet. Check that MUSIC_DIR points at your collection and the scan has finished.') : undefined}
       />
     </section>
   )

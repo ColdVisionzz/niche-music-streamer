@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Album, Song } from '../api/subsonic'
 import type { Wish } from '../api/niche'
-import { ago, freshInLibrary, homeRows, jumpBackIn, onThisDay, rediscover, resolvePlays, started, unfinished, unheard, wishNews, type AlbumPlay } from './home'
+import { ago, freshInLibrary, homeRows, jumpBackIn, onThisDay, rediscover, resolvePlays, staffPicks, started, unfinished, unheard, wishNews, type AlbumPlay } from './home'
 
 // Local noon, so the tests pass in any time zone.
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime() / 1000
@@ -72,9 +72,19 @@ describe('home rows', () => {
   })
 
   it('an empty play log leaves only the rows that need none', () => {
-    const rows = homeRows([], [album('a', { created: '2026-12-08T00:00:00Z' })], {}, { a: { at: '2026-12-01' } }, NOW, [])
-    expect(rows.map((r) => r.key)).toEqual(['fresh', 'picks'])
-    expect(homeRows([], [album('a', { created: '2026-12-08T00:00:00Z' })], {}, { a: { at: '2026-12-01' } }, NOW, [], 1).map((r) => r.key)).toEqual(['fresh'])
+    const rows = homeRows([], [album('a', { created: '2026-12-08T00:00:00Z' })], {}, NOW, [])
+    expect(rows.map((r) => r.key)).toEqual(['fresh'])
+    expect(homeRows([], [album('a', { created: '2026-12-08T00:00:00Z' })], {}, NOW, [], 0)).toEqual([])
+  })
+
+  it('staff picks: latest first, played since they were picked last, gone from the library not at all', () => {
+    const day = (n: number) => ({ at: new Date((NOW - n * 86400) * 1000).toISOString() })
+    const plays = [play('a', NOW - 60), play('b', NOW - 9 * 86400)]
+    expect(staffPicks({ a: day(1), b: day(5), c: day(3), gone: day(2) }, plays, byId, NOW).map((i) => [i.album.id, i.note])).toEqual([
+      ['c', 'new to you · 3 days ago'],
+      ['b', '5 days ago'],
+      ['a', 'yesterday'],
+    ])
   })
 
   it('ago', () => {

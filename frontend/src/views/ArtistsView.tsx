@@ -87,7 +87,7 @@ export function ArtistsView() {
         sort={sort}
         reverse={reverse}
         onOrder={choose}
-        choices={[{ name: 'scene', facets: list?.scenes ?? [], chosen: scene || undefined, waiting: !scenes, onChoose: (v) => set('scene', v, true) }]}
+        choices={[{ name: 'scene', facets: list?.scenes ?? [], chosen: scene || undefined, waiting: !scenes && !error, onChoose: (v) => set('scene', v, true) }]}
         text={genre ? [{ label: genre, onClear: () => set('genre', '', true) }] : []}
         open={open}
         onOpen={setOpen}

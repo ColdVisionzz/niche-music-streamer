@@ -1,5 +1,5 @@
 // Staff picks: albums an admin chose to show off, in the sidecar's picks.json. Everyone sees them
-// (the "staff picks" mode on the albums page); only admins change them, from the album page.
+// (on home, and a pin beside them in every list of albums); only admins change them, from the album page.
 import type { Album } from '../api/subsonic'
 import type { PickEntry } from '../api/niche'
 import { useApp } from '../AppContext'

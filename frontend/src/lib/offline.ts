@@ -141,16 +141,17 @@ function hereByAlbum() {
   counted = { songs: state.songs, here }
   return here
 }
-/** Text, so that a list of many albums is drawn again only when something in it changed, not with every bit of a download. */
-const albumsNow = () => {
+/** Text, so that a list of many albums is drawn again only when an album in it changed, not with every song that comes in. */
+const albumsNow = (sizes?: Map<string, number>) => {
   const here = hereByAlbum()
   const pinned = new Set(state.pins.albums)
-  return [...new Set([...pinned, ...here.keys()])].map((id) => `${id} ${here.get(id) ?? 0} ${pinned.has(id) ? 1 : 0}`).join('\n')
+  return [...new Set([...pinned, ...here.keys()])].map((id) => `${id} ${pinned.has(id) ? 1 : 0} ${here.has(id) ? 1 : 0} ${here.get(id)! >= (sizes?.get(id) ?? Infinity) ? 1 : 0}`).join('\n')
 }
-/** Each album with something on this device: how many songs of it, and whether the album itself was chosen. */
-export function useKeptAlbums(): Map<string, { here: number; chosen: boolean }> {
-  const text = useSyncExternalStore(subscribe, albumsNow)
-  return useMemo(() => new Map(text ? text.split('\n').map((l) => l.split(' ')).map(([id, n, on]) => [id!, { here: Number(n), chosen: on === '1' }]) : []), [text])
+/** Each album chosen or with something on this device: whether it was chosen, has any song here, and (of `albums`, which say how many they have) all of them. */
+export function useKeptAlbums(albums?: Album[]): Map<string, { chosen: boolean; some: boolean; all: boolean }> {
+  const sizes = useMemo(() => albums && new Map(albums.map((a) => [a.id, a.songCount])), [albums])
+  const text = useSyncExternalStore(subscribe, () => albumsNow(sizes))
+  return useMemo(() => new Map(text ? text.split('\n').map((l) => l.split(' ')).map(([id, chosen, some, all]) => [id!, { chosen: chosen === '1', some: some === '1', all: all === '1' }]) : []), [text])
 }
 export const isKept = (id: string) => id in state.songs
 

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useApp } from '../AppContext'
 import { useBlends } from '../lib/blends'
 import { plural } from '../lib/format'
-import { dayOf, ROUNDS, savedGuess, total } from '../lib/guess'
+import { dayOf, ROUNDS, savedGuess } from '../lib/guess'
 import { href } from '../lib/router'
 import { useWishes } from '../lib/wishes'
 import * as I from './Icons'
@@ -29,7 +29,7 @@ export function Hub() {
           {asks.length ? `${asks[0]!.who} asks you` : on.length ? `you + ${on.map((b) => b.who).join(', ')}` : 'one mix of two tastes'}
         </Tile>
         <Tile to="guess" icon={<I.Guess />} name="guess" news={!today?.result}>
-          {today?.result ? `${today.result.score} points today` : today?.answers.length ? `${today.answers.length} of ${ROUNDS} · ${total(today.answers)} points` : `today’s ${ROUNDS} are waiting`}
+          {today?.result ? `${today.result.score} points today` : `today’s ${ROUNDS} are waiting`}
         </Tile>
         <Tile to="wishlist" icon={<I.Wishlist />} name="wishlist">
           {open ? plural(open, 'open request') : 'ask for an album'}

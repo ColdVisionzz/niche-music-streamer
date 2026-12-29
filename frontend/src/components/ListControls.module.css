@@ -8,6 +8,17 @@
 .open {
   font-weight: 700;
 }
+/* How many filters are on: on a phone their chips can be off to the side. */
+.on {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  text-align: center;
+}
 .caret {
   display: grid;
   transition: rotate var(--t);

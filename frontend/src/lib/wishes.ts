@@ -14,6 +14,9 @@ function load(niche: NicheClient) {
   return cache.wishes
 }
 
+/** The wishlist page changed it, or may have: home asks again. */
+export const forgetWishes = () => void (cache = undefined)
+
 /** The wishlist as home needs it; undefined until it is here, or when it can't be had. */
 export function useWishes(): Wish[] | undefined {
   const { niche } = useApp()

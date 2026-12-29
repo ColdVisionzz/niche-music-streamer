@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { Song } from '../api/subsonic'
 import { useAllSongs } from '../lib/songs'
 import { setQuery as setUrlQuery, useQuery } from '../lib/router'
@@ -13,6 +13,7 @@ import { usePlayer } from '../player/PlayerContext'
 import { TrackList } from '../components/TrackList'
 import { ListControls, useOrder, type Order } from '../components/ListControls'
 import { useKeptSongs } from '../lib/offline'
+import { useSame } from '../lib/useSame'
 import { useScenes } from '../lib/useScenes'
 import { Status } from '../components/Status'
 import * as I from '../components/Icons'
@@ -57,7 +58,7 @@ export function SongsView() {
   const { songs, error, retry } = useAllSongs()
   const stats = useTrackStats()
   const plays = useMemo(() => stats && ((x: Song) => stats(x).plays), [stats])
-  const { albums } = useLibrary()
+  const { albums, error: noAlbums } = useLibrary()
   const byId = useMemo(() => new Map(albums?.map((a) => [a.id, a])), [albums])
   // Title and added order need no counts; the other modes wait for them rather than jump once they load.
   const countless = by === 'title' || by === 'added' || by === 'liked'
@@ -78,7 +79,7 @@ export function SongsView() {
     [found, filter.genre, filter.scene, filter.decade, filter.heard, byId, stats, scenes],
   )
   // A chosen "heard" waits for the plays, and a scene for the scenes, rather than say that nothing matches.
-  const list = (filter.heard && !stats) || (filter.scene && !scenes) ? undefined : faceted?.songs
+  const list = useSame((filter.heard && !stats) || (filter.scene && !scenes) ? undefined : faceted?.songs)
   const filtering = !!(q || liked || downloaded || filter.genre || filter.scene || filter.decade !== undefined || filter.heard)
   function set(key: string, value: string, push: boolean) {
     const next = new URLSearchParams(params)
@@ -118,7 +119,7 @@ export function SongsView() {
         choices={[
           { name: 'heard', facets: faceted?.heard ?? [], chosen: filter.heard, onChoose: (v) => set('heard', v, true) },
           { name: 'decade', facets: faceted?.decades ?? [], chosen: filter.decade, onChoose: (v) => set('decade', v, true) },
-          { name: 'scene', facets: faceted?.scenes ?? [], chosen: filter.scene || undefined, waiting: !scenes, onChoose: (v) => set('scene', v, true) },
+          { name: 'scene', facets: faceted?.scenes ?? [], chosen: filter.scene || undefined, waiting: !scenes && !noAlbums, onChoose: (v) => set('scene', v, true) },
         ]}
         text={filter.genre ? [{ label: filter.genre, onClear: () => set('genre', '', true) }] : []}
         open={open}
@@ -143,7 +144,7 @@ export function SongsView() {
 
 const STEP = 200 // rows rendered at a time: several thousand at once would be slow
 
-function SongRows({ songs }: { songs: Song[] }) {
+const SongRows = memo(function SongRows({ songs }: { songs: Song[] }) {
   const [shown, setShown] = useState(STEP)
   const sentinel = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -161,4 +162,4 @@ function SongRows({ songs }: { songs: Song[] }) {
       <div ref={sentinel} />
     </>
   )
-}
+})

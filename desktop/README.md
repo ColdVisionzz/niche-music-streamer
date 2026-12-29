@@ -5,7 +5,7 @@ The web app in a window of its own, with a player written in Rust behind it. The
 - **Gapless for every format**, FLAC, Opus and M4A too, not only MP3 as in a browser. The equalizer, the spectrum and `>speed` run in the app as well.
 - **Media keys** and the system's own controls: MPRIS on Linux (`playerctl`, the widgets of KDE and GNOME), the media flyout on Windows, Now Playing on a Mac.
 - **A tray icon.** Closing the window while music plays leaves it playing; the icon, or starting niche again, brings the window back. When nothing plays, closing quits.
-- **Offline over plain `http://` too**: the ↓ on an album, or beside **liked**, keeps the songs on this computer.
+- **Offline over plain `http://` too**: the ↓ on an album, or for your liked songs on the songs page, keeps the songs on this computer.
 - It opens at once, with or without a connection, and you stay signed in.
 
 ## Install

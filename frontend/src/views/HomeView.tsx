@@ -11,7 +11,6 @@ import type { Scrobble } from '../lib/stats'
 import type { Taste } from '../lib/taste'
 import { countsFor } from '../lib/playcounts'
 import { ratingsStore } from '../lib/ratings'
-import { picksStore } from '../lib/picks'
 import { useIsAdmin } from '../lib/admin'
 import { useHearts } from '../lib/hearts'
 import { canKeep, useKeptSongs } from '../lib/offline'
@@ -37,6 +36,7 @@ import { ForLater } from '../components/Later'
 import { NotedLately } from '../components/Notes'
 import { Hub } from '../components/Hub'
 import { Sent } from '../components/Send'
+import { StaffPicks } from '../components/StaffPicks'
 import { Starter } from '../components/Starter'
 import { Tip } from '../components/Tip'
 import s from './Home.module.css'
@@ -77,7 +77,6 @@ export function HomeView() {
   // listeners aren't shown albums they never heard.
   const isAdmin = useIsAdmin()
   const ratings = ratingsStore.use()
-  const picks = picksStore.use()
   const [now] = useState(() => Date.now() / 1000)
   // Until the history answers (from IndexedDB, usually at once), draw nothing rather than rows that jump.
   const ready = !!library.albums && !!(log || history.error)
@@ -92,8 +91,8 @@ export function HomeView() {
   }, [ready, log, library.albums, now])
   const left = useUnfinished(later ? plays : undefined, library.albums, now)
   const rows = useMemo(
-    () => plays && homeRows(plays, library.albums!, (isAdmin && ratings.albums) || {}, picks.albums ?? {}, now, left, later ? Infinity : 1),
-    [plays, library.albums, isAdmin, ratings.albums, picks.albums, now, left, later],
+    () => plays && homeRows(plays, library.albums!, (isAdmin && ratings.albums) || {}, now, left, later ? Infinity : 1),
+    [plays, library.albums, isAdmin, ratings.albums, now, left, later],
   )
 
   const day = dayNumber(new Date(now * 1000))
@@ -132,7 +131,8 @@ export function HomeView() {
       <BlendAsks />
       <Sent />
       {!phone && tip}
-      {socialAt < 0 && ready && <Hub />}
+      {socialAt < 0 && plays && <StaffPicks plays={plays} now={now} />}
+      {socialAt < 0 && (ready || library.error) && <Hub />}
       {socialAt < 0 && social}
       {phone && socialAt < 0 && tip}
       {mixesAt < 0 && later && <ForLater plays={plays} />}
@@ -141,6 +141,7 @@ export function HomeView() {
       {rows?.slice(0, later ? undefined : mixesAt + 1).map((row, i) => (
         <Fragment key={row.key}>
           <AlbumStrip id={`home-${row.key}`} label={row.label} how={HOW[row.key]} items={row.key === 'recent' ? jumpBack : row.items} eager={EAGER} />
+          {i === socialAt && plays && <StaffPicks plays={plays} now={now} />}
           {i === socialAt && <Hub />}
           {i === socialAt && phone && social}
           {i === socialAt && phone && tip}

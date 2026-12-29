@@ -34,7 +34,7 @@ type Listened = Snapshot & { at: string }
 const listened = new JsonFile<AlbumFile<Listened>>(join(DATA, 'listened.json'), emptyAlbumFile)
 type Rating = Snapshot & { rating: number; at: string }
 const ratings = new JsonFile<AlbumFile<Rating>>(join(DATA, 'ratings.json'), emptyAlbumFile)
-// Staff picks: albums admins chose to show off on the albums page. Anyone reads; changes are admin-only (needsAdmin).
+// Staff picks: albums admins chose to show off on home. Anyone reads; changes are admin-only (needsAdmin).
 type Picked = Snapshot & { at: string }
 const picks = new JsonFile<AlbumFile<Picked>>(join(DATA, 'picks.json'), emptyAlbumFile)
 const placeholders = new JsonFile<PlaceholderFile>(join(DATA, 'placeholders.json'), emptyPlaceholders)

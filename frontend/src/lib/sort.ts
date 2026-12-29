@@ -2,7 +2,7 @@ import type { Album, Song } from '../api/subsonic'
 import { isRatable } from './ratings'
 
 /** The album sort modes, in the order the sort control shows them. */
-export const ALBUM_SORTS = ['picks', 'artist', 'played', 'rating', 'unlistened', 'random', 'year', 'newest', 'title'] as const
+export const ALBUM_SORTS = ['artist', 'played', 'rating', 'unlistened', 'random', 'year', 'newest', 'title'] as const
 export type AlbumSort = (typeof ALBUM_SORTS)[number]
 
 // Values saved by earlier versions, which used the Subsonic list types as keys.
@@ -52,16 +52,15 @@ const byArtist = (a: Album, b: Album) => collator.compare(artistName(a), artistN
  * a missing or 0 rating is unrated. `unlistened` keeps only the unrated albums, in album-artist order.
  * Singles can't be rated (isRatable): `rating` puts them last, after the unrated albums, and
  * `unlistened` leaves them out, since they could never leave it. `year` is release date, latest
- * first; undated albums go last. `picks` keeps only the albums in `picked` (album id -> ISO time
- * picked), latest pick first. `reverse` turns the order round, but not what has no place in it:
+ * first; undated albums go last. `reverse` turns the order round, but not what has no place in it:
  * the undated and the unrated stay last, and an artist's albums stay in the order they came out.
  */
-export function sortAlbums(albums: Album[], sort: AlbumSort, plays?: Map<string, number>, ratings?: Map<string, number>, picked?: Map<string, string>, reverse = false): Album[] {
+export function sortAlbums(albums: Album[], sort: AlbumSort, plays?: Map<string, number>, ratings?: Map<string, number>, reverse = false): Album[] {
   const count = (a: Album) => (plays ? (plays.get(a.id) ?? 0) : (a.playCount ?? 0))
   const stars = (a: Album) => (isRatable(a) ? (ratings?.get(a.id) ?? 0) : -1)
   if (sort === 'random') return shuffled(albums)
   const way = reverse ? -1 : 1
-  const among = sort === 'picks' ? albums.filter((a) => picked?.has(a.id)) : sort === 'unlistened' ? albums.filter((a) => stars(a) === 0) : [...albums]
+  const among = sort === 'unlistened' ? albums.filter((a) => stars(a) === 0) : [...albums]
   const name = (a: Album, b: Album) => collator.compare(artistName(a), artistName(b))
   const inArtist = (a: Album, b: Album) => byDate(a, b) || byTitle(a, b)
   type Compare = (a: Album, b: Album) => number
@@ -69,7 +68,6 @@ export function sortAlbums(albums: Album[], sort: AlbumSort, plays?: Map<string,
   const orders: Record<Exclude<AlbumSort, 'random'>, [Compare, Compare, ((a: Album) => number)?]> = {
     artist: [name, inArtist],
     unlistened: [name, inArtist],
-    picks: [(a, b) => picked!.get(b.id)!.localeCompare(picked!.get(a.id)!), byArtist],
     played: [(a, b) => count(b) - count(a), byArtist],
     rating: [(a, b) => stars(b) - stars(a), byArtist, (a) => (stars(a) > 0 ? 0 : 1 - stars(a))],
     year: [(a, b) => releaseKey(b).localeCompare(releaseKey(a)), byArtist, (a) => (releaseKey(a) ? 0 : 1)],
