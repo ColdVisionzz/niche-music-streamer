@@ -3,7 +3,9 @@ import type { Album } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
-import { formatPlays } from '../lib/format'
+import { cx, formatPlays } from '../lib/format'
+import { useKeptAlbums } from '../lib/offline'
+import { useOnline } from '../lib/online'
 import { isRatable, ratingsStore } from '../lib/ratings'
 import { useLibrary, usePeople, warmFirst } from '../lib/library'
 import { useAlbumPlays } from '../lib/playcounts'
@@ -12,6 +14,7 @@ import { useLongPress } from '../lib/useLongPress'
 import { useRovingGrid } from '../lib/useRovingGrid'
 import { Cover, coverPx, GRID_COVER } from './Cover'
 import * as I from './Icons'
+import { KeptMark } from './Keep'
 import { attachGridLight } from './gridLight'
 import s from './Library.module.css'
 
@@ -37,6 +40,8 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
   const ratings = ratingsStore.use()
   const plays = useAlbumPlays(useLibrary().albums)
   const people = usePeople()
+  const kept = useKeptAlbums()
+  const online = useOnline()
   const wrap = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLUListElement>(null)
   const behind = useRef<HTMLCanvasElement>(null)
@@ -57,8 +62,11 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
     return attachGridLight(wrap.current!, grid.current!, behind.current!, over.current!, themeOf)
   }, [ids, client])
 
+  /** Chosen, and all of it here. */
+  const isHere = (a: Album) => !!kept.get(a.id)?.chosen && kept.get(a.id)!.here >= a.songCount
   const sub = (a: Album) => (
     <span className={s.cardSub}>
+      {isHere(a) && <KeptMark />}
       {showArtist ? people.line(a) : a.year}
       {showArtist && a.year ? <span className={s.faint}> · {a.year}</span> : null}
     </span>
@@ -94,7 +102,7 @@ export function AlbumGrid({ albums, showArtist = true }: { albums: Album[]; show
       <canvas ref={over} className={s.lightOver} aria-hidden="true" />
       <ul ref={grid} className={s.grid} {...press} {...rove}>
         {cards.map((a, i) => (
-          <li key={a.id} className={s.card} data-id={a.id} data-cover={a.coverArt}>
+          <li key={a.id} className={cx(s.card, !online && !kept.get(a.id)?.here && s.away)} data-id={a.id} data-cover={a.coverArt}>
             <div className={s.cardArt}>
               <a href={href('album', a.id)} tabIndex={-1} aria-hidden="true">
                 <Cover id={a.coverArt} size={GRID_COVER} eager={i < EAGER} />

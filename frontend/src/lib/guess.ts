@@ -82,6 +82,27 @@ export interface Answer {
   pick: string
   points: number
 }
+
+/** The day's game on this device: a reload goes on with it, and a result the server missed is sent again. */
+export interface SavedGuess {
+  day: string
+  answers: Answer[]
+  /** The songs, to notice when the library has changed under it. */
+  songs: string[]
+  /** Played to the end. */
+  result?: { score: number; marks: string }
+  sent?: boolean
+}
+export const guessKey = (user: string) => `niche.guess.${user.toLowerCase()}`
+export function savedGuess(user: string): SavedGuess | undefined {
+  try {
+    const had = JSON.parse(localStorage.getItem(guessKey(user)) ?? 'null') as SavedGuess | null
+    return had && typeof had.day === 'string' && Array.isArray(had.answers) && Array.isArray(had.songs) ? had : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export const total = (answers: Answer[]) => answers.reduce((n, a) => n + a.points, 0)
 export const marksOf = (rs: Round[], answers: Answer[]) => answers.map((a, i) => (a.pick === rs[i]?.song.id ? '1' : '0')).join('')
 export const blocks = (marks: string) => [...marks].map((m) => (m === '1' ? '■' : '□')).join('')

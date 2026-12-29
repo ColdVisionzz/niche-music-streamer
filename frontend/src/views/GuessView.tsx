@@ -11,7 +11,7 @@ import { Status } from '../components/Status'
 import { copy } from '../components/TrackActions'
 import { TrackList } from '../components/TrackList'
 import { cx, plural } from '../lib/format'
-import { blocks, CLIP, dayOf, marksOf, points, rounds, standings, total, type Answer, type Round } from '../lib/guess'
+import { blocks, CLIP, dayOf, marksOf, guessKey, points, rounds, savedGuess, standings, total, type Answer, type Round, type SavedGuess } from '../lib/guess'
 import { useLibrary } from '../lib/library'
 import { href } from '../lib/router'
 import { useAllSongs } from '../lib/songs'
@@ -27,28 +27,9 @@ interface Game {
   rounds: Round[]
   answers: Answer[]
 }
-/** The day's game on this device: a reload goes on with it, and a result the server missed is sent again. */
-interface Saved {
-  day: string
-  answers: Answer[]
-  /** The songs, to notice when the library has changed under it. */
-  songs: string[]
-  /** Played to the end. */
-  result?: { score: number; marks: string }
-  sent?: boolean
-}
-const keyOf = (user: string) => `niche.guess.${user.toLowerCase()}`
-function saved(user: string): Saved | undefined {
+function save(user: string, value: SavedGuess) {
   try {
-    const had = JSON.parse(localStorage.getItem(keyOf(user)) ?? 'null') as Saved | null
-    return had && typeof had.day === 'string' && Array.isArray(had.answers) && Array.isArray(had.songs) ? had : undefined
-  } catch {
-    return undefined
-  }
-}
-function save(user: string, value: Saved) {
-  try {
-    localStorage.setItem(keyOf(user), JSON.stringify(value))
+    localStorage.setItem(guessKey(user), JSON.stringify(value))
   } catch {
     /* storage full or blocked: this visit only */
   }
@@ -68,13 +49,13 @@ export function GuessView() {
   const heard = useMemo(() => songs?.filter((x) => x.playCount) ?? [], [songs])
   const mine = useMemo(() => new Set(heard.map((x) => x.artist)).size >= 10, [heard])
   const had = useMemo(() => {
-    const x = saved(user)
+    const x = savedGuess(user)
     return x?.day === day && daily && x.songs.join() === daily.map((r) => r.song.id).join() ? x : undefined
   }, [user, day, daily, game])
 
   // A result goes out when the game ends, and if that failed, the next time this page opens.
   const send = useCallback(async () => {
-    const x = saved(user)
+    const x = savedGuess(user)
     if (!x?.result || x.sent) return
     try {
       setScores(await niche.putGuess({ day: x.day, ...x.result }))
@@ -83,7 +64,7 @@ export function GuessView() {
       // A day too old for the server to take is over.
       if ((err as { code?: number }).code !== 400) return setFailed(true)
     }
-    if (saved(user)?.day === x.day) save(user, { ...x, sent: true })
+    if (savedGuess(user)?.day === x.day) save(user, { ...x, sent: true })
   }, [niche, user])
   useEffect(() => void send(), [send])
   // Open past midnight: the next day's songs.

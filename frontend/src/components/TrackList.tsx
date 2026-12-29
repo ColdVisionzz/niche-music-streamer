@@ -12,6 +12,7 @@ import { useLongPress } from '../lib/useLongPress'
 import { Credit, CreditLine } from './Credit'
 import { Cover } from './Cover'
 import * as I from './Icons'
+import { KeptMark } from './Keep'
 import s from './Library.module.css'
 
 /**
@@ -80,10 +81,16 @@ export function TrackList({ songs, queue = songs, numbered, stats, noArtist, tag
                   <Cover id={song.coverArt} albumId={song.albumId} size={40} className={s.trackArt} />
                 )}
                 {numbered ? (
-                  <span className={s.trackTitle}>{song.title}</span>
+                  <span className={s.trackTitle}>
+                    {song.title}
+                    {kept[song.id] && <KeptMark />}
+                  </span>
                 ) : (
                   <span className={s.trackText}>
-                    <span className={s.trackTitle}>{song.title}</span>
+                    <span className={s.trackTitle}>
+                      {song.title}
+                      {kept[song.id] && <KeptMark />}
+                    </span>
                     {/* Phones only, where the linked meta column is hidden; the sheet links instead. */}
                     <span className={s.trackSub}>{!noArtist && (
                         <>

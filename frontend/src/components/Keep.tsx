@@ -1,4 +1,5 @@
-// Keeping music on this device (lib/offline.ts): the ↓ on an album and on the liked songs, and `>keep offline`.
+// Downloads (lib/offline.ts): the ↓ on an album and on the liked songs, the mark on what is here, and `>download`.
+import type { CSSProperties } from 'react'
 import type { Album } from '../api/subsonic'
 import { useApp } from '../AppContext'
 import { commands } from '../lib/commands'
@@ -15,23 +16,25 @@ export function useKeep() {
   return (what: Album | 'liked', on: boolean) => {
     pin(what, on)
     const name = what === 'liked' ? 'your liked songs' : `“${what.name}”`
-    if (on) notify(`keeping ${name} on this device`)
-    else notify(`${name} no longer kept offline`, 'info', { action: { label: 'undo', run: () => pin(what, true) } })
+    if (on) notify(`downloading ${name}`)
+    else notify(`removed the download of ${name}`, 'info', { action: { label: 'undo', run: () => pin(what, true) } })
   }
 }
 
-/** The ↓: off, then a count while the songs come in, then lit. Nothing where the browser can't keep music (plain http). */
+/** The ↓: off, then a ring and a count while the songs come in, then full. Nothing where the browser can't keep music (plain http). */
 export function KeepButton({ of }: { of: Album | 'liked' }) {
   const kept = useKept()
   const keep = useKeep()
   const { songs } = useHearts()
   if (!canKeep()) return null
   const { on, here, total, all } = standing(kept, of, songs)
-  const label = !on ? 'keep offline' : all ? 'kept offline: remove from this device' : `keeping offline, ${here} of ${total}: stop`
+  const label = !on ? 'download' : all ? 'downloaded: remove from this device' : `downloading, ${here} of ${total}: stop`
+  const coming = kept.busy && (of === 'liked' ? songs && kept.busy.song.id in songs : kept.busy.song.albumId === of.id) ? kept.busy.part : 0
   return (
     <>
       <button className={cx('icon-button', on && 'is-on')} aria-pressed={on} aria-label={label} title={label} onClick={() => keep(of, !on)}>
-        <I.Keep filled={all} />
+        {on && !all && <span className={s.ring} style={{ '--part': total ? (here + coming) / total : 0 } as CSSProperties} aria-hidden="true" />}
+        {all ? <I.Kept /> : <I.Keep />}
       </button>
       {on && !all && (
         <span className={s.keeping}>
@@ -41,6 +44,13 @@ export function KeepButton({ of }: { of: Album | 'liked' }) {
     </>
   )
 }
+
+/** Beside a name in a list: it is on this device. */
+export const KeptMark = () => (
+  <span className={s.keptMark} role="img" aria-label="downloaded" title="downloaded">
+    <I.Kept />
+  </span>
+)
 
 /** A bar of characters, as a terminal draws one: [######----] */
 export function CharBar({ value, width = 24 }: { value: number; width?: number }) {
@@ -55,14 +65,14 @@ export function CharBar({ value, width = 24 }: { value: number; width?: number }
 
 commands.push({
   id: 'keep',
-  title: 'keep offline',
-  keywords: ['download', 'offline', 'save', 'device'],
+  title: 'download',
+  keywords: ['keep offline', 'offline', 'save', 'device'],
   run: ({ player: p, notify }) => {
     if (!canKeep()) return 'this needs https'
     const album = p.current && loadedAlbum(p.current.albumId)
-    if (!album) return 'nothing is playing: keeps the album that is'
+    if (!album) return 'nothing is playing: downloads the album that is'
     pin(album, true)
-    notify(`keeping “${album.name}” on this device`)
+    notify(`downloading “${album.name}”`)
   },
 })
-commands.push({ id: 'go-offline', title: 'go offline', keywords: ['downloads', 'device'], run: (c) => c.go('/offline') })
+commands.push({ id: 'go-offline', title: 'go downloads', keywords: ['offline', 'device', 'kept'], run: (c) => c.go('/offline') })

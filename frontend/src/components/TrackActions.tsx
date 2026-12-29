@@ -305,8 +305,8 @@ export function TrackActions({ of, onClose }: { of: ActionsFor; onClose: () => v
             </Item>
           ))}
           {album && canKeep() && (
-            <Item k="o" icon={<I.Keep filled={keptHere} />} onClick={() => (keep(album, !keptHere), close())}>
-              {keptHere ? 'remove from this device' : 'keep offline'}
+            <Item k="o" icon={keptHere ? <I.Kept /> : <I.Keep />} onClick={() => (keep(album, !keptHere), close())}>
+              {keptHere ? 'remove download' : 'download'}
             </Item>
           )}
           {albumId && later.ready && (

@@ -10,7 +10,7 @@ A self-hosted music player for your own collection. It is a custom web app and a
 | ![Artists: who you played lately, then the index](docs/screenshots/artists.png) | ![The equalizer over the live spectrum](docs/screenshots/equalizer.png) |
 | ![The map: the library's artists as a graph, linked by songs together and by how you play them](docs/screenshots/map.png) | ![Back then: a month of your history, and what was on](docs/screenshots/back-then.png) |
 | ![Listening stats](docs/screenshots/stats.png) | ![Guess: fifteen seconds of a song, four names](docs/screenshots/guess.png) |
-| ![Settings: the theme, sound, shortcuts and account, with offline, history and admin as tabs](docs/screenshots/settings.png) | ![Wrapped: the year as a full-screen story in the covers' colours](docs/screenshots/wrapped.png) |
+| ![Settings: the theme, sound, shortcuts and account, with history and admin as tabs](docs/screenshots/settings.png) | ![Wrapped: the year as a full-screen story in the covers' colours](docs/screenshots/wrapped.png) |
 
 <p align="center"><img src="docs/screenshots/phone-home.png" width="24%" alt="Home on a phone"> <img src="docs/screenshots/phone-now-playing.png" width="24%" alt="Now playing on a phone"></p>
 
@@ -42,14 +42,15 @@ Some things did not fit in Navidrome's API, such as half-star album ratings and 
 - **Loop and speed:** `[` and `]` repeat a stretch of the song; `>speed 0.8 tape` slows it down, pitch and all.
 - **Blend:** one mix from what two of you play, the same for both and new every day. Only once both say yes.
 - **Send music to someone here:** an album or a song with a few words waits on their home; you hear back when they have played it or answered.
-- **Offline**: keep albums and your liked songs on your phone or laptop. The app itself opens without a connection too, and installs to the home screen.
+- **Downloads:** albums and your liked songs on your phone or laptop, marked wherever they are listed and with a page of their own. The app itself opens without a connection too, and installs to the home screen.
 - **Android app**: the same screens as an APK. Downloads go on with the app closed, and the lock screen has the controls. [Download](https://github.com/ColdVisionzz/niche-music-streamer/releases/latest), or [build it](android/README.md).
 - **Desktop app** for Windows, macOS and Arch Linux: the same screens with a player in Rust behind them. Gapless for FLAC and every other format, media keys, a tray icon, and offline without HTTPS. [Download](https://github.com/ColdVisionzz/niche-music-streamer/releases/latest), or [build it](desktop/README.md).
 - **An equalizer** with ten bands, headphone profiles from AutoEq, and even loudness between songs.
+- **Sort and filter** albums, artists and songs from one button, in either direction, by decade and by the map's scenes.
 - **Search** that opens when you type, with filters such as `year:90s` and `genre:shoegaze`, and commands after `>`.
 - **Synced lyrics**, a sleep timer, a queue you can reorder, and a mini player.
 - **For friends:** separate accounts, "listening now", and album requests with votes.
-- **One settings page** for the theme, sound, shortcuts and account, with offline music and your history as tabs. Admins also get accounts, server health, library scans and the library check there.
+- **One settings page** for the theme, sound, shortcuts and account, with your history as a tab. Admins also get accounts, server health, library scans and the library check there.
 - **Right-click or hold** a song or album almost anywhere, the queue included, for everything you can do with it.
 - **Every screen:** phones either way up, laptops, wide and standing monitors. Phones and keyboards both work fully. See [Using the player](docs/usage.md).
 

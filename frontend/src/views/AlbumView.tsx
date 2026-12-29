@@ -111,6 +111,7 @@ export function AlbumView({ id }: { id: string }) {
         <button className="play-button" aria-label={`Play ${album.name}`} title="play · enter" onClick={() => playSongs(album.song)}>
           <I.Play />
         </button>
+        <KeepButton of={album} />
         {album.song[0] && (
           <button className="icon-button" aria-label="Start radio from this album" title="radio" onClick={() => startRadio({ name: album.name, songs: [album.song[0]!], albumIds: [album.id] })}>
             <I.Radio />
@@ -128,7 +129,6 @@ export function AlbumView({ id }: { id: string }) {
           </button>
         )}
         <LaterButton album={album} />
-        <KeepButton of={album} />
         <button className="icon-button" aria-label="More actions for this album" aria-haspopup="dialog" title="more" onClick={() => openAlbum(album)}>
           <I.More />
         </button>

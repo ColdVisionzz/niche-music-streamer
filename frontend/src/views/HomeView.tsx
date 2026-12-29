@@ -1,6 +1,5 @@
 import { Fragment, useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useApp } from '../AppContext'
-import type { NicheClient, Wish } from '../api/niche'
 import type { Album, Client, Song } from '../api/subsonic'
 import { usePlayer } from '../player/PlayerContext'
 import { href } from '../lib/router'
@@ -15,6 +14,8 @@ import { ratingsStore } from '../lib/ratings'
 import { picksStore } from '../lib/picks'
 import { useIsAdmin } from '../lib/admin'
 import { useHearts } from '../lib/hearts'
+import { canKeep, useKeptSongs } from '../lib/offline'
+import { useWishes } from '../lib/wishes'
 import { shuffled } from '../lib/sort'
 import { greeting, homeRows, lastWeek, resolvePlays, started, unfinished, unheard, wishNews, type AlbumPlay, type HomeItem } from '../lib/home'
 import { matchLibrary } from '../lib/matchLibrary'
@@ -34,6 +35,7 @@ import { BlendAsks } from '../components/Blend'
 import { lookForHandoff, pickUp } from '../components/Handoff'
 import { ForLater } from '../components/Later'
 import { NotedLately } from '../components/Notes'
+import { Hub } from '../components/Hub'
 import { Sent } from '../components/Send'
 import { Starter } from '../components/Starter'
 import { Tip } from '../components/Tip'
@@ -130,6 +132,7 @@ export function HomeView() {
       <BlendAsks />
       <Sent />
       {!phone && tip}
+      {socialAt < 0 && ready && <Hub />}
       {socialAt < 0 && social}
       {phone && socialAt < 0 && tip}
       {mixesAt < 0 && later && <ForLater plays={plays} />}
@@ -138,6 +141,7 @@ export function HomeView() {
       {rows?.slice(0, later ? undefined : mixesAt + 1).map((row, i) => (
         <Fragment key={row.key}>
           <AlbumStrip id={`home-${row.key}`} label={row.label} how={HOW[row.key]} items={row.key === 'recent' ? jumpBack : row.items} eager={EAGER} />
+          {i === socialAt && <Hub />}
           {i === socialAt && phone && social}
           {i === socialAt && phone && tip}
           {i === mixesAt && later && <ForLater plays={plays} />}
@@ -194,8 +198,8 @@ function useUnfinished(plays: AlbumPlay[] | undefined, albums: Album[] | undefin
 }
 
 /**
- * Shortcuts under the greeting (premium pass, Spotify's quick access): resume, liked songs and the
- * year's wrapped, then the latest albums to two rows of four on wide screens (three across hide
+ * Shortcuts under the greeting (premium pass, Spotify's quick access): resume, liked songs, downloads and
+ * the year's wrapped, then the latest albums to two rows of four on wide screens (three across hide
  * the last two); phones only round the shortcuts up to a pair, as "jump back in" comes right after.
  * Its own component, so the player's changes re-render the tiles and not the shelves.
  */
@@ -203,6 +207,7 @@ function Shortcuts({ recent, wrapYear, phone }: { recent: HomeItem[]; wrapYear?:
   const player = usePlayer()
   const { client, notify } = useApp()
   const liked = Object.values(useHearts().songs ?? {})
+  const downloads = Object.values(useKeptSongs())
   const tiles: ReactNode[] = []
   // The last session's track, until something plays.
   const song = player.current
@@ -246,6 +251,23 @@ function Shortcuts({ recent, wrapYear, phone }: { recent: HomeItem[]; wrapYear?:
         <button className={cx(s.tilePlay, s.tilePlayOn)} aria-label="Shuffle liked songs" title="shuffle" onClick={() => player.playSongs(shuffled(liked))}>
           <I.Shuffle />
         </button>
+      </li>,
+    )
+  // What plays without a connection. On a phone from the start, as the bar at the bottom has no room for it.
+  if (canKeep() && (downloads.length || phone))
+    tiles.push(
+      <li key="downloads" className={s.tile}>
+        <a className={s.tileLink} href={href('offline')}>
+          <span className={cx(s.tileArt, s.tileIcon)}>
+            <I.Keep />
+          </span>
+          <TileText name="downloads" sub={downloads.length ? plural(downloads.length, 'song') : 'music without a connection'} />
+        </a>
+        {downloads.length > 0 && (
+          <button className={cx(s.tilePlay, s.tilePlayOn)} aria-label="Shuffle downloads" title="shuffle" onClick={() => player.playSongs(shuffled(downloads.map((x) => x.song)))}>
+            <I.Shuffle />
+          </button>
+        )}
       </li>,
     )
   if (wrapYear)
@@ -322,17 +344,6 @@ function Unheard({ rows, plays, now, day }: { rows?: Scrobble[]; plays: AlbumPla
   )
 }
 
-// One wishlist fetch per sign-in: home only looks for news, the wishlist page loads its own.
-let wishCache: { niche: NicheClient; wishes: Promise<Wish[]> } | undefined
-function loadWishes(niche: NicheClient) {
-  if (wishCache?.niche !== niche) {
-    const wishes = niche.wishlist().then((r) => r.wishes)
-    wishCache = { niche, wishes }
-    wishes.catch(() => wishCache?.wishes === wishes && (wishCache = undefined)) // the next visit tries again
-  }
-  return wishCache.wishes
-}
-
 const SEEN = 'niche.wishSeen.'
 function savedSeen(user: string) {
   try {
@@ -368,16 +379,11 @@ function Social({ now, fold }: { now: number; fold: boolean }) {
 
 /** Your requests an admin marked added since the last ×, each linking to the album when the library has it. */
 function useRequestNews(now: number) {
-  const { client, niche } = useApp()
+  const { client } = useApp()
   const library = useLibrary()
   const user = client.credentials.username
-  const [wishes, setWishes] = useState<Wish[]>()
+  const wishes = useWishes()
   const [seen, setSeen] = useState(() => savedSeen(user))
-  useEffect(() => {
-    let live = true
-    loadWishes(niche).then((w) => live && setWishes(w), () => {})
-    return () => void (live = false)
-  }, [niche])
   const news = useMemo(() => (wishes ? wishNews(wishes, user, seen, now) : []), [wishes, user, seen, now])
   const albumOf = useMemo(() => {
     if (!news.length || !library.albums) return new Map<string, Album>()

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Album, Song } from '../api/subsonic'
-import { parseSongSort, parseSort, releaseKey, shuffled, sortAlbums, sortSongs } from './sort'
+import { parseSongSort, parseSort, releaseKey, shuffled, sortAlbums, sortSongs, splitOrder } from './sort'
 
 const al = (name: string, artist: string, extra: Partial<Album> = {}): Album => ({ id: `${artist}/${name}`, name, artist, artistId: artist, songCount: 2, duration: 1, ...extra })
 const names = (xs: Album[]) => xs.map((a) => a.name)
@@ -148,6 +148,32 @@ describe('sortAlbums', () => {
   it('unlistened: leaves singles out', () => {
     expect(names(sortAlbums(withSingles, 'unlistened', undefined, singleRated))).not.toContain('Single A')
     expect(sortAlbums(withSingles, 'unlistened')).toHaveLength(lib.length)
+  })
+})
+
+describe('the other way round', () => {
+  const back = (sort: Parameters<typeof sortAlbums>[1], ratings?: Map<string, number>) => names(sortAlbums(lib, sort, undefined, ratings, undefined, true))
+  it('album artist: Z–A, each artist still from their first record on', () => {
+    expect(back('artist')).toEqual(['WLFGRL', 'gemini', 'The Ugly Art', 'MRK90 MIX VOL 1', 'MG Ultra', 'Undated', 'High the Lonestarr Mixtape', 'Debut', 'Homogenic', 'Pet Sounds'])
+  })
+  it('year and added: earliest first, the undated still last', () => {
+    expect(back('year').slice(0, 2)).toEqual(['Pet Sounds', 'Debut'])
+    expect(back('year').at(-1)).toBe('Undated')
+    expect(back('newest').slice(0, 4)).toEqual(['Homogenic', 'MG Ultra', 'WLFGRL', 'Debut'])
+  })
+  it('rating: worst first, the unrated still last', () => {
+    expect(back('rating', new Map([['Björk/Debut', 5], ['Hi-C/High the Lonestarr Mixtape', 1.5]])).slice(0, 2)).toEqual(['High the Lonestarr Mixtape', 'Debut'])
+  })
+  it('songs: earliest added first, the undated still last', () => {
+    const song = (title: string, created?: string): Song => ({ id: title, title, artist: 'x', album: 'y', albumId: 'z', duration: 1, created })
+    const list = [song('new', '2026-02-01'), song('none'), song('old', '2020-01-01')]
+    expect(sortSongs(list, 'added', () => 0, true).map((s) => s.title)).toEqual(['old', 'new', 'none'])
+    expect(sortSongs(list, 'title', () => 0, true).map((s) => s.title)).toEqual(['old', 'none', 'new'])
+  })
+  it('is saved with the order', () => {
+    expect(splitOrder('year!')).toEqual({ key: 'year', reverse: true })
+    expect(splitOrder('year')).toEqual({ key: 'year', reverse: false })
+    expect(splitOrder(null)).toEqual({ key: null, reverse: false })
   })
 })
 

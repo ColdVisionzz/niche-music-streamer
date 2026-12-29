@@ -13,6 +13,9 @@ export function parseSort(saved: string | null): AlbumSort {
   return ALBUM_SORTS.find((key) => key === saved) ?? OLD_SORTS[saved ?? ''] ?? 'artist'
 }
 
+/** A saved order, "year" or, the other way round, "year!". */
+export const splitOrder = (saved: string | null) => ({ key: saved && saved.replace(/!$/, ''), reverse: !!saved?.endsWith('!') })
+
 const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
 
 /**
@@ -50,23 +53,31 @@ const byArtist = (a: Album, b: Album) => collator.compare(artistName(a), artistN
  * Singles can't be rated (isRatable): `rating` puts them last, after the unrated albums, and
  * `unlistened` leaves them out, since they could never leave it. `year` is release date, latest
  * first; undated albums go last. `picks` keeps only the albums in `picked` (album id -> ISO time
- * picked), latest pick first.
+ * picked), latest pick first. `reverse` turns the order round, but not what has no place in it:
+ * the undated and the unrated stay last, and an artist's albums stay in the order they came out.
  */
-export function sortAlbums(albums: Album[], sort: AlbumSort, plays?: Map<string, number>, ratings?: Map<string, number>, picked?: Map<string, string>): Album[] {
+export function sortAlbums(albums: Album[], sort: AlbumSort, plays?: Map<string, number>, ratings?: Map<string, number>, picked?: Map<string, string>, reverse = false): Album[] {
   const count = (a: Album) => (plays ? (plays.get(a.id) ?? 0) : (a.playCount ?? 0))
   const stars = (a: Album) => (isRatable(a) ? (ratings?.get(a.id) ?? 0) : -1)
   if (sort === 'random') return shuffled(albums)
-  if (sort === 'picks') return albums.filter((a) => picked?.has(a.id)).sort((a, b) => picked!.get(b.id)!.localeCompare(picked!.get(a.id)!) || byArtist(a, b))
-  if (sort === 'unlistened') return albums.filter((a) => stars(a) === 0).sort(byArtist)
-  const compare = {
-    artist: byArtist,
-    played: (a: Album, b: Album) => count(b) - count(a) || byArtist(a, b),
-    rating: (a: Album, b: Album) => stars(b) - stars(a) || byArtist(a, b),
-    year: (a: Album, b: Album) => releaseKey(b).localeCompare(releaseKey(a)) || byArtist(a, b), // '' sorts last
-    newest: (a: Album, b: Album) => (b.created ?? '').localeCompare(a.created ?? ''),
-    title: (a: Album, b: Album) => byTitle(a, b) || byArtist(a, b),
-  }[sort]
-  return [...albums].sort(compare)
+  const way = reverse ? -1 : 1
+  const among = sort === 'picks' ? albums.filter((a) => picked?.has(a.id)) : sort === 'unlistened' ? albums.filter((a) => stars(a) === 0) : [...albums]
+  const name = (a: Album, b: Album) => collator.compare(artistName(a), artistName(b))
+  const inArtist = (a: Album, b: Album) => byDate(a, b) || byTitle(a, b)
+  type Compare = (a: Album, b: Album) => number
+  /** What it goes by, what settles a tie, and how far back an album without a place goes. */
+  const orders: Record<Exclude<AlbumSort, 'random'>, [Compare, Compare, ((a: Album) => number)?]> = {
+    artist: [name, inArtist],
+    unlistened: [name, inArtist],
+    picks: [(a, b) => picked!.get(b.id)!.localeCompare(picked!.get(a.id)!), byArtist],
+    played: [(a, b) => count(b) - count(a), byArtist],
+    rating: [(a, b) => stars(b) - stars(a), byArtist, (a) => (stars(a) > 0 ? 0 : 1 - stars(a))],
+    year: [(a, b) => releaseKey(b).localeCompare(releaseKey(a)), byArtist, (a) => (releaseKey(a) ? 0 : 1)],
+    newest: [(a, b) => (b.created ?? '').localeCompare(a.created ?? ''), () => 0, (a) => (a.created ? 0 : 1)],
+    title: [byTitle, byArtist],
+  }
+  const [by, tie, back] = orders[sort]
+  return among.sort((a, b) => (back ? back(a) - back(b) : 0) || way * by(a, b) || tie(a, b))
 }
 
 /** The song sort modes, in the order the songs page's control shows them. */
@@ -84,17 +95,19 @@ const bySongTitle = (a: Song, b: Song) => collator.compare(a.title, b.title) || 
  * A sorted copy of `songs`: title A→Z (then artist), newest added first (undated last), or
  * largest first by listened time (scrobbles × duration), scrobbles or length, or most recently
  * liked first (never liked last). Ties fall back to title. `count` is a song's scrobbles.
+ * `reverse` turns the order round; the undated and those never liked stay last.
  */
-export function sortSongs(songs: Song[], sort: SongSort, count: (s: Song) => number): Song[] {
-  if (sort === 'title') return [...songs].sort(bySongTitle)
+export function sortSongs(songs: Song[], sort: SongSort, count: (s: Song) => number, reverse = false): Song[] {
+  const way = reverse ? -1 : 1
+  if (sort === 'title') return [...songs].sort((a, b) => way * collator.compare(a.title, b.title) || collator.compare(a.artist, b.artist))
   if (sort === 'added' || sort === 'liked') {
-    // Plain comparison, not localeCompare: the keys are ISO dates, and '' sorts last.
+    // Plain comparison, not localeCompare: the keys are ISO dates.
     const at = (s: Song) => (sort === 'added' ? s.created : s.starred) ?? ''
-    return [...songs].sort((a, b) => (at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : bySongTitle(a, b)))
+    return [...songs].sort((a, b) => Number(!at(a)) - Number(!at(b)) || way * (at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0) || bySongTitle(a, b))
   }
   const key = { listened: (s: Song) => count(s) * (s.duration || 0), scrobbles: count, length: (s: Song) => s.duration || 0 }[sort]
   const keys = new Map(songs.map((s) => [s, key(s)])) // once per song, not per comparison
-  return [...songs].sort((a, b) => keys.get(b)! - keys.get(a)! || bySongTitle(a, b))
+  return [...songs].sort((a, b) => way * (keys.get(b)! - keys.get(a)!) || bySongTitle(a, b))
 }
 
 const artistOfItem = (x: unknown) => (x as { artist?: string } | null)?.artist

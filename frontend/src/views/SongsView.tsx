@@ -11,27 +11,28 @@ import { fuzzy } from '../lib/fuzzy'
 import { formatListenedShort } from '../lib/format'
 import { usePlayer } from '../player/PlayerContext'
 import { TrackList } from '../components/TrackList'
-import { FacetPicker } from '../components/FacetPicker'
+import { ListControls, useOrder, type Order } from '../components/ListControls'
+import { useKeptSongs } from '../lib/offline'
+import { useScenes } from '../lib/useScenes'
 import { Status } from '../components/Status'
 import * as I from '../components/Icons'
 import { KeepButton } from '../components/Keep'
-import { SortIcon } from './AlbumsView'
 import s from '../components/Library.module.css'
 
-const LABELS: Record<SongSort, string> = {
-  title: 'a–z',
-  added: 'recently added',
-  listened: 'listened',
-  scrobbles: 'plays',
-  length: 'length',
-  liked: 'recently liked',
+const ORDERS: Record<SongSort, Omit<Order<SongSort>, 'key'>> = {
+  title: { label: 'title', ways: ['a–z', 'z–a'] },
+  added: { label: 'added', ways: ['latest first', 'earliest first'] },
+  listened: { label: 'time listened', ways: ['most first', 'least first'] },
+  scrobbles: { label: 'plays', ways: ['most first', 'fewest first'] },
+  length: { label: 'length', ways: ['longest first', 'shortest first'] },
+  liked: { label: 'when liked', ways: ['latest first', 'earliest first'] },
 }
 
 const num = (n: number) => n.toLocaleString()
 // The whole library, sorted in memory, filtered as you type and shuffled whole.
 export function SongsView() {
   const p = usePlayer()
-  const [sort, setSort] = useState(() => parseSongSort(localStorage.getItem('niche.songSort')))
+  const { sort, reverse: turned, choose } = useOrder('niche.songSort', parseSongSort)
   // Only hearted songs: #/songs?liked=1, so home can link to it and Back undoes it.
   const params = useQuery()
   const query = params.get('q') ?? ''
@@ -45,6 +46,12 @@ export function SongsView() {
   }, [])
   // "Recently liked" is only offered among liked songs; elsewhere a saved one reads as a–z.
   const by = sort === 'liked' && !liked ? 'title' : sort
+  const reverse = turned && by === sort
+  const [open, setOpen] = useState(false)
+  const scenes = useScenes(open || !!filter.scene)
+  // ?downloaded=1: only what plays without a connection.
+  const onDevice = useKeptSongs()
+  const downloaded = params.has('downloaded')
   const hearts = useHearts().songs
   const q = useDeferredValue(query.trim()) // the field stays responsive; matching 6,000 songs takes ~45 ms
   const { songs, error, retry } = useAllSongs()
@@ -58,21 +65,21 @@ export function SongsView() {
   // Liked order sorts the hearts themselves: they carry when each was liked, the library's copies may not.
   const base = useMemo(() => (by === 'liked' ? hearts && Object.values(hearts) : songs), [by, hearts, songs])
   const sorted = useMemo(
-    () => (base && (countless || counts) ? sortSongs(base, by, counts ?? (() => 0)) : undefined),
-    [base, by, countless, counts],
+    () => (base && (countless || counts) ? sortSongs(base, by, counts ?? (() => 0), reverse) : undefined),
+    [base, by, reverse, countless, counts],
   )
   // The search overlay's matcher, over the same text a row shows.
   const found = useMemo(
-    () => (liked && !hearts ? undefined : sorted?.filter((x) => (!liked || hearts![x.id]) && (!q || fuzzy(q, `${x.title} ${x.artist} ${x.album}`)))),
-    [sorted, q, liked, hearts],
+    () => (liked && !hearts ? undefined : sorted?.filter((x) => (!liked || hearts![x.id]) && (!downloaded || onDevice[x.id]) && (!q || fuzzy(q, `${x.title} ${x.artist} ${x.album}`)))),
+    [sorted, q, liked, hearts, downloaded, downloaded && onDevice],
   )
   const faceted = useMemo(
-    () => found && facetSongs(found, { genre: filter.genre, decade: filter.decade, heard: filter.heard }, byId, stats, Date.now() / 1000),
-    [found, filter.genre, filter.decade, filter.heard, byId, stats],
+    () => found && facetSongs(found, { genre: filter.genre, scene: filter.scene, decade: filter.decade, heard: filter.heard }, byId, stats, Date.now() / 1000, scenes?.ofAlbum),
+    [found, filter.genre, filter.scene, filter.decade, filter.heard, byId, stats, scenes],
   )
-  // A chosen "heard" waits for the plays rather than say that nothing matches.
-  const list = filter.heard && !stats ? undefined : faceted?.songs
-  const filtering = !!(q || liked || filter.genre || filter.decade !== undefined || filter.heard)
+  // A chosen "heard" waits for the plays, and a scene for the scenes, rather than say that nothing matches.
+  const list = (filter.heard && !stats) || (filter.scene && !scenes) ? undefined : faceted?.songs
+  const filtering = !!(q || liked || downloaded || filter.genre || filter.scene || filter.decade !== undefined || filter.heard)
   function set(key: string, value: string, push: boolean) {
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
@@ -90,59 +97,45 @@ export function SongsView() {
             {songs && list ? [`${filtering ? `${num(list.length)} of ` : ''}${num(songs.length)} songs`, formatListenedShort(seconds)].filter(Boolean).join(' · ') : '\u00a0'}
           </p>
         </div>
+        <div className={s.headActions}>
+        {liked && <KeepButton of="liked" />}
         {/* The whole sorted, filtered list, not only the rows rendered so far. */}
         <button className="btn btn-primary" disabled={!list?.length} onClick={() => list && p.playSongs(shuffled(list))}>
           <I.Shuffle /> {filtering ? 'shuffle these' : 'shuffle all'}
         </button>
+        </div>
       </header>
-      <div className={s.toolbar}>
+      <ListControls
+        what="songs"
+        orders={SONG_SORTS.filter((key) => key !== 'liked' || liked).map((key) => ({ key, ...ORDERS[key] }))}
+        sort={by}
+        reverse={reverse}
+        onOrder={choose}
+        toggles={[
+          { key: 'liked', label: 'liked', icon: <I.Heart filled={liked} />, on: liked, quick: true, onToggle: () => set('liked', liked ? '' : '1', true) },
+          ...(downloaded || Object.keys(onDevice).length ? [{ key: 'downloaded', label: 'downloaded', icon: <I.Keep filled={downloaded} />, on: downloaded, quick: true, onToggle: () => set('downloaded', downloaded ? '' : '1', true) }] : []),
+        ]}
+        choices={[
+          { name: 'heard', facets: faceted?.heard ?? [], chosen: filter.heard, onChoose: (v) => set('heard', v, true) },
+          { name: 'decade', facets: faceted?.decades ?? [], chosen: filter.decade, onChoose: (v) => set('decade', v, true) },
+          { name: 'scene', facets: faceted?.scenes ?? [], chosen: filter.scene || undefined, waiting: !scenes, onChoose: (v) => set('scene', v, true) },
+        ]}
+        text={filter.genre ? [{ label: filter.genre, onClear: () => set('genre', '', true) }] : []}
+        open={open}
+        onOpen={setOpen}
+        onClear={() => setUrlQuery(new URLSearchParams(), true)}
+      >
         <label className={s.search}>
           <I.Search />
           <input type="search" aria-label="Filter songs" value={query} onChange={(e) => set('q', e.target.value, false)} placeholder="filter by title, artist or album" autoComplete="off" spellCheck={false} />
         </label>
-        <div className={s.toolbarChips}>
-          <label className={s.select}>
-            <SortIcon />
-            <span className="sr-only">Sort songs</span>
-            <select
-              value={by}
-              onChange={(e) => {
-                localStorage.setItem('niche.songSort', e.target.value)
-                setSort(e.target.value as SongSort)
-              }}
-            >
-              {SONG_SORTS.filter((key) => key !== 'liked' || liked).map((key) => (
-                <option key={key} value={key}>
-                  {LABELS[key]}
-                </option>
-              ))}
-            </select>
-            <I.Down />
-          </label>
-          <button
-            className="chip"
-            aria-pressed={liked}
-            onClick={() => set('liked', liked ? '' : '1', true)}
-          >
-            <I.Heart filled={liked} /> liked
-          </button>
-          {liked && <KeepButton of="liked" />}
-          <FacetPicker name="heard" facets={faceted?.heard ?? []} chosen={filter.heard} onChoose={(v) => set('heard', v, true)} />
-          <FacetPicker name="genre" facets={faceted?.genres ?? []} chosen={filter.genre || undefined} onChoose={(v) => set('genre', v, true)} />
-          <FacetPicker name="decade" facets={faceted?.decades ?? []} chosen={filter.decade} onChoose={(v) => set('decade', v, true)} />
-          {filtering && (
-            <button className="chip" onClick={() => setUrlQuery(new URLSearchParams(), true)}>
-              <I.Close /> clear
-            </button>
-          )}
-        </div>
-      </div>
-      {list && <SongRows key={`${by}\n${q}\n${liked}\n${filter.genre}\n${filter.decade}\n${filter.heard}`} songs={list} />}
+      </ListControls>
+      {list && <SongRows key={`${by}\n${reverse}\n${q}\n${liked}\n${downloaded}\n${filter.genre}\n${filter.scene}\n${filter.decade}\n${filter.heard}`} songs={list} />}
       <Status
         error={list ? undefined : error}
         onRetry={retry}
         loading={!list && !error}
-        empty={list && !list.length ? (q ? `nothing matches “${q}”.` : filter.genre || filter.decade !== undefined || filter.heard ? 'no songs match.' : liked ? 'no liked songs yet: ♥ one and it shows here.' : 'no songs yet.') : undefined}
+        empty={list && !list.length ? (q ? `nothing matches “${q}”.` : filter.genre || filter.scene || filter.decade !== undefined || filter.heard ? 'no songs match.' : downloaded ? (liked ? 'none of your liked songs are downloaded.' : 'nothing downloaded yet: the ↓ on an album does that.') : liked ? 'no liked songs yet: ♥ one and it shows here.' : 'no songs yet.') : undefined}
       />
     </section>
   )

@@ -52,21 +52,18 @@ const NAV: NavItem[] = [
   { key: 'artists', label: 'artists', icon: I.Artists },
   { key: 'songs', label: 'songs', icon: I.Songs },
 ]
-// The sidebar's second group, and the phone's "more" sheet. Settings holds the rest: this device, your history, the admin's pages (SettingsView).
+/** What is on this device: the library's last entry in the sidebar, the first of "more" on a phone. Its address is older than its name. */
+const DOWNLOADS: NavItem = { key: 'offline', label: 'downloads', icon: () => <I.Keep /> }
+// The sidebar's second group. Blend, guess and the wishlist are on home (Hub.tsx); settings holds your history and the admin's pages (SettingsView).
 const EXTRA: NavItem[] = [
   { key: 'stats', label: 'stats', icon: I.Stats },
-  { key: 'blend', label: 'blend', icon: I.Blend },
-  { key: 'guess', label: 'guess', icon: I.Guess },
-  { key: 'wishlist', label: 'wishlist', icon: I.Wishlist },
   { key: 'settings', label: 'settings', icon: I.Settings },
 ]
-// What is kept on the device is a tab of settings, and a row of its own on a phone: there it is opened most.
-const OFFLINE: NavItem = { key: 'offline', label: 'offline', icon: () => <I.Keep /> }
 
 // The phone tab bar's links; search and "more" follow them. "more" holds the sections below.
 // Home took the first tab and stats moved into "more", so the bar keeps six.
 const TABS = NAV
-const MORE = EXTRA.map((n) => n.key)
+const MORE = [DOWNLOADS, ...EXTRA]
 
 /** The wordmark's mark: three level bars, the app's one logo. */
 const Mark = () => (
@@ -86,7 +83,7 @@ const Who = ({ name }: { name: string }) => (
 )
 
 /** Pages reached from another: its place in the menu stays lit. */
-const PARENT: Record<string, string> = { then: 'stats', wrapped: 'stats', album: 'albums', artist: 'artists', map: 'artists', tidy: 'settings', admin: 'settings', import: 'settings', offline: 'settings', bring: 'settings' }
+const PARENT: Record<string, string> = { then: 'stats', wrapped: 'stats', album: 'albums', artist: 'artists', map: 'artists', tidy: 'settings', admin: 'settings', import: 'settings', bring: 'settings', blend: 'home', guess: 'home', wishlist: 'home' }
 const isUnder = (section: string, key: string) => section === key || PARENT[section] === key
 
 const navLink = (n: NavItem, section: string) => (
@@ -107,7 +104,7 @@ export function Shell() {
   useKeyboardShortcuts(search === null ? setSearch : undefined)
   // Phones: the tab bar keeps the main sections; the rest of the sidebar sits behind "more".
   const [more, setMore] = useState(false)
-  const inMore = MORE.some((k) => isUnder(section, k))
+  const inMore = MORE.some((n) => isUnder(section, n.key))
 
   // #/search still works as a link: it opens the overlay over home.
   useEffect(() => {
@@ -147,7 +144,7 @@ export function Shell() {
         {/* Scrolls on its own in a short window, so the account row stays put. */}
         <div className={s.sideScroll}>
           <nav className={s.nav} aria-label="Library">
-            {NAV.map((n) => navLink(n, section))}
+            {[...NAV, DOWNLOADS].map((n) => navLink(n, section))}
             <h2 className={cx('label', s.navGroup)}>more</h2>
             {EXTRA.map((n) => navLink(n, section))}
           </nav>
@@ -163,7 +160,7 @@ export function Shell() {
       </aside>
 
       <main className={s.main} id="main" tabIndex={-1} ref={main}>
-        {!online && <div className={s.offline}>{keptSongs ? (<span>you're offline. <a href={href('offline')}>what you kept</a> plays on.</span>) : "you're offline. browsing and playback resume when the connection returns."}</div>}
+        {!online && <div className={s.offline}>{keptSongs ? (<span>you're offline. <a href={href('offline')}>your downloads</a> play on.</span>) : "you're offline. browsing and playback resume when the connection returns."}</div>}
         <PageBoundary key={route.join('/')}>
           {isSettings(section) && <SettingsTabs section={section} />}
           <Suspense fallback={null}>
@@ -200,7 +197,7 @@ export function Shell() {
   )
 }
 
-/** The phone's "more" sheet: the sidebar's other sections, what is on this device, and the sound. */
+/** The phone's "more" sheet: the sidebar's other sections and the sound. */
 function MoreSheet({ section, onClose }: { section: string; onClose: () => void }) {
   const { current } = usePlayer()
   const together = useTogether()
@@ -209,18 +206,15 @@ function MoreSheet({ section, onClose }: { section: string; onClose: () => void 
   useEffect(() => {
     ref.current?.showModal()
   }, [])
-  const links = [...EXTRA.slice(0, -1), OFFLINE, ...EXTRA.slice(-1)]
-  // Offline has its own row here, so settings isn't lit for it too.
-  const lit = (key: string) => (section === 'offline' ? key === 'offline' : isUnder(section, key))
   return (
     <dialog ref={ref} className={lib.sheet} aria-label="More" onClose={onClose} onClick={(e) => e.target === ref.current && ref.current.close()}>
       <div className={lib.sheetBody}>
         <nav className={s.moreNav} aria-label="More">
-          {links.map((n) => (
+          {MORE.map((n) => (
             <a
               key={n.key}
               href={href(n.key)}
-              className={cx(s.navLink, lit(n.key) && s.active)}
+              className={cx(s.navLink, isUnder(section, n.key) && s.active)}
               aria-current={section === n.key ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault()

@@ -25,6 +25,11 @@
 .pageHead .label {
   margin-bottom: 10px;
 }
+.headActions {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
 /* The quiet line under a page title: "588 songs · 41.1 h". */
 .pageSub {
   margin: var(--s2) 0 0;
@@ -744,67 +749,6 @@
   width: 16px;
   height: 16px;
 }
-/* A native picker dressed as a chip: the select fills it, so the whole chip opens it, and the
-   icons sit over it. Chromium sizes it to the chosen option; elsewhere to the longest. */
-.select {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  height: 32px;
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
-  color: var(--text);
-  font-size: var(--fs-sm);
-  transition: background-color var(--t), color var(--t);
-}
-.select:hover {
-  background: var(--hover);
-}
-.select:has(select:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.select select {
-  field-sizing: content;
-  max-width: 240px;
-  height: 100%;
-  padding: 0 32px 0 14px;
-  border: 0;
-  border-radius: inherit;
-  outline: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-transform: lowercase;
-  appearance: none;
-  cursor: pointer;
-}
-.select:has(> svg:first-child) select {
-  padding-left: 36px;
-}
-.select option {
-  background: var(--surface);
-  color: var(--text);
-}
-.select > svg {
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  pointer-events: none;
-}
-.select > svg:first-child {
-  left: 14px;
-}
-.select > svg:last-child {
-  right: 12px;
-}
-.selectOn {
-  background: var(--text);
-  color: var(--bg);
-}
-.selectOn:hover {
-  background: var(--text);
-}
 /* iOS zooms the page into a field under 16 px, and stays zoomed. 44 px to tap into. */
 @media (pointer: coarse) {
   .search {
@@ -812,24 +756,6 @@
   }
   .search input {
     font-size: max(16px, 1em);
-  }
-  .select {
-    height: 36px;
-  }
-}
-/* Phones: sort, genre and decade fit one line at 390 px. */
-@media (max-width: 860px), (max-width: 960px) and (max-height: 500px) {
-  .select select {
-    padding: 0 28px 0 12px;
-  }
-  .select:has(> svg:first-child) select {
-    padding-left: 32px;
-  }
-  .select > svg:first-child {
-    left: 12px;
-  }
-  .select > svg:last-child {
-    right: 10px;
   }
 }
 
@@ -2343,7 +2269,64 @@ button.recentRow:hover {
 .charBar b {
   color: var(--accent);
 }
-/* Without a connection, the songs that aren't on this device step back. */
+/* How far a download is, around its ↓. */
+.actionRow :global(.icon-button),
+.headActions :global(.icon-button) {
+  position: relative;
+}
+.ring {
+  position: absolute;
+  inset: 15%;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--part) * 1turn), var(--line-strong) 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  pointer-events: none;
+}
+.ring + svg {
+  scale: 0.7;
+}
+/* On this device: the full ↓ beside a name. */
+.keptMark {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+  vertical-align: -2px;
+}
+.keptMark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.trackTitle .keptMark {
+  margin-left: 1ch;
+}
+.cardSub .keptMark {
+  margin-right: 0.8ch;
+}
+/* Under the albums: the way to ask for one that isn't there. */
+.wishLine {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s3);
+  margin: var(--s7) 0 0;
+  padding: var(--s5) var(--s4) 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.wishLine svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.wishLine a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* Without a connection, the songs and albums that aren't on this device step back. */
 .away {
   opacity: 0.45;
 }

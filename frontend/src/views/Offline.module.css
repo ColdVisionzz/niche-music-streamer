@@ -17,6 +17,9 @@
   margin: 0 0 var(--s5);
   color: var(--danger);
 }
+.liked :global(.icon-button) {
+  position: relative;
+}
 .liked {
   display: flex;
   align-items: center;
@@ -56,6 +59,11 @@
 .empty {
   max-width: 60ch;
   color: var(--muted);
+}
+.empty a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .empty svg {
   width: 18px;

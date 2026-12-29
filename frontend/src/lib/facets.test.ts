@@ -32,31 +32,35 @@ describe('facetAlbums', () => {
   it('passes everything through, in order, with no filter', () => {
     const r = facetAlbums(lib, { q: '', genre: '' })
     expect(names(r.albums)).toEqual(names(lib))
-    expect(r.genres.map((g) => [g.key, g.count])).toEqual([['shoegaze', 4], ['dream pop', 2], ['ambient', 1], ['hip-hop', 1]])
+    expect(r.scenes).toEqual([]) // nobody asked for them
     expect(r.decades.map((d) => [d.label, d.count])).toEqual([['1990s', 5], ['2020s', 1]])
   })
-  it('combines a genre and a decade; each row counts with the other applied', () => {
-    const r = facetAlbums(lib, { q: '', genre: 'shoegaze', decade: 1990 })
+  it('combines a scene and a decade; each row counts with the other applied', () => {
+    const scenes = (id: string) => (id.startsWith('Slowdive/') ? ['shoegaze', 'dream pop'] : id.startsWith('My Bloody') ? ['shoegaze'] : id.startsWith('Nas/') ? ['boom bap'] : [])
+    const r = facetAlbums(lib, { q: '', genre: '', scene: 'shoegaze', decade: 1990 }, scenes)
     expect(names(r.albums)).toEqual(['Loveless', 'Souvlaki', 'Pygmalion'])
     expect(r.decades.map((d) => [d.key, d.count])).toEqual([[1990, 3], [2020, 1]]) // shoegaze per decade
-    expect(r.genres.find((g) => g.key === 'hip-hop')?.count).toBe(1) // 90s per genre
+    expect(r.scenes.map((g) => [g.key, g.count])).toEqual([['shoegaze', 3], ['dream pop', 2], ['boom bap', 1]]) // 90s per scene
+  })
+  it('still takes a genre tag from a link', () => {
+    expect(names(facetAlbums(lib, { q: '', genre: 'dream pop' }).albums)).toEqual(['Souvlaki', 'Heaven or Las Vegas'])
   })
   it('matches text over album, artist and genre', () => {
     expect(names(facetAlbums(lib, { q: 'slowdive', genre: '' }).albums)).toEqual(['Souvlaki', 'Pygmalion', 'Everything Is Alive'])
     expect(names(facetAlbums(lib, { q: 'hip hop', genre: '' }).albums)).toEqual(['Illmatic'])
   })
   it('keeps a chosen chip that matches nothing, at 0', () => {
-    const r = facetAlbums(lib, { q: 'illmatic', genre: 'shoegaze', decade: 2020 })
+    const r = facetAlbums(lib, { q: 'illmatic', genre: '', scene: 'shoegaze', decade: 2020 })
     expect(r.albums).toEqual([])
-    expect(r.genres.find((g) => g.key === 'shoegaze')?.count).toBe(0)
+    expect(r.scenes.find((g) => g.key === 'shoegaze')?.count).toBe(0)
     expect(r.decades.find((d) => d.key === 2020)?.count).toBe(0)
   })
 })
 
 describe('parseAlbumFilter', () => {
   it('reads the query, lowercasing the genre and rounding the decade', () => {
-    expect(parseAlbumFilter(new URLSearchParams('q=love&genre=Dream+Pop&decade=1997'))).toEqual({ q: 'love', genre: 'dream pop', decade: 1990 })
-    expect(parseAlbumFilter(new URLSearchParams('decade=abc'))).toEqual({ q: '', genre: '', decade: undefined })
+    expect(parseAlbumFilter(new URLSearchParams('q=love&genre=Dream+Pop&decade=1997'))).toEqual({ q: 'love', genre: 'dream pop', scene: '', decade: 1990 })
+    expect(parseAlbumFilter(new URLSearchParams('decade=abc'))).toEqual({ q: '', genre: '', scene: '', decade: undefined })
   })
 
   it('a full album: by its release type, else by title and length', () => {

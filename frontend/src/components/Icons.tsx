@@ -283,6 +283,25 @@ export const Journey = () => (
   </Svg>
 )
 /** Down into a tray: kept on this device. `filled` once it is. */
+/** Lines shortening downwards: order and filters. */
+export const Sort = () => (
+  <Svg>
+    <path d="M4 7h16M7 12h10M10 17h4" />
+  </Svg>
+)
+/** Up and down: the other way round. */
+export const Swap = () => (
+  <Svg>
+    <path d="M8 19V5M4.5 8.5L8 5l3.5 3.5M16 5v14M12.5 15.5L16 19l3.5-3.5" />
+  </Svg>
+)
+/** On this device, all of it: the ↓ in a full circle. */
+export const Kept = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="9.5" fill="currentColor" stroke="none" />
+    <path d="M12 7v9.5M8 12.5l4 4 4-4" stroke="var(--bg)" strokeWidth="2" />
+  </Svg>
+)
 export const Keep = ({ filled }: { filled?: boolean }) => (
   <Svg>
     <path d="M12 4.5V15M7.5 10.5L12 15l4.5-4.5" />
