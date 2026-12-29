@@ -62,7 +62,7 @@ It isn't signed by a developer Apple knows, so a downloaded copy is refused the 
 
 ## When the server gets a new version
 
-Nothing to do. The app looks for a newer frontend on your server at each start and every six hours, and fetches it in the background. It is used from the next start, or at once with **reload** on the notice. A new app is needed only when the Rust code changes. If that change alters what the page and the app say to each other, raise `DESKTOP` in `app/src/web.rs` and `frontend/src/lib/desktop.ts` (or `BRIDGE`, for what the Android app says too): an app then leaves a frontend alone that it wouldn't understand.
+Nothing to do. The app looks for a newer frontend on your server at each start, when the page is reloaded, when the window comes back from the tray and every six hours, and fetches it in the background. It is used from the next start, or at once with **reload** on the notice. A new app is needed only when the Rust code changes. If that change alters what the page and the app say to each other, raise `DESKTOP` in `app/src/web.rs` and `frontend/src/lib/desktop.ts` (or `BRIDGE`, for what the Android app says too): an app then leaves a frontend alone that it wouldn't understand.
 
 ## Releases and updates
 

@@ -175,7 +175,7 @@ impl Parts {
 
     // --- the window ---
 
-    pub fn show(&self) {
+    pub fn show(self: &Arc<Self>) {
         #[cfg(target_os = "macos")]
         let _ = self.handle.show();
         if let Some(w) = self.handle.get_webview_window(WINDOW) {
@@ -183,6 +183,7 @@ impl Parts {
             let _ = w.show();
             let _ = w.set_focus();
         }
+        updates::look_for_screens(self);
     }
 
     /// Puts the window away; the app goes on.
