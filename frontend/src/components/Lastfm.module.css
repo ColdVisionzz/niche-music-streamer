@@ -104,7 +104,7 @@
   display: flex;
   align-items: center;
   border-radius: var(--r-md);
-  transition: background-color var(--t);
+  transition: background-color var(--t-color);
 }
 .item:has(a.itemMain:hover, button.itemMain:hover) {
   background: var(--hover);

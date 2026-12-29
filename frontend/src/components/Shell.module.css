@@ -43,7 +43,7 @@
   color: var(--muted);
   font-size: var(--fs-sm);
   text-align: left;
-  transition: border-color var(--t), color var(--t);
+  transition: border-color var(--t-color), color var(--t-color);
   scale: none;
 }
 .searchButton:hover {
@@ -87,7 +87,7 @@
   color: var(--muted);
   font-weight: 400;
   text-transform: lowercase;
-  transition: background-color var(--t), color var(--t);
+  transition: background-color var(--t-color), color var(--t-color);
 }
 button.navLink {
   width: 100%;
@@ -358,7 +358,7 @@ button.tab {
   font-weight: 700;
   text-transform: lowercase;
   pointer-events: auto;
-  transition: background-color var(--t);
+  transition: background-color var(--t-color);
 }
 .toastActions {
   display: flex;
@@ -422,7 +422,7 @@ button.tab {
     line-height: 1.2;
     color: var(--muted);
     text-transform: lowercase;
-    transition: color var(--t);
+    transition: color var(--t-color);
   }
   .tab svg {
     width: 24px;

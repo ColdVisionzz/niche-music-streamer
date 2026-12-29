@@ -137,16 +137,6 @@ export function installNative(n: Native) {
   installMediaSession(n)
   // A desktop's webview has a clipboard, and saves a picture as a browser does.
   if (!port?.desktop) installWebView(n)
-  // The status and navigation bars take the page's colour.
-  let last = ''
-  paint = () => {
-    const root = document.documentElement
-    const bg = over || root.style.getPropertyValue('--bg')
-    if (!bg || bg === last) return
-    n.tell('bars', { color: (last = bg), light: over ? contrast(parseHex(over), [0, 0, 0]) > contrast(parseHex(over), [255, 255, 255]) : root.style.getPropertyValue('color-scheme') === 'light' })
-  }
-  new MutationObserver(() => paint()).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
-  paint()
 }
 
 function installWebView(n: Native) {
@@ -157,6 +147,29 @@ function installWebView(n: Native) {
 
 let paint = () => {}
 let over: string | undefined
+
+/**
+ * The status and navigation bars take the page's colour, in every frame of a fade (lib/fade.ts): in the apps,
+ * and in a browser that colours its own by the page. Before the first render.
+ */
+export function installBars(n?: Native) {
+  const root = document.documentElement
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  let last = ''
+  let was: boolean | undefined
+  paint = () => {
+    const bg = over || document.body.style.getPropertyValue('--bg')
+    if (!bg || bg === last) return
+    last = bg
+    if (meta) meta.content = bg
+    const light = over ? contrast(parseHex(over), [0, 0, 0]) > contrast(parseHex(over), [255, 255, 255]) : root.style.getPropertyValue('color-scheme') === 'light'
+    // A desktop's title bar is only light or dark.
+    if (!port?.desktop || light !== was) n?.tell('bars', { color: bg, light })
+    was = light
+  }
+  new MutationObserver(() => paint()).observe(document.body, { attributes: true, attributeFilter: ['style'] })
+  paint()
+}
 /** The bars' colour while something with its own colours covers the page; without one, the page's again. */
 export function paintBars(color?: string) {
   over = color

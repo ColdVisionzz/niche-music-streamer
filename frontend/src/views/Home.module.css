@@ -69,7 +69,7 @@
   min-width: 0;
   border-radius: var(--r-sm);
   background: var(--surface-2);
-  transition: background-color var(--t);
+  transition: background-color var(--t-color);
 }
 .tile:hover {
   background: var(--hover);

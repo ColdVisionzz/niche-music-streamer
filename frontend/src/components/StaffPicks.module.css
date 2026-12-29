@@ -22,7 +22,7 @@
   border-radius: var(--r-md);
   background: var(--accent-surface);
   scroll-snap-align: start;
-  transition: background-color var(--t);
+  transition: background-color var(--t-color);
 }
 .card:only-child {
   flex-basis: 100%;

@@ -12,7 +12,7 @@ import { useCredits } from '../lib/credits'
 import { countsFor, songSeconds, type AlbumIds } from '../lib/playcounts'
 import { isoDate, type Scrobble } from '../lib/stats'
 import { wrapped, type Wrapped } from '../lib/wrapped'
-import { themeFromCover, themeVars } from '../lib/theme'
+import { hex, themeFromCover, themeVars } from '../lib/theme'
 import { paintBars } from '../lib/native'
 import { saveImage, wrappedImage, type WrappedImage } from '../lib/wrappedImage'
 import { navigate } from '../lib/router'
@@ -179,14 +179,23 @@ function Story({ data, byId, songs }: { data: Wrapped; byId: Map<string, Album>;
     cards.map((c) => c.albumId),
     byId,
   )
-  // In the Android app, the system's bars above and below are the card's colour (as .story in the CSS picks it).
-  const ground = card.albumId ? themes[card.albumId]?.[{ loud: '--accent', paper: '--text', dark: '--bg' }[card.tone]] : undefined
-  useEffect(() => {
-    paintBars(ground)
-    return () => paintBars()
-  }, [ground])
   const step = (by: number) => setKey(cards[Math.min(cards.length - 1, Math.max(0, at + by))]!.key)
   const root = useRef<HTMLElement>(null)
+
+  // The system's bars above and below are the card's colour, and fade with it (.story in the CSS): what it has right now.
+  const ground = card.albumId ? themes[card.albumId]?.['--bg'] : undefined
+  useEffect(() => {
+    let frame = 0
+    const until = performance.now() + 500
+    const follow = () => {
+      const [r, g, b] = getComputedStyle(root.current!).backgroundColor.match(/[\d.]+/g)!.map(Number)
+      paintBars(hex([r!, g!, b!]))
+      if (performance.now() < until) frame = requestAnimationFrame(follow)
+    }
+    follow()
+    return () => cancelAnimationFrame(frame)
+  }, [ground, card.tone])
+  useEffect(() => () => paintBars(), [])
 
   // It covers the app, so the app is out of reach until it goes; focus starts here.
   useLayoutEffect(() => {

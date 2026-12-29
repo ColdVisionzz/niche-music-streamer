@@ -139,8 +139,8 @@
   font: inherit;
   text-align: left;
   transition:
-    border-color var(--t),
-    background-color var(--t),
+    border-color var(--t-color),
+    background-color var(--t-color),
     opacity var(--t);
 }
 .options button > span {

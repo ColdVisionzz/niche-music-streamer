@@ -54,7 +54,7 @@
   font-weight: 700;
   color: var(--accent);
   pointer-events: none;
-  transition: background-color var(--t);
+  transition: background-color var(--t-color);
 }
 .mix:is(:hover, :focus-visible) .unknown {
   background: transparent;

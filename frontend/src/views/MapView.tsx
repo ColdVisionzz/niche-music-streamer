@@ -344,23 +344,13 @@ function Chart({ map, taste, plays }: { map: Atlas; taste: Taste; plays: Map<str
     const size = new ResizeObserver(again)
     size.observe(canvas.current!)
     // The palette and the cover's theme are set on the root; the font may still be on its way.
-    // It fades from one to the next: drawn along with it.
-    let fade: number | undefined
-    const theme = new MutationObserver(() => {
-      cancelAnimationFrame(fade!)
-      const until = performance.now() + 900
-      const tick = (t: number) => {
-        again()
-        if (t < until) fade = requestAnimationFrame(tick)
-      }
-      fade = requestAnimationFrame(tick)
-    })
-    theme.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-theme'] })
+    // It fades from one to the next in steps on the body (lib/fade.ts): drawn in the same frames.
+    const theme = new MutationObserver(again)
+    theme.observe(document.body, { attributes: true, attributeFilter: ['style'] })
     void document.fonts?.ready.then(again)
     return () => {
       size.disconnect()
       theme.disconnect()
-      cancelAnimationFrame(fade!)
       cancelAnimationFrame(flight.current!)
     }
   }, [])

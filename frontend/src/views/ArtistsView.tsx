@@ -105,6 +105,7 @@ export function ArtistsView() {
         // right edge, as in a phone's contacts, that a finger can also slide along.
         <nav
           className={s.letters}
+          data-fixed // on phones (lib/fade.ts)
           aria-label="Jump to letter"
           onPointerMove={(e) => {
             if (e.pointerType !== 'touch') return

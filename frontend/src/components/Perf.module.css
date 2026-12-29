@@ -196,7 +196,7 @@
   font: inherit;
   text-align: left;
   scale: none;
-  transition: background-color var(--t);
+  transition: background-color var(--t-color);
 }
 .userRow:hover {
   background: var(--hover);
@@ -372,7 +372,7 @@
   background: var(--surface-2);
   color: var(--text);
   font: inherit;
-  transition: border-color var(--t);
+  transition: border-color var(--t-color);
 }
 .field input:focus {
   outline: none;

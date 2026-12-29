@@ -109,7 +109,7 @@
   align-items: center;
   min-width: 0;
   border-radius: var(--r-md);
-  transition: background-color var(--t);
+  transition: background-color var(--t-color);
 }
 .sideItem:hover {
   background: var(--hover);

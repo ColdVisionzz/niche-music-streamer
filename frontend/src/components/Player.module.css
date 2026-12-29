@@ -118,7 +118,7 @@
   border-radius: 50%;
   background: var(--text);
   color: var(--bg);
-  transition: background-color var(--t), scale var(--press-t);
+  transition: background-color var(--t-color), scale var(--press-t);
 }
 .compact .play {
   width: 36px;
@@ -549,7 +549,7 @@
   color: var(--muted);
   font-size: var(--fs-xs);
   scale: none;
-  transition: background-color var(--t), color var(--t);
+  transition: background-color var(--t-color), color var(--t-color);
 }
 .tune button:hover {
   color: var(--text);
@@ -696,7 +696,7 @@
   .queueHandle,
   .queueItem > :global(.icon-button) {
     opacity: 0;
-    transition: opacity var(--t), color var(--t), background-color var(--t);
+    transition: opacity var(--t), color var(--t-color), background-color var(--t-color);
   }
   .queueItem:hover > *,
   .queueItem:focus-within > *,
@@ -814,7 +814,7 @@
 }
 .lyrics li {
   position: relative;
-  transition: color var(--t);
+  transition: color var(--t-color);
 }
 .lyrics li:empty {
   min-height: 1.5em;
@@ -947,7 +947,7 @@
   color: var(--muted);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 300ms, color 300ms, visibility 300ms;
+  transition: opacity 300ms, color var(--t-color), visibility 300ms;
 }
 .fullLines li[data-d='2'] {
   opacity: 0.35;
